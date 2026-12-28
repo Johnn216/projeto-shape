@@ -181,7 +181,7 @@
     const AJ = window.AJ;
     return `<section class="hero aj-hero larga"><div class="in"><p class="eyebrow">Do seu jeito</p><h1 class="titulo">Ajustes</h1></div></section>${faixa()}
     <div class="col grade"><div class="coluna">${AJ.aparencia()}<section class="card aj"><h2>Treino</h2>${AJ.interruptor({id: 'aj-som', rotulo: 'Som do descanso', nota: 'Três bipes quando o cronômetro de descanso chega ao fim.', ligado: prefs.som, attrs: 'data-a="t-som"'})}${window.PWA.ajusteTela()}</section></div>
-    <div class="coluna">${cPerfil()}${cConvites()}${window.PWA.cartao()}${cConta()}</div></div>`;
+    <div class="coluna">${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${cConta()}</div></div>`;
   }
 
   // ---------- moldura ----------
