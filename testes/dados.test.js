@@ -105,8 +105,8 @@ test('exercício com o mesmo nome é reaproveitado; a pessoa pode trocar a liga�
   assert.equal(DD.previa(l, {mapa: {[ex.nome.toUpperCase()]: outro}}).linhas.tb_sessao_exercicio[0].exercicio_id, outro);
 });
 test('exercício novo entra com equipamento, músculo e forma de registro deduzidos do arquivo', () => {
-  contaNova(); importa(HEVY); const por = n => N.linhas('tb_exercicio').find(e => e.nome === n), grupo = n => (T.musculos(por(n).exercicio_id).find(m => +m.fator_volume === 1) || {}).grupo_muscular_id;
-  assert.deepEqual([por('Bench Press (Barbell)').tipo_equipamento_id, por('Bench Press (Barbell)').tipo_registro_id, grupo('Bench Press (Barbell)')], ['barra', 'carga_reps', 'peito']);
+  contaNova(); importa(HEVY.replace(/Bench Press/g, 'Zercher Bench Press')); const por = n => N.linhas('tb_exercicio').find(e => e.nome === n), grupo = n => (T.musculos(por(n).exercicio_id).find(m => +m.fator_volume === 1) || {}).grupo_muscular_id;
+  assert.deepEqual([por('Zercher Bench Press (Barbell)').tipo_equipamento_id, por('Zercher Bench Press (Barbell)').tipo_registro_id, grupo('Zercher Bench Press (Barbell)')], ['barra', 'carga_reps', 'peito']);
   assert.deepEqual([por('Lat Pulldown (Cable)').tipo_equipamento_id, grupo('Lat Pulldown (Cable)')], ['polia', 'costas']);
   assert.deepEqual([por('Plank').tipo_registro_id, por('Running').tipo_registro_id, por('Pull Up').tipo_registro_id], ['tempo', 'distancia_tempo', 'corpo_reps']);
   assert.equal(T.musculos(por('Running').exercicio_id).length, 0, 'corrida não conta série para músculo nenhum');
@@ -131,7 +131,7 @@ test('importar grava treinos sem rotina, ligados à importação', () => {
   contaNova(); const p = importa(HEVY), s = sessoes()[0], imp = N.por('tb_importacao', p.id);
   assert.equal(imp.origem, 'hevy'); assert.deepEqual([s.nome, s.treino_id, s.importacao_id, s.data_sessao], ['Treino A', null, p.id, '2026-09-06']);
   assert.equal(new Date(s.concluida_em) - new Date(s.iniciada_em), 65 * 60000);
-  assert.equal(T.historico(N.linhas('tb_exercicio').find(e => e.nome === 'Bench Press (Barbell)').exercicio_id).length, 1, 'entra no histórico do exercício');
+  assert.equal(T.historico(globalThis.CAT.naConta('supino-reto-com-barra').exercicio_id).length, 1, 'entra no histórico do exercício');
 });
 test('importar duas vezes não duplica, nem o mesmo treino vindo de outro app', () => {
   contaNova(); importa(HEVY); const antes = JSON.stringify(retrato()), p = DD.previa(DD.le(HEVY), {});
@@ -186,13 +186,14 @@ test('aparelho sem espaço: a prévia avisa, sem deixar resto', () => {
   try { globalThis.localStorage.setItem = (k, v) => { if (String(v).length > 300000) throw new Error('QuotaExceededError'); real(k, v); }; assert.equal(DD.previa(l, {}).cabe, false); } finally { globalThis.localStorage.setItem = real; }
   assert.equal(globalThis.localStorage.getItem('ps2:prova'), null);
 });
-test('com o catálogo, o nome em inglês cai no item certo e não cria exercício repetido', () => {
-  contaNova(); const item = {id: 'supino-reto-com-barra', nome: 'Supino reto com barra', en: 'Barbell Bench Press'}, id = U.uuidDe('cat:' + item.id);
-  globalThis.CAT = {ITENS: [item], FORCA: {}, por: () => item, idConta: () => id, naConta: () => N.por('tb_exercicio', id), usar: () => N.grava('tb_exercicio', {exercicio_id: id, nome: item.nome, tipo_equipamento_id: 'barra', eh_composto: true, ativo: true}).exercicio_id};
-  try {
-    const p = importa(HEVY); assert.equal(p.exercicios.find(x => x.nome === 'Bench Press (Barbell)').catalogo, item.nome); assert.equal(N.linhas('tb_exercicio').some(e => e.nome === 'Bench Press (Barbell)'), false);
-    assert.equal(T.historico(id).length, 1); assert.equal(N.por('tb_exercicio', id).importacao_id, p.id); DD.desfaz(p.id); assert.equal(N.por('tb_exercicio', id), null);
-  } finally { delete globalThis.CAT; }
+test('com a biblioteca, o nome em inglês cai no item certo e não cria exercício repetido', () => {
+  contaNova(); const C = globalThis.CAT, id = 'supino-reto-com-barra', p = importa(HEVY), ex = C.naConta(id);
+  assert.equal(p.exercicios.find(x => x.nome === 'Bench Press (Barbell)').catalogo, C.por(id).nome); assert.equal(N.linhas('tb_exercicio').some(e => e.nome === 'Bench Press (Barbell)'), false);
+  assert.equal(T.historico(ex.exercicio_id).length, 1); assert.equal(ex.importacao_id, p.id); assert.equal(C.doExercicio(ex.exercicio_id).id, id); DD.desfaz(p.id); assert.equal(C.naConta(id), null);
+});
+test('item da biblioteca com nome em inglês próprio é achado por palavras, em qualquer ordem', () => {
+  contaNova(); const C = globalThis.CAT, item = C.ITENS.find(x => x.id === C.FORCA.terra), antes = item.en; item.en = ['Cable Lat Pulldown'];
+  try { assert.equal(DD.previa(DD.le(HEVY), {}).exercicios.find(x => x.nome === 'Lat Pulldown (Cable)').catalogo, item.nome); } finally { if (antes === undefined) delete item.en; else item.en = antes; }
 });
 test('conta grande: 12 mil séries passam pela prévia e pela gravação em poucos segundos', () => {
   contaNova(); const L = ['title,start_time,end_time,exercise_title,set_type,weight_kg,reps'];
