@@ -48,10 +48,13 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
 #tabs{padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 #tabs a{transition:color .15s,background-color .15s}
 #tabs a.so-lado{display:none}
+/* O título do topo e os cartões começam na mesma linha: a coluna tem 16px de respiro de cada lado, o topo desconta os mesmos 32px. */
+.hero .in{max-width:588px}
 @media (min-width:700px) and (max-width:1079.98px){
   #tabs{justify-content:center}
   #tabs a{flex:0 1 132px}
-  .col,.hero .in{max-width:680px}
+  .col{max-width:680px}
+  .hero .in{max-width:648px}
 }
 
 /* ---------- barra lateral (a partir de 1080 px de largura) ----------
@@ -71,7 +74,8 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
   body.com-nav #tabs a.so-lado{display:flex;margin-top:auto}
   body.com-nav #toast{left:calc(50% + var(--lado)/2);bottom:40px}
   body.com-nav #timer{padding-left:24px;padding-right:24px}
-  .col,.hero .in{max-width:760px}
+  .col{max-width:760px}
+  .hero .in{max-width:728px}
   .col{padding-top:22px;gap:16px}
   .hero{padding-top:30px;padding-bottom:30px}
   .faixa{padding-left:24px;padding-right:24px}

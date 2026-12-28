@@ -58,6 +58,8 @@ test('moldura: navegação embaixo até 1079 px, barra lateral a partir de 1080 
       await vai(pag, aba); const v = await semVazar(pag);
       assert.ok(v.pagina <= 0, `${w}px ${aba}: a página rola para o lado (${v.pagina}px)`);
       assert.ok(v.conteudo <= 1, `${w}px ${aba}: o conteúdo rola para o lado (${v.conteudo}px)`);
+      const b = await pag.evaluate(() => { const t = document.querySelector('#app .hero .in'), c = document.querySelector('#app .col > :first-child'); return t && c ? Math.abs(t.getBoundingClientRect().left - c.getBoundingClientRect().left) : 0; });
+      assert.ok(b <= 1, `${w}px ${aba}: o título do topo e os cartões não começam na mesma linha (${b}px de diferença)`);
       assert.deepEqual(v.fora, [], `${w}px ${aba}: elementos fora da tela`);
     }
     const m = await pag.evaluate(() => {
