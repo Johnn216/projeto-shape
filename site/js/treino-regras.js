@@ -298,7 +298,7 @@
     const s = N.por('tb_sessao', sid), d = g.PL.rascunho(), i = d.treinos.findIndex(t => t.ref === s.treino_id); if (i < 0) throw new Error('Essa rotina não está mais no plano.');
     const guardados = {}; d.treinos.forEach(t => t.ex.forEach(e => { if (e.ref) guardados[e.ref] = {te: N.por('tb_treino_exercicio', e.ref), alvos: alvosDe({treino_exercicio_id: e.ref})}; }));
     const t = d.treinos[i], hj = feitoComo(sid);
-    t.ex = hj.map(x => { const b = t.ex.find(e => e.exercicio_id === x.exercicio_id) || t.ex.find(e => e.ref && e.ref === x.te); return Object.assign({}, b || g.PL.exNovo(x.exercicio_id), {exercicio_id: x.exercicio_id, series_alvo: Math.min(10, x.n)}); });
+    t.ex = hj.map(x => { const b = t.ex.find(e => e.exercicio_id === x.exercicio_id) || t.ex.find(e => e.ref && e.ref === x.te); const base = b || g.PL.exNovo(x.exercicio_id), n = Math.min(10, x.n); return g.PL.comSeries ? g.PL.comSeries(base, n, x.exercicio_id) : Object.assign({}, base, {exercicio_id: x.exercicio_id, series_alvo: n}); });
     const planejado = d.treinos.map(y => y.ex.map(e => e.ref)), r = g.PL.salvar(d), ts = T.treinos();
     // O que a gravação do plano não leva sozinha (supersérie, nota da rotina e alvo por série) vai junto, para nada se perder.
     ts.forEach((tr, a) => T.prescricao(tr.treino_id).forEach((te, b) => { const v = guardados[(planejado[a] || [])[b]]; if (!v || !v.te) return;

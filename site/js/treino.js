@@ -116,7 +116,7 @@
     const x = it.series[j], med = px.med, v = Object.assign({}, RT.previsto(it, j, px)), rs = rasc(x.serie_id), ed = feita(x), u = ui(); ['c', 'r', 't', 'm'].forEach(k => { if (k in rs) v[k] = rs[k]; });
     const rir = 'rir' in rs ? rs.rir : x.rir, anima = u.trAnima === x.serie_id; if (anima) u.trAnima = null;
     const ct = RT.conta(it), rot = RT.rotuloSerie(it, j), nome = RT.aquec(x) ? 'Aquecimento' : RT.drop(x) ? 'Drop' : 'Série ' + rot, total = it.series.filter(y => !RT.aquec(y) && !RT.drop(y)).length, alvoTxt = (t => t ? ' · alvo ' + t : '')(RT.faixaTxt(RT.alvoDe(it, j, px))), escolhe = u.trTipo === x.serie_id, conta = cr && cr.sid === x.serie_id;
-    const tipos = escolhe ? `<div class="sr-tp" role="group" aria-label="Tipo da série">${RT.TIPOS.map(t => `<button type="button" data-a="tr-tipo-v" data-v="${t[0]}" aria-pressed="${x.tipo_serie_id === t[0]}"><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>` : '';
+    const tipos = escolhe ? `<div class="sr-tp" role="group" aria-label="Tipo da série">${RT.TIPOS.filter(t => RT.pronto() || t[0] === 'trabalho' || t[0] === 'aquecimento').map(t => `<button type="button" data-a="tr-tipo-v" data-v="${t[0]}" aria-pressed="${x.tipo_serie_id === t[0]}"><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>` : '';
     return `<li class="sr-p${anima ? ' entra' : ''}" data-s="${esc(x.serie_id)}" data-ex="${esc(ex.exercicio_id || '')}"><div class="sr-rot"><button type="button" class="sr-tb" data-a="tr-tipo" aria-expanded="${escolhe}" aria-label="${nome}. Tocar para mudar o tipo da série"><b>${nome}</b>${IC.seta}</button> <span>${RT.aquec(x) ? 'não conta volume' : RT.drop(x) ? 'sem descanso' : 'de ' + total + (x.tipo_serie_id === 'falha' ? ' · até a falha' : '')}${alvoTxt}${ed ? ' · corrigindo' : ''}</span></div>${tipos}
       <div class="sr-n">${campos(v, px, ex, un)}</div><div class="sr-an-c">${med.c && med.id !== 'corpo_ajuda' ? anilhas(v.c, ex) : ''}</div>
       ${med.r && !RT.aquec(x) && !RT.drop(x) && x.tipo_serie_id !== 'falha' ? `<div class="sr-rir" role="group" aria-label="Repetições de sobra, opcional"><span>Sobra</span><div class="sr-rg">${[0, 1, 2, 3, 4].map(k => `<button type="button" data-a="tr-rir" data-v="${k}" aria-pressed="${rir === k}" aria-label="${k === 4 ? '4 ou mais' : k} de sobra">${sobraTxt(k)}</button>`).join('')}</div></div>` : ''}
@@ -145,7 +145,7 @@
         ${te.observacao ? `<span class="exr-u">Nota da rotina: ${esc(te.observacao)}</span>` : ''}${ex.anotacao ? `<span class="exr-u">Sua anotação: ${esc(ex.anotacao)}</span>` : ''}${se.observacao ? `<span class="exr-u">Hoje: ${esc(se.observacao)}</span>` : ''}</div>
       <ol class="sr">${it.series.map((x, j) => x.serie_id === at ? painel(it, j, px, ex, un) : linha(it, j, px, un)).join('')}</ol>
       ${recs ? `<p class="sr-rec"><span class="pill good">Recorde</span> ${esc(recs[0].nome)}: ${esc(RT.naUnidade(recs[0].texto, RT.prefs()))}, antes ${esc(RT.naUnidade(recs[0].anterior, RT.prefs()))}</p>` : ''}
-      <div class="acoes exr-ms">${n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-mais-serie">+ série</button>' : ''}${n > 1 && !feita(it.series[n - 1]) ? '<button type="button" class="btn sm" data-a="tr-menos-serie">− série</button>' : ''}${!conc && med.c && med.r && n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-drop">+ drop</button>' : ''}${aq.length && !comAq && !fez ? '<button type="button" class="btn sm" data-a="tr-aquece">Incluir aquecimento</button>' : ''}</div>
+      <div class="acoes exr-ms">${n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-mais-serie">+ série</button>' : ''}${n > 1 && !feita(it.series[n - 1]) ? '<button type="button" class="btn sm" data-a="tr-menos-serie">− série</button>' : ''}${!conc && RT.pronto() && med.c && med.r && n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-drop">+ drop</button>' : ''}${aq.length && !comAq && !fez ? '<button type="button" class="btn sm" data-a="tr-aquece">Incluir aquecimento</button>' : ''}</div>
       ${opcoes(it, i, e, px, ex, conc)}</div>`;
   }
   function cartao(it, i, cx, e, aberto, ajustes) {
@@ -168,7 +168,7 @@
       ${s.esforco_percebido || s.observacao ? `<p class="nota">${s.esforco_percebido ? 'Esforço ' + s.esforco_percebido + ' de 10' : ''}${s.esforco_percebido && s.observacao ? ' · ' : ''}${esc(s.observacao || '')}</p>` : ''}
       ${plano && plano.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(plano.orientacao_cardio)}</p>` : ''}
       ${g.BT ? g.BT.resumo(s.sessao_id) : ''}
-      <div class="acoes"><button type="button" class="btn sm" data-a="tr-reabrir">Reabrir treino</button>${temHorario() ? '<button type="button" class="btn sm" data-a="tr-hora">Corrigir horário</button>' : ''}${g.IMG ? g.IMG.botao(s.sessao_id) : ''}</div></section>`;
+      <div class="acoes"><button type="button" class="btn sm" data-a="tr-reabrir">Reabrir treino</button>${temHorario() ? '<button type="button" class="btn sm" data-a="tr-hora">Corrigir horário</button>' : ''}${!s.treino_id && g.PT && g.PT.botaoSessao ? g.PT.botaoSessao(s.sessao_id) : ''}${g.IMG ? g.IMG.botao(s.sessao_id) : ''}</div></section>`;
   }
   // Só aparece logo depois de concluir e só se a rotina ficou diferente do que foi feito.
   function cartaoRotina(s) {
