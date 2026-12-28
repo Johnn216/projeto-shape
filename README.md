@@ -27,6 +27,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `treino.js`: tela de treino e descanso
 - `corpo.js`: tela Corpo
 - `historico.js`: lista de treinos, calendário e relatórios
+- `evolucao.js`: mapa do corpo, treinos por semana e gráfico de cada exercício
 - `pwa.js`: instalação, versão nova e uso sem internet
 - `imagem.js`: imagem do treino para compartilhar
 - `batimentos.js`: cinta cardíaca
