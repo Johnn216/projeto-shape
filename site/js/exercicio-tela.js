@@ -2,7 +2,7 @@
 // A lista entra na tela com EX.seletor(...) ou abre por cima dela com EX.escolhe(...). EX.link(id) e EX.botao(id) abrem a página.
 (function (g) {
   'use strict';
-  const N = g.N, T = g.T, U = N.U, CAT = g.CAT, {esc, num, kg, fmtData, diasEntre} = U;
+  const N = g.N, T = g.T, U = N.U, CAT = g.CAT, {esc, fmtData} = U;
   const app = () => g.__app, $ = (s, r) => (r || document).querySelector(s);
   const calmo = () => { try { return g.TEMA ? !!g.TEMA.ler().calmo : matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   const PAGINA = 40, HIST = 10;
@@ -58,14 +58,11 @@
     if (x) return `<section class="card"><h3>Como fazer</h3><ol class="ex-como"><li><b>Preparação</b><p>${esc(x.preparo)}</p></li><li><b>Execução</b><p>${esc(x.execucao)}</p></li><li class="ex-erro"><b>Erro comum</b><p>${esc(x.erro)}</p></li></ol>${dela && dela !== x.execucao && dela !== padrao(f.nome) ? `<p class="nota"><b>Observação.</b> ${esc(dela)}</p>` : ''}</section>`;
     return `<section class="card"><h3>Como fazer</h3><p${dela ? '' : ' class="nota"'}>${esc(dela || 'Exercício criado por você. Toque em Editar para escrever como se faz.')}</p></section>`;
   }
-  // Um número por treino, para a curva: força estimada quando há carga; senão repetições, segundos ou metros.
-  function curva(f, tipo, ss) {
-    const comCarga = (tipo === 'carga' || tipo === 'corpo') && ss.some(s => s.series.some(x => +x.carga_kg > 0));
-    const v = tipo === 'tempo' ? x => +x.tempo_segundos || x.repeticoes || 0 : tipo === 'distancia' ? x => +x.distancia_m || 0 : comCarga ? T.e1rm : x => x.repeticoes || 0;
-    const ps = ss.map(s => ({data: s.data, y: Math.max.apply(null, s.series.map(v))})).filter(p => p.y > 0), graf = app().graf;
-    if (ps.length < 2 || !graf || ps[0].data === ps[ps.length - 1].data) return '';
-    const leg = tipo === 'tempo' ? 'Maior tempo em cada treino, em segundos.' : tipo === 'distancia' ? 'Maior distância em cada treino, em metros.' : comCarga ? 'Força estimada para 1 repetição, em kg, pela melhor série de cada treino.' : 'Mais repetições numa série, em cada treino.';
-    return graf({pontos: ps.map(p => ({x: diasEntre(ps[0].data, p.data), y: p.y})), rotX: [fmtData(ps[0].data), fmtData(ps[ps.length - 1].data)], casas: 0, aria: leg + ' ' + f.nome}) + `<p class="nota">${leg}</p>`;
+  // A mesma curva da Evolução, com a primeira medida que serve ao exercício e todos os treinos.
+  function curva(f, tipo) {
+    const EV = g.EV, met = EV && EV.metricasDe(f.id)[0], M = met && EV.METRICAS[met], ps = M ? EV.pontos(f.id, met, 'tudo') : [];
+    if (ps.length < 2) return '';
+    return `<section class="card"><h3>Evolução</h3>${EV.grafico(ps, M, tipo, M.nome + ' em ' + f.nome)}<p class="nota">${esc(M.nota)}</p>${daLista() < 0 && !app().E.ui.ed ? '<div class="acoes"><button type="button" class="btn sm" data-x="evolucao">Outras medidas e períodos</button></div>' : ''}</section>`;
   }
   const dia = d => fmtData(d) + (d.slice(0, 4) !== U.hoje().slice(0, 4) ? '/' + d.slice(0, 4) : '');
   function numeros(f, p) {
@@ -74,7 +71,7 @@
     if (!ss.length) return '<section class="card"><h3>Seu histórico</h3><p class="nota">Nenhuma série feita ainda. Depois do primeiro treino, os recordes e o histórico aparecem aqui.</p></section>';
     const c = CL.classe(f.id), bateu = new Set(CL.recordesBatidos().filter(r => r.exercicio_id === f.id).map(r => r.sessao_id)), todas = ss.slice().reverse(), n = p.hist || HIST;
     return `<section class="card"><div class="cab"><h3>Recordes</h3>${c && c.rotulo ? `<span class="pill ${c.tom}">${esc(c.rotulo)}</span>` : ''}</div>${c && c.texto ? `<p class="nota">${esc(c.texto)}</p>` : ''}${CL.tabelaRecordes(f.id)}</section>
-      ${(x => x ? `<section class="card"><h3>Evolução</h3>${x}</section>` : '')(curva(f, tipo, ss))}
+      ${curva(f, tipo)}
       <section class="card"><div class="cab"><h3>Histórico</h3><span class="nota">${ss.length} ${ss.length === 1 ? 'treino' : 'treinos'}</span></div><ul class="ex-h">${todas.slice(0, n).map(s => `<li><span class="ex-hd">${dia(s.data)}${s.deload ? ' <span class="pill">deload</span>' : ''}${bateu.has(s.sessao_id) ? ' <span class="pill good">recorde</span>' : ''}</span><span>${s.series.map(x => esc(CL.serieTxt(x, tipo))).join(' · ')}</span></li>`).join('')}</ul>${todas.length > n ? `<div class="acoes"><button type="button" class="btn sm" data-x="hist">Mostrar mais (${todas.length - n})</button></div>` : ''}</section>`;
   }
   function pagina(p) {
@@ -163,6 +160,7 @@
     if (a === 'novo') { const l = lugar(ch), nome = l.q.trim(); return empilha({modo: 'novo', nome: nome.charAt(0).toUpperCase() + nome.slice(1), musculo: l.musculo, equip: l.equip, aoCriar: l.o.aoCriar}); }
     if (!p) return;
     if (a === 'editar' || a === 'duplicar') return empilha({modo: a, ref: p.ref});
+    if (a === 'evolucao') { const id = CAT.ficha(p.ref).id; depois = () => { g.EV.abre(id); app().render(true); }; return history.go(-pilha.length); }
     if (a === 'hist') { p.hist = (p.hist || HIST) + 50; return pinta(true); }
     if (a === 'pausa') { const svg = $('.ex-fig svg', caixa), para = b.getAttribute('aria-pressed') !== 'true'; if (para) svg.pauseAnimations(); else svg.unpauseAnimations(); b.setAttribute('aria-pressed', para); b.textContent = para ? 'Continuar' : 'Pausar'; return; }
     if (a === 'aux') { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); return; }
