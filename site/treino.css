@@ -166,3 +166,24 @@
 @media (min-width:560px){.crp-mg{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* Tela larga: a coluna de fechar o treino acompanha a rolagem dos exercícios */
 @media (min-width:1360px){.trn>.trn-lado{position:sticky;top:22px;padding-top:6px}}
+
+/* Medidas por lado, gráfico de uma medida e a janela de importação (js/corpo.js e js/dados.js) */
+.crp-mf fieldset{border:0;padding:0;margin:0;min-width:0}
+.crp-mf legend{padding:0 0 6px;font-weight:700}
+.crp-mg{align-items:end}
+.crp-mg.par{grid-template-columns:repeat(2,minmax(0,1fr))}
+.crp-mv{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.crp-m .tab .xb{width:44px;height:44px}
+.crp-m .tab td{vertical-align:middle}
+#dd-cartao h3{margin:4px 0 0}
+#dd-janela{--pc:var(--accent);width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);flex-direction:column;gap:12px;overflow:auto}
+#dd-janela[open]{display:flex}
+#dd-janela::backdrop{background:var(--bg);opacity:.75}
+#dd-janela>*{flex:none}
+#dd-janela .cab{align-items:center}
+#dd-janela h2{font:800 23px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+#dd-janela summary{padding:11px 0;font-weight:700;cursor:pointer}
+.dd-ex{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;padding:10px 0;border-top:1px solid var(--line)}
+.dd-ex b{overflow-wrap:anywhere}
+.dd-ex select{grid-column:1/-1;width:100%;min-width:0;height:46px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);color:var(--ink);font-size:16px}
+.dd-av{padding:10px 12px;border-radius:var(--radius,8px);background:var(--surface2);border-left:4px solid var(--warn);font-size:14px}

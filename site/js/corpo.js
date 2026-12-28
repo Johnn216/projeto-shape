@@ -1,4 +1,4 @@
-// Tela Corpo: o peso em primeiro lugar (um campo e um botão) e as medidas com fita como opcional, recolhidas.
+// Tela Corpo: o peso em primeiro lugar (um campo e um botão) e as medidas com fita e a gordura como opcionais, recolhidas.
 // Entra no app como o editor (ED): CP.tela(), CP.acao(nome, botão), CP.campo(ev), CP.enviar(ev).
 (function (g) {
   'use strict';
@@ -12,7 +12,7 @@
   const diaTxt = d => U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d);
 
   // Curva do peso: a linha forte é a média de 7 dias, os pontos discretos são as pesagens, o tracejado é a meta.
-  function curva(s, meta) {
+  function curva(s, meta, med) {      // med = {nome, un}: a mesma curva para uma medida com fita, sem média
     const W = 340, H = 180, L = 38, R = 12, Tp = 16, B = 24, x0 = s[0].data, dx = diasEntre(x0, s[s.length - 1].data) || 1;
     const ys = s.map(m => m.peso).concat(s.map(m => m.media)); let lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys);
     const folga = Math.max(1.5, hi - lo), cabe = meta != null && meta >= lo - folga && meta <= hi + folga;   // meta longe demais achataria a curva: fica só no texto
@@ -20,7 +20,7 @@
     if (hi - lo < 1) { const c = (hi + lo) / 2; lo = c - 0.5; hi = c + 0.5; }
     const pd = (hi - lo) * 0.12, y0 = lo - pd, y1 = hi + pd, X = d => L + diasEntre(x0, d) / dx * (W - L - R), Y = v => Tp + (y1 - v) / (y1 - y0) * (H - Tp - B), f = n => n.toFixed(1);
     const d = s.map((m, i) => (i ? 'L' : 'M') + f(X(m.data)) + ' ' + f(Y(m.media))).join(''), ult = s[s.length - 1], ticks = Array.from(new Set([lo, (lo + hi) / 2, hi].map(v => +v.toFixed(1))));
-    return {cabe, svg: `<svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Peso de ${fmtData(x0)} a ${fmtData(ult.data)}: média de 7 dias em ${num(ult.media)} kg${meta != null ? ', meta de ' + num(meta) + ' kg' : ''}">` +
+    return {cabe, svg: `<svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="${med ? `${esc(med.nome)} de ${fmtData(x0)} a ${fmtData(ult.data)}: de ${num(s[0].media)} para ${num(ult.media)} ${esc(med.un)}` : `Peso de ${fmtData(x0)} a ${fmtData(ult.data)}: média de 7 dias em ${num(ult.media)} kg${meta != null ? ', meta de ' + num(meta) + ' kg' : ''}`}">` +
       ticks.map(v => `<line class="grade" x1="${L}" x2="${W - R}" y1="${f(Y(v))}" y2="${f(Y(v))}"/><text x="${L - 6}" y="${f(Y(v) + 4)}" text-anchor="end">${num(v)}</text>`).join('') +
       (cabe ? `<line class="meta" x1="${L}" x2="${W - R}" y1="${f(Y(meta))}" y2="${f(Y(meta))}"/>` : '') +
       `<path class="area" d="${d}L${f(X(ult.data))} ${H - B}L${f(X(x0))} ${H - B}Z"/>` + s.map(m => `<circle class="pt" cx="${f(X(m.data))}" cy="${f(Y(m.peso))}" r="2.2"/>`).join('') +
@@ -76,21 +76,51 @@
       ${gt.tdee ? `<div class="val"><span class="big">${num(gt.tdee, 0)}</span><span class="un">kcal</span></div><p class="nota">Gasto ${BASE[gt.base]}.${gt.base === 'adaptativo' ? ' Você comeu em média ' + num(gt.ingestao, 0) + ' kcal em ' + gt.diasDieta + ' dias registrados.' : ''}${gt.preliminar ? ' Número preliminar: fica confiável com 3 semanas de dieta e pesagens registradas.' : ''}</p>`
         : `<p class="nota">Faltam dados: registre a dieta em 10 de 14 dias e 8 pesagens (hoje há ${gt.diasDieta} dias de dieta e ${gt.pesagens} pesagens na janela).</p>`}</section>`;
   }
-  function cartaoMedidas(h) {
-    const u = ui(), inds = N.linhas('tb_indicador').filter(i => /_cm$/.test(i.indicador_id)).sort(cmp('ordem')), datas = Array.from(new Set(N.linhas('tb_medicao').filter(m => /_cm$/.test(m.indicador_id)).map(m => m.data_medicao))).sort().reverse();
-    const ci = T.medicoes('cintura_cm').pop(), resumo = ci ? `Cintura ${num(ci.valor)} cm em ${fmtData(ci.data_medicao)}` : datas.length ? 'Última medida em ' + fmtData(datas[0]) : 'O peso já basta para acompanhar';
-    const cab = `<button type="button" class="crp-mb" data-a="cp-med" aria-expanded="${!!u.cpMed}"><span><b>Medidas com fita</b><small>Opcional · ${resumo}</small></span>${SETA}</button>`;
-    if (!u.cpMed) return `<section class="card crp-m">${cab}</section>`;
-    const co = T.composicao(h), ca = co.atual, indsH = inds.filter(i => datas.slice(0, 8).some(dt => T.medicao(i.indicador_id, dt)));
-    const comp = !ca ? '<p class="nota">Com cintura e pescoço o app estima gordura e massa magra e mostra quanto do peso perdido é gordura. Meça de manhã, a cada duas semanas, se quiser acompanhar.</p>'
-      : `<div class="stats"><div class="stat"><b>${ca.gorduraPct != null ? num(ca.gorduraPct) + '%' : '–'}</b><span>gordura estimada</span></div><div class="stat"><b>${ca.magraKg != null ? num(ca.magraKg) : '–'}</b><span>kg de massa magra</span></div><div class="stat"><b>${num(ca.cinturaAltura, 2)}</b><span>cintura ÷ altura</span></div></div>
-        <p class="acoes"><span class="pill ${ca.cinturaAltura <= T.R.cinturaAltura ? 'good' : 'warn'}">${ca.cinturaAltura <= T.R.cinturaAltura ? 'Cintura na faixa' : 'Faltam ' + num(ca.cintura - ca.cinturaAlvo) + ' cm de cintura'}</span><span class="nota">alvo: ${num(ca.cinturaAlvo)} cm, metade da altura${ca.ffmi != null ? ' · FFMI ' + num(ca.ffmi) : ''}</span></p>
+  // ---------- medidas com fita e gordura: tudo opcional ----------
+  const GRUPOS = [['Tronco', ['pescoco_cm', 'ombros_cm', 'peito_cm', 'cintura_cm', 'abdomen_cm', 'quadril_cm']], ['Braços', ['braco_esquerdo_cm', 'braco_direito_cm', 'antebraco_esquerdo_cm', 'antebraco_direito_cm']], ['Pernas', ['coxa_esquerda_cm', 'coxa_direita_cm', 'panturrilha_esquerda_cm', 'panturrilha_direita_cm']], ['Gordura corporal', ['gordura_pct']]];
+  const ehMedida = id => /_cm$/.test(id) || id === 'gordura_pct', indicador = id => N.por('tb_indicador', id);
+  // Braço e coxa sem lado só entram no formulário enquanto o banco não tem os lados; o que já foi gravado continua na tabela e no gráfico.
+  const grupos = () => GRUPOS.map(([t, ids]) => [t, ids.concat(t === 'Braços' && !indicador('braco_esquerdo_cm') ? ['braco_cm'] : t === 'Pernas' && !indicador('coxa_esquerda_cm') ? ['coxa_cm'] : []).map(indicador).filter(Boolean)]).filter(x => x[1].length);
+  function composicao(h) {
+    const co = T.composicao(h), ca = co.atual, gi = T.medicoes('gordura_pct').pop(), inf = gi && (!ca || ca.gorduraPct == null || gi.data_medicao >= ca.data) ? gi : null;      // o número medido pela pessoa vale mais que a estimativa pela fita
+    if (!ca && !inf) return '<p class="nota">Com cintura e pescoço o app estima gordura e massa magra e mostra quanto do peso perdido é gordura. Meça de manhã, a cada duas semanas, se quiser acompanhar.</p>';
+    const pk = inf && (T.peso(inf.data_medicao) || T.peso(h)), gord = inf ? +inf.valor : ca.gorduraPct, magra = inf ? pk && pk.atual * (1 - gord / 100) : ca.magraKg;
+    return `<div class="stats"><div class="stat"><b>${gord != null ? num(gord) + '%' : '–'}</b><span>gordura ${inf ? 'informada' : 'estimada'}</span></div><div class="stat"><b>${magra != null ? num(magra) : '–'}</b><span>kg de massa magra</span></div>${ca ? `<div class="stat"><b>${num(ca.cinturaAltura, 2)}</b><span>cintura ÷ altura</span></div>` : ''}</div>
+        ${ca ? `<p class="acoes"><span class="pill ${ca.cinturaAltura <= T.R.cinturaAltura ? 'good' : 'warn'}">${ca.cinturaAltura <= T.R.cinturaAltura ? 'Cintura na faixa' : 'Faltam ' + num(ca.cintura - ca.cinturaAlvo) + ' cm de cintura'}</span><span class="nota">alvo: ${num(ca.cinturaAlvo)} cm, metade da altura${ca.ffmi != null && !inf ? ' · FFMI ' + num(ca.ffmi) : ''}</span></p>` : ''}
         ${co.base ? `<p>Desde ${fmtData(co.base.data)}: cintura ${sinal(co.deltaCintura, 1)} cm${co.deltaGordura != null ? ' · gordura ' + sinal(co.deltaGordura, 1) + ' kg · massa magra ' + sinal(co.deltaMagra, 1) + ' kg' : ''}.</p>` : ''}
-        <p class="nota">${ca.gorduraPct == null ? 'Falta a medida do pescoço para estimar gordura e massa magra. ' : ''}Estimativa por fita métrica (medida de ${fmtData(ca.data)}): vale mais pela tendência entre duas medidas do que pelo número do dia.</p>`;
-    return `<section class="card crp-m">${cab}${comp}
-      <form class="crp-mf" data-form="cp-medidas"><div class="crp-mg">${inds.map(i => { const ul = T.medicoes(i.indicador_id).pop(); return `<label class="campo" for="cp-m-${esc(i.indicador_id)}"><span>${esc(i.nome)}</span><input id="cp-m-${esc(i.indicador_id)}" data-ind="${esc(i.indicador_id)}" type="text" inputmode="decimal" autocomplete="off" placeholder="${ul ? esc(num(ul.valor)) : 'cm'}"></label>`; }).join('')}</div>
-        <p class="nota">Preencha só as que quiser. A cintura, na altura do umbigo, é a que mais conta.</p><button class="btn" type="submit">Salvar medidas de hoje</button></form>
-      ${datas.length ? `<div class="rolagem"><table class="tab"><thead><tr><th>Dia</th>${indsH.map(i => `<th class="n">${esc(i.nome)}</th>`).join('')}</tr></thead><tbody>${datas.slice(0, 8).map(dt => `<tr><td>${fmtData(dt)}</td>${indsH.map(i => { const m = T.medicao(i.indicador_id, dt); return `<td class="n">${m ? num(m.valor) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</section>`;
+        <p class="nota">${inf ? `Gordura que você informou em ${fmtData(inf.data_medicao)}.${ca && ca.gorduraPct != null ? ' Pela fita, a estimativa é ' + num(ca.gorduraPct) + '%.' : ''}` : `${ca.gorduraPct == null ? 'Falta a medida do pescoço para estimar gordura e massa magra. ' : ''}Estimativa por fita métrica (medida de ${fmtData(ca.data)}): vale mais pela tendência entre duas medidas do que pelo número do dia.`}</p>`;
+  }
+  function graficoMedida() {
+    const u = ui(), inds = N.linhas('tb_indicador').filter(i => ehMedida(i.indicador_id) && T.medicoes(i.indicador_id).length > 1).sort(cmp('ordem')); if (!inds.length) return '';
+    const i = inds.find(x => x.indicador_id === u.cpMv) || inds.find(x => x.indicador_id === 'cintura_cm') || inds[0], s = T.medicoes(i.indicador_id).map(m => ({data: m.data_medicao, peso: +m.valor, media: +m.valor})), dif = s[s.length - 1].media - s[0].media;
+    return `<div class="crp-mv"><label class="campo" for="cp-mv"><span>Evolução de</span><select id="cp-mv" data-cp="mv">${inds.map(x => `<option value="${esc(x.indicador_id)}"${x === i ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>${curva(s, null, {nome: i.nome, un: i.unidade}).svg}<p class="nota crp-mvd">${dif ? sinal(dif, 1) + ' ' + esc(i.unidade) : 'Sem mudança'} desde ${fmtData(s[0].data)}.</p></div>`;
+  }
+  function cartaoMedidas(h) {
+    const u = ui(), dia = u.cpMd || h, rasc = u.cpMf || {}, datas = Array.from(new Set(N.linhas('tb_medicao').filter(m => ehMedida(m.indicador_id)).map(m => m.data_medicao))).sort().reverse(), vis = u.cpMt ? datas : datas.slice(0, 8), des = u.cpMdes;
+    const ci = T.medicoes('cintura_cm').pop(), resumo = ci ? `Cintura ${num(ci.valor)} cm em ${fmtData(ci.data_medicao)}` : datas.length ? 'Última medida em ' + fmtData(datas[0]) : 'O peso já basta para acompanhar';
+    const cab = `<button type="button" class="crp-mb" data-a="cp-med" aria-expanded="${!!u.cpMed}"><span><b>Medidas e gordura</b><small>Opcional · ${resumo}</small></span>${SETA}</button>`;
+    if (!u.cpMed) return `<section class="card crp-m">${cab}</section>`;
+    const indsH = N.linhas('tb_indicador').filter(i => ehMedida(i.indicador_id) && vis.some(dt => T.medicao(i.indicador_id, dt))).sort(cmp('ordem'));
+    const campoDe = i => { const id = i.indicador_id, reg = T.medicao(id, dia), ul = T.medicoes(id).filter(m => m.data_medicao < dia).pop(); return `<label class="campo" for="cp-m-${esc(id)}"><span>${esc(i.nome)}</span><input id="cp-m-${esc(id)}" data-ind="${esc(id)}" data-cp="med" type="text" inputmode="decimal" autocomplete="off" value="${esc(id in rasc ? rasc[id] : reg ? kg(reg.valor) : '')}" placeholder="${ul ? esc(num(ul.valor)) : esc(i.unidade)}"></label>`; };
+    return `<section class="card crp-m">${cab}${composicao(h)}
+      <form class="crp-mf" data-form="cp-medidas" novalidate><label class="campo" for="cp-md"><span>Dia da medida</span><input id="cp-md" data-cp="mdata" type="date" value="${esc(dia)}" max="${h}"></label>
+        ${grupos().map(([t, is]) => `<fieldset><legend>${t}</legend><div class="crp-mg${t === 'Braços' || t === 'Pernas' ? ' par' : ''}">${is.map(campoDe).join('')}</div></fieldset>`).join('')}
+        <p class="nota">Preencha só as que quiser. A cintura, na altura do umbigo, é a que mais conta. A gordura é a da balança ou da avaliação física, se você tiver.</p><button class="btn" type="submit">${dia === h ? 'Salvar medidas de hoje' : 'Salvar medidas de ' + fmtData(dia)}</button></form>
+      ${graficoMedida()}${des ? `<p class="crp-des">Medidas de ${fmtData(des[0].data_medicao)} apagadas.<button type="button" class="lkb" data-a="cp-mdes">Desfazer</button></p>` : ''}
+      ${datas.length ? `<div class="rolagem"><table class="tab"><thead><tr><th>Dia</th><th></th>${indsH.map(i => `<th class="n">${esc(i.nome)}</th>`).join('')}</tr></thead><tbody>${vis.map(dt => `<tr><td>${fmtData(dt)}</td><td><button type="button" class="xb" data-a="cp-mrm" data-v="${esc(dt)}" aria-label="Apagar medidas de ${fmtData(dt)}">×</button></td>${indsH.map(i => { const m = T.medicao(i.indicador_id, dt); return `<td class="n">${m ? num(m.valor) + (i.unidade === '%' ? '%' : '') : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+      ${datas.length > 8 ? `<button type="button" class="lkb" data-a="cp-mtodas">${u.cpMt ? 'Mostrar só as últimas' : 'Ver todas (' + datas.length + ')'}</button>` : ''}</section>`;
+  }
+  // Confere tudo antes de gravar: um valor impossível não deixa a medição pela metade.
+  function salvaMedidas(f) {
+    const a = A(), u = ui(), h = hoje(), dia = u.cpMd || h, muda = []; let preenchidas = 0;
+    for (const el of f.querySelectorAll('[data-ind]')) {
+      const id = el.dataset.ind, i = indicador(id), txt = el.value.trim(), v = toNum(txt), reg = T.medicao(id, dia); if (!txt) { if (reg) muda.push([id, null, reg]); continue; }
+      if (v == null || v < +i.valor_minimo || v > +i.valor_maximo) { el.focus(); return a.toast(i.nome + ' fora da faixa: de ' + num(i.valor_minimo, 0) + ' a ' + num(i.valor_maximo, 0) + ' ' + i.unidade + '.'); }
+      preenchidas++; if (!reg || +reg.valor !== v) muda.push([id, v]);
+    }
+    if (!preenchidas && !muda.length) return a.toast('Preencha pelo menos uma medida.');
+    muda.forEach(m => { if (m[1] == null) N.apaga('tb_medicao', m[2]); else a.registra(m[0], dia, m[1]); });
+    u.cpMf = null; u.cpMd = null; u.cpMdes = null; a.render(true); a.toast(dia === h ? 'Medidas salvas.' : 'Medidas de ' + fmtData(dia) + ' salvas.');
   }
 
   function tela() {
@@ -104,6 +134,9 @@
       case 'cp-per': u.cpPer = +b.dataset.v; a.render(true); return true;
       case 'cp-mais': u.cpMais = !u.cpMais; a.render(true); return true;
       case 'cp-med': u.cpMed = !u.cpMed; a.render(true); return true;
+      case 'cp-mtodas': u.cpMt = !u.cpMt; a.render(true); return true;
+      case 'cp-mrm': { const ms = N.de('tb_medicao', 'data_medicao', b.dataset.v).filter(m => ehMedida(m.indicador_id)).map(m => Object.assign({}, m)); if (ms.length) { u.cpMdes = ms; ms.forEach(m => N.apaga('tb_medicao', m)); } a.render(true); return true; }
+      case 'cp-mdes': { (u.cpMdes || []).forEach(m => { if (!T.medicao(m.indicador_id, m.data_medicao)) N.grava('tb_medicao', m); }); u.cpMdes = null; a.render(true); return true; }
       case 'cp-rm': { const m = N.por('tb_medicao', b.dataset.id); if (m) { u.cpDesfaz = Object.assign({}, m); N.apaga('tb_medicao', m); } a.render(true); return true; }
       case 'cp-desfaz': { const m = u.cpDesfaz; if (m) { if (!T.medicao(m.indicador_id, m.data_medicao)) N.grava('tb_medicao', m); u.cpDesfaz = null; } a.render(true); return true; }
     }
@@ -113,6 +146,9 @@
     const el = ev.target, k = el.dataset.cp, a = A(), u = ui();
     if (k === 'peso') { u.cpPeso = toNum(el.value); return true; }
     if (k === 'data' && ev.type === 'change') { const v = el.value || hoje(); u.cpData = v >= hoje() ? null : v; u.cpPeso = undefined; a.render(true); return true; }
+    if (k === 'med') { (u.cpMf = u.cpMf || {})[el.dataset.ind] = el.value; return true; }
+    if (k === 'mdata' && ev.type === 'change') { const v = el.value || hoje(); u.cpMd = v >= hoje() ? null : v; u.cpMf = null; a.render(true); return true; }
+    if (k === 'mv' && ev.type === 'change') { u.cpMv = el.value; a.render(true); return true; }
     return true;
   }
   function enviar(ev) {
@@ -123,11 +159,7 @@
       if (a.registra('peso_kg', d, Math.round(v * 100) / 100)) { u.cpPeso = undefined; u.cpData = null; u.cpDia = false; u.cpDesfaz = null; a.render(true); a.toast(d === h ? 'Peso de hoje salvo.' : 'Peso de ' + fmtData(d) + ' salvo.'); }
       return true;
     }
-    if (f.dataset.form === 'cp-medidas') {
-      let n = 0; f.querySelectorAll('[data-ind]').forEach(el => { const x = toNum(el.value); if (x > 0 && a.registra(el.dataset.ind, h, x)) n++; });
-      if (!n) { a.toast('Preencha pelo menos uma medida.'); return true; }
-      a.render(true); a.toast('Medidas salvas.'); return true;
-    }
+    if (f.dataset.form === 'cp-medidas') { salvaMedidas(f); return true; }
     return false;
   }
   g.CP = {tela, acao, campo, enviar};
