@@ -140,12 +140,15 @@
       const tipo = tipoDe(ex.exercicio_id), base = {};
       sessoes(ex.exercicio_id).forEach((s, i) => {
         const m = marcas(s.series, tipo), t = i ? AVISA[tipo].find(k => supera(m[k], base[k])) : null;
-        if (t) out.push({data: s.data, sessao_id: s.sessao_id, exercicio_id: ex.exercicio_id, tipo: t, nome: nomeRecorde(t, tipo), texto: textoDe(t, m[t], tipo), ordem: s.ordem});
+        if (t) out.push({data: s.data, sessao_id: s.sessao_id, exercicio_id: ex.exercicio_id, tipo: t, nome: nomeRecorde(t, tipo), texto: textoDe(t, m[t], tipo)});
         junta(base, m);
       });
     });
-    return out.sort((a, b) => a.ordem < b.ordem ? -1 : a.ordem > b.ordem ? 1 : 0);
+    const ordem = new Map(N.linhas('tb_sessao').map(s => [s.sessao_id, quando(s)]));
+    return out.sort((a, b) => { const x = ordem.get(a.sessao_id), y = ordem.get(b.sessao_id); return x < y ? -1 : x > y ? 1 : 0; });
   });
+  // Os recordes de um treino, para o resumo ao concluir: os mesmos que o Histórico conta.
+  const recordesDoTreino = sid => recordesBatidos().filter(r => r.sessao_id === sid);
 
   // ---------- classe do exercício ----------
   const CLASSES = {
@@ -336,5 +339,5 @@
     return `<section class="card" data-cl="recordes"><div class="cab"><h2>Recordes</h2><span class="nota">toque para ver todos</span></div><div class="lista">${resto(rs, 8, linha, n => 'Ver mais ' + n)}</div></section>`;
   }
 
-  g.CL = {R, CLASSES, NIVEIS, FONTE, tipoDe, sessoes, recordes, recordesDaSerie, recordesBatidos, classifica, classe, classes, comparaTreino, nivelDe, niveis, serieTxt, cartaoClasses, cartaoNiveis, tabelaRecordes, cartaoRecordes};
+  g.CL = {R, CLASSES, NIVEIS, FONTE, tipoDe, sessoes, recordes, recordesDaSerie, recordesBatidos, recordesDoTreino, classifica, classe, classes, comparaTreino, nivelDe, niveis, serieTxt, cartaoClasses, cartaoNiveis, tabelaRecordes, cartaoRecordes};
 })(typeof window !== 'undefined' ? window : globalThis);
