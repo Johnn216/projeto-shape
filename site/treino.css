@@ -170,6 +170,7 @@
 /* Medidas por lado, gráfico de uma medida e a janela de importação (js/corpo.js e js/dados.js) */
 .crp-mf fieldset{border:0;padding:0;margin:0;min-width:0}
 .crp-mf legend{padding:0 0 6px;font-weight:700}
+.crp-mg{align-items:end}
 .crp-mg.par{grid-template-columns:repeat(2,minmax(0,1fr))}
 .crp-mv{display:flex;flex-direction:column;gap:10px;border-top:1px solid var(--line);padding-top:12px}
 .crp-m .tab .xb{width:44px;height:44px}
