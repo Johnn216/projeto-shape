@@ -1,0 +1,54 @@
+/* Tema do Projeto Shape: toda cor do app sai destas variáveis.
+   ARQUIVO GERADO por ferramentas/gera-tema.mjs a partir de site/js/tema.js. Para mudar uma cor, edite tema.js e rode o gerador.
+   <html> recebe de tema.js: data-modo="claro|escuro", data-cor="anilha|rosa|...|custom" e, se ligado, data-preto. */
+:root{
+  --bg:#E8EBED;--surface:#FFFFFF;--surface2:#F1F3F5;--line:#D2D8DC;--ink:#14171A;--muted:#59616A;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#7A5800;--accent-soft:#FEF5DF;--good-soft:#DFEDE7;--warn-soft:#F3E8DF;--bad-soft:#F7E3E4;
+  --push:#D9363E;--pull:#2563EB;--legs:#16915A;--rest:#7B848C;--good:#0C7647;--warn:#A34F0C;--bad:#C02633;
+  --focus:var(--accent-ink);--scrim:rgb(20 23 26/.45);--shadow:0 1px 2px rgb(20 23 26/.06),0 12px 30px -14px rgb(20 23 26/.3);
+  --radius:8px;--radius-sm:6px;--radius-lg:14px;--lado:264px;
+  --display:"Big Shoulders Display","Big Shoulders","Barlow Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+  --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;accent-color:var(--accent);
+}
+:root[data-modo="escuro"]{
+  --bg:#131518;--surface:#1C1F23;--surface2:#262A2F;--line:#343A40;--ink:#F2F0EA;--muted:#9BA2A9;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#F5B91A;--accent-soft:#473E21;--good-soft:#264239;--warn-soft:#493B2B;--bad-soft:#493135;
+  --push:#FF6B6B;--pull:#6EA8FF;--legs:#4FD08F;--rest:#8C949C;--good:#4FD08F;--warn:#FFA94D;--bad:#FF7B7B;
+  --scrim:rgb(0 0 0/.6);--shadow:0 0 0 1px rgb(255 255 255/.04),0 14px 34px -14px rgb(0 0 0/.8);color-scheme:dark;
+}
+:root[data-modo="escuro"][data-preto]{--bg:#000000;--surface:#0D0F11;--surface2:#191C1F;--line:#2A2F34;--ink:#F2F0EA;--muted:#9BA2A9;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#F5B91A;--accent-soft:#3B3113;--good-soft:#1A362A;--warn-soft:#3D2E1D;--bad-soft:#3D2526}
+/* Sem JavaScript o app não abre, mas a tela de espera ainda respeita o aparelho. */
+@media (prefers-color-scheme:dark){:root:not([data-modo]){
+  --bg:#131518;--surface:#1C1F23;--surface2:#262A2F;--line:#343A40;--ink:#F2F0EA;--muted:#9BA2A9;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#F5B91A;--accent-soft:#473E21;--good-soft:#264239;--warn-soft:#493B2B;--bad-soft:#493135;
+  --push:#FF6B6B;--pull:#6EA8FF;--legs:#4FD08F;--rest:#8C949C;--good:#4FD08F;--warn:#FFA94D;--bad:#FF7B7B;
+  --scrim:rgb(0 0 0/.6);--shadow:0 0 0 1px rgb(255 255 255/.04),0 14px 34px -14px rgb(0 0 0/.8);color-scheme:dark;
+}}
+
+/* Rosa */
+:root[data-cor="rosa"]{--bg:#F2E6EA;--surface:#FFFCFD;--surface2:#F8F0F2;--line:#DDD1D5;--ink:#1C1316;--muted:#6D5F63;--accent:#D6297B;--on-accent:#FFFFFF;--accent-ink:#C40A6C;--accent-soft:#F9DEEB;--good-soft:#DFEBE5;--warn-soft:#F3E6DE;--bad-soft:#F7E0E3}
+:root[data-cor="rosa"][data-modo="escuro"]{--bg:#181214;--surface:#241C1F;--surface2:#31282B;--line:#42383B;--ink:#F4EDEF;--muted:#AC9DA1;--accent:#FF86B4;--on-accent:#1D0710;--accent-ink:#FF86B4;--accent-soft:#50313D;--good-soft:#2D4035;--warn-soft:#503828;--bad-soft:#502F31}
+:root[data-cor="rosa"][data-modo="escuro"][data-preto]{--bg:#000000;--surface:#0F0B0C;--surface2:#1D1819;--line:#31292B;--ink:#F4EDEF;--muted:#AC9DA1;--accent:#FF86B4;--on-accent:#1D0710;--accent-ink:#FF86B4;--accent-soft:#3F242E;--good-soft:#1C3226;--warn-soft:#3F2B19;--bad-soft:#3F2122}
+
+/* Vermelho */
+:root[data-cor="vermelho"]{--bg:#EEE8E8;--surface:#FEFCFC;--surface2:#F5F1F1;--line:#D9D3D3;--ink:#191514;--muted:#696160;--accent:#D42A35;--on-accent:#FFFFFF;--accent-ink:#C61529;--accent-soft:#F8DFE0;--good-soft:#DFEBE4;--warn-soft:#F2E6DD;--bad-soft:#F6E0E2}
+:root[data-cor="vermelho"][data-modo="escuro"]{--bg:#161313;--surface:#221E1D;--surface2:#2E2A29;--line:#3F3939;--ink:#F2EEEE;--muted:#A79F9F;--accent:#FE726C;--on-accent:#1E0707;--accent-ink:#FE7F78;--accent-soft:#4E2F2D;--good-soft:#2B4234;--warn-soft:#4E3A27;--bad-soft:#4E3130}
+:root[data-cor="vermelho"][data-modo="escuro"][data-preto]{--bg:#000000;--surface:#0E0C0B;--surface2:#1C1918;--line:#2E2A2A;--ink:#F2EEEE;--muted:#A79F9F;--accent:#FE726C;--on-accent:#1E0707;--accent-ink:#FE7F78;--accent-soft:#3E201E;--good-soft:#1B3325;--warn-soft:#3E2B18;--bad-soft:#3E2221}
+
+/* Laranja */
+:root[data-cor="laranja"]{--bg:#EEE8E5;--surface:#FEFCFB;--surface2:#F6F1EF;--line:#DAD3D0;--ink:#191513;--muted:#69615D;--accent:#F0700F;--on-accent:#1D0901;--accent-ink:#A64A00;--accent-soft:#FCE8DA;--good-soft:#DFEBE4;--warn-soft:#F2E6DC;--bad-soft:#F6E0E1}
+:root[data-cor="laranja"][data-modo="escuro"]{--bg:#161311;--surface:#221E1C;--surface2:#2E2A27;--line:#3F3A36;--ink:#F2EFEC;--muted:#A7A09B;--accent:#FF9447;--on-accent:#1C0A01;--accent-ink:#FF9447;--accent-soft:#4E3625;--good-soft:#2B4233;--warn-soft:#4E3A26;--bad-soft:#4E312F}
+:root[data-cor="laranja"][data-modo="escuro"][data-preto]{--bg:#000000;--surface:#0E0C0A;--surface2:#1C1917;--line:#2E2A28;--ink:#F2EFEC;--muted:#A7A09B;--accent:#FF9447;--on-accent:#1C0A01;--accent-ink:#FF9447;--accent-soft:#3E2716;--good-soft:#1B3325;--warn-soft:#3E2B17;--bad-soft:#3E2221}
+
+/* Verde */
+:root[data-cor="verde"]{--bg:#E6EBE7;--surface:#FCFDFC;--surface2:#F0F3F1;--line:#D1D6D2;--ink:#131714;--muted:#5E6560;--accent:#16874A;--on-accent:#FFFFFF;--accent-ink:#03773E;--accent-soft:#DCECE3;--good-soft:#DDEBE4;--warn-soft:#F0E6DD;--bad-soft:#F4E1E2}
+:root[data-cor="verde"][data-modo="escuro"]{--bg:#121513;--surface:#1C201D;--surface2:#282C29;--line:#373D39;--ink:#EDF0EE;--muted:#9CA49F;--accent:#4FD08F;--on-accent:#001408;--accent-ink:#4FD08F;--accent-soft:#264334;--good-soft:#264334;--warn-soft:#493B27;--bad-soft:#493230}
+:root[data-cor="verde"][data-modo="escuro"][data-preto]{--bg:#000000;--surface:#0B0D0B;--surface2:#171A18;--line:#282C2A;--ink:#EDF0EE;--muted:#9CA49F;--accent:#4FD08F;--on-accent:#001408;--accent-ink:#4FD08F;--accent-soft:#193425;--good-soft:#193425;--warn-soft:#3C2C18;--bad-soft:#3C2321}
+
+/* Azul */
+:root[data-cor="azul"]{--bg:#E7EAF0;--surface:#FCFDFF;--surface2:#F0F2F7;--line:#D1D5DB;--ink:#14161B;--muted:#5F636B;--accent:#2563EB;--on-accent:#FFFFFF;--accent-ink:#1C59E0;--accent-soft:#DEE7FC;--good-soft:#DDEBE7;--warn-soft:#F0E6DF;--bad-soft:#F4E1E4}
+:root[data-cor="azul"][data-modo="escuro"]{--bg:#121417;--surface:#1C1F23;--surface2:#282B30;--line:#383B41;--ink:#EDF0F3;--muted:#9DA2AA;--accent:#78ADFF;--on-accent:#050F20;--accent-ink:#78ADFF;--accent-soft:#2E3B4F;--good-soft:#264239;--warn-soft:#493B2B;--bad-soft:#493135}
+:root[data-cor="azul"][data-modo="escuro"][data-preto]{--bg:#000000;--surface:#0B0C0F;--surface2:#171A1D;--line:#292B30;--ink:#EDF0F3;--muted:#9DA2AA;--accent:#78ADFF;--on-accent:#050F20;--accent-ink:#78ADFF;--accent-soft:#212C3F;--good-soft:#193329;--warn-soft:#3C2B1B;--bad-soft:#3C2225}
+
+/* Grafite */
+:root[data-cor="grafite"]{--bg:#E8EBED;--surface:#FFFFFF;--surface2:#F1F3F5;--line:#D2D8DC;--ink:#14171A;--muted:#59616A;--accent:#22272B;--on-accent:#FFFFFF;--accent-ink:#22272B;--accent-soft:#E0E1E1;--good-soft:#DFEDE7;--warn-soft:#F3E8DF;--bad-soft:#F7E3E4}
+:root[data-cor="grafite"][data-modo="escuro"]{--bg:#131518;--surface:#1C1F23;--surface2:#262A2F;--line:#343A40;--ink:#F2F0EA;--muted:#9BA2A9;--accent:#ECEAE4;--on-accent:#100F0E;--accent-ink:#ECEAE4;--accent-soft:#46484A;--good-soft:#264239;--warn-soft:#493B2B;--bad-soft:#493135}
+:root[data-cor="grafite"][data-modo="escuro"][data-preto]{--bg:#000000;--surface:#0D0F11;--surface2:#191C1F;--line:#2A2F34;--ink:#F2F0EA;--muted:#9BA2A9;--accent:#ECEAE4;--on-accent:#100F0E;--accent-ink:#ECEAE4;--accent-soft:#3A3B3B;--good-soft:#1A362A;--warn-soft:#3D2E1D;--bad-soft:#3D2526}
