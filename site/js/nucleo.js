@@ -8,7 +8,7 @@
     tb_exercicio: ['exercicio_id'], tb_exercicio_musculo: ['exercicio_id', 'grupo_muscular_id'], tb_exercicio_substituto: ['exercicio_id', 'substituto_exercicio_id'],
     tb_plano: ['plano_id'], tb_plano_orientacao: ['plano_orientacao_id'], tb_treino: ['treino_id'], tb_plano_dia: ['plano_id', 'dia_semana'], tb_treino_exercicio: ['treino_exercicio_id'],
     tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'],
-    tb_refeicao: ['refeicao_id'], tb_cardio: ['cardio_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
+    tb_refeicao: ['refeicao_id'], tb_cardapio_item: ['cardapio_item_id'], tb_preferencia_dieta: ['usuario_id'], tb_cardio: ['cardio_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
     tb_regiao_monitorada: ['usuario_id', 'regiao_corporal_id'], tb_registro_dor: ['registro_dor_id'], tb_recado: ['recado_id'], tb_alerta_dispensado: ['usuario_id', 'regra_treinador_id', 'chave_contexto']
   };
   const ORDEM = Object.keys(TAB), DOM = Object.keys(S.DOMINIOS), SEP = '\u0001';

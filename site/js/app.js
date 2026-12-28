@@ -188,23 +188,8 @@
       ${datas.length ? `<section class="card"><h2>Histórico de medidas</h2><div class="rolagem"><table class="tab"><thead><tr><th>Dia</th>${indsH.map(i => `<th class="n">${esc(i.nome)}</th>`).join('')}</tr></thead><tbody>${datas.slice(0, 8).map(dt => `<tr><td>${fmtData(dt)}</td>${indsH.map(i => { const m = T.medicao(i.indicador_id, dt); return `<td class="n">${m ? num(m.valor) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></section>` : ''}</div>`;
   }
 
-  // ---------- Dieta ----------
-  function recentes() { const v = new Set(), out = []; N.linhas('tb_refeicao').slice().sort(cmp('registrada_em')).reverse().forEach(r => { const k = String(r.descricao).toLowerCase(); if (!v.has(k) && out.length < 8) { v.add(k); out.push(r); } }); return out; }
-  function vDieta() {
-    const h = hoje(), d = E.ui.dataDieta || h, nut = T.nutricao(d), mk = T.meta('kcal', d) || 0, mp = T.meta('proteina_g', d) || 0, kOk = nut.n && Math.abs(nut.kcal - mk) <= mk * 0.1, kAc = nut.kcal > mk * 1.1, pOk = nut.prot >= mp * 0.9;
-    const u7 = Array.from({length: 7}, (_, i) => T.nutricao(addDias(h, -i))).filter(t => t.n), rec = recentes(), falta = Math.max(0, mp - nut.prot); E.rec = rec;
-    const itens = T.refeicoes(d).slice().sort(cmp('registrada_em')).map(r => `<div class="item"><span class="g">${esc(r.descricao)}</span><span class="num">${num(r.kcal, 0)} kcal · ${num(r.proteina_g, 0)} g</span><button type="button" class="xb" data-a="rm-ref" data-id="${esc(r.refeicao_id)}" aria-label="Apagar ${esc(r.descricao)}">×</button></div>`).join('');
-    return `${faixa()}<div class="col"><div class="navdia"><button type="button" class="btn sm" data-a="dieta-dia" data-n="-1" aria-label="Dia anterior">‹</button><b>${d === h ? 'Hoje' : U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d)}</b><button type="button" class="btn sm" data-a="dieta-dia" data-n="1" aria-label="Próximo dia"${d >= h ? ' disabled' : ''}>›</button></div>
-      <section class="card"><div class="cab"><span class="rot">Calorias</span><span class="pill ${kAc ? 'warn' : kOk ? 'good' : ''}">${kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, mk - nut.kcal), 0)}</span></div><div class="val"><span class="big">${num(nut.kcal, 0)}</span><span class="un">de ${num(mk, 0)} kcal</span></div>${barra(nut.kcal, mk, kAc ? 'warn' : kOk ? 'good' : '')}
-      <div class="cab"><span class="rot">Proteína</span><span class="pill ${pOk ? 'good' : ''}">${pOk ? 'Meta batida' : 'Faltam ' + num(falta, 0) + ' g'}</span></div><div class="val"><span class="big">${num(nut.prot, 0)}</span><span class="un">de ${num(mp, 0)} g</span></div>${barra(nut.prot, mp, pOk ? 'good' : '')}
-      ${nut.carb || nut.gord ? `<p class="nota">Carboidrato ${num(nut.carb, 0)} g · gordura ${num(nut.gord, 0)} g</p>` : ''}${u7.length ? `<p class="nota">Média de ${u7.length} dias registrados na última semana: ${num(U.media(u7.map(t => t.kcal)), 0)} kcal e ${num(U.media(u7.map(t => t.prot)), 0)} g de proteína.</p>` : ''}</section>
-      ${falta > 10 && d === h ? `<section class="card"><h2>Como fechar a proteína</h2><p class="nota">Faltam ${num(falta, 0)} g. Qualquer uma destas opções resolve:</p><div class="lista">${SEM.PROTEINAS.slice(0, 4).map(a => `<div class="item"><span class="g">${esc(a[0])}</span><span class="num">${num(Math.ceil(falta / a[2] * 10) / 10, 1)} × ${esc(a[1])}</span></div>`).join('')}</div></section>` : ''}
-      <form class="card" data-form="refeicao"><h2>Adicionar refeição</h2><label class="campo" for="d-nome"><span>O que comeu</span><input id="d-nome" type="text" maxlength="80" required placeholder="Ex.: almoço, frango com arroz"></label><div class="linha"><label class="campo" for="d-kcal"><span>Calorias</span><input id="d-kcal" type="number" inputmode="numeric" step="any" min="0" max="9999" required></label><label class="campo" for="d-prot"><span>Proteína, g</span><input id="d-prot" type="number" inputmode="numeric" step="any" min="0" max="999" required></label></div>
-      <div class="linha"><label class="campo" for="d-carb"><span>Carbo, g (opcional)</span><input id="d-carb" type="number" inputmode="numeric" step="any" min="0" max="999"></label><label class="campo" for="d-gord"><span>Gordura, g (opcional)</span><input id="d-gord" type="number" inputmode="numeric" step="any" min="0" max="999"></label><button class="btn pri" type="submit">Adicionar</button></div>
-      ${rec.length ? `<p class="rot">Repetir</p><div class="chips">${rec.map((r, i) => `<button type="button" class="chip" data-a="chip" data-n="${i}">${esc(r.descricao)} · ${num(r.kcal, 0)} kcal</button>`).join('')}</div>` : ''}</form>
-      <section class="card"><h2>Refeições do dia</h2>${itens ? `<div class="lista">${itens}</div>` : '<p class="nota">Nada registrado neste dia.</p>'}</section>
-      <section class="card"><h2>Onde buscar proteína</h2><div class="rolagem"><table class="tab"><tbody>${SEM.PROTEINAS.map(a => `<tr><td>${esc(a[0])}, ${esc(a[1])}</td><td class="n">${a[2]} g</td></tr>`).join('')}</tbody></table></div><p class="nota">Valores aproximados. Confira o rótulo do que você compra.</p></section></div>`;
-  }
+  // ---------- Dieta: a tela mora em js/dieta-tela.js ----------
+  function vDieta() { return faixa() + window.DT.tela(); }
 
   // ---------- Evolução ----------
   function vEvolucao() {
@@ -304,6 +289,7 @@
   async function comErro(fn, onde) { try { await fn(); } catch (e) { E.ui.msgLogin = e.message; const m = $('#l-msg'); if (m) m.textContent = e.message; else toast(e.message); } }
   function acao(nome, b) {
     if (nome.indexOf('ed-') === 0 && window.ED.acao(nome, b)) return;
+    if (nome.indexOf('dt-') === 0 && window.DT.acao(nome, b)) return;
     const c = ctx();
     switch (nome) {
       case 'ok': {
@@ -330,8 +316,6 @@
       case 't-pular': E.timer = null; calaBip(); return pintaTimer();
       case 't-som': prefs.som = !prefs.som; salvaPrefs(); if (E.timer) agendaBip((E.timer.fim - Date.now()) / 1000); return pintaTimer();
       case 'rm-medicao': { const m = N.por('tb_medicao', b.dataset.id); if (m) N.apaga('tb_medicao', m); return render(true); }
-      case 'rm-ref': { const r = N.por('tb_refeicao', b.dataset.id); if (r) N.apaga('tb_refeicao', r); return render(true); }
-      case 'chip': { const r = (E.rec || [])[+b.dataset.n]; if (r) addRefeicao(r.descricao, r.kcal, r.proteina_g, r.carboidrato_g, r.gordura_g); return; }
       case 'dieta-dia': { const d = addDias(E.ui.dataDieta || hoje(), +b.dataset.n); E.ui.dataDieta = d >= hoje() ? null : d; return render(true); }
       case 'aplicar': { const a = T.alertas(hoje()).find(x => x.regra === b.dataset.r && x.chave === b.dataset.c); if (a && a.acao && a.acao.tipo === 'meta') { defineMeta(a.acao.indicador, a.acao.valor, 'algoritmo', a.acao.motivo); toast('Meta atualizada para ' + num(a.acao.valor, 0) + '.'); } return render(true); }
       case 'dispensar': N.grava('tb_alerta_dispensado', {usuario_id: N.uid, regra_treinador_id: b.dataset.r, chave_contexto: b.dataset.c, dispensado_em: U.agora()}); return render(true);
@@ -354,19 +338,17 @@
       case 'atualizar-app': return location.reload();
     }
   }
-  function addRefeicao(desc, kcal, prot, carb, gord) {
-    N.grava('tb_refeicao', {refeicao_id: U.uuid(), data_refeicao: E.ui.dataDieta || hoje(), descricao: String(desc).slice(0, 80), kcal: Math.min(9999, kcal || 0), proteina_g: Math.min(999, prot || 0), carboidrato_g: carb == null ? null : Math.min(999, carb), gordura_g: gord == null ? null : Math.min(999, gord), registrada_em: U.agora()});
-    render(true); toast('Refeição adicionada.');
-  }
   document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); return ir(a.getAttribute('href').slice(1)); } const b = ev.target.closest('button[data-a]'); if (b && !b.disabled) acao(b.dataset.a, b); });
   main.addEventListener('input', ev => {
     if (ev.target.dataset.ed && window.ED.campo(ev)) return;
+    if (ev.target.dataset.dt && window.DT.campo(ev)) return;
     const el = ev.target, set = el.closest('.set');
     if (set && el.dataset.f && el.tagName === 'INPUT') { const c = ctx(); materializa(c.d, c.tid); const x = Object.assign({}, N.por('tb_serie', set.dataset.s)); x[el.dataset.f] = toNum(el.value); if (el.dataset.f === 'repeticoes' && x[el.dataset.f] != null) x.repeticoes = Math.round(x.repeticoes); if (x.repeticoes == null) x.concluida_em = null; N.grava('tb_serie', x); return; }
     if (el.type === 'range') { const o = $('#' + el.id + '-o'); if (o) o.textContent = el.value; }
   });
   main.addEventListener('change', ev => {
     if (ev.target.dataset.ed && window.ED.campo(ev)) return;
+    if (ev.target.dataset.dt && window.DT.campo(ev)) return;
     const el = ev.target, set = el.closest('.set');
     if (set && el.dataset.f === 'rir') { const c = ctx(); materializa(c.d, c.tid); const x = Object.assign({}, N.por('tb_serie', set.dataset.s)); x.rir = toNum(el.value); N.grava('tb_serie', x); return; }
     if (el.dataset.anot) { const x = N.por('tb_exercicio', el.dataset.anot); if (x) N.grava('tb_exercicio', Object.assign({}, x, {anotacao: el.value.trim().slice(0, 300) || null})); return; }
@@ -379,6 +361,7 @@
   main.addEventListener('submit', ev => {
     ev.preventDefault(); const f = ev.target.dataset.form, v = id => toNum(($('#' + id) || {}).value), h = hoje(), c = ctx();
     if (f === 'ed-novo-ex') return window.ED.enviar(ev);
+    if (f && f.indexOf('dt-') === 0) return window.DT.enviar(ev);
     if (f === 'convidar') { const em = ($('#cv-email').value || '').trim(); if (!em) return; return void N.rpc('fn_convidar', {p_email: em}).then(() => { toast('Convite criado para ' + em.toLowerCase() + '.'); E.ui.conv = null; render(true); }, e => toast(e.message)); }
     if (f === 'login') return void comErro(() => N.entrar($('#l-email').value.trim(), $('#l-senha').value));
     if (f === 'nova-senha') return void comErro(async () => { await N.novaSenha($('#l-nova').value); E.ui.recuperando = false; toast('Senha alterada.'); render(true); });
@@ -386,7 +369,6 @@
       N.semear(Object.assign(dados, {fase: pz.fase, metas: pz.metas, plano: SEM.PLANO_GERAL, regioes: Array.from(ev.target.querySelectorAll('[data-reg-ini]:checked')).map(el => [el.dataset.regIni, null])})); E.tab = 'hoje'; render(true); main.scrollTop = 0; return; }
     if (f === 'peso') { const d = $('#c-data').value || h, p = v('c-peso'); if (!(p > 0)) return; if (registra('peso_kg', d, p)) { render(true); toast('Peso salvo.'); } }
     else if (f === 'medidas') { let n = 0; ev.target.querySelectorAll('[data-ind]').forEach(el => { const x = toNum(el.value); if (x > 0 && registra(el.dataset.ind, h, x)) n++; }); if (!n) return toast('Preencha pelo menos uma medida.'); render(true); toast('Medidas salvas.'); }
-    else if (f === 'refeicao') { const n = $('#d-nome').value.trim(); if (n) addRefeicao(n, v('d-kcal'), v('d-prot'), v('d-carb'), v('d-gord')); }
     else if (f === 'cardio') { const m = v('k-min'); if (!(m > 0)) return; N.grava('tb_cardio', {cardio_id: U.uuid(), data_cardio: h, tipo_cardio_id: $('#k-tipo').value, duracao_min: Math.min(600, Math.round(m)), observacao: null, registrado_em: U.agora()}); render(true); toast('Cardio registrado.'); }
     else if (f === 'checkin') { const sg = segundaDe(h), ck = N.linhas('tb_checkin_semanal').find(x => x.data_inicio_semana === sg), id = ck ? ck.checkin_semanal_id : U.uuid();
       N.grava('tb_checkin_semanal', {checkin_semanal_id: id, data_inicio_semana: sg, observacao: $('#ck-nota').value.trim().slice(0, 600) || null, registrado_em: ck ? ck.registrado_em : U.agora()});
