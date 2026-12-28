@@ -27,23 +27,6 @@
     const r = N.linhas('tb_registro_dor').find(x => x.regiao_corporal_id === regiao && x.momento_dor_id === momento && x.data_registro === data);
     N.grava('tb_registro_dor', {registro_dor_id: r ? r.registro_dor_id : U.uuid(), regiao_corporal_id: regiao, momento_dor_id: momento, data_registro: data, intensidade});
   }
-  // ---------- sessão: enquanto nada foi digitado ela é só um rascunho em memória, com os ids já definidos ----------
-  const PADRAO_TE = n => ({series_alvo: n, repeticoes_min: 8, repeticoes_max: 12, descanso_segundos: window.AJ.treino.ler().descanso_padrao_segundos, rir_alvo: 2, ordem: 99, treino_exercicio_id: null});
-  function estrutura(d, tid) {
-    const s = T.sessaoDe(tid, d);
-    if (s) return {virtual: false, sessao: s, itens: T.exDaSessao(s.sessao_id).map(se => { const series = T.seriesDe(se.sessao_exercicio_id); return {se, series, te: (se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id)) || PADRAO_TE(series.length)}; })};
-    const k = d + '|' + tid; if (E.virt[k]) return E.virt[k];
-    const sid = U.uuid();
-    return E.virt[k] = {virtual: true, sessao: {sessao_id: sid, treino_id: tid, data_sessao: d, iniciada_em: null, concluida_em: null, esforco_percebido: null, observacao: null},
-      itens: T.prescricao(tid).map(te => { const seid = U.uuid(); return {te, se: {sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: te.ordem},
-        series: Array.from({length: te.series_alvo}, (_, i) => ({serie_id: U.uuid(), sessao_exercicio_id: seid, ordem: i + 1, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null}))}; })};
-  }
-  function materializa(d, tid) {
-    const e = estrutura(d, tid); if (!e.virtual) return e;
-    N.grava('tb_sessao', Object.assign({criado_em: U.agora()}, e.sessao)); e.itens.forEach(it => { N.grava('tb_sessao_exercicio', it.se); it.series.forEach(x => N.grava('tb_serie', x)); });
-    delete E.virt[d + '|' + tid]; return estrutura(d, tid);
-  }
-
   // ---------- gráfico de linha ----------
   function graf(o) {
     const W = 340, H = 168, L = 40, R = 12, Tp = 12, B = 24, pts = o.pontos, ln = o.linha || pts;
@@ -84,11 +67,11 @@
   // ---------- Hoje ----------
   function vHoje() {
     const d = hoje(), t = T.treinoDoDia(d), doDia = T.sessoesDoDia(d).filter(s => T.feitasDaSessao(s.sessao_id).length), s = (t && T.sessaoDe(t.treino_id, d)) || doDia[0] || null;
-    const tm = s ? N.por('tb_treino', s.treino_id) : t, nome = tm ? tm.nome : 'Descanso', f = T.fase(), sem = f ? Math.floor(diasEntre(f.data_inicio, d) / 7) + 1 : 1;
+    const tm = s ? N.por('tb_treino', s.treino_id) : t, nome = tm ? tm.nome : s ? s.nome || 'Treino livre' : 'Descanso', f = T.fase(), sem = f ? Math.floor(diasEntre(f.data_inicio, d) / 7) + 1 : 1;
     const nf = s ? T.feitasDaSessao(s.sessao_id).length : 0, pr = T.prontidao(d), al = T.alertas(d), p = T.peso(d), nut = T.nutricao(d), mk = T.meta('kcal', d) || 0, mp = T.meta('proteina_g', d) || 0;
     let cta;
     if (s && s.concluida_em) { const r = T.resumoSessao(s); cta = `<p class="foco">Treino concluído: ${r.series} séries e ${num(r.volume, 0)} kg de volume.</p><a class="btn" href="#treino">Ver treino</a>`; }
-    else if (nf) cta = `<p class="foco">${nf} de ${T.seriesDaSessao(s.sessao_id).length} séries feitas.</p><a class="btn pri" href="#treino">Continuar treino</a>`;
+    else if (nf) cta = `<p class="foco">${nf} de ${T.seriesDaSessao(s.sessao_id).filter(T.deTrabalho).length} séries feitas.</p><a class="btn pri" href="#treino">Continuar treino</a>`;
     else if (!t) cta = `<p class="foco">Dia de recuperar: bike leve ou caminhada no plano, sem musculação.</p><a class="btn" href="#plano">Ver o plano</a>`;
     else cta = `<p class="foco">${esc(t.foco || '')} · ${T.prescricao(t.treino_id).length} exercícios</p><a class="btn pri" href="#treino">Começar treino</a>`;
     const seg = segundaDe(d), tre = T.diasTreinados(seg, addDias(seg, 6)), ad = T.aderencia(d);
@@ -295,5 +278,5 @@
     render(true); if (N.modo === 'nuvem' && N.logado) N.baixar();
     setInterval(() => { if (E.tab === 'hoje' && E.dia !== hoje()) { E.dia = hoje(); render(); } }, 60000); E.dia = hoje();
   })();
-  window.__app = {E, render, estrutura, materializa, registra, registraDor, faixa, corDe, prefs, salvaPrefs, toast, main};
+  window.__app = {E, render, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, faixa, corDe, prefs, salvaPrefs, toast, main};
 })();

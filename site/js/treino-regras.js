@@ -1,0 +1,310 @@
+// Regras da tela de treino (RT), sem nada de tela: como cada exercício é medido, o que prever na próxima série, a ordem das superséries,
+// mexer nos exercícios sem perder série feita, pausa e horário, e comparar o treino feito com a rotina.
+(function (g) {
+  'use strict';
+  const N = g.N, T = g.T, U = N.U, {kg, num, arred} = U, feita = T.feita;
+  const cmp = c => (a, b) => a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0;
+  const LIM = {cargaMax: 999, repsMax: 1000, series: 30, tempoMax: 86400, distMax: 500000, exercicios: 40, emCursoH: 6, esquecidoH: 3, durMax: 299};
+  const PADRAO_P = {unidade: 'kg', descanso_padrao_segundos: 90, ultima_vez: 'qualquer', aquecimento: []};
+  const prefs = () => g.AJ && g.AJ.treino ? g.AJ.treino.ler() : g.CALC ? g.CALC.normaliza({}) : PADRAO_P;
+  // O banco da conta já tem os campos novos do treino? Eles chegam num pacote só, e esta é uma das tabelas dele. Na demonstração, sempre.
+  const pronto = () => N.tem('tb_treino_serie');
+  // Campo novo só viaja quando tem valor ou quando a linha já o conhece: assim a gravação entra também num banco que ainda não mudou.
+  const com = (o, extra) => { const r = Object.assign({}, o); Object.keys(extra).forEach(k => { if (extra[k] != null || k in r) r[k] = extra[k]; }); return r; };
+
+  // ---------- como o exercício é medido ----------
+  const M = (id, nome, c, r, t, m) => ({id, nome, c: !!c, r: !!r, t: !!t, m: !!m});
+  const MEDIDAS = {carga_reps: M('carga_reps', 'Carga e repetições', 1, 1), corpo_reps: M('corpo_reps', 'Peso do corpo', 0, 1), corpo_lastro: M('corpo_lastro', 'Peso do corpo com carga extra', 1, 1), corpo_ajuda: M('corpo_ajuda', 'Peso do corpo com ajuda', 1, 1),
+    tempo: M('tempo', 'Tempo', 0, 0, 1), tempo_carga: M('tempo_carga', 'Tempo com carga', 1, 0, 1), distancia_tempo: M('distancia_tempo', 'Distância e tempo', 0, 0, 1, 1), distancia_carga: M('distancia_carga', 'Distância com carga', 1, 0, 0, 1)};
+  const doCatalogo = id => (g.CAT && g.CAT.doExercicio(id)) || {};
+  // Vale o que está gravado no exercício, depois o catálogo; sem os dois, o nome e o equipamento.
+  function medida(exId) {
+    const ex = N.por('tb_exercicio', exId) || {}, corpo = ex.tipo_equipamento_id === 'peso_corporal', novo = pronto();
+    const id = novo && (MEDIDAS[ex.tipo_registro_id] ? ex.tipo_registro_id : corpo && /^prancha\b/i.test(ex.nome || '') ? 'tempo' : doCatalogo(exId).registro);
+    if (MEDIDAS[id] && !(id === 'corpo_reps' && !ex.tipo_registro_id) && !(id === 'carga_reps' && corpo)) return MEDIDAS[id];
+    if (!corpo) return MEDIDAS.carga_reps;
+    const comPeso = N.de('tb_sessao_exercicio', 'exercicio_id', exId).some(se => T.seriesDe(se.sessao_exercicio_id).some(x => feita(x) && +x.carga_kg > 0));
+    return MEDIDAS[comPeso || !novo ? 'corpo_lastro' : 'corpo_reps'];      // quem já põe peso na barra fixa continua vendo o campo de carga
+  }
+  // Antes de existir o campo de tempo, os segundos da prancha eram anotados como repetições.
+  const segDe = x => +x.tempo_segundos || (x.distancia_m ? 0 : x.repeticoes) || 0;
+  const equipDe = ex => (ex && N.por('tb_tipo_equipamento', ex.tipo_equipamento_id)) || null;
+  // Passo dos botões de carga, na unidade da pessoa.
+  function passoCarga(ex, p) { const eq = equipDe(ex); if (g.CALC && eq && +eq.incremento_kg > 0) return g.CALC.passo(eq, p); return eq ? 1 : 2.5; }
+
+  // ---------- tempo e distância na tela ----------
+  const tempoTxt = s => s == null ? '' : s < 60 ? String(s) : s < 3600 ? U.seg2(s) : Math.floor(s / 3600) + ':' + U.pad(Math.floor(s % 3600 / 60)) + ':' + U.pad(Math.floor(s % 60));
+  const tempoUn = s => s == null ? '' : s < 60 ? s + ' s' : tempoTxt(s) + (s < 3600 ? ' min' : ' h');
+  // Aceita "90" (segundos), "1:30", "1,30" (o teclado de números do iPhone não tem dois-pontos) e "1:05:00".
+  function leTempo(t) {
+    const p = String(t == null ? '' : t).trim().split(/[:.,]/); if (!p.length || p.length > 3 || p.some(x => !/^\d+$/.test(x))) return null;
+    if (p.length > 1 && p[p.length - 1].length === 1) p[p.length - 1] += '0';
+    if (p.slice(1).some(x => +x > 59)) return null;
+    return p.reduce((a, x) => a * 60 + +x, 0);
+  }
+  const distTxt = m => m == null ? '' : m < 1000 ? kg(m) + ' m' : num(m / 1000, m % 100 ? 2 : 1) + ' km';
+
+  // ---------- séries ----------
+  const TIPOS = [['trabalho', 'Trabalho', 'Série normal.'], ['aquecimento', 'Aquecimento', 'Não conta volume nem recorde.'], ['falha', 'Até a falha', 'Sem nenhuma repetição de sobra.'], ['drop', 'Drop', 'Menos carga, sem descanso antes.']];
+  const aquec = x => x.tipo_serie_id === 'aquecimento', drop = x => x.tipo_serie_id === 'drop';
+  const serieNova = (seid, ordem, extra) => Object.assign({serie_id: U.uuid(), sessao_exercicio_id: seid, ordem, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null}, extra);
+  // Séries que contam: o aquecimento fica fora do placar.
+  const conta = it => { const w = it.series.filter(x => !aquec(x)); return {f: w.filter(feita).length, n: w.length}; };
+  // A série da vez no exercício: a primeira por fazer. Aquecimento que ficou para trás depois de a série de trabalho sair não volta.
+  function pendente(it) { const comecou = it.series.some(x => feita(x) && !aquec(x)); return it.series.find(x => !feita(x) && !(comecou && aquec(x))) || null; }
+  const pendentes = e => e.itens.reduce((n, it) => { const c = conta(it); return n + c.n - c.f; }, 0);
+  // Número que a pessoa vê: aquecimento é A, drop é D, e as outras contam 1, 2, 3.
+  function rotuloSerie(it, j) { const x = it.series[j]; if (aquec(x)) return 'A'; if (drop(x)) return 'D'; return String(it.series.slice(0, j + 1).filter(y => !aquec(y) && !drop(y)).length); }
+
+  // ---------- superséries ----------
+  const grupoDe = (e, it) => it.se.grupo_superserie == null ? [it] : e.itens.filter(y => y.se.grupo_superserie === it.se.grupo_superserie);
+  const voltas = it => it.series.filter(x => feita(x) && !aquec(x) && !drop(x)).length;
+  function noGrupo(e, it) { const g2 = grupoDe(e, it).filter(pendente); return g2.reduce((a, y) => !a || voltas(y) < voltas(a) ? y : a, null); }
+  // O que vem depois de uma série feita: {it, x, descansa}. Drop vem colado; na supersérie os exercícios se alternam e só se descansa no fim da volta.
+  function seguinte(e, it, x) {
+    const k = it.series.findIndex(y => y.serie_id === x.serie_id), nx = it.series[k + 1];
+    if (nx && drop(nx) && !feita(nx)) return {it, x: nx, descansa: false};
+    if (grupoDe(e, it).length > 1) { const a = noGrupo(e, it); if (a) return {it: a, x: pendente(a), descansa: a === it || voltas(a) >= voltas(it)}; }
+    if (pendente(it)) return {it, x: pendente(it), descansa: true};
+    const i = e.itens.indexOf(it), prox = e.itens.slice(i + 1).concat(e.itens.slice(0, i)).find(pendente); if (!prox) return null;
+    const a = noGrupo(e, prox); return {it: a, x: pendente(a), descansa: true};
+  }
+  // De onde continuar ao abrir a tela: depois da última série marcada ou, sem nenhuma, do começo.
+  function retoma(e) {
+    let u = null; e.itens.forEach(it => it.series.forEach(x => { if (feita(x) && (!u || x.concluida_em > u.x.concluida_em || (x.concluida_em === u.x.concluida_em && it === u.it))) u = {it, x}; }));
+    if (u) return seguinte(e, u.it, u.x);
+    const p = e.itens.find(pendente); return p ? {it: p, x: pendente(p), descansa: false} : null;
+  }
+  const descansoDe = (it, x) => { const d = it.te.descanso_segundos || prefs().descanso_padrao_segundos; return aquec(x) ? Math.min(60, d) : d; };
+
+  // ---------- o que fazer hoje no exercício ----------
+  const mediana = xs => { const o = xs.slice().sort((a, b) => a - b); return o.length ? o[Math.floor(o.length / 2)] : null; };
+  // Os textos do treinador saem em quilos: aqui passam para a unidade da pessoa, com a carga sugerida que existe na academia dela.
+  function naUnidade(txt, p, de, para) {
+    if (!g.CALC || p.unidade !== 'lb') return txt;
+    return String(txt).replace(/(\d{1,3}(?:\.\d{3})+|\d+)(,\d+)? kg/g, (_, a, b) => { const v = parseFloat(a.replace(/\./g, '') + (b || '').replace(',', '.')); return g.CALC.txtUn(de != null && Math.abs(v - de) < 0.006 ? para : v, 'lb'); });
+  }
+  const sessoesDe = (exId, antes, serve) => T.historico(exId, antes).map(h => ({data: h.data, series: h.series.filter(x => !drop(x) && serve(x))})).filter(h => h.series.length);
+  function alvosDe(te) { return te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')) : []; }
+  function dica(it, d, tid) {
+    const exId = it.se.exercicio_id, ex = N.por('tb_exercicio', exId) || {}, med = medida(exId), eq = equipDe(ex), p = prefs(), te = it.te, base = {med, alvos: alvosDe(te), passo: eq ? +eq.incremento_kg : 2.5, porLado: !!(eq && eq.carga_por_lado)};
+    let px;
+    if (med.r && med.id !== 'corpo_ajuda') {
+      px = T.proxima(te, d, exId);
+      const ref = px.ultima ? mediana(px.ultima.series.map(x => +x.carga_kg || 0)) : null, c0 = px.carga;
+      if (g.CALC && c0 != null) px.carga = g.CALC.sugerida(c0, eq, p, ref);
+      px.texto = naUnidade(px.texto, p, c0, px.carga);
+      if (!med.c || (med.id === 'corpo_lastro' && !(px.carga > 0))) { px.carga = 0; px.texto = px.tipo === 'primeira' ? 'Faça até ' + te.repeticoes_max + ' repetições, com ' + te.rir_alvo + ' de sobra.' : px.texto.replace(/Mantenha 0 kg e (.)/, (_, l) => l.toUpperCase()); px.titulo = px.titulo.replace('Mesma carga, mais', 'Mais').replace('Mesma carga', 'Feche a faixa'); }
+      px.aquecimento = g.CALC && med.id === 'carga_reps' && px.carga > 0 ? g.CALC.aquecimento(px.carga, eq, p) : [];
+      px.mostraAq = !!(ex.eh_composto && te.ordem === 1);
+    } else px = med.r ? ajuda(te, d, exId, base) : med.t && !med.m ? porTempo(d, exId, med, base) : porDistancia(d, exId, med, base);
+    // "Última vez" segue o ajuste da pessoa: em qualquer treino ou só nesta rotina.
+    if (g.CALC && p.ultima_vez === 'rotina' && tid) { const u = g.CALC.ultimaVez(exId, tid, d, 'rotina'); if (u) { const s = u.series.filter(x => !drop(x) && (med.r ? x.repeticoes > 0 : true)); if (s.length) px.ultima = {data: u.data, series: s}; } }
+    return Object.assign(px, base);
+  }
+  // Barra fixa e paralela na máquina que ajuda: evoluir é precisar de menos ajuda.
+  function ajuda(te, d, exId, b) {
+    const h = sessoesDe(exId, d, x => x.repeticoes > 0), u = h[h.length - 1] || null, mn = te.repeticoes_min, mx = te.repeticoes_max, inc = b.passo > 0 ? b.passo : 5, p = prefs(), un = c => g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg';
+    if (!u) return {tipo: 'primeira', carga: null, ultima: null, titulo: 'Primeira vez', texto: 'Ache a ajuda que permite ' + mx + ' repetições com ' + te.rir_alvo + ' de sobra. Quanto menos ajuda, melhor.'};
+    const ref = mediana(u.series.map(x => +x.carga_kg || 0)), topo = u.series.length >= te.series_alvo && u.series.every(x => x.repeticoes >= mx), abaixo = u.series.some(x => x.repeticoes < mn);
+    if (topo && ref > 0) { const c = Math.max(0, ref - inc); return {tipo: 'subir', menos: true, carga: c, ultima: u, titulo: 'Menos ajuda', texto: 'Você fechou ' + u.series.length + '×' + mx + ' com ' + un(ref) + ' de ajuda. Hoje: ' + un(c) + '.'}; }
+    if (topo) return {tipo: 'subir', carga: 0, ultima: u, titulo: 'Sem ajuda', texto: 'Você já fecha a faixa sem ajuda: busque 1 a 2 repetições a mais por série.'};
+    return {tipo: 'manter', carga: ref, ultima: u, titulo: abaixo ? 'Mesma ajuda' : 'Mesma ajuda, mais repetições', texto: 'Mantenha ' + un(ref) + ' de ajuda e ' + (abaixo ? 'feche pelo menos ' + mn + ' em todas.' : 'busque ' + Math.min(mx, Math.min.apply(null, u.series.map(x => x.repeticoes)) + 1) + ' ou mais em todas as séries.')};
+  }
+  function porTempo(d, exId, med, b) {
+    const h = sessoesDe(exId, d, x => segDe(x) > 0), u = h[h.length - 1] || null, a = b.alvos.find(x => !aquec(x)) || {}, p = prefs();
+    if (!u) return {tipo: 'primeira', carga: a.carga_kg != null ? +a.carga_kg : null, tempo: a.tempo_segundos || 30, ultima: null, titulo: 'Primeira vez', texto: 'Comece com ' + tempoUn(a.tempo_segundos || 30) + ' bem feitos' + (med.c ? ' numa carga que deixe segurar até o fim.' : '. O cronômetro ajuda a contar.')};
+    const menor = Math.min.apply(null, u.series.map(segDe)), ref = mediana(u.series.map(x => +x.carga_kg || 0)), inc = b.passo > 0 ? b.passo : 2.5;
+    if (med.c && ref > 0 && menor >= 60) { const c = ref + inc; return {tipo: 'subir', carga: c, tempo: 30, ultima: u, titulo: 'Suba a carga', texto: 'Você segurou ' + tempoUn(menor) + ' em todas. Hoje: ' + (g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg') + ' por pelo menos 30 s.'}; }
+    return {tipo: 'manter', carga: med.c ? ref : null, tempo: menor + 5, ultima: u, titulo: 'Mais 5 segundos', texto: 'Segure ' + tempoUn(menor + 5) + ' ou mais em todas as séries' + (med.c ? ', com a mesma carga.' : '.')};
+  }
+  function porDistancia(d, exId, med, b) {
+    const h = sessoesDe(exId, d, x => +x.distancia_m > 0), u = h[h.length - 1] || null, a = b.alvos.find(x => !aquec(x)) || {}, inc = b.passo > 0 ? b.passo : 2.5, p = prefs();
+    if (!u) return {tipo: 'primeira', carga: a.carga_kg != null ? +a.carga_kg : null, dist: a.distancia_m != null ? +a.distancia_m : med.c ? 20 : null, tempo: a.tempo_segundos || null, ultima: null, titulo: 'Primeira vez', texto: med.c ? 'Ache a carga que permite andar a distância toda sem parar.' : 'Anote a distância e o tempo: a próxima vez já vem com os de hoje.'};
+    const menor = Math.min.apply(null, u.series.map(x => +x.distancia_m)), ref = mediana(u.series.map(x => +x.carga_kg || 0));
+    if (!med.c) { const x = u.series[0]; return {tipo: 'manter', carga: null, dist: +x.distancia_m, tempo: x.tempo_segundos || null, ultima: u, titulo: 'Mesma distância, menos tempo', texto: 'Repita ' + distTxt(+x.distancia_m) + (x.tempo_segundos ? ' em menos de ' + tempoUn(x.tempo_segundos) : '') + ' ou vá um pouco mais longe.'}; }
+    if (menor >= 40) { const c = ref + inc; return {tipo: 'subir', carga: c, dist: 20, ultima: u, titulo: 'Suba a carga', texto: 'Você andou ' + distTxt(menor) + ' em todas. Hoje: ' + (g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg') + ' por pelo menos 20 m.'}; }
+    return {tipo: 'manter', carga: ref, dist: menor + 5, ultima: u, titulo: 'Mais 5 metros', texto: 'Mesma carga, ' + distTxt(menor + 5) + ' ou mais em todas as séries.'};
+  }
+
+  // ---------- valores que a série já traz preenchidos ----------
+  // Carga do treinador (ou a que a pessoa já usou hoje) e as repetições, o tempo ou a distância que fazem sentido com ela.
+  function previsto(it, j, px) {
+    const te = it.te, x = it.series[j], med = px.med || MEDIDAS.carga_reps, mn = te.repeticoes_min, mx = te.repeticoes_max;
+    const antes = it.series.slice(0, j).filter(y => feita(y) && !aquec(y)).pop(), alvo = (px.alvos || [])[j], aq = aquec(x), o = {};
+    let c = x.carga_kg != null ? +x.carga_kg : null;
+    if (c == null && aq) c = px.carga > 0 ? arred(px.carga * 0.5, px.passo > 0 ? px.passo : 1) : px.carga;
+    if (c == null && drop(x)) { const de = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga; c = de > 0 ? Math.max(0, px.passo > 0 ? Math.min(de - px.passo, arred(de * 0.8, px.passo)) : arred(de * 0.8, 1)) : de; }
+    if (c == null) c = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga == null && alvo && alvo.carga_kg != null ? +alvo.carga_kg : px.carga;
+    const k = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)).length, u = px.ultima, uj = u && u.series[Math.min(k, u.series.length - 1)];
+    if (!med.r) {
+      if (med.c) o.c = c;
+      if (med.m) o.m = x.distancia_m != null ? +x.distancia_m : !med.c && antes ? +antes.distancia_m : px.dist != null ? (uj && med.c && px.tipo === 'manter' ? Math.max(+uj.distancia_m || 0, px.dist) : px.dist) : null;
+      if (med.t) o.t = segDe(x) > 0 ? segDe(x) : med.m ? px.tempo : aq ? Math.min(20, px.tempo) : uj && px.tipo === 'manter' ? Math.max(segDe(uj), px.tempo) : px.tempo;
+      return o;
+    }
+    if (x.repeticoes > 0) return {c, r: x.repeticoes};
+    if (aq) return {c, r: 8};
+    if (drop(x)) return {c, r: mx};
+    if (!u) return {c, r: alvo && alvo.repeticoes_max || mx};
+    const ur = uj.repeticoes, cu = +uj.carga_kg || 0, menor = Math.min.apply(null, u.series.map(s => s.repeticoes)), dif = c == null ? 0 : (c - cu) * (med.id === 'corpo_ajuda' ? -1 : 1);
+    let r;
+    if (dif > 0) r = Math.max(mn, ur - 2);                             // ficou mais pesado: menos repetições, sem sair da faixa
+    else if (dif < 0) r = Math.round((mn + mx) / 2);                   // ficou mais leve: meio da faixa
+    else if (px.tipo === 'subir') r = ur + 1;                          // sem carga para subir: uma repetição a mais
+    else r = Math.max(ur, Math.min(mx, menor + 1));                    // mesma carga: fechar pelo menos a menor série + 1
+    return {c, r: Math.max(1, Math.min(LIM.repsMax, r))};
+  }
+  // Texto curto de uma série: 22,5×10, 1:30, +10×8, 400 m · 1:50.
+  function curto(v, med, un) {
+    const c = v.c == null ? null : g.CALC ? g.CALC.txt(v.c, un) : kg(v.c), t = tempoUn(v.t);
+    if (med.m) return (v.m == null ? '–' : distTxt(v.m)) + (med.c && c != null ? ' · ' + c : med.t && v.t ? ' · ' + t : '');
+    if (med.t) return (t || '–') + (med.c && c != null ? ' · ' + c : '');
+    const r = v.r == null ? '–' : v.r;
+    if (med.id === 'corpo_reps') return String(r);
+    if (med.id === 'corpo_lastro') return v.c > 0 ? '+' + c + '×' + r : String(r);
+    if (med.id === 'corpo_ajuda') return v.c > 0 ? '−' + c + '×' + r : String(r);
+    return (c != null ? c + '×' : '') + r;
+  }
+  const valores = (x, med) => ({c: x.carga_kg == null ? null : +x.carga_kg, r: x.repeticoes, t: med.t ? segDe(x) || null : null, m: x.distancia_m == null ? null : +x.distancia_m});
+
+  // ---------- horário e pausa ----------
+  const pausaSeg = (s, agora) => (s.pausa_segundos || 0) + (s.pausada_em ? Math.max(0, Math.round((agora - Date.parse(s.pausada_em)) / 1000)) : 0);
+  function minutosDe(s, agora) { if (!s.iniciada_em) return null; agora = s.concluida_em ? Date.parse(s.concluida_em) : agora || Date.now(); return Math.max(0, Math.round(((agora - Date.parse(s.iniciada_em)) / 1000 - pausaSeg(s, agora)) / 60)); }
+  const emCurso = s => !!s && !s.concluida_em && !!s.iniciada_em && Date.now() - Date.parse(s.iniciada_em) < LIM.emCursoH * 36e5;
+  const retomada = s => s.pausada_em ? com(s, {pausa_segundos: Math.min(86400, pausaSeg(s, Date.now())), pausada_em: null}) : s;
+  // Hora de término: agora ou, se a pessoa esqueceu de concluir, a hora da última série.
+  function termino(s) {
+    const ag = Date.now(), ult = T.seriesDaSessao(s.sessao_id).filter(feita).map(x => Date.parse(x.concluida_em)).sort((a, b) => a - b).pop();
+    if (!s.iniciada_em) return ag;
+    const ini = Date.parse(s.iniciada_em); return Math.max(ini, ult && ag - ult > LIM.esquecidoH * 36e5 ? ult : ag);
+  }
+  // {data, inicio 'HH:MM', dur e pausa em minutos} → campos da sessão, ou {erro}.
+  function horario(s, f) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data || '')) return {erro: 'Escolha o dia do treino.'};
+    if (f.data > U.hoje()) return {erro: 'O treino não pode ser num dia que ainda não chegou.'};
+    const pausa = f.pausa == null ? 0 : f.pausa; if (pausa < 0 || pausa > 720) return {erro: 'Pausa: use de 0 a 720 minutos.'};
+    if (!/^\d{2}:\d{2}$/.test(f.inicio || '')) return s.concluida_em && f.dur != null || f.pausa ? {erro: 'Informe a hora em que o treino começou.'} : {ok: com(s, {data_sessao: f.data})};
+    const ini = new Date(f.data + 'T' + f.inicio + ':00').getTime(); if (ini > Date.now()) return {erro: 'O treino não pode começar depois de agora.'};
+    const o = {data_sessao: f.data, iniciada_em: new Date(ini).toISOString(), pausa_segundos: Math.round(pausa * 60)}; if (!o.pausa_segundos && !s.pausa_segundos) delete o.pausa_segundos;
+    if (s.concluida_em) {
+      if (!(f.dur >= 1 && f.dur <= LIM.durMax)) return {erro: 'Duração: use de 1 a ' + LIM.durMax + ' minutos.'};
+      const fim = ini + (f.dur + pausa) * 6e4; if (fim > Date.now() + 6e4) return {erro: 'Com essa duração o treino terminaria depois de agora.'};
+      o.concluida_em = new Date(fim).toISOString();
+    }
+    return {ok: com(s, o)};
+  }
+
+  // ---------- sessão: enquanto nada foi marcado ela é só um rascunho em memória, com os ids já definidos ----------
+  const PADRAO_TE = n => ({series_alvo: n, repeticoes_min: 8, repeticoes_max: 12, descanso_segundos: prefs().descanso_padrao_segundos, rir_alvo: 2, ordem: 99, treino_exercicio_id: null});
+  const monta = s => ({virtual: false, sessao: s, itens: T.exDaSessao(s.sessao_id).map(se => { const series = T.seriesDe(se.sessao_exercicio_id); return {se, series, te: (se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id)) || PADRAO_TE(series.length)}; })});
+  function rascunho(d, tid) {
+    const sid = U.uuid(), s = {sessao_id: sid, treino_id: tid || null, data_sessao: d, iniciada_em: null, concluida_em: null, esforco_percebido: null, observacao: null}; if (!tid) s.nome = 'Treino livre';
+    return {virtual: true, sessao: s, itens: tid ? T.prescricao(tid).map(te => { const seid = U.uuid(), alvos = alvosDe(te);
+      return {te, se: com({sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: te.ordem}, {grupo_superserie: te.grupo_superserie}),
+        series: alvos.length ? alvos.map((a, i) => serieNova(seid, i + 1, {tipo_serie_id: a.tipo_serie_id})) : Array.from({length: te.series_alvo}, (_, i) => serieNova(seid, i + 1))}; }) : []};
+  }
+  function gravaRascunho(e) { N.grava('tb_sessao', Object.assign({criado_em: U.agora()}, e.sessao)); e.itens.forEach(it => { N.grava('tb_sessao_exercicio', it.se); it.series.forEach(x => N.grava('tb_serie', x)); }); return monta(N.por('tb_sessao', e.sessao.sessao_id)); }
+
+  // ---------- mexer nas séries e nos exercícios de um treino já gravado ----------
+  const renumera = (t, xs) => xs.forEach((x, i) => { if (x.ordem !== i + 1) N.grava(t, Object.assign({}, x, {ordem: i + 1})); });
+  // Põe séries na posição k do exercício, empurrando as outras. Devolve os ids novos.
+  function insereSeries(seid, k, novas) {
+    const ss = T.seriesDe(seid), cabem = novas.slice(0, Math.max(0, LIM.series - ss.length)); if (!cabem.length) return [];
+    ss.slice(k).reverse().forEach(x => N.grava('tb_serie', Object.assign({}, x, {ordem: x.ordem + cabem.length})));
+    const base = k ? ss[k - 1].ordem : ss.length ? ss[0].ordem - 1 : 0;
+    return cabem.map((n, i) => N.grava('tb_serie', serieNova(seid, base + i + 1, n)).serie_id);
+  }
+  function tiraSerie(sid) { const x = N.por('tb_serie', sid); if (!x) return; const seid = x.sessao_exercicio_id; N.apaga('tb_serie', x); renumera('tb_serie', T.seriesDe(seid)); }
+  function somaExercicio(sid, exId, k, extra) {
+    const ses = T.exDaSessao(sid), seid = U.uuid(), pos = k == null ? ses.length : k;
+    ses.slice(pos).forEach((x, i) => N.grava('tb_sessao_exercicio', Object.assign({}, x, {ordem: pos + i + 2}))); renumera('tb_sessao_exercicio', T.exDaSessao(sid).slice(0, pos));
+    const o = Object.assign({series: 3, treino_exercicio_id: null, grupo_superserie: null}, extra);
+    N.grava('tb_sessao_exercicio', com({sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: exId, treino_exercicio_id: o.treino_exercicio_id, ordem: pos + 1}, {grupo_superserie: o.grupo_superserie}));
+    for (let i = 1; i <= o.series; i++) N.grava('tb_serie', serieNova(seid, i));
+    return seid;
+  }
+  // Grupo com um exercício só deixa de ser supersérie.
+  function limpaGrupos(sid) { const ses = T.exDaSessao(sid), n = {}; ses.forEach(x => { if (x.grupo_superserie != null) n[x.grupo_superserie] = (n[x.grupo_superserie] || 0) + 1; }); ses.forEach(x => { if (x.grupo_superserie != null && n[x.grupo_superserie] < 2) N.grava('tb_sessao_exercicio', Object.assign({}, x, {grupo_superserie: null})); }); }
+  // Tira o exercício e devolve o que precisa para desfazer.
+  function tiraExercicio(seid) {
+    const se = N.por('tb_sessao_exercicio', seid); if (!se) return null; const ses = T.exDaSessao(se.sessao_id), volta = {se, series: T.seriesDe(seid), k: ses.findIndex(x => x.sessao_exercicio_id === seid), grupos: ses.map(x => [x.sessao_exercicio_id, x.grupo_superserie])};
+    volta.series.forEach(x => N.apaga('tb_serie', x)); N.apaga('tb_sessao_exercicio', se); renumera('tb_sessao_exercicio', T.exDaSessao(se.sessao_id)); limpaGrupos(se.sessao_id);
+    return volta;
+  }
+  function devolveExercicio(v) {
+    if (!v || !N.por('tb_sessao', v.se.sessao_id)) return false; const ses = T.exDaSessao(v.se.sessao_id), k = Math.min(v.k, ses.length);
+    ses.slice(k).forEach((x, i) => N.grava('tb_sessao_exercicio', Object.assign({}, x, {ordem: k + i + 2})));
+    N.grava('tb_sessao_exercicio', Object.assign({}, v.se, {ordem: k + 1})); v.series.forEach(x => N.grava('tb_serie', x));
+    v.grupos.forEach(([id, gr]) => { const x = N.por('tb_sessao_exercicio', id); if (x && (x.grupo_superserie == null) !== (gr == null)) N.grava('tb_sessao_exercicio', com(x, {grupo_superserie: gr})); });
+    return true;
+  }
+  // Sobe (-1) ou desce (+1). A supersérie anda junta; dentro dela, os exercícios trocam de lugar entre si.
+  function move(seid, dir) {
+    const se = N.por('tb_sessao_exercicio', seid), ses = T.exDaSessao(se.sessao_id), i = ses.findIndex(x => x.sessao_exercicio_id === seid), viz = ses[i + dir]; if (!viz) return false;
+    const gr = x => x.grupo_superserie, bloco = x => gr(x) == null ? [x] : ses.filter(y => gr(y) === gr(x));
+    const meu = gr(se) != null && gr(viz) === gr(se) ? [se] : bloco(se), alvo = meu.length === 1 && gr(viz) === gr(se) && gr(se) != null ? [viz] : bloco(ses[dir < 0 ? ses.indexOf(meu[0]) - 1 : ses.indexOf(meu[meu.length - 1]) + 1] || viz);
+    const resto = ses.filter(x => !meu.includes(x)), p = dir < 0 ? resto.indexOf(alvo[0]) : resto.indexOf(alvo[alvo.length - 1]) + 1; if (p < 0) return false;
+    renumera('tb_sessao_exercicio', resto.slice(0, p).concat(meu, resto.slice(p))); return true;
+  }
+  // Troca por qualquer exercício. Série já feita fica com o exercício em que foi feita; o novo entra logo depois com as que faltam.
+  function troca(seid, exId) {
+    const se = N.por('tb_sessao_exercicio', seid), ss = T.seriesDe(seid), fs = ss.filter(feita); if (!se || se.exercicio_id === exId) return seid;
+    if (!fs.length) { N.grava('tb_sessao_exercicio', Object.assign({}, se, {exercicio_id: exId})); ss.forEach(x => { if (aquec(x)) N.apaga('tb_serie', x); else if (x.carga_kg != null || x.repeticoes != null || x.tempo_segundos != null || x.distancia_m != null) N.grava('tb_serie', com(x, {carga_kg: null, repeticoes: null, tempo_segundos: null, distancia_m: null})); }); renumera('tb_serie', T.seriesDe(seid)); return seid; }
+    const faltam = ss.filter(x => !feita(x) && !aquec(x) && !drop(x)).length, k = T.exDaSessao(se.sessao_id).findIndex(x => x.sessao_exercicio_id === seid);
+    ss.filter(x => !feita(x)).forEach(x => N.apaga('tb_serie', x)); renumera('tb_serie', T.seriesDe(seid));
+    return somaExercicio(se.sessao_id, exId, k + 1, {series: Math.max(1, faltam), treino_exercicio_id: se.treino_exercicio_id, grupo_superserie: se.grupo_superserie});
+  }
+  // Junta com o exercício de baixo. Se um dos dois já está num grupo, o outro entra nele.
+  function junta(seid) {
+    const se = N.por('tb_sessao_exercicio', seid), ses = T.exDaSessao(se.sessao_id), viz = ses[ses.findIndex(x => x.sessao_exercicio_id === seid) + 1]; if (!viz) return false;
+    const usados = ses.map(x => x.grupo_superserie).filter(x => x != null), novo = se.grupo_superserie != null ? se.grupo_superserie : viz.grupo_superserie != null ? viz.grupo_superserie : Array.from({length: 20}, (_, i) => i + 1).find(n => !usados.includes(n));
+    if (novo == null) return false; const velho = viz.grupo_superserie;
+    ses.forEach(x => { if (x === se || x === viz || (velho != null && x.grupo_superserie === velho)) N.grava('tb_sessao_exercicio', Object.assign({}, x, {grupo_superserie: novo})); }); return true;
+  }
+  // Sai da supersérie. Quem estava no meio vai para depois dela, para o grupo continuar junto na tela.
+  function separa(seid) {
+    const se = N.por('tb_sessao_exercicio', seid), gr = se.grupo_superserie, ses = T.exDaSessao(se.sessao_id); if (gr == null) return;
+    N.grava('tb_sessao_exercicio', Object.assign({}, se, {grupo_superserie: null}));
+    const i = ses.indexOf(se), outros = ses.filter(x => x !== se && x.grupo_superserie === gr), ult = outros[outros.length - 1];
+    if (outros.length > 1 && ses.indexOf(outros[0]) < i && ses.indexOf(ult) > i) { const resto = T.exDaSessao(se.sessao_id).filter(x => x.sessao_exercicio_id !== seid), p = resto.findIndex(x => x.sessao_exercicio_id === ult.sessao_exercicio_id) + 1; renumera('tb_sessao_exercicio', resto.slice(0, p).concat(N.por('tb_sessao_exercicio', seid), resto.slice(p))); }
+    limpaGrupos(se.sessao_id);
+  }
+
+  // ---------- atualizar a rotina com o que mudou hoje ----------
+  const deRotina = xs => xs.filter(x => !aquec(x) && !drop(x)).length;
+  // Compara o treino feito com a rotina: null se nada mudou ou se a rotina não é mais do plano; senão {entram, saem, series, ordem}.
+  function mudancas(sid) {
+    const s = N.por('tb_sessao', sid); if (!s || !s.treino_id || !T.treinos().some(t => t.treino_id === s.treino_id)) return null;
+    const nome = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício', rot = T.prescricao(s.treino_id), hj = feitoComo(sid); if (!hj.length) return null;
+    const nR = te => { const a = alvosDe(te); return a.length ? deRotina(a) : te.series_alvo; }, idsR = rot.map(x => x.exercicio_id), idsH = hj.map(x => x.exercicio_id);
+    const entram = hj.filter(x => !idsR.includes(x.exercicio_id)).map(x => nome(x.exercicio_id)), saem = rot.filter(x => !idsH.includes(x.exercicio_id)).map(x => nome(x.exercicio_id));
+    const series = hj.map(x => { const te = rot.find(y => y.exercicio_id === x.exercicio_id); return te && nR(te) !== x.n ? {nome: nome(x.exercicio_id), de: nR(te), para: x.n} : null; }).filter(Boolean);
+    const ordem = idsR.filter(x => idsH.includes(x)).join() !== idsH.filter(x => idsR.includes(x)).join();
+    return entram.length || saem.length || series.length || ordem ? {entram, saem, series, ordem} : null;
+  }
+  // Um por exercício, na ordem de hoje. Exercício trocado no meio conta como um só: vale o que entrou no lugar, com as séries dos dois.
+  function feitoComo(sid) {
+    const out = [];
+    T.exDaSessao(sid).forEach(se => { const n = deRotina(T.seriesDe(se.sessao_exercicio_id)), ant = out.find(x => x.exercicio_id === se.exercicio_id || (se.treino_exercicio_id && x.te === se.treino_exercicio_id));
+      if (ant) { ant.n += n; if (ant.te === se.treino_exercicio_id && se.treino_exercicio_id) ant.exercicio_id = se.exercicio_id; } else out.push({exercicio_id: se.exercicio_id, te: se.treino_exercicio_id, n}); });
+    return out.filter(x => x.n > 0);
+  }
+  function atualizaRotina(sid) {
+    const s = N.por('tb_sessao', sid), d = g.PL.rascunho(), i = d.treinos.findIndex(t => t.ref === s.treino_id); if (i < 0) throw new Error('Essa rotina não está mais no plano.');
+    const guardados = {}; d.treinos.forEach(t => t.ex.forEach(e => { if (e.ref) guardados[e.ref] = {te: N.por('tb_treino_exercicio', e.ref), alvos: alvosDe({treino_exercicio_id: e.ref})}; }));
+    const t = d.treinos[i], hj = feitoComo(sid);
+    t.ex = hj.map(x => { const b = t.ex.find(e => e.exercicio_id === x.exercicio_id) || t.ex.find(e => e.ref && e.ref === x.te); return Object.assign({}, b || g.PL.exNovo(x.exercicio_id), {exercicio_id: x.exercicio_id, series_alvo: Math.min(10, x.n)}); });
+    const planejado = d.treinos.map(y => y.ex.map(e => e.ref)), r = g.PL.salvar(d), ts = T.treinos();
+    // O que a gravação do plano não leva sozinha (supersérie, nota da rotina e alvo por série) vai junto, para nada se perder.
+    ts.forEach((tr, a) => T.prescricao(tr.treino_id).forEach((te, b) => { const v = guardados[(planejado[a] || [])[b]]; if (!v || !v.te) return;
+      const falta = {}; ['grupo_superserie', 'observacao'].forEach(k => { if (te[k] == null && v.te[k] != null) falta[k] = v.te[k]; }); if (Object.keys(falta).length) N.grava('tb_treino_exercicio', Object.assign({}, te, falta));
+      if (v.alvos.length && !alvosDe(te).length && te.exercicio_id === v.te.exercicio_id && deRotina(v.alvos) === te.series_alvo) v.alvos.forEach(al => N.grava('tb_treino_serie', Object.assign({}, al, {treino_serie_id: U.uuid(), treino_exercicio_id: te.treino_exercicio_id}))); }));
+    const s2 = N.por('tb_sessao', sid), novo = ts[i];                     // o treino de hoje passa a apontar para a rotina nova
+    if (s2.treino_id === novo.treino_id) { const pres = T.prescricao(novo.treino_id); T.exDaSessao(sid).forEach(se => { const te = pres.find(x => x.exercicio_id === se.exercicio_id); if (te && se.treino_exercicio_id !== te.treino_exercicio_id) N.grava('tb_sessao_exercicio', Object.assign({}, se, {treino_exercicio_id: te.treino_exercicio_id})); }); }
+    return r;
+  }
+
+  g.RT = {LIM, MEDIDAS, TIPOS, pronto, com, medida, segDe, equipDe, passoCarga, tempoTxt, tempoUn, leTempo, distTxt, aquec, drop, conta, pendente, pendentes, rotuloSerie, grupoDe, seguinte, retoma, descansoDe, naUnidade, dica, previsto, curto, valores,
+    minutosDe, emCurso, retomada, termino, horario, monta, rascunho, gravaRascunho, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs};
+})(typeof window !== 'undefined' ? window : globalThis);
