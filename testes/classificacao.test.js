@@ -247,3 +247,25 @@ test('cartões: conta vazia não quebra, nome de exercício não vira HTML e a f
   treino('2026-12-20', [[exercicio('<img src=x>', 'barra'), [[50, 10]]]]);
   for (const h of [CL.cartaoClasses(HOJE), CL.cartaoRecordes(HOJE)]) { assert.ok(!h.includes('<img')); assert.ok(h.includes('&lt;img')); }
 });
+
+// ---------- unidade da conta ----------
+test('libras: recordes, volume e série saem na unidade da conta; as contas seguem em quilos', () => {
+  const vm = require('node:vm'), {ler} = require('./apoio'), {g, CL, exercicio, treino} = cenario(), ex = exercicio('Remada teste', 'barra'), ajuda = exercicio('Barra com ajuda', 'assistido'), corpo = exercicio('Barra fixa', 'peso_corporal');
+  if (!g.CALC) vm.runInThisContext(ler('js/calculos.js'), {filename: 'site/js/calculos.js'});
+  treino('2026-12-01', [[ex, [[60, 8]]], [corpo, [[0, 8]]]]);
+  const b = treino('2026-12-08', [[ex, [[61.23, 8]]], [corpo, [[4.54, 8]]]]);          // 135 lb e 10 lb, como o app guarda
+  const antes = g.AJ, kgs = CL.recordesBatidos().map(r => r.texto), it = t => item(CL.recordes(ex, HOJE), t);
+  assert.deepEqual([kgs[0], it('volume_treino').texto], ['61,23 kg × 8', '490 kg no treino']);
+  try {
+    g.AJ = {treino: {ler: () => ({unidade: 'lb'})}};
+    assert.deepEqual([it('carga').texto, it('carga').valor], ['135 lb × 8', 61.23]);
+    assert.equal(it('forca').texto, '171 lb (135 lb × 8)');                              // 77,56 kg
+    assert.deepEqual([it('volume_serie').texto, it('volume_treino').texto], ['135 lb × 8 (1.080 lb)', '1.080 lb no treino']);
+    assert.equal(CL.recordesBatidos()[0].texto, '135 lb × 8', 'a troca de unidade não reaproveita o texto em quilos');
+    assert.deepEqual(CL.recordesDaSerie(b.ids[0]).map(r => r.anterior)[0], '132,3 lb × 8');
+    assert.equal(CL.serieTxt({carga_kg: 4.54, repeticoes: 8}, 'corpo'), '+10 lb × 8');
+    assert.equal(CL.serieTxt({carga_kg: 9.07, repeticoes: 6}, 'assistido'), '6 × com 20 lb de ajuda');
+    assert.doesNotMatch(CL.tabelaRecordes(ex, HOJE) + CL.cartaoRecordes(HOJE), / kg/);
+  } finally { g.AJ = antes; }
+  assert.equal(CL.recordesBatidos()[0].texto, kgs[0]);
+});

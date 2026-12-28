@@ -17,6 +17,11 @@
   const mediana = xs => { const o = xs.slice().sort((a, b) => a - b), m = o.length >> 1; return !o.length ? null : o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
   const maxDe = xs => xs.reduce((a, b) => b > a ? b : a, -Infinity);
 
+  // ---------- unidade de carga: a conta é sempre em quilos, só o texto muda. AJ e CALC carregam depois deste arquivo ----------
+  const LB = 0.45359237, un = () => g.AJ && g.AJ.treino && g.AJ.treino.ler().unidade === 'lb' ? 'lb' : 'kg';
+  const cargaTxt = v => un() === 'kg' ? kg(v) + ' kg' : g.CALC ? g.CALC.txtUn(v, 'lb') : kg(v / LB) + ' lb';
+  const naUn = v => un() === 'lb' ? v / LB : v, inteiroTxt = v => num(naUn(v), 0) + ' ' + un();   // força estimada e volume, sem casas
+
   // ---------- memória: vale até alguma tabela de treino mudar (N.linhas devolve outra lista a cada mudança) ----------
   const DEPENDE = ['tb_serie', 'tb_sessao', 'tb_sessao_exercicio', 'tb_exercicio', 'tb_medicao', 'tb_fase', 'tb_perfil'];
   let refs = [], memo = new Map();
@@ -74,16 +79,16 @@
   const distTxt = m => m < 1000 ? kg(m) + ' m' : kg(m / 1000) + ' km';
   function serieTxt(x, tipo) {
     const c = +x.carga_kg || 0;
-    if (tipo === 'distancia') return distTxt(metros(x)) + (c ? ' com ' + kg(c) + ' kg' : x.tempo_segundos ? ' em ' + tempoTxt(+x.tempo_segundos) : '');
-    if (tipo === 'tempo') return tempoTxt(segundos(x)) + (c ? ' com ' + kg(c) + ' kg' : '');
-    if (tipo === 'corpo') return c ? '+' + kg(c) + ' kg × ' + x.repeticoes : x.repeticoes + (x.repeticoes === 1 ? ' repetição' : ' repetições');
-    if (tipo === 'assistido') return x.repeticoes + ' × com ' + kg(c) + ' kg de ajuda';
-    return kg(c) + ' kg × ' + x.repeticoes;
+    if (tipo === 'distancia') return distTxt(metros(x)) + (c ? ' com ' + cargaTxt(c) : x.tempo_segundos ? ' em ' + tempoTxt(+x.tempo_segundos) : '');
+    if (tipo === 'tempo') return tempoTxt(segundos(x)) + (c ? ' com ' + cargaTxt(c) : '');
+    if (tipo === 'corpo') return c ? '+' + cargaTxt(c) + ' × ' + x.repeticoes : x.repeticoes + (x.repeticoes === 1 ? ' repetição' : ' repetições');
+    if (tipo === 'assistido') return x.repeticoes + ' × com ' + cargaTxt(c) + ' de ajuda';
+    return cargaTxt(c) + ' × ' + x.repeticoes;
   }
   const volumeDe = (x, tipo) => tipo === 'tempo' ? segundos(x) : tipo === 'distancia' ? metros(x) : tipo === 'carga' ? (+x.carga_kg || 0) * x.repeticoes : x.repeticoes;
   function textoDe(t, r, tipo) {
-    if (t === 'volume_treino') return tipo === 'tempo' ? tempoTxt(r.v) + ' no treino' : tipo === 'distancia' ? distTxt(r.v) + ' no treino' : tipo === 'carga' ? num(r.v, 0) + ' kg no treino' : num(r.v, 0) + ' repetições no treino';
-    return serieTxt(r.serie, tipo) + (t === 'volume_serie' ? ' (' + num(r.v, 0) + ' kg)' : '');
+    if (t === 'volume_treino') return tipo === 'tempo' ? tempoTxt(r.v) + ' no treino' : tipo === 'distancia' ? distTxt(r.v) + ' no treino' : tipo === 'carga' ? inteiroTxt(r.v) + ' no treino' : num(r.v, 0) + ' repetições no treino';
+    return serieTxt(r.serie, tipo) + (t === 'volume_serie' ? ' (' + inteiroTxt(r.v) + ')' : '');
   }
   // As marcas de um conjunto de séries. Em "v", maior é sempre melhor (na ajuda, o sinal é trocado).
   function marcas(series, tipo) {
@@ -113,7 +118,7 @@
   function recordes(exId, data) {
     const tipo = tipoDe(exId), ss = sessoes(exId).filter(s => !data || s.data <= data); if (!ss.length) return null;
     const b = {}; ss.forEach(s => junta(b, marcas(s.series, tipo), {data: s.data, sessao_id: s.sessao_id}));
-    const itens = ORDEM.filter(t => b[t]).map(t => ({tipo: t, nome: nomeRecorde(t, tipo), valor: Math.abs(b[t].v), serie: b[t].serie, texto: t === 'forca' && tipo === 'carga' ? num(b[t].v, 0) + ' kg (' + serieTxt(b[t].serie, tipo) + ')' : textoDe(t, b[t], tipo), data: b[t].data, sessao_id: b[t].sessao_id}));
+    const itens = ORDEM.filter(t => b[t]).map(t => ({tipo: t, nome: nomeRecorde(t, tipo), valor: Math.abs(b[t].v), serie: b[t].serie, texto: t === 'forca' && tipo === 'carga' ? inteiroTxt(b[t].v) + ' (' + serieTxt(b[t].serie, tipo) + ')' : textoDe(t, b[t], tipo), data: b[t].data, sessao_id: b[t].sessao_id}));
     return {id: exId, nome: (N.por('tb_exercicio', exId) || {}).nome, tipo, sessoes: ss.length, itens, porReps: tipo === 'carga' || tipo === 'corpo' ? cargaPorReps(ss) : []};
   }
   // Quais recordes esta série acabou de bater, do mais ao menos importante. Chamar depois de gravar a série como feita.
@@ -129,12 +134,12 @@
       .map(t => ({tipo: t, nome: nomeRecorde(t, tipo), texto: textoDe(t, t === 'volume_treino' ? total[t] : m[t], tipo), anterior: textoDe(t, t === 'volume_treino' ? vt : base[t], tipo)}));
     if (!out.length && tipo === 'carga' && +x.carga_kg > 0) {
       const ant = maxDe([].concat.apply(outras, antes.map(s => s.series)).filter(y => y.repeticoes >= x.repeticoes && +y.carga_kg > 0).map(y => +y.carga_kg));
-      if (isFinite(ant) && +x.carga_kg > ant + EPS) out.push({tipo: 'carga_por_reps', nome: 'Carga para ' + x.repeticoes + (x.repeticoes === 1 ? ' repetição' : ' repetições'), texto: serieTxt(x, tipo), anterior: kg(ant) + ' kg'});
+      if (isFinite(ant) && +x.carga_kg > ant + EPS) out.push({tipo: 'carga_por_reps', nome: 'Carga para ' + x.repeticoes + (x.repeticoes === 1 ? ' repetição' : ' repetições'), texto: serieTxt(x, tipo), anterior: cargaTxt(ant)});
     }
     return out;
   }
   // Um item por exercício em cada treino que bateu recorde: o mais importante. Uma passada por todo o histórico.
-  const recordesBatidos = () => guarda('batidos', () => {
+  const recordesBatidos = () => guarda('batidos:' + un(), () => {
     const out = [];
     N.linhas('tb_exercicio').forEach(ex => {
       const tipo = tipoDe(ex.exercicio_id), base = {};
@@ -322,7 +327,7 @@
     const linha = n => { const r = n.resultado;
       if (!r) return `<div class="item"><span class="g">${esc(n.nome)}<br><span class="nota">${n.motivo === 'sem_treino' ? 'Registre este exercício com barra, em séries de até ' + R.nivelReps + ' repetições.' : n.motivo === 'fora_da_tabela' ? 'A tabela começa aos 12 anos.' : 'Falta ' + esc(n.falta.join(' e ')) + '.'}</span></span></div>`;
       const quanto = r.percentil < 10 ? 'ainda entre os 10% iniciais' : 'acima de ' + Math.floor(r.percentil) + '%';
-      return `<div class="mus"><div class="cab"><span><b>${esc(n.nome)}</b></span><span class="pill">${esc(r.nome)}</span></div><div class="barra"><i style="width:${Math.max(3, r.percentil).toFixed(0)}%"></i></div><span class="nota">Máxima estimada de ${num(n.rm, 0)} kg (${esc(serieTxt(n.serie, 'carga'))} em ${fmtData(n.data)}), ${quanto} dos competidores.${r.proximo ? ' Próximo nível: ' + esc(min1(r.proximo.nome)) + ', com ' + num(Math.ceil(r.proximo.kg - 1e-6), 0) + ' kg.' : ''}</span></div>`; };
+      return `<div class="mus"><div class="cab"><span><b>${esc(n.nome)}</b></span><span class="pill">${esc(r.nome)}</span></div><div class="barra"><i style="width:${Math.max(3, r.percentil).toFixed(0)}%"></i></div><span class="nota">Máxima estimada de ${inteiroTxt(n.rm)} (${esc(serieTxt(n.serie, 'carga'))} em ${fmtData(n.data)}), ${quanto} dos competidores.${r.proximo ? ' Próximo nível: ' + esc(min1(r.proximo.nome)) + ', com ' + num(Math.ceil(naUn(r.proximo.kg) - 1e-6), 0) + ' ' + un() + '.' : ''}</span></div>`; };
     return `<section class="card" data-cl="niveis">${cab}${com.map(linha).join('')}${ns.length > com.length ? `<div class="lista">${ns.filter(n => !n.resultado).map(linha).join('')}</div>` : ''}${falta.length && falta[0] !== 'peso' ? '<div class="acoes"><a class="btn sm" href="#ajustes">Completar perfil</a></div>' : ''}
       <p class="nota">A régua é dura: compara com atletas de competição, não com a academia. Intermediário passa 10% deles, avançado passa 50% e elite passa 90%.</p><p class="nota">Fonte: <a class="lk" href="${FONTE.url}" target="_blank" rel="noopener">${esc(FONTE.nome)}</a>, ${num(FONTE.resultados, 0)} resultados de powerlifting, ${FONTE.licenca}. O ajuste por idade dentro da categoria de peso é do Shape.</p></section>`;
   }
@@ -331,7 +336,7 @@
     const r = recordes(exId, data); if (!r) return '<p class="nota">Ainda sem recorde.</p>';
     const reps = r.porReps.filter((p, i, xs) => !xs[i + 1] || xs[i + 1].carga !== p.carga);   // uma linha por carga, na maior quantidade de repetições
     return `<div class="rolagem"><table class="tab"><tbody>${r.itens.map(i => `<tr><td>${esc(i.nome)}</td><td>${esc(i.texto)}</td><td class="n">${fmtData(i.data)}</td></tr>`).join('')}</tbody></table></div>` +
-      (reps.length > 1 ? `<div class="rolagem"><table class="tab"><thead><tr><th>Repetições</th><th>Maior carga</th><th class="n">Dia</th></tr></thead><tbody>${reps.map(p => `<tr><td>${p.reps}</td><td>${kg(p.carga)} kg</td><td class="n">${fmtData(p.data)}</td></tr>`).join('')}</tbody></table></div>` : '');
+      (reps.length > 1 ? `<div class="rolagem"><table class="tab"><thead><tr><th>Repetições</th><th>Maior carga</th><th class="n">Dia</th></tr></thead><tbody>${reps.map(p => `<tr><td>${p.reps}</td><td>${cargaTxt(p.carga)}</td><td class="n">${fmtData(p.data)}</td></tr>`).join('')}</tbody></table></div>` : '');
   }
   function cartaoRecordes(data) {
     const d = data || U.hoje(), rs = N.linhas('tb_exercicio').map(ex => recordes(ex.exercicio_id, d)).filter(Boolean).sort((a, b) => b.sessoes - a.sessoes || (a.nome < b.nome ? -1 : 1)); if (!rs.length) return '';
