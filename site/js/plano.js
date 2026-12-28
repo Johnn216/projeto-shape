@@ -100,18 +100,7 @@
     return n;
   }
   // exercício próprio: entra no catálogo com grupo principal (conta 1) e auxiliares (contam meia série)
-  function criaExercicio(x) {
-    const nome = (x.nome || '').trim().replace(/\s+/g, ' ');
-    if (nome.length < 2 || nome.length > 80) throw new Error('O nome do exercício precisa ter de 2 a 80 letras.');
-    if (N.linhas('tb_exercicio').some(e => e.nome.toLowerCase() === nome.toLowerCase())) throw new Error('Já existe um exercício com esse nome.');
-    if (g.CAT.porNome(nome)) throw new Error('Esse exercício já está na biblioteca. Procure pelo nome na lista.');
-    if (!N.por('tb_tipo_equipamento', x.tipo_equipamento_id)) throw new Error('Escolha o equipamento.');
-    if (!N.por('tb_grupo_muscular', x.principal)) throw new Error('Escolha o grupo muscular principal.');
-    const eid = U.uuid();
-    N.grava('tb_exercicio', {exercicio_id: eid, nome, tipo_equipamento_id: x.tipo_equipamento_id, eh_composto: !!x.eh_composto, dica_execucao: null, anotacao: null, ativo: true});
-    N.grava('tb_exercicio_musculo', {exercicio_id: eid, grupo_muscular_id: x.principal, fator_volume: 1});
-    Array.from(new Set(x.auxiliares || [])).filter(a => a !== x.principal && N.por('tb_grupo_muscular', a)).forEach(a => N.grava('tb_exercicio_musculo', {exercicio_id: eid, grupo_muscular_id: a, fator_volume: 0.5}));
-    return eid;
-  }
+  // O exercício próprio mora na biblioteca (catalogo.js): criar, editar e duplicar seguem as mesmas regras.
+  const criaExercicio = x => g.CAT.criar(x);
   g.PL = {LIM, rascunho, doModelo, exNovo, avalia, salvar, limparVazios, criaExercicio};
 })(typeof window !== 'undefined' ? window : globalThis);

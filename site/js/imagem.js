@@ -18,7 +18,7 @@
     const r = T.resumoSessao(s), t = N.por('tb_treino', s.treino_id) || {}, recs = new Set(g.CL.recordesDoTreino(sid).map(x => x.exercicio_id)), p = g.AJ.treino.ler(), un = x => g.RT.naUnidade(x, p);
     const exercicios = T.exDaSessao(sid).map(se => {
       const f = T.seriesDe(se.sessao_exercicio_id).filter(x => T.feita(x) && T.deTrabalho(x)); if (!f.length) return null;
-      const nome = (N.por('tb_exercicio', se.exercicio_id) || {}).nome || 'Exercício', tipo = g.CL.tipoDe(se.exercicio_id);
+      const nome = (N.por('tb_exercicio', se.exercicio_id) || {}).nome || 'Exercício', t0 = g.CL.tipoDe(se.exercicio_id), tipo = t0 === 'carga' && !f.some(x => +x.carga_kg > 0) ? 'corpo' : t0;
       return {nome, series: f.length, melhor: un(g.CL.serieTxt(melhorSerie(f, tipo), tipo)), recorde: recs.has(se.exercicio_id)};
     }).filter(Boolean);
     const numeros = [[String(r.series), r.series === 1 ? 'série' : 'séries']];

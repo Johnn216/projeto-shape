@@ -18,7 +18,10 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `semente.js`: dados iniciais e modelos de treino
 - `nucleo.js`: dados e sincronização
 - `treinador.js`: regras do treinador
-- `catalogo.js`: biblioteca de exercícios (só vai para a conta o que a pessoa usa)
+- `catalogo-itens.js`: os exercícios da biblioteca, só dados (a chave de cada um é para sempre)
+- `desenhos.js`: desenho animado de cada movimento, em SVG
+- `catalogo.js`: monta a biblioteca, busca, exercício próprio e ligação com a conta (só vai para a conta o que a pessoa usa)
+- `exercicio-tela.js`: lista de escolher exercício e página do exercício, usadas por todas as telas
 - `classificacao.js`: recordes, classe de cada exercício, treino contra o anterior e nível de força
 - `plano.js` e `editor.js`: editor de treino
 - `alimentos.js`: tabela de alimentos (gerada)

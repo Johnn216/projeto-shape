@@ -97,7 +97,7 @@
     const h = hoje(), pl = T.plano(), f = T.fase(), ul = xs => `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     const ori = c => pl ? N.de('tb_plano_orientacao', 'plano_id', pl.plano_id).filter(o => o.categoria_orientacao_id === c).sort(cmp('ordem')).map(o => o.texto) : [];
     const semT = [1, 2, 3, 4, 5, 6, 0].map(w => { const t = pl && N.por('tb_plano_dia', pl.plano_id, w), tt = t && N.por('tb_treino', t.treino_id); return `<tr><td>${U.DIAS[w]}</td><td>${esc(tt ? tt.nome : 'Descanso')}</td><td>${esc(tt ? tt.foco || '' : 'Recuperação')}</td></tr>`; }).join('');
-    const tr = T.treinos().map(t => `<section class="card pl t-${corDe(t)}"><h3><i></i>${esc(t.nome)}</h3><p class="nota">${esc(t.foco || '')}</p><div class="rolagem"><table class="tab"><tbody>${T.prescricao(t.treino_id).map((te, i) => `<tr><td>${i + 1}. ${esc(nomeEx(te.exercicio_id))}</td><td class="n">${te.series_alvo} × ${te.repeticoes_min}–${te.repeticoes_max}</td></tr>`).join('')}</tbody></table></div></section>`).join('');
+    const tr = T.treinos().map(t => `<section class="card pl t-${corDe(t)}"><h3><i></i>${esc(t.nome)}</h3><p class="nota">${esc(t.foco || '')}</p><div class="rolagem"><table class="tab"><tbody>${T.prescricao(t.treino_id).map((te, i) => `<tr><td>${i + 1}. ${window.EX.link(te.exercicio_id)}</td><td class="n">${te.series_alvo} × ${te.repeticoes_min}–${te.repeticoes_max}</td></tr>`).join('')}</tbody></table></div></section>`).join('');
     const metasI = ['kcal', 'proteina_g', 'passos', 'cardio_min_semana', 'treinos_semana', 'sono_h', 'agua_l'].map(id => { const i = N.por('tb_indicador', id) || {}, ml = T.metaLinha(id, h), o = ml && N.por('tb_origem_meta', ml.origem_meta_id);
       return `<label class="campo" for="g-${id}"><span>${esc(i.nome)}, ${esc(i.unidade)}</span><input id="g-${id}" data-ind="${id}" type="number" inputmode="decimal" step="any" min="0" value="${ml ? esc(ml.valor) : ''}"><small class="nota">${ml ? 'desde ' + fmtData(ml.vigente_desde) + ' · ' + esc(o ? o.nome.toLowerCase() : '') : 'sem meta'}</small></label>`; }).join('');
     const hist = N.linhas('tb_meta').filter(m => m.indicador_id === 'kcal').sort(cmp('vigente_desde')).reverse().slice(0, 5);
@@ -206,7 +206,6 @@
   main.addEventListener('focusout', () => { if (E.sujo) setTimeout(() => { if (E.sujo) render(); }, 80); });
   main.addEventListener('submit', ev => {
     ev.preventDefault(); const f = ev.target.dataset.form, v = id => toNum(($('#' + id) || {}).value), h = hoje();
-    if (f === 'ed-novo-ex') return window.ED.enviar(ev);
     if (f && f.indexOf('dt-') === 0) return window.DT.enviar(ev);
     if (f && f.indexOf('tr-') === 0) return void window.TR.enviar(ev);
     if (f && f.indexOf('cp-') === 0) return void window.CP.enviar(ev);
