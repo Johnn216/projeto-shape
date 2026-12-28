@@ -4,6 +4,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), vm = 
 const {ler, carregar, contaNova, sessao} = require('./apoio');
 
 carregar();
+if (!globalThis.CALC) vm.runInThisContext(ler('js/calculos.js'), {filename: 'site/js/calculos.js'});
 if (!globalThis.HT) vm.runInThisContext(ler('js/historico.js'), {filename: 'site/js/historico.js'});
 const novo = () => { const g = contaNova(), tr = g.T.treinos()[0], tes = g.T.prescricao(tr.treino_id); return {g, HT: g.HT, N: g.N, T: g.T, U: g.N.U, tr, te: tes[0], te2: tes[1]}; };
 // Só uma série de 100 kg × 10: volume 1.000 kg por treino.
@@ -98,6 +99,16 @@ test('recordes com a Classificação de verdade: o mês mostra os mesmos que ela
   assert.equal(c.HT.mes('2026-05', '2026-09-01').atual.recordes.length, 0);
   assert.deepEqual(c.HT.mes('2026-06', '2026-09-01').atual.recordes, globalThis.CL.recordesBatidos());
   assert.deepEqual(c.HT.mes('2026-06', '2026-09-01').atual.recordes.map(r => [r.sessao_id, r.tipo, r.texto]), [[sid, 'carga', '105 kg × 10']]);
+});
+
+test('em libras: o recorde próprio converte, o texto da Classificação passa como veio e as contas seguem em quilos', () => {
+  const c = novo(), antes = globalThis.AJ; globalThis.AJ = {treino: {ler: () => ({unidade: 'lb'})}};
+  try {
+    treina(c, '2026-05-04'); const sid = sessao(c.g, '2026-06-01', c.te, [[102.06, 10, 2]]);            // 225 lb
+    semCL(() => { const m = c.HT.mes('2026-06', '2026-09-01').atual; assert.equal(m.recordes[0].texto, '225 lb × 10'); assert.equal(Math.round(m.volume * 10) / 10, 1020.6); });
+    const cl = globalThis.CL; globalThis.CL = {recordesBatidos: () => [{data: '2026-06-01', sessao_id: sid, exercicio_id: c.te.exercicio_id, tipo: 'carga', texto: '225 lb × 10'}]};
+    try { assert.equal(c.HT.mes('2026-06', '2026-09-01').atual.recordes[0].texto, '225 lb × 10'); } finally { globalThis.CL = cl; }
+  } finally { if (antes) globalThis.AJ = antes; else delete globalThis.AJ; }
 });
 
 test('recordes: quando a frente Classificação entra, a regra dela vale', () => {

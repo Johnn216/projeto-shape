@@ -86,12 +86,33 @@ test('treino de plano trocado: corrige no próprio histórico e número inválid
   await pag.evaluate(() => { const d = window.PL.rascunho(); d.treinos.forEach(t => { t.nome += ' novo'; }); window.PL.salvar(d); window.__app.render(true); });
   await vai(pag); await pag.locator('.ht-l').first().click(); await pag.click('[data-a="ht-editar"]');
   const campo = pag.locator('.ht-ed input').first();
-  await campo.fill('5000'); await pag.click('.ht-ed [type=submit]'); await aviso(pag, /Carga: use de 0 a 1\.000/);
+  await campo.fill('5000'); await pag.click('.ht-ed [type=submit]'); await aviso(pag, /Carga: use de 0 a 1\.000 kg/);
   await campo.fill('40,5'); await pag.click('.ht-ed [type=submit]'); await aviso(pag, /Treino corrigido/);
   assert.match(await pag.textContent('.ht-det .ht-exs li:first-child'), /40,5×10 · 32×9/);
   await pag.click('[data-a="ht-copiar"]'); await pag.waitForSelector('.ht-esc');
   await pag.locator('.ht-esc [data-t]').first().click(); await pag.waitForSelector('.trn-nome');
   assert.match(await pag.textContent('.trn-nome'), /novo/); assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('em libras: séries, volume e correção usam a unidade da conta, e salvar sem mudar não mexe nos quilos', async () => {
+  const {ctx, pag, erros} = await abre({width: 320, height: 568}); await semeia(pag);
+  await pag.evaluate(() => { const d = window.PL.rascunho(); d.treinos.forEach(t => { t.nome += ' novo'; }); window.PL.salvar(d); window.AJ.treino.definir({unidade: 'lb'}); window.__app.render(true); });
+  await vai(pag); await pag.locator('.ht-l').first().click();
+  const ultimo = () => pag.evaluate(() => { const t = window.HT.feitos().pop(); return {volume: t.volume, cargas: t.exs.map(e => e.series.map(x => x.carga_kg))}; }), antes = await ultimo();
+  const lb = (await pag.evaluate(v => window.CALC.txtVolume(v, 'lb'), antes.volume)).replace(' ', '\u00a0');
+  assert.ok((await pag.locator('.ht-l').first().textContent()).includes(lb), 'volume do treino em libras');
+  assert.match(await pag.textContent('.ht-det .ht-exs li:first-child'), /70,5×10 · 70,5×9 · 70,5×8/);      // 32 kg
+  await pag.click('[data-a="ht-editar"]'); const campo = pag.locator('.ht-ed input').first();
+  assert.equal(await campo.inputValue(), '70,5'); assert.match(await pag.locator('.ht-ed label').first().textContent(), /lb/);
+  await pag.click('.ht-ed [type=submit]'); await aviso(pag, /Treino corrigido/); assert.deepEqual(await ultimo(), antes, 'nenhum quilo mudou');
+  await pag.click('[data-a="ht-editar"]'); await campo.fill('2300'); await pag.click('.ht-ed [type=submit]'); await aviso(pag, /Carga: use de 0 a 2\.204 lb/);
+  await campo.fill('100'); await pag.click('.ht-ed [type=submit]'); await aviso(pag, /Treino corrigido/);
+  assert.match(await pag.textContent('.ht-det .ht-exs li:first-child'), /100×10 · 70,5×9/); assert.equal((await ultimo()).cargas[0][0], 45.36);
+  for (const v of ['mes', 'ano']) { await aba(pag, v);   // o texto do recorde é da Classificação: aparece como ela escreve
+    const [t, recs, dela] = await pag.evaluate(() => { const c = document.querySelector('.ht').cloneNode(true), r = Array.from(c.querySelectorAll('.lista .item .num')).map(e => { const x = e.textContent; e.remove(); return x; }); return [c.textContent, r, window.CL.recordesBatidos().map(x => x.texto)]; });
+    assert.ok(recs.length && recs.every(x => dela.includes(x)), v + ': recorde com o texto da Classificação');
+    assert.match(t, /\d\u00a0lb/); assert.doesNotMatch(t, /\d[\s\u00a0](kg|t)\b/, v + ' sem quilos nem toneladas'); assert.ok(await semVazar(pag), v + ': passa da largura'); }
+  assert.deepEqual(erros, []); await ctx.close();
 });
 
 test('mês: tocar no dia abre o treino, mês vazio e limites da navegação', async () => {
