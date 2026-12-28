@@ -35,7 +35,7 @@
     tb_sexo_biologico: [{sexo_biologico_id: 'masculino', nome: 'Masculino', constante_tmb: 5}, {sexo_biologico_id: 'feminino', nome: 'Feminino', constante_tmb: -161}],
     tb_regra_treinador: [
       ['progressao_carga', 'Progressão de carga', 'Dupla progressão: bateu o topo da faixa em todas as séries, sobe a carga.'],
-      ['plato', 'Platô', 'Sem ganho de força estimada nas últimas 4 sessões do exercício.'],
+      ['plato', 'Platô', 'Sem melhora de verdade em 4 semanas, olhando 8 semanas do exercício.'],
       ['queda_forca', 'Queda de força', 'Força estimada caiu mais de 5% em 3 ou mais exercícios.'],
       ['volume_baixo', 'Volume baixo', 'Séries semanais de um grupo muscular abaixo da faixa.'],
       ['volume_alto', 'Volume alto', 'Séries semanais de um grupo muscular acima da faixa.'],

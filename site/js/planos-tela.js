@@ -19,7 +19,7 @@
     const pastas = Array.from(new Set(xs.map(x => x.pasta || ''))).sort((p, q) => p.localeCompare(q, 'pt-BR'));
     return `<section class="card" id="pt-plano"><div class="cab"><h2>${esc(pl ? pl.nome : 'Seu plano')}</h2><span class="nota">${pl ? 'desde ' + fmtData(pl.vigente_desde) : ''}</span></div>
       ${ui().ptErro ? `<p class="av bad" role="alert">${esc(ui().ptErro)}</p>` : ''}
-      <div class="acoes"><button type="button" class="btn pri" data-a="ed-abrir">Montar meu treino</button>${b('programas', 'Programas prontos')}</div>
+      <div class="acoes"><button type="button" class="btn pri" data-a="ed-abrir">Montar meu treino</button>${g.GE.botaoMontar()}${b('programas', 'Programas prontos')}</div>
       <div class="acoes">${guarda && tem && !meu ? b('guardar-uso', 'Guardar este plano', {sm: 1}) : ''}${tem ? b('enviar', 'Enviar plano', {sm: 1}) : ''}${b('arquivo', 'Abrir arquivo recebido', {sm: 1})}</div>
       <p class="nota">Enviar gera um arquivo que outra pessoa abre no app dela. Vão os exercícios, as séries e as notas; as suas cargas não vão.</p></section>
       ${xs.length ? `<section class="card" id="pt-guardados"><div class="cab"><h2>Planos guardados</h2><span class="nota">${xs.length}</span></div><p class="nota">Trocar de plano não apaga nada: o histórico e as cargas continuam, e o plano de agora fica aqui para você voltar.</p>${pastas.map(p => `${p ? `<h3 class="rot pt-pasta">${esc(p)}</h3>` : ''}<div>${xs.filter(x => (x.pasta || '') === p).map(linha).join('')}</div>`).join('')}</section>` : ''}`;

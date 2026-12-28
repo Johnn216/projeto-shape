@@ -24,6 +24,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `exercicio-tela.js`: lista de escolher exercício e página do exercício, usadas por todas as telas
 - `classificacao.js`: recordes, classe de cada exercício, treino contra o anterior e nível de força
 - `plano.js` e `editor.js`: editor de treino
+- `gerador.js`: programa por objetivo, ciclo de semanas, troca por dor, variedade e exercícios recusados
 - `programas.js`: programas prontos; `planos-tela.js`: planos guardados, programas e arquivo para enviar
 - `alimentos.js`: tabela de alimentos (gerada)
 - `dieta.js`: cardápio e porções

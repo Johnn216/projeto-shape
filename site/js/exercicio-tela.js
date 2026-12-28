@@ -81,7 +81,7 @@
     const some = f.id && !f.item && !CAT.emUso(f.id);
     return `${p.aviso ? `<p class="av ok" role="status">${esc(p.aviso)}</p>` : ''}${figura(f)}<div class="ex-ms" aria-label="Músculos">${chips}</div><p class="nota ex-eq">${esc(f.equipNome)} · ${f.composto ? 'composto, mais de uma articulação' : 'isolado, uma articulação'}. Músculo mais claro conta meia série.</p>
       ${comoFazer(f)}${f.id ? `<section class="card"><label class="campo" for="ex-anot"><span>Sua anotação: banco, pino, pegada</span><input id="ex-anot" type="text" maxlength="300" autocomplete="off" data-xf="anot" value="${esc(f.linha.anotacao || '')}" placeholder="Ex.: banco no 4, pino 7"></label></section>` : ''}
-      ${numeros(f, p)}
+      ${g.GE.opcoesEx(f)}${numeros(f, p)}
       ${sb.length ? `<section class="card"><h3>Parecidos, para trocar</h3><div class="ex-par">${sb.map(x => `<button type="button" class="pk-i ex-p" data-x="abre" data-ref="${esc(x.ref)}"><span class="ex-mini" aria-hidden="true">${desenho(x, {fase: 1}) || esc(x.nome.charAt(0))}</span><span class="ex-t"><b>${esc(x.nome)}</b><span class="nota">${esc(CAT.rotulo(x))}</span></span></button>`).join('')}</div></section>` : ''}
       <div class="acoes ex-ac">${f.id ? '<button type="button" class="btn" data-x="editar">Editar</button>' : ''}<button type="button" class="btn" data-x="duplicar">${f.id ? 'Duplicar' : 'Duplicar para mudar'}</button>${some ? `<button type="button" class="btn perigo" data-x="excluir">${p.confirma ? 'Toque de novo para excluir' : 'Excluir'}</button>` : ''}</div>`;
   }

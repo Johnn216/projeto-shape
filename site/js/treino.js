@@ -131,13 +131,30 @@
         ${novo ? `<label class="troca" for="tr-md-${i}">Como este exercício é medido<select id="tr-md-${i}" data-tr="medida" data-ex="${esc(ex.exercicio_id)}">${Object.values(RT.MEDIDAS).map(k => `<option value="${k.id}"${k === px.med ? ' selected' : ''}>${k.nome}</option>`).join('')}</select></label>
         <label class="troca" for="tr-nd-${i}">Nota só de hoje<input id="tr-nd-${i}" type="text" maxlength="300" autocomplete="off" data-tr="notadia" value="${esc(se.observacao || '')}" placeholder="Ex.: ombro cansado, pegada mais aberta"></label>` : ''}
         <label class="troca" for="tr-an-${i}">Nota que fica: banco, pino, pegada<input id="tr-an-${i}" type="text" maxlength="300" autocomplete="off" data-tr="anot" data-ex="${esc(ex.exercicio_id)}" value="${esc(ex.anotacao || '')}" placeholder="Ex.: banco no 4, pino 7"></label>
-        <div class="acoes">${g.EX.botao(ex.exercicio_id, 'Execução, histórico e recordes')}</div>
+        <div class="acoes">${g.EX.botao(ex.exercicio_id, 'Execução, histórico e recordes')}${novo ? `<button type="button" class="btn sm" data-a="tr-prog" data-ex="${esc(ex.exercicio_id)}">${ex.progressao_desligada ? 'Voltar a sugerir a carga' : 'Parar de sugerir a carga'}</button>` : ''}</div>
         <div class="acoes"><button type="button" class="btn sm" data-a="tr-sobe"${i ? '' : ' disabled'}>Subir</button><button type="button" class="btn sm" data-a="tr-desce"${i < n - 1 ? '' : ' disabled'}>Descer</button><button type="button" class="btn sm perigo" data-a="tr-extra-rm">Tirar deste treino</button></div></details>`;
+  }
+  // Exercício que entrou no lugar do da rotina: diz por quê e volta com um toque.
+  function doDia(it, cx, conc) {
+    const te = it.te, orig = te.treino_exercicio_id && te.exercicio_id !== it.se.exercicio_id ? te.exercicio_id : null; if (!orig || conc) return '';
+    const dor = T.ajustesDor(cx.tid, cx.d)[te.treino_exercicio_id], var1 = !dor && g.GE.trocaDoDia(te, it.se.exercicio_id, cx.d, {}); if (!dor && !var1) return '';
+    return `<p class="exr-av"><span class="pill">${dor ? 'No lugar de ' + esc(nomeEx(orig)) : 'Variação'}</span> ${dor ? 'Volta ao original sozinho quando a dor baixar de 5.' : 'Hoje entra no lugar de ' + esc(nomeEx(orig)) + '.'} <button type="button" class="lkb" data-a="tr-original">Usar ${esc(nomeEx(orig))}</button></p>`;
+  }
+  // O que muda no treino inteiro: semana do ciclo, prontidão e dor em mais de um exercício.
+  function avisosDia(cx, e, pr, aj, comecou) {
+    const s = e.sessao, m = e.dia || {}, c = m.ciclo, L = [], linha = (pill, tom, txt, bs) => L.push(`<p class="trn-pr"><span class="pill${tom}">${pill}</span><span>${esc(txt)}</span>${bs || ''}</p>`), bt = (a, t, at) => `<button type="button" class="lkb" data-a="${a}"${at || ''}>${t}</button>`;
+    if (m.deload) linha('Semana leve', ' warn', 'Metade das séries, mesma carga e ' + m.rir + ' de sobra.', !comecou && c && c.deload && cx.d === hoje() ? (c.linha.semanas_adiadas < T.R.adiaMax ? bt('ge-adia', 'Adiar') : '') + bt('ge-pula', 'Pular') : '');
+    else if (c && !comecou) linha('Semana ' + c.semana + ' de ' + c.total, '', 'Pare cada série com ' + m.rir + ' de sobra.');
+    if (s.prontidao_aplicada) linha('Carga segurada', ' warn', 'Só neste treino: mesma carga e 1 repetição a mais de sobra.', bt('tr-segura', 'Desfazer'));
+    else if (pr.nivel !== 'boa' && !comecou) linha('Prontidão ' + pr.nivel, ' warn', pr.conselho, pr.nivel === 'baixa' && cx.tid && RT.pronto() && !m.deload ? bt('tr-segura', 'Aplicar a este treino') : '');
+    const trocas = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).troca && !it.series.some(feita));
+    if (trocas.length > 1) linha('Dor', ' warn', trocas.length + ' exercícios de hoje pegam na região dolorida.', bt('tr-trocas-dor', 'Trocar todos por outros que poupam'));
+    return L.join('');
   }
   function corpoEx(it, i, cx, e, px, aj, ex, un) {
     const te = it.te, se = it.se, n = it.series.length, at = ativaId(it, e), conc = !!e.sessao.concluida_em, ult = px.ultima, med = px.med, fez = it.series.some(feita), grupo = RT.grupoDe(e, it);
     const recs = it.series.filter(feita).map(recordesDe).filter(r => r.length).pop(), comAq = it.series.some(RT.aquec), aq = px.aquecimento || [];
-    return `<div class="exr-c">${aj ? `<p class="exr-av"><span class="pill warn">${aj.tipo === 'pular' ? 'Pular hoje' : 'Reduzir'}</span> ${esc(aj.texto)}</p>` : ''}
+    return `<div class="exr-c">${aj ? `<p class="exr-av"><span class="pill warn">${aj.tipo === 'pular' ? 'Pular hoje' : 'Reduzir'}</span> ${esc(aj.texto)}${aj.troca && !conc ? ` <button type="button" class="lkb" data-a="tr-troca-dor" data-cat="${esc(aj.troca.catalogo_id)}">Trocar por ${esc(aj.troca.nome)}</button>` : ''}</p>` : ''}${doDia(it, cx, conc)}
       ${grupo.length > 1 ? `<p class="exr-av"><span class="pill">Supersérie</span> Alterne com ${esc(grupo.filter(y => y !== it).map(y => nomeEx(y.se.exercicio_id)).join(' e '))}. O descanso vem no fim da volta.</p>` : ''}
       <div class="coach ${px.tipo}"><b>${esc(px.titulo)}</b><span>${esc(px.texto)}</span>
         ${ult ? `<span class="exr-u">Última vez, ${fmtData(ult.data)}: ${esc(ult.series.map(x => RT.curto(RT.valores(x, med), med, un)).join(' · '))}</span>` : ''}
@@ -229,7 +246,7 @@
     // Duas colunas em tela larga (a moldura junta as duas numa só no celular, na mesma ordem): exercícios de um lado, fechar o treino do outro.
     return `${a.faixa()}<div class="col grade trn t-${a.corDe(tr)}"><div class="coluna"><header class="trn-topo"><h1 class="trn-nome">${esc(nomeSessao(s))}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span>${temHorario() && !pausa ? '<button type="button" class="lkb" data-a="tr-pausa">Pausar</button>' : ''} · ` : !conc && !comecou && !vazio ? '~' + estimativaMin(e) + ' min · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
       ${escolha(cx, e, u.trEscolha)}${pausa ? '<div class="trn-pausa"><b>Treino em pausa</b><button type="button" class="btn pri" data-a="tr-pausa">Retomar</button></div>' : ''}${barra}${hj && !conc && g.BT ? g.BT.vivo() : ''}
-      ${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : pr.nivel !== 'boa' && !comecou ? `<p class="trn-pr"><span class="pill warn">Prontidão ${esc(pr.nivel)}</span>${esc(pr.conselho)}</p>` : ''}${u.trHora && !e.virtual ? formHora(s) : ''}
+      ${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : avisosDia(cx, e, pr, aj, comecou)}${u.trHora && !e.virtual ? formHora(s) : ''}
       ${u.trDesfaz ? `<div class="crp-des"><span>${esc(u.trDesfaz.nome)} saiu do treino</span><button type="button" class="lkb" data-a="tr-desfaz">Desfazer</button></div>` : ''}${vazio ? '<p class="nota">Treino livre: escolha o primeiro exercício. A carga da última vez já vem preenchida, e no fim ele fica guardado no Histórico.</p>' : ''}
       ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
       <div class="coluna trn-lado">${somar}${fim}${orient}${apagar}</div></div>`;
@@ -292,6 +309,12 @@
       case 'tr-aquece': { const e = materializa(cx), it = e.itens.find(y => y.se.sessao_exercicio_id === seid); RT.insereSeries(seid, 0, (RT.dica(it, cx.d, cx.tid).aquecimento || []).map(w => ({tipo_serie_id: 'aquecimento', carga_kg: w.kg, repeticoes: w.reps}))); return fica(); }
       case 'tr-extra': escolheExercicio(null); return true;
       case 'tr-trocar': escolheExercicio(seid); return true;
+      case 'tr-troca-dor': trocaPor(seid, g.CAT.usar(b.dataset.cat)); return true;
+      case 'tr-trocas-dor': { const e = materializa(cx), aj = T.ajustesDor(cx.tid, cx.d); e.itens.forEach(it => { const x = aj[it.te.treino_exercicio_id]; if (x && x.troca && it.se.exercicio_id === it.te.exercicio_id && !it.series.some(feita)) RT.troca(it.se.sessao_exercicio_id, g.CAT.usar(x.troca.catalogo_id)); }); u.trAberto = null; fica(); a.toast('Trocas feitas só neste treino. A rotina continua igual.'); return true; }
+      case 'tr-original': { const it = estrutura(cx).itens.find(y => y.se.sessao_exercicio_id === seid); if (it) trocaPor(seid, it.te.exercicio_id); return true; }
+      // Dia ruim: segura a carga e pede 1 de sobra a mais só neste treino. O mesmo toque desfaz.
+      case 'tr-segura': { const s = materializa(b.dataset.t ? doTreino(hoje(), b.dataset.t) : cx).sessao, on = !s.prontidao_aplicada; N.grava('tb_sessao', Object.assign({}, s, {prontidao_aplicada: on})); a.render(true); a.toast(on ? 'Carga segurada só neste treino.' : 'Treino de volta ao normal.'); return true; }
+      case 'tr-prog': { const x = N.por('tb_exercicio', b.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {progressao_desligada: !x.progressao_desligada})); u.trMais = seid; a.render(true); return true; }
       case 'tr-extra-rm': { materializa(cx); const v = RT.tiraExercicio(seid); if (v) u.trDesfaz = {v, nome: nomeEx(v.se.exercicio_id)}; u.trAberto = null; return fica(); }
       case 'tr-desfaz': { const v = u.trDesfaz && u.trDesfaz.v; if (RT.devolveExercicio(v)) u.trAberto = v.se.sessao_exercicio_id; u.trDesfaz = null; return fica(); }
       case 'tr-sobe': case 'tr-desce': materializa(cx); RT.move(seid, nome === 'tr-sobe' ? -1 : 1); u.trAberto = seid; u.trMais = seid; a.render(true); rola(seid); return true;

@@ -29,6 +29,7 @@ const CASCA = [
   'js/classificacao.js',
   'js/programas.js',
   'js/plano.js',
+  'js/gerador.js',
   'js/exercicio-tela.js',
   'js/editor.js',
   'js/planos-tela.js',
