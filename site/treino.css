@@ -78,12 +78,14 @@
 .sr-rot{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .sr-rot b{color:var(--ink)}
 .sr-n{display:grid;gap:8px}
-.sr-rir{display:grid;grid-template-columns:auto repeat(5,minmax(0,1fr));align-items:center}
-.sr-rir span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding-right:8px}
+/* Sobra: os cinco botões nunca ficam com menos de 44 px. Se o rótulo não couber ao lado (fonte maior, tela estreita), ele sobe para a linha de cima. */
+.sr-rir{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.sr-rir span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sr-rg{flex:1 1 220px;display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));min-width:0}
 .sr-rir button,.nota10 button{position:relative;height:44px;padding:0;border-radius:var(--radius-sm,6px);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:800 19px/1 var(--display);cursor:pointer;font-variant-numeric:tabular-nums;touch-action:manipulation}
-.sr-rir button{border-radius:0;margin-left:-1px}
-.sr-rir span+button{border-radius:var(--radius-sm,6px) 0 0 var(--radius-sm,6px);margin-left:0}
-.sr-rir button:last-child{border-radius:0 var(--radius-sm,6px) var(--radius-sm,6px) 0}
+.sr-rg button{border-radius:0;margin-left:-1px}
+.sr-rg button:first-child{border-radius:var(--radius-sm,6px) 0 0 var(--radius-sm,6px);margin-left:0}
+.sr-rg button:last-child{border-radius:0 var(--radius-sm,6px) var(--radius-sm,6px) 0}
 .sr-rir button[aria-pressed=true],.nota10 button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);z-index:1}
 .sr-ac{display:flex;gap:8px}
 .sr-ok{flex:1;min-height:54px;font:800 21px/1 var(--display);letter-spacing:.05em;text-transform:uppercase;transition:transform .08s ease-out}
