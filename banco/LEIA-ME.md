@@ -20,8 +20,10 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 Todas as funções são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
 dentro delas se quem chama é a conta dona.
 
-A 006 só acrescenta tabelas e colunas, então pode entrar no banco com a versão antiga do app no ar. O contrário não vale:
-a versão do app com a dieta nova baixa essas tabelas ao abrir, então a 006 precisa estar no banco **antes** de essa versão chegar à `main`.
+A 006 só acrescenta tabelas e colunas, então pode entrar no banco com a versão antiga do app no ar, e o certo é aplicá-la
+**antes** de a versão do app com a dieta nova chegar à `main`. Se o app chegar antes, nada quebra nem se perde: o resto
+sincroniza, e o cardápio e as refeições ficam guardados no aparelho, na fila, até a 006 entrar no banco (`js/nucleo.js`, `ehEsquema`).
+Enquanto isso a dieta não passa de um aparelho para outro.
 Cada pessoa só lê e grava o próprio cardápio (RLS `dono`), e visitante sem login não tem acesso a nenhuma das tabelas novas.
 
 ## Testes

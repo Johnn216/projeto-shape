@@ -100,7 +100,8 @@ test('telas largas: todas as abas em duas colunas a partir de 1360 px, numa só 
       await vai(pag, 'hoje');
       const lado = await pag.evaluate(() => { const x = s => document.querySelector(s).getBoundingClientRect().left; return {prontidao: x('#app > .col > .card'), registro: x('#app > .col > .tiles'), cardio: x('#app > .col > form[data-form="cardio"]')}; });
       assert.ok(lado.registro > lado.prontidao && lado.cardio === lado.registro, `${w}px hoje: o registro do dia fica na coluna da direita`);
-      for (const aba of ['treino', 'corpo', 'dieta']) { await vai(pag, aba); assert.equal((await colunas(pag)).n, 2, `${w}px ${aba}: esperava 2 colunas de cartões`); }
+      // Treino, Corpo e Dieta têm as próprias duas colunas (.col.grade).
+      for (const aba of ['treino', 'corpo', 'dieta']) { await vai(pag, aba); const cg = await colunas(pag); assert.equal(cg.n, 2, `${w}px ${aba}: esperava 2 colunas de cartões`); assert.equal(cg.partidos, 0, `${w}px ${aba}: um cartão foi partido entre as colunas`); }
       await vai(pag, 'plano'); await pag.click('[data-a="ed-abrir"]'); await pag.waitForSelector('#app.editando');
       assert.equal(await pag.evaluate(() => getComputedStyle(document.querySelector('#app > .col')).columnCount), 'auto', `${w}px: o editor de plano fica numa coluna só`);
       const v = await semVazar(pag); assert.ok(v.pagina <= 0 && v.conteudo <= 1, `${w}px editor: algo rola para o lado`);

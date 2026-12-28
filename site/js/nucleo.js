@@ -97,6 +97,9 @@
   let tE = null, ocupado = false;
   function agenda(ms) { if (modo !== 'nuvem') { if (modo === 'local') { P = {}; salvaPend(); } return; } clearTimeout(tE); tE = setTimeout(enviar, ms); }
   const ehRede = e => !e || (!e.code && !e.status) || /fetch|network|timeout|load failed/i.test(e.message || '');
+  // O banco ainda não tem a tabela ou a coluna (o app chegou antes da migração): nada se perde, a fila espera.
+  const ehEsquema = e => !!e && /^(PGRST204|PGRST205|42P01|42703)$/.test(e.code || '');
+  let ausentes = new Set();
   async function enviar() {
     if (modo !== 'nuvem' || !sb || !sess) return;
     if (ocupado) return agenda(900);
@@ -112,11 +115,12 @@
       }
       for (const t of ORDEM) {
         const meus = ks.filter(x => P[x] && !P[x].del && x.startsWith(t + SEP));
-        if (!meus.length) continue;
+        if (!meus.length || ausentes.has(t)) continue;
         const lote = meus.map(k => ({k, m: P[k].t, r: C[t][k.slice(t.length + 1)]})).filter(x => x.r);
         const manda = async itens => sb.from(t).upsert(itens.map(x => x.r), {onConflict: pkDe(t).join(',')});
         let {error} = lote.length ? await manda(lote) : {error: null};
         if (error && ehRede(error)) { denovo = 6000; throw error; }
+        if (ehEsquema(error)) { console.warn('o banco ainda não aceita', t, error.message); continue; }      // fica na fila até o banco ser atualizado
         if (error && lote.length > 1) {            // uma linha ruim não segura as outras
           for (const x of lote) { const r = await manda([x]); if (r.error && ehRede(r.error)) { denovo = 6000; throw r.error; } if (r.error) rejeita(t, x, r.error); else if (P[x.k] && P[x.k].t === x.m) delete P[x.k]; }
         } else if (error) rejeita(t, lote[0], error);
@@ -144,8 +148,12 @@
   async function baixar() {
     if (modo !== 'nuvem' || !sess) return false;
     try {
-      const todas = DOM.concat(ORDEM), res = await Promise.all(todas.map(pagina));
+      // tabela que o banco ainda não tem não derruba o resto: ela fica como está neste aparelho
+      const todas = DOM.concat(ORDEM), res = await Promise.all(todas.map(t => pagina(t).catch(e => { if (ehEsquema(e)) return null; throw e; })));
+      ausentes = new Set(todas.filter((t, i) => res[i] === null));
+      if (ausentes.size) console.warn('tabelas que o banco ainda não tem:', Array.from(ausentes).join(', '));
       todas.forEach((t, i) => {
+        if (res[i] === null) return;
         const novo = {}; res[i].forEach(r => { novo[chave(t, r)] = r; });
         if (TAB[t]) Object.keys(P).forEach(k => { if (!k.startsWith(t + SEP)) return; const id = k.slice(t.length + 1); if (P[k].del) delete novo[id]; else if (C[t][id]) novo[id] = C[t][id]; });
         else if (!res[i].length) return;      // domínio vazio no servidor: fica o da semente
