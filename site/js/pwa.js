@@ -1,5 +1,5 @@
 // PWA: instalação guiada, versão nova, uso sem internet e recursos do aparelho (tela acesa, compartilhar, selo no ícone).
-// Não desenha telas: o app.js só encaixa PWA.convite() (Hoje) e PWA.cartao() (Ajustes); os cliques em data-pwa são tratados aqui.
+// Não desenha telas: o app.js só encaixa PWA.convite() (Hoje), PWA.cartao() e PWA.ajusteTela() (Ajustes); os cliques em data-pwa são tratados aqui.
 (function (g) {
   'use strict';
   const d = g.document, nav = g.navigator, $ = s => d.querySelector(s);
@@ -82,8 +82,9 @@
     try { await est.reg.update(); ultimaBusca = Date.now(); toast(est.reg.installing || est.reg.waiting ? 'Baixando a versão nova.' : est.nova ? 'A versão nova já está pronta.' : 'Você já está na versão mais recente.'); }
     catch (e) { toast('Sem conexão para buscar atualização.'); }
   }
-  // 'shape-202612282113' → '28/12/2026 21:13'
-  const fmtVersao = v => { const m = /^shape-(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(v || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] + ':' + m[5] : (v || '').replace(/^shape-/, '') || '–'; };
+  // 'shape-202612282113' (data e hora em UTC) → '28/12/2026, 18:13' no horário do aparelho
+  const fmtVersao = v => { const m = /^shape-(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(v || ''); if (!m) return (v || '').replace(/^shape-/, '') || (est.sw === 'nao' ? 'Sem cópia guardada neste navegador.' : 'Conferindo.');
+    return 'Publicada em ' + new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5])).toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'}) + '.'; };
 
   // ---------- dados protegidos: pede ao navegador para não apagar os registros deste aparelho quando faltar espaço ----------
   async function protege(pedir) {
@@ -122,23 +123,19 @@
   // ---------- selo no ícone: quantos registros ainda não subiram ----------
   function selo() { if (!nav.setAppBadge) return; const n = pend(); try { (n ? nav.setAppBadge(n) : nav.clearAppBadge()).catch(() => {}); } catch (e) { /* sem selo neste aparelho */ } }
 
-  // ---------- cartão "Aplicativo" (Ajustes) ----------
-  const linha = (rot, val) => '<div class="item"><span class="g">' + rot + '</span>' + val + '</div>';
+  // ---------- Ajustes: cartão "Aplicativo" e o interruptor da tela acesa (vai no cartão "Treino") ----------
   function cartao() {
-    const n = pend();
+    const AJ = g.AJ, n = pend(), pill = (txt, bom) => '<span class="pill' + (bom ? ' good' : '') + '">' + txt + '</span>';
     const instalacao = est.instalado ? '' : est.prompt
       ? '<p class="nota">Instale para abrir em tela cheia, com ícone próprio.</p><div class="acoes"><button type="button" class="btn pri" data-pwa="instalar">Instalar app</button></div>'
       : '<p class="nota">Para instalar neste aparelho:</p>' + passos();
-    return '<section class="card" id="pwa-cartao"><div class="cab"><h2>Aplicativo</h2><span class="pill' + (est.instalado ? ' good">Instalado' : '">No navegador') + '</span></div>' + instalacao
-      + '<div class="lista">'
-      + linha('Uso sem internet', est.sw === 'pronto' ? '<span class="pill good">Pronto</span>' : '<span class="pill">' + (est.sw === 'preparando' ? 'Preparando' : 'Indisponível aqui') + '</span>')
-      + linha('Registros aguardando envio', '<span class="num">' + n + '</span>')
-      + (est.protegido == null ? '' : linha('Dados deste aparelho protegidos', est.protegido ? '<span class="pill good">Sim</span>' : '<button type="button" class="btn sm" data-pwa="proteger">Proteger</button>'))
-      + linha('Versão', '<span class="num">' + esc(fmtVersao(est.versao)) + '</span>')
-      + '</div><div class="acoes">' + (est.nova ? '<button type="button" class="btn pri" data-pwa="atualizar">Atualizar agora</button>' : '<button type="button" class="btn" data-pwa="buscar">Buscar atualização</button>')
-      + ('wakeLock' in nav ? '<button type="button" class="btn" data-pwa="tela" aria-pressed="' + !!prefs.tela + '">Tela acesa no treino: ' + (prefs.tela ? 'sim' : 'não') + '</button>' : '') + '</div>'
-      + ('wakeLock' in nav ? '' : '<p class="nota">Este navegador não deixa o app manter a tela acesa.</p>') + '</section>';
+    return '<section class="card aj" id="pwa-cartao"><div class="cab"><h2>Aplicativo</h2>' + pill(est.instalado ? 'Instalado' : 'No navegador', est.instalado) + '</div>' + instalacao
+      + AJ.linha('Uso sem internet', est.sw === 'nao' ? 'Este navegador não guarda o app para abrir sem conexão.' : n ? n + ' registro' + (n === 1 ? '' : 's') + ' aguardando envio. Sobem quando a conexão voltar.' : 'Abre e registra sem conexão. O que você anotar sobe quando ela voltar.', pill(est.sw === 'pronto' ? 'Pronto' : est.sw === 'preparando' ? 'Preparando' : 'Indisponível', est.sw === 'pronto'))
+      + (est.protegido == null ? '' : AJ.linha('Dados neste aparelho', est.protegido ? 'Protegidos: o navegador não apaga seus registros para liberar espaço.' : 'O navegador pode apagar se faltar espaço no aparelho.', est.protegido ? pill('Protegidos', true) : '<button type="button" class="btn sm" data-pwa="proteger">Proteger</button>'))
+      + AJ.linha('Versão', est.nova ? 'Há uma versão nova pronta.' : fmtVersao(est.versao), est.nova ? '<button type="button" class="btn sm pri" data-pwa="atualizar">Atualizar agora</button>' : '<button type="button" class="btn sm" data-pwa="buscar">Buscar atualização</button>')
+      + '</section>';
   }
+  const ajusteTela = () => 'wakeLock' in nav ? g.AJ.interruptor({id: 'aj-tela', rotulo: 'Tela acesa no treino', nota: 'O celular não apaga a tela enquanto você está na aba Treino.', ligado: prefs.tela, attrs: 'data-pwa="tela"'}) : '';
 
   // ---------- cliques ----------
   d.addEventListener('click', ev => {
@@ -149,7 +146,7 @@
       case 'atualizar': return location.reload();
       case 'buscar': return void buscar();
       case 'proteger': return void protege(true).then(() => toast(est.protegido ? 'Dados protegidos neste aparelho.' : 'O navegador não liberou. Instalar o app costuma liberar.'));
-      case 'tela': prefs.tela = !prefs.tela; salva(); tela(); return pinta();
+      case 'tela': prefs.tela = !prefs.tela; salva(); tela(); return b.setAttribute('aria-checked', String(prefs.tela));     // acerta no lugar: o foco do teclado fica
       case 'compartilhar': return void compartilhar(b.dataset.texto || (g.T ? g.T.relatorio(14) : ''), b.dataset.texto ? 'Projeto Shape' : 'Relatório do Projeto Shape');
     }
   });
@@ -172,5 +169,5 @@
   registra();
   // O Firefox pergunta à pessoa antes de proteger: lá só pelo botão. Nos outros o navegador decide sozinho, sem aviso.
   protege(!firefox || est.instalado);
-  g.PWA = {convite, cartao, compartilhar, botaoCompartilhar, podeCompartilhar, get instalado() { return est.instalado; }, get onde() { return onde; }, _est: est};
+  g.PWA = {convite, cartao, ajusteTela, compartilhar, botaoCompartilhar, podeCompartilhar, get instalado() { return est.instalado; }, get onde() { return onde; }, _est: est};
 })(window);

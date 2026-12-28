@@ -1,6 +1,5 @@
 /* Instalação e cartão "Aplicativo" (js/pwa.js). Usa só as variáveis de cor do app. */
 .pwa-passos{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .pwa-passos li::marker{font-weight:700;color:var(--muted)}
-#pwa-cartao .btn[aria-pressed=true]{border-color:var(--good)}
 /* iPhone: onde o sistema informa a faixa da barra de gesto, as abas sobem para não ficar embaixo dela (em outros aparelhos vale zero). */
 @supports (padding:env(safe-area-inset-bottom)){#tabs{padding-bottom:env(safe-area-inset-bottom)}}
