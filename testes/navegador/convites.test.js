@@ -25,13 +25,13 @@ async function abre(cfg, aba) {
     fora.push(u.hostname); return r.abort();
   });
   await pag.addInitScript(c => { window.__CFG = c; }, cfg || {});
-  await pag.goto(srv.url + '#' + (aba || 'plano'));
+  await pag.goto(srv.url + '#' + (aba || 'ajustes'));
   return {ctx, pag, erros, fora};
 }
 const falso = pag => pag.evaluate(() => ({chamadas: window.__FALSO.chamadas, clientes: window.__FALSO.clientes}));
 const rpcs = async (pag, nome) => (await falso(pag)).chamadas.filter(c => c.tipo === 'rpc' && c.nome === nome);
 const cadastros = async pag => (await falso(pag)).chamadas.filter(c => c.tipo === 'signUp');
-const cartao = pag => pag.locator('section.card', {has: pag.locator('h3', {hasText: 'Convidar pessoas'})});
+const cartao = pag => pag.locator('section.card', {has: pag.locator('h2', {hasText: 'Convidar pessoas'})});
 const aviso = (pag, re) => pag.waitForFunction(r => new RegExp(r, 'i').test(document.querySelector('#toast').textContent), re.source);
 const criar = pag => pag.click('form[data-form="convidar"] button[type="submit"]');
 const semTransbordo = pag => pag.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
@@ -79,11 +79,11 @@ test('conta dona cria a conta de outra pessoa sem e-mail e sem sair da própria'
 
   await pag.click('#tabs a[href="#hoje"]');
   await pag.waitForFunction(() => location.hash === '#hoje');
-  await pag.click('#tabs a[href="#plano"]');
+  await pag.click('.topo .eng');
   await cartao(pag).waitFor();
   assert.equal(await cartao(pag).locator('button', {hasText: 'Copiar acesso'}).count(), 0, 'ao sair da aba, a senha provisória some da tela');
   assert.ok(!(await pag.locator('#app').textContent()).includes('treino123'));
-  assert.ok(await semTransbordo(pag), 'a aba plano passa da largura da tela do celular');
+  assert.ok(await semTransbordo(pag), 'a tela de Ajustes passa da largura da tela do celular');
   assert.deepEqual(erros, [], 'erros no console');
   assert.deepEqual(fora, [], 'pedidos para fora');
   await ctx.close();

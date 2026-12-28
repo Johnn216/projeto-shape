@@ -236,12 +236,11 @@
   // ---------- Plano ----------
   function carregaConvites() {
     E.ui.conv = {carregando: true};
-    N.rpc('fn_sou_dono').then(d => d ? N.rpc('fn_convites').then(l => { E.ui.conv = {dono: true, lista: l || []}; }) : void (E.ui.conv = {dono: false, lista: []})).catch(() => { E.ui.conv = {erro: true}; }).then(() => { if (E.tab === 'plano' && !E.ui.ed) render(); });
+    N.rpc('fn_sou_dono').then(d => d ? N.rpc('fn_convites').then(l => { E.ui.conv = {dono: true, lista: l || []}; }) : void (E.ui.conv = {dono: false, lista: []})).catch(() => { E.ui.conv = {erro: true}; }).then(() => { if (E.tab === 'ajustes') render(); });
   }
   function vPlano() {
     if (E.ui.ed) return window.ED.tela();
-    if (N.modo === 'nuvem' && N.logado && !E.ui.conv) carregaConvites();
-    const cv = E.ui.conv, h = hoje(), pl = T.plano(), f = T.fase(), pf = T.perfil() || {}, ul = xs => `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    const h = hoje(), pl = T.plano(), f = T.fase(), ul = xs => `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
     const ori = c => pl ? N.de('tb_plano_orientacao', 'plano_id', pl.plano_id).filter(o => o.categoria_orientacao_id === c).sort(cmp('ordem')).map(o => o.texto) : [];
     const semT = [1, 2, 3, 4, 5, 6, 0].map(w => { const t = pl && N.por('tb_plano_dia', pl.plano_id, w), tt = t && N.por('tb_treino', t.treino_id); return `<tr><td>${U.DIAS[w]}</td><td>${esc(tt ? tt.nome : 'Descanso')}</td><td>${esc(tt ? tt.foco || '' : 'Recuperação')}</td></tr>`; }).join('');
     const tr = T.treinos().map(t => `<section class="card pl t-${corDe(t)}"><h3><i></i>${esc(t.nome)}</h3><p class="nota">${esc(t.foco || '')}</p><div class="rolagem"><table class="tab"><tbody>${T.prescricao(t.treino_id).map((te, i) => `<tr><td>${i + 1}. ${esc(nomeEx(te.exercicio_id))}</td><td class="n">${te.series_alvo} × ${te.repeticoes_min}–${te.repeticoes_max}</td></tr>`).join('')}</tbody></table></div></section>`).join('');
@@ -253,15 +252,31 @@
       <section class="card pl"><h3>Cardio</h3><p>${esc(pl && pl.orientacao_cardio || '')}</p></section>
       ${N.linhas('tb_categoria_orientacao').map(c => { const xs = ori(c.categoria_orientacao_id); return xs.length ? `<section class="card pl"><h3>${esc(c.nome)}</h3>${ul(xs)}</section>` : ''; }).join('')}
       <form class="card pl" data-form="metas"><h3>Metas</h3><p class="nota">Cada mudança vira uma linha nova no histórico, com data e origem.</p><div class="linha">${metasI}</div><button class="btn pri" type="submit">Salvar metas</button>${hist.length > 1 ? `<p class="nota">Histórico de calorias: ${hist.map(m => num(m.valor, 0) + ' em ' + fmtData(m.vigente_desde)).join(' · ')}</p>` : ''}</form>
-      <form class="card pl" data-form="perfil"><h3>Perfil</h3><div class="linha"><label class="campo" for="p-altura"><span>Altura, cm</span><input id="p-altura" type="number" inputmode="decimal" step="any" min="100" max="250" value="${pf.altura_cm == null ? '' : esc(pf.altura_cm)}"></label><label class="campo" for="p-nasc"><span>Nascimento</span><input id="p-nasc" type="date" max="${h}" value="${esc(pf.data_nascimento || '')}"></label><label class="campo" for="p-sexo"><span>Sexo biológico</span><select id="p-sexo"><option value="">–</option>${N.linhas('tb_sexo_biologico').map(s => `<option value="${esc(s.sexo_biologico_id)}"${pf.sexo_biologico_id === s.sexo_biologico_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label></div><button class="btn pri" type="submit">Salvar perfil</button></form>
       <section class="card pl"><h3>Como o treinador decide</h3><p class="nota">Nenhuma IA: são regras fixas, aplicadas aos seus registros.</p><div class="lista">${N.linhas('tb_regra_treinador').map(r => `<div class="item"><span class="g"><b>${esc(r.nome)}</b><br><span class="nota">${esc(r.descricao)}</span></span></div>`).join('')}</div></section>
-      ${cv && cv.dono ? `<section class="card pl"><h3>Convidar pessoas</h3><p class="nota">Cada pessoa tem a própria conta e só enxerga os próprios dados. O app não envia e-mail: crie a conta aqui e passe o e-mail e a senha para a pessoa.</p>
+      <section class="card pl"><h3>Perfil, pessoas e conta</h3><p class="nota">Ficam em Ajustes, junto com o tema e as cores do app.</p><div class="acoes"><a class="btn" href="#ajustes">Abrir Ajustes</a></div></section></div>`;
+  }
+
+  // ---------- Ajustes: aparência, som, perfil, pessoas, aplicativo e conta ----------
+  function cPerfil() { const h = hoje(), pf = T.perfil() || {}; return `<form class="card" data-form="perfil"><h2>Perfil</h2><div class="linha"><label class="campo" for="p-altura"><span>Altura, cm</span><input id="p-altura" type="number" inputmode="decimal" step="any" min="100" max="250" value="${pf.altura_cm == null ? '' : esc(pf.altura_cm)}"></label><label class="campo" for="p-nasc"><span>Nascimento</span><input id="p-nasc" type="date" max="${h}" value="${esc(pf.data_nascimento || '')}"></label><label class="campo" for="p-sexo"><span>Sexo biológico</span><select id="p-sexo"><option value="">–</option>${N.linhas('tb_sexo_biologico').map(s => `<option value="${esc(s.sexo_biologico_id)}"${pf.sexo_biologico_id === s.sexo_biologico_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label></div><button class="btn pri" type="submit">Salvar perfil</button></form>`; }
+  function cConvites() { const cv = E.ui.conv; return `${cv && cv.dono ? `<section class="card"><h2>Convidar pessoas</h2><p class="nota">Cada pessoa tem a própria conta e só enxerga os próprios dados. O app não envia e-mail: crie a conta aqui e passe o e-mail e a senha para a pessoa.</p>
         <form class="linha" data-form="convidar"><label class="campo" for="cv-email"><span>E-mail da pessoa</span><input id="cv-email" type="email" required autocomplete="off" autocapitalize="none"></label><label class="campo" for="cv-senha"><span>Senha provisória</span><input id="cv-senha" type="text" minlength="6" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div class="acoes"><button class="btn pri" type="submit">Criar conta</button><button type="button" class="btn" data-a="cv-liberar">Só liberar o e-mail</button></div></form>
         <p class="nota">Só liberar o e-mail: a pessoa abre o app, toca em Criar conta e escolhe a própria senha.</p>
         ${E.ui.cvNova ? `<div class="item"><span class="g">Conta criada para <b>${esc(E.ui.cvNova.email)}</b>. Passe o e-mail e a senha para a pessoa.</span><button type="button" class="btn sm" data-a="cv-copiar-acesso">Copiar acesso</button></div>` : ''}
         ${cv.lista.length ? `<div class="lista">${cv.lista.map(x => `<div class="item"><span class="g">${esc(x.email)}</span><span class="${x.ja_entrou ? 'pill good' : 'nota'}">${x.ja_entrou ? 'já entrou' : 'aguardando'}</span>${x.ja_entrou ? `<button type="button" class="btn sm" data-a="cv-senha-abrir" data-email="${esc(x.email)}">Nova senha</button>` : `<button type="button" class="btn sm perigo" data-a="desconvidar" data-email="${esc(x.email)}">Tirar</button>`}</div>${x.ja_entrou && E.ui.cvSenha === x.email ? `<form class="linha" data-form="cv-senha" data-email="${esc(x.email)}" style="margin-bottom:10px"><label class="campo" for="cv-nova"><span>Senha nova de ${esc(x.email)}</span><input id="cv-nova" type="text" required minlength="6" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div class="acoes"><button class="btn pri" type="submit">Salvar senha</button><button type="button" class="btn" data-a="cv-senha-abrir" data-email="">Cancelar</button></div></form>` : ''}`).join('')}</div>` : '<p class="nota">Ninguém convidado ainda.</p>'}
-        <div class="acoes"><button type="button" class="btn sm" data-a="copiar-convite">Copiar mensagem de convite</button></div></section>` : ''}
-      <section class="card pl"><h3>Conta</h3><p class="nota">${N.modo === 'nuvem' ? 'Conectado como ' + esc(N.email || '') + '. ' : 'Modo demonstração: os dados ficam só neste aparelho. '}${N.pendentes() ? N.pendentes() + ' registro(s) aguardando envio.' : 'Tudo sincronizado.'}</p><div class="acoes"><button type="button" class="btn" data-a="backup">Baixar meus dados</button>${N.modo === 'nuvem' ? '<button type="button" class="btn" data-a="sincronizar">Sincronizar agora</button><button type="button" class="btn perigo" data-a="sair">Sair</button>' : ''}</div>${N.modo === 'nuvem' ? '<form class="linha" data-form="trocar-senha" style="margin-top:12px"><label class="campo" for="ct-senha"><span>Senha nova</span><input id="ct-senha" type="password" required minlength="6" maxlength="72" autocomplete="new-password"></label><div class="acoes"><button class="btn" type="submit">Trocar senha</button></div></form>' : ''}</section></div>`;
+        <div class="acoes"><button type="button" class="btn sm" data-a="copiar-convite">Copiar mensagem de convite</button></div></section>` : ''}`; }
+  function cConta() { return `<section class="card"><h2>Conta</h2><p class="nota">${N.modo === 'nuvem' ? 'Conectado como ' + esc(N.email || '') + '. ' : 'Modo demonstração: os dados ficam só neste aparelho. '}${N.pendentes() ? N.pendentes() + ' registro(s) aguardando envio.' : 'Tudo sincronizado.'}</p><div class="acoes"><button type="button" class="btn" data-a="backup">Baixar meus dados</button>${N.modo === 'nuvem' ? '<button type="button" class="btn" data-a="sincronizar">Sincronizar agora</button><button type="button" class="btn perigo" data-a="sair">Sair</button>' : ''}</div>${N.modo === 'nuvem' ? '<form class="linha" data-form="trocar-senha" style="margin-top:12px"><label class="campo" for="ct-senha"><span>Senha nova</span><input id="ct-senha" type="password" required minlength="6" maxlength="72" autocomplete="new-password"></label><div class="acoes"><button class="btn" type="submit">Trocar senha</button></div></form>' : ''}</section>`; }
+  function cApp() {
+    const solto = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true, ios = /iphone|ipad|ipod/i.test(navigator.userAgent || '');
+    const v = /^shape-(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(E.versao || '');
+    return `<section class="card"><h2>Aplicativo</h2>${solto ? '<p class="nota">Instalado neste aparelho.</p>' : E.instalar ? '<p class="nota">Coloque o app na tela inicial, com ícone próprio e tela cheia.</p><div class="acoes"><button type="button" class="btn pri" data-a="instalar">Instalar app</button></div>' : `<p class="nota">${ios ? 'No iPhone ou iPad: toque em Compartilhar no Safari e depois em Adicionar à Tela de Início.' : 'Para instalar, abra o menu do navegador e escolha Instalar app ou Adicionar à tela inicial.'}</p>`}
+      <div class="aj-linha"><span class="g"><b>Versão</b><small class="nota">${v ? `${v[3]}/${v[2]}/${v[1]} às ${v[4]}:${v[5]} (UTC)` : 'Sem cópia offline neste navegador.'}</small></span><button type="button" class="btn sm" data-a="buscar-versao">Procurar atualização</button></div></section>`;
+  }
+  function vAjustes() {
+    if (N.modo === 'nuvem' && N.logado && !E.ui.conv) carregaConvites();
+    const AJ = window.AJ;
+    return `<section class="hero aj-hero larga"><div class="in"><p class="eyebrow">Do seu jeito</p><h1 class="titulo">Ajustes</h1></div></section>${faixa()}
+    <div class="col grade"><div class="coluna">${AJ.aparencia()}<section class="card aj"><h2>Treino</h2>${AJ.interruptor({id: 'aj-som', rotulo: 'Som do descanso', nota: 'Três bipes quando o cronômetro de descanso chega ao fim.', ligado: prefs.som, attrs: 'data-a="t-som"'})}</section></div>
+    <div class="coluna">${cPerfil()}${cConvites()}${cApp()}${cConta()}</div></div>`;
   }
 
   // ---------- moldura ----------
@@ -277,15 +292,16 @@
     if (N.modo === 'local') { cls = ''; txt = 'Local'; } else if (!N.logado) { cls = ''; txt = 'Entrar'; } else if (st.sinc === 'offline') { cls = 'off'; txt = 'Offline'; } else if (n || !st.baixou) { cls = 'salvando'; txt = st.baixou ? 'Salvando' : 'Carregando'; }
     el.className = 'nuvem ' + cls; el.textContent = txt;
   }
-  const VIEWS = {hoje: vHoje, treino: vTreino, corpo: vCorpo, dieta: vDieta, evolucao: vEvolucao, plano: vPlano}, TABS = Object.keys(VIEWS);
+  const VIEWS = {hoje: vHoje, treino: vTreino, corpo: vCorpo, dieta: vDieta, evolucao: vEvolucao, plano: vPlano, ajustes: vAjustes}, TABS = Object.keys(VIEWS);
   function tela() { if (!N.logado) return vLogin; if (E.ui.recuperando) return vLogin; if (!T.perfil()) return N.estado.baixou ? vInicio : () => '<div class="col"><section class="card"><h2>Carregando</h2><p class="nota">Buscando seus dados.</p></section></div>'; return VIEWS[E.tab] || vHoje; }
   function render(forcar) {
     const a = document.activeElement;
     if (!forcar && a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { E.sujo = true; return; }
     E.sujo = false; const y = main.scrollTop, v = tela();
     try { main.innerHTML = v(); } catch (e) { console.error(e); main.innerHTML = `<div class="col"><section class="card"><h2>Algo deu errado nesta tela</h2><p class="nota">Seus registros continuam salvos. Erro: ${esc(e && e.message)}</p></section></div>`; }
-    main.scrollTop = y; $('#tabs').hidden = !(N.logado && T.perfil() && !E.ui.recuperando);
-    document.querySelectorAll('#tabs a').forEach(x => { if (x.getAttribute('href') === '#' + E.tab) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); pintaNuvem();
+    const nav = !!(N.logado && T.perfil() && !E.ui.recuperando), eng = $('.topo .eng');
+    main.scrollTop = y; $('#tabs').hidden = !nav; if (eng) eng.hidden = !nav; document.body.classList.toggle('com-nav', nav); main.dataset.tela = nav ? E.tab : '';
+    document.querySelectorAll('#tabs a, .topo .eng').forEach(x => { if (x.getAttribute('href') === '#' + E.tab) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); pintaNuvem();
   }
   function ir(tab) { if (TABS.indexOf(tab) < 0) tab = 'hoje'; const mudou = tab !== E.tab; E.tab = tab; E.ui.confirma = null; if (mudou) { E.ui.cvNova = null; E.ui.cvSenha = null; } try { if (location.hash.slice(1) !== tab) location.hash = tab; } catch (e) {} if (mudou) { render(true); main.scrollTop = 0; } }
   let toastT = null;
@@ -330,7 +346,7 @@
         T.exDaSessao(s.sessao_id).forEach(se => { T.seriesDe(se.sessao_exercicio_id).forEach(x => N.apaga('tb_serie', x)); N.apaga('tb_sessao_exercicio', se); }); N.apaga('tb_sessao', s); E.ui.confirma = null; E.ui.fim = false; render(true); return toast('Treino excluído.'); }
       case 't-mais': if (E.timer) { E.timer.fim = Math.max(E.timer.fim, Date.now()) + 30000; E.timer.vib = false; agendaBip((E.timer.fim - Date.now()) / 1000); pintaTimer(); } return;
       case 't-pular': E.timer = null; calaBip(); return pintaTimer();
-      case 't-som': prefs.som = !prefs.som; salvaPrefs(); if (E.timer) agendaBip((E.timer.fim - Date.now()) / 1000); return pintaTimer();
+      case 't-som': prefs.som = !prefs.som; salvaPrefs(); if (E.timer) agendaBip((E.timer.fim - Date.now()) / 1000); pintaTimer(); if (E.tab === 'ajustes') render(true); return;
       case 'rm-medicao': { const m = N.por('tb_medicao', b.dataset.id); if (m) N.apaga('tb_medicao', m); return render(true); }
       case 'rm-ref': { const r = N.por('tb_refeicao', b.dataset.id); if (r) N.apaga('tb_refeicao', r); return render(true); }
       case 'chip': { const r = (E.rec || [])[+b.dataset.n]; if (r) addRefeicao(r.descricao, r.kcal, r.proteina_g, r.carboidrato_g, r.gordura_g); return; }
@@ -357,6 +373,7 @@
       case 'sincronizar': return void N.baixar().then(ok => toast(ok ? 'Sincronizado.' : 'Sem conexão agora.'));
       case 'instalar': if (E.instalar) { E.instalar.prompt(); E.instalar = null; render(true); } return;
       case 'atualizar-app': return location.reload();
+      case 'buscar-versao': { if (!('serviceWorker' in navigator)) return toast('Este navegador não guarda o app para uso offline.'); return void navigator.serviceWorker.getRegistration().then(r => r ? r.update().then(() => { if (!r.installing && !r.waiting) toast('Você já está na versão mais recente.'); }) : toast('Sem cópia offline neste navegador.')).catch(() => toast('Sem conexão agora.')); }
     }
   }
   function addRefeicao(desc, kcal, prot, carb, gord) {
@@ -408,10 +425,13 @@
   addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); E.instalar = ev; render(); });
 
   // ---------- início ----------
-  N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else pintaNuvem(); });
+  // Cada conta guarda o próprio tema neste aparelho (quem divide o computador não herda a cor do outro).
+  const contaDoTema = () => { if (window.TEMA) window.TEMA.conta(N.modo === 'nuvem' && N.logado ? N.uid : null); };
+  N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else pintaNuvem(); });
   (async function () {
     const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }
+    contaDoTema(); try { caches.keys().then(ks => { E.versao = ks.find(k => /^shape-/.test(k)) || null; if (E.tab === 'ajustes') render(); }); } catch (e) { /* sem cache neste navegador */ }
     render(true); if (N.modo === 'nuvem' && N.logado) N.baixar();
     setInterval(() => { if (E.tab === 'hoje' && E.dia !== hoje()) { E.dia = hoje(); render(); } }, 60000); E.dia = hoje();
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(reg => { reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { const el = $('#novo'); if (el) el.hidden = false; } }); }); }).catch(() => {});

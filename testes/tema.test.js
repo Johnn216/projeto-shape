@@ -1,0 +1,66 @@
+// Cores do tema, sem navegador: contraste (WCAG) de todas as cores prontas e de uma varredura de cores livres,
+// preferências guardadas por aparelho e por conta, e se site/tema.css está em dia com site/js/tema.js.
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
+const {carregaTema, gera, DESTINO} = require('../ferramentas/gera-tema');
+
+const { TEMA } = carregaTema(), { paleta, contraste, daCustom, ESTADOS } = TEMA._;
+const VARIANTES = [['claro', false], ['escuro', false], ['escuro', true]];
+function confere(nome, cor) {
+  for (const [modo, preto] of VARIANTES) {
+    const p = paleta({ ...cor, modo, preto }), onde = `${nome} ${modo}${preto ? ' preto' : ''}`, e = ESTADOS[modo];
+    const min = (a, b, alvo, o) => { const c = contraste(a, b); assert.ok(c >= alvo, `${onde}: ${o} deu ${c.toFixed(2)}, mínimo ${alvo} (${a} sobre ${b})`); };
+    for (const f of ['bg', 'surface', 'surface2']) {
+      min(p.ink, p[f], 7, 'texto sobre ' + f); min(p.muted, p[f], 4.5, 'texto secundário sobre ' + f); min(p['accent-ink'], p[f], 4.5, 'texto na cor do tema sobre ' + f);
+      for (const k of ['good', 'warn', 'bad']) min(e[k], p[f], 4.5, k + ' sobre ' + f);
+    }
+    min(p['on-accent'], p.accent, 4.5, 'texto do botão principal');
+    min(p.ink, p['accent-soft'], 7, 'texto sobre o fundo suave do tema'); min(p['accent-ink'], p['accent-soft'], 4.5, 'cor do tema sobre o próprio fundo suave');
+    for (const k of ['good', 'warn', 'bad']) { min(p.ink, p[k + '-soft'], 7, 'texto sobre ' + k + '-soft'); min(e[k], p[k + '-soft'], 4.5, k + ' sobre o próprio fundo suave'); }
+    min(p.accent, p.bg, modo === 'escuro' ? 3 : 1.35, 'cor do tema visível sobre o fundo'); min(p.accent, p.surface, modo === 'escuro' ? 3 : 1.7, 'cor do tema visível sobre os cartões');
+    for (const k in p) assert.match(p[k], /^#[0-9A-F]{6}$/, `${onde}: ${k} não é uma cor válida (${p[k]})`);
+  }
+}
+
+test('cores prontas passam no contraste em claro, escuro e preto total', () => { for (const c of TEMA.CORES) confere(c.id, c); });
+
+test('qualquer cor livre vira uma paleta legível', () => {
+  const cores = ['#000000', '#FFFFFF', '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#00FFFF', '#FF00FF', '#808080', '#12A594', '#7C3AED', '#FFF59D', '#3B0A0A'];
+  let s = 20261228; const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0; i < 600; i++) cores.push('#' + [0, 0, 0].map(() => Math.floor(rnd() * 256).toString(16).padStart(2, '0')).join(''));
+  for (const c of cores) confere('livre ' + c, daCustom(c));
+});
+
+test('a anilha continua com as cores originais do app', () => {
+  const c = paleta({ ...TEMA.CORES[0], modo: 'claro' }), e = paleta({ ...TEMA.CORES[0], modo: 'escuro' });
+  assert.deepEqual([c.bg, c.surface, c.surface2, c.line, c.ink, c.muted, c.accent, c['on-accent'], c['accent-ink']], ['#E8EBED', '#FFFFFF', '#F1F3F5', '#D2D8DC', '#14171A', '#59616A', '#F5B91A', '#1A1300', '#7A5800']);
+  assert.deepEqual([e.bg, e.surface, e.surface2, e.line, e.ink, e.muted, e.accent, e['on-accent'], e['accent-ink']], ['#131518', '#1C1F23', '#262A2F', '#343A40', '#F2F0EA', '#9BA2A9', '#F5B91A', '#1A1300', '#F5B91A']);
+});
+
+test('site/tema.css está em dia com site/js/tema.js', () => {
+  assert.equal(fs.readFileSync(DESTINO, 'utf8'), gera(), 'rode: node ferramentas/gera-tema.js');
+});
+
+test('preferências: valores inválidos caem no padrão e as escolhas ficam guardadas', () => {
+  const a = carregaTema({ modo: 'xx', cor: 'nao-existe', custom: 'zzz', tamanho: 'gigante', preto: 'sim' });
+  assert.deepEqual({ ...a.TEMA.ler() }, { modo: 'auto', cor: 'anilha', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto', modoReal: 'claro', calmo: false });
+  a.TEMA.definir({ cor: 'rosa', modo: 'escuro', preto: true }, true);
+  assert.equal(a.attrs['data-cor'], 'rosa'); assert.equal(a.attrs['data-modo'], 'escuro'); assert.equal(a.attrs['data-preto'], '');
+  assert.equal(JSON.parse(a.memoria['ps2:tema']).cor, 'rosa');
+  a.TEMA.definir({ cor: 'custom', custom: '#3366ff' }, true);
+  assert.equal(a.estilo['--accent'], paleta({ ...daCustom('#3366FF'), modo: 'escuro', preto: true }).accent);
+  a.TEMA.definir({ cor: 'azul' }, true); assert.equal(a.estilo['--accent'], undefined, 'cor pronta não deixa variável solta no <html>');
+});
+
+test('cada conta guarda o próprio tema no aparelho', () => {
+  const a = carregaTema({ cor: 'vermelho', modo: 'escuro' });
+  a.TEMA.conta('joao'); assert.equal(a.TEMA.ler().cor, 'vermelho');
+  a.TEMA.conta(null); a.TEMA.conta('maria'); a.TEMA.definir({ cor: 'rosa', modo: 'claro' }, true);
+  a.TEMA.conta(null); a.TEMA.conta('joao'); assert.equal(a.TEMA.ler().cor, 'vermelho'); assert.equal(a.TEMA.ler().modo, 'escuro');
+  a.TEMA.conta(null); a.TEMA.conta('maria'); assert.equal(a.TEMA.ler().cor, 'rosa');
+});
+
+test('automático segue o aparelho', () => {
+  assert.equal(carregaTema(null, true).TEMA.ler().modoReal, 'escuro'); assert.equal(carregaTema(null, false).TEMA.ler().modoReal, 'claro');
+  assert.equal(carregaTema({ modo: 'claro' }, true).TEMA.ler().modoReal, 'claro');
+});
