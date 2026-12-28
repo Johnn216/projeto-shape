@@ -95,7 +95,7 @@
 
   function tela() {
     const a = A(), h = hoje(), p = T.peso(h);
-    return `${a.faixa()}<div class="col grade crp"><div class="coluna">${cartaoPeso(h)}${cartaoTendencia(h, p)}</div><div class="coluna">${cartaoMarcos(h)}${g.FT ? g.FT.cartao(h) : ''}${cartaoPesagens()}${cartaoGasto(h)}${cartaoMedidas(h)}</div></div>`;
+    return `${a.faixa()}<div class="col grade crp"><div class="coluna">${cartaoPeso(h)}${cartaoTendencia(h, p)}</div><div class="coluna">${cartaoMarcos(h)}${cartaoPesagens()}${cartaoGasto(h)}${cartaoMedidas(h)}</div></div>`;
   }
   function acao(nome, b) {
     const a = A(), u = ui();

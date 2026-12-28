@@ -29,7 +29,6 @@ const CASCA = [
   'js/corpo.js',
   'js/pwa.js',
   'js/imagem.js',
-  'js/fotos.js',
   'js/batimentos.js',
   'js/app.js',
   'icons/icon-192.png',
