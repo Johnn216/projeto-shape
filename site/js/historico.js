@@ -4,6 +4,8 @@
 (function (g) {
   'use strict';
   const N = g.N, T = g.T, U = N.U, {esc, num, kg, fmtData, addDias, hoje, segundaDe, toNum, soma} = U;
+  // Carga e volume são guardados e somados em quilos; só o que aparece e o que se digita usa a unidade da conta.
+  const C = () => g.CALC, un = () => g.AJ && g.AJ.treino && g.AJ.treino.ler().unidade === 'lb' ? 'lb' : 'kg';
   const A = () => g.__app, $ = s => document.querySelector(s);
   const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   const PAGINA = 20, SEMANAS = 12;
@@ -46,7 +48,7 @@
     lista.forEach(t => { const por = {};
       t.exs.forEach(e => { const id = e.se.exercicio_id; por[id] = (por[id] || []).concat(comAjuda(id) ? [] : e.series.filter(x => x.carga_kg > 0 && x.repeticoes > 0)); });
       Object.keys(por).forEach(id => { if (!por[id].length) return; const b = T.melhor(por[id]), v = T.e1rm(b);
-        if (topo[id] != null && v > topo[id] + 0.01) out.push({data: t.data, sessao_id: t.id, exercicio_id: id, tipo: 'forca', texto: kg(b.carga_kg) + ' kg × ' + b.repeticoes});
+        if (topo[id] != null && v > topo[id] + 0.01) out.push({data: t.data, sessao_id: t.id, exercicio_id: id, tipo: 'forca', texto: C().txtUn(b.carga_kg, un()) + ' × ' + b.repeticoes});
         topo[id] = Math.max(topo[id] || 0, v); }); });
     return out;
   }
@@ -118,20 +120,24 @@
     Object.assign(A().E.ui, {dataTreino: d === hoje() ? null : d, treinoSel: tid, trAberto: null, trSerie: null, trRasc: {}, trExtra: false, trEscolha: false, fim: false, confirma: null}); location.hash = 'treino'; }
 
   // ---------- pedaços ----------
-  const volTxt = v => v >= 10000 ? num(v / 1000, 1) + '\u00a0t' : num(v, 0) + '\u00a0kg';
+  const volTxt = v => un() === 'kg' && v >= 10000 ? num(v / 1000, 1) + '\u00a0t' : C().txtVolume(v, un()).replace(' ', '\u00a0');
   const durTxt = m => m >= 60 ? Math.floor(m / 60) + '\u00a0h' + (m % 60 ? '\u00a0' + U.pad(m % 60) : '') : m + '\u00a0min';
   const tempoTxt = s => s >= 60 ? U.seg2(s) + ' min' : s + ' s', distTxt = m => m >= 1000 ? num(m / 1000, 2) + ' km' : kg(m) + ' m';
-  const serieTxt = (x, exId) => { const c = +x.carga_kg > 0 ? kg(x.carga_kg) : null, tipo = {falha: ' (falha)', drop: ' (drop)'}[x.tipo_serie_id] || '';
+  const serieTxt = (x, exId) => { const c = +x.carga_kg > 0 ? C().txt(x.carga_kg, un()) : null, tipo = {falha: ' (falha)', drop: ' (drop)'}[x.tipo_serie_id] || '';
     const mede = [x.distancia_m > 0 ? distTxt(+x.distancia_m) : null, x.tempo_segundos > 0 ? tempoTxt(x.tempo_segundos) : null].filter(Boolean).join(' em ');
-    return (x.repeticoes > 0 ? (c == null ? x.repeticoes + ' reps' : comAjuda(exId) ? x.repeticoes + ' com ' + c + ' kg de ajuda' : c + '×' + x.repeticoes) : (c == null ? '' : c + ' kg, ') + mede) + tipo; };
+    return (x.repeticoes > 0 ? (c == null ? x.repeticoes + ' reps' : comAjuda(exId) ? x.repeticoes + ' com ' + c + ' ' + un() + ' de ajuda' : c + '×' + x.repeticoes) : (c == null ? '' : c + ' ' + un() + ', ') + mede) + tipo; };
   const cor = s => 't-' + A().corDe(N.por('tb_treino', s.treino_id));
   const quando = d => U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d);
   const linhaResumo = t => [quando(t.data), pl(t.series, 'série', 'séries'), t.volume ? volTxt(t.volume) : null, t.minutos ? durTxt(t.minutos) : null].filter(Boolean).join(' · ');
   const selos = (t, recs) => (t.s.concluida_em ? '' : '<span class="pill">Não concluído</span>') + (recs.length ? `<span class="pill good">${pl(recs.length, 'recorde', 'recordes')}</span>` : '');
   // Campos que cada série tem: carga, repetições, tempo e distância. Só aparece o que ela já registra.
   const CAMPOS = [['carga_kg', 'kg', 'Carga', 0, 1000, x => x.carga_kg != null], ['repeticoes', 'reps', 'Repetições', 1, 200, x => x.repeticoes > 0], ['tempo_segundos', 's', 'Segundos', 1, 86400, x => x.tempo_segundos > 0], ['distancia_m', 'm', 'Metros', 0.1, 500000, x => x.distancia_m > 0]];
+  const rotulo = c => c[0] === 'carga_kg' ? un() : c[1], valorDe = (x, c) => c[0] === 'carga_kg' ? C().txt(x.carga_kg, un()) : String(+x[c[0]]).replace('.', ',');
+  // Carga sem mudança no texto volta igual à guardada: abrir e salvar em libras não mexe nos quilos.
+  const leCampo = (texto, x, c) => { if (c[0] === 'carga_kg') return C().leCarga(texto, un(), +x.carga_kg); const v = toNum(texto); return v != null && c[0] !== 'distancia_m' ? Math.round(v) : v; };
+  const faixa = c => c[0] === 'carga_kg' ? '0 a ' + num(Math.floor(C().deKg(c[4], un())), 0) + ' ' + un() : kg(c[3]) + ' a ' + num(c[4], 0);
   function formCorrige(t) {
-    return `<form class="ht-ed" data-form="ht-corrige" data-s="${esc(t.id)}">${t.exs.map(e => `<fieldset><legend>${esc(nomeEx(e.se.exercicio_id))}</legend>${e.series.map((x, j) => `<div class="ht-se"><span>${j + 1}</span>${CAMPOS.filter(c => c[5](x)).map(c => `<label><input type="text" inputmode="${c[0] === 'repeticoes' || c[0] === 'tempo_segundos' ? 'numeric' : 'decimal'}" autocomplete="off" data-serie="${esc(x.serie_id)}" data-c="${c[0]}" value="${esc(String(+x[c[0]]).replace('.', ','))}" aria-label="${c[2]} da série ${j + 1}"> ${c[1]}</label>`).join('')}</div>`).join('')}</fieldset>`).join('')}
+    return `<form class="ht-ed" data-form="ht-corrige" data-s="${esc(t.id)}">${t.exs.map(e => `<fieldset><legend>${esc(nomeEx(e.se.exercicio_id))}</legend>${e.series.map((x, j) => `<div class="ht-se"><span>${j + 1}</span>${CAMPOS.filter(c => c[5](x)).map(c => `<label><input type="text" inputmode="${c[0] === 'repeticoes' || c[0] === 'tempo_segundos' ? 'numeric' : 'decimal'}" autocomplete="off" data-serie="${esc(x.serie_id)}" data-c="${c[0]}" value="${esc(valorDe(x, c))}" aria-label="${c[2]} da série ${j + 1}"> ${rotulo(c)}</label>`).join('')}</div>`).join('')}</fieldset>`).join('')}
       <div class="acoes"><button type="submit" class="btn sm pri">Salvar correção</button><button type="button" class="btn sm" data-a="ht-solta">Cancelar</button></div></form>`;
   }
   function detalhe(t, recs) {
@@ -251,10 +257,10 @@
   function enviar(ev) {
     const f = ev.target, a = A(); if (f.dataset.form !== 'ht-corrige') return false; const muda = {}; let ruim = null;
     f.querySelectorAll('[data-serie]').forEach(el => { const x = N.por('tb_serie', el.dataset.serie), c = CAMPOS.find(k => k[0] === el.dataset.c); if (!x) return;
-      const inteiro = c[0] === 'repeticoes' || c[0] === 'tempo_segundos', v0 = toNum(el.value), v = v0 != null && inteiro ? Math.round(v0) : v0; if (v === +x[c[0]]) return;
+      const v = leCampo(el.value, x, c); if (v === +x[c[0]]) return;
       if (v == null || v < c[3] || v > c[4]) { ruim = ruim || {el, c}; return; }
       (muda[x.serie_id] = muda[x.serie_id] || {})[c[0]] = v; });
-    if (ruim) { ruim.el.focus(); a.toast(ruim.c[2] + ': use de ' + kg(ruim.c[3]) + ' a ' + num(ruim.c[4], 0) + '.'); return true; }
+    if (ruim) { ruim.el.focus(); a.toast(ruim.c[2] + ': use de ' + faixa(ruim.c) + '.'); return true; }
     Object.keys(muda).forEach(id => N.grava('tb_serie', Object.assign({}, N.por('tb_serie', id), muda[id])));
     solta(est()); a.render(true); a.toast('Treino corrigido.'); return true;
   }
