@@ -1,7 +1,7 @@
 // Telas e eventos. Os dados vêm do núcleo (N) e as decisões do treinador (T).
 (function () {
   'use strict';
-  const N = window.N, T = window.T, SEM = window.SEMENTE, U = N.U, {esc, num, kg, fmtData, addDias, hoje, toNum, diasEntre, segundaDe} = U;
+  const N = window.N, T = window.T, CL = window.CL, SEM = window.SEMENTE, U = N.U, {esc, num, kg, fmtData, addDias, hoje, toNum, diasEntre, segundaDe} = U;
   const $ = (s, r) => (r || document).querySelector(s), main = $('#app');
   const E = {tab: 'hoje', ui: {}, sujo: false, virt: {}};
   let prefs = {som: true}; try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem('ps2:prefs') || '{}')); } catch (e) {}
@@ -128,7 +128,7 @@
       exHtml = `<label class="campo" for="e-ex"><span>Exercício</span><select id="e-ex">${fo.map(c => `<option value="${esc(c.id)}"${c.id === sel.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
         ${b.length >= 2 ? graf({pontos: b.map(x => ({x: diasEntre(b[0].data, x.data), y: x.e})), rotX: [fmtData(b[0].data), fmtData(b[b.length - 1].data)], casas: 0, aria: 'Força estimada em ' + sel.nome}) + '<p class="nota">Força estimada para 1 repetição: carga × (1 + repetições ÷ 30), pela melhor série de cada treino.</p>' : '<p class="nota">Mais um treino com este exercício e a curva aparece.</p>'}
         <div class="rolagem"><table class="tab"><thead><tr><th>Dia</th><th>Melhor série</th><th class="n">Força est.</th></tr></thead><tbody>${b.slice(-6).reverse().map(x => `<tr><td>${fmtData(x.data)}</td><td>${kg(x.s.carga_kg)} kg × ${x.s.repeticoes}${x.s.rir != null ? ' (sobra ' + x.s.rir + ')' : ''}</td><td class="n">${num(x.e, 0)} kg</td></tr>`).join('')}</tbody></table></div>`; }
-    const tend = fo.filter(x => x.variacaoPct != null).slice(0, 8), ck = N.linhas('tb_checkin_semanal').find(c => c.data_inicio_semana === seg), dims = N.linhas('tb_dimensao_bem_estar').slice().sort(cmp('ordem'));
+    const ck = N.linhas('tb_checkin_semanal').find(c => c.data_inicio_semana === seg), dims = N.linhas('tb_dimensao_bem_estar').slice().sort(cmp('ordem'));
     const nota = dm => { const r = ck && N.por('tb_checkin_resposta', ck.checkin_semanal_id, dm); return r ? r.nota : 3; };
     return `${faixa()}<div class="col">
       <section class="card"><div class="cab"><h2>Aderência</h2><span class="nota">últimos 7 dias</span></div><div class="val"><span class="big">${ad.nota}</span><span class="un">de 100</span></div>${ad.partes.map(x => `<div class="mus"><div class="cab"><span>${esc(x.nome)}</span><span class="num">${num(x.valor, 0)} de ${num(x.alvo, 0)} <span class="nota">· vale ${x.peso}</span></span></div>${barra(x.valor, x.alvo, x.pct >= 1 ? 'good' : '')}</div>`).join('')}</section>
@@ -136,8 +136,9 @@
       <section class="card"><div class="cab"><h2>Volume por músculo</h2><span class="nota">séries nesta semana</span></div>${vol.map(linhaVol).join('')}<p class="nota">Faixa cinza: mínimo e máximo semanais do grupo. Série em músculo auxiliar conta meia.</p></section>
       <section class="card"><div class="cab"><h2>Treinos por semana</h2><span class="nota">meta: ${mt}</span></div><div class="cols" role="img" aria-label="Treinos feitos em cada uma das últimas 8 semanas">${sems.map(s => `<div><b>${s.n}</b><i style="height:${Math.min(100, s.n / mt * 100).toFixed(0)}%"></i><span>${fmtData(s.de)}</span></div>`).join('')}</div></section>
       <section class="card"><h2>Progressão de carga</h2>${exHtml}</section>
-      ${tend.length ? `<section class="card"><div class="cab"><h2>Tendência de força</h2><span class="nota">14 dias contra os 28 anteriores</span></div><div class="lista">${tend.map(x => `<div class="item"><span class="g">${esc(x.nome)}</span><span class="pill ${x.variacaoPct <= -T.R.quedaForcaPct ? 'warn' : x.variacaoPct >= 1 ? 'good' : ''}">${(x.variacaoPct >= 0 ? '+' : '') + num(x.variacaoPct, 1)}%</span></div>`).join('')}</div></section>` : ''}
-      ${(rs => rs.length ? `<section class="card"><div class="cab"><h2>Recordes</h2><span class="nota">melhor série de cada exercício</span></div><div class="lista">${rs.map(x => `<div class="item"><span class="g">${esc(x.nome)}<br><span class="nota">${fmtData(x.data)} · força estimada ${num(x.forca)} kg</span></span><span class="num">${kg(x.serie.carga_kg)} kg × ${x.serie.repeticoes}</span></div>`).join('')}</div></section>` : '')(T.recordes(h).slice(0, 8))}
+      ${CL.cartaoClasses(h)}
+      ${CL.cartaoNiveis(h)}
+      ${CL.cartaoRecordes(h)}
       <form class="card" data-form="checkin"><h2>Check-in da semana</h2><p class="nota">Semana de ${fmtData(seg)}. De 1 (ruim) a 5 (ótimo).</p><div class="linha">${dims.map(dm => `<label class="campo" for="ck-${dm.dimensao_bem_estar_id}"><span>${esc(dm.nome)}</span><select id="ck-${dm.dimensao_bem_estar_id}" data-dim="${dm.dimensao_bem_estar_id}">${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${nota(dm.dimensao_bem_estar_id) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
       ${T.regioes().map(r => { const x = N.linhas('tb_registro_dor').find(q => q.regiao_corporal_id === r.regiao_corporal_id && q.momento_dor_id === 'dia_a_dia' && q.data_registro === seg), v = x ? x.intensidade : 0; return `<label class="campo" for="ck-d-${esc(r.regiao_corporal_id)}"><span>${esc(r.nome)} no dia a dia: <output id="ck-d-${esc(r.regiao_corporal_id)}-o">${v}</output> de 10</span><input id="ck-d-${esc(r.regiao_corporal_id)}" data-reg="${esc(r.regiao_corporal_id)}" type="range" min="0" max="10" step="1" value="${v}"></label>`; }).join('')}
       <label class="campo" for="ck-nota"><span>Como foi a semana</span><textarea id="ck-nota" maxlength="600">${esc(ck && ck.observacao || '')}</textarea></label><button class="btn pri" type="submit">${ck ? 'Atualizar check-in' : 'Salvar check-in'}</button></form>
