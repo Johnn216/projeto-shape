@@ -1,0 +1,3 @@
+# A Netlify publica a pasta site/ como está, sem etapa de build. A produção sai só da branch main.
+[build]
+  publish = "site"
