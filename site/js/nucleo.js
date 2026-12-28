@@ -212,7 +212,7 @@
     if (error) throw new Error(msgAuth(error));
     if (data && data.session) { try { await outro.auth.signOut(); } catch (e) { /* a sessão provisória expira sozinha */ } }
   }
-  const arquivos = balde => modo === 'nuvem' && sb && sess ? sb.storage.from(balde) : null;      // armazenamento de arquivos; null fora da conta
+  const arquivos = balde => modo === 'nuvem' && sb && sb.storage && sess ? sb.storage.from(balde) : null;      // armazenamento de arquivos; null fora da conta
   async function sair() { clearTimeout(tE); if (sb) await sb.auth.signOut(); }
 
   // ---------- semente do usuário: catálogo, plano, metas e fase ----------
