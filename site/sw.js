@@ -20,6 +20,7 @@ const CASCA = [
   'js/nucleo.js',
   'js/treinador.js',
   'js/catalogo.js',
+  'js/classificacao.js',
   'js/plano.js',
   'js/editor.js',
   'js/alimentos.js',
