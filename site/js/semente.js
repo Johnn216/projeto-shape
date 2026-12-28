@@ -9,6 +9,7 @@
       ['halter', 'Halteres', true, 2], ['barra', 'Barra livre', false, 2.5], ['smith', 'Smith', false, 2.5], ['maquina', 'Máquina de placas', false, 5],
       ['maquina_anilha', 'Máquina com anilhas', false, 5], ['polia', 'Polia', false, 2.5], ['peso_corporal', 'Peso do corpo', false, 0]
     ].map(r => ({tipo_equipamento_id: r[0], nome: r[1], carga_por_lado: r[2], incremento_kg: r[3]})),
+    tb_angulo_foto: [['frente', 'Frente', 1], ['lado', 'Lado', 2], ['costas', 'Costas', 3]].map(r => ({angulo_foto_id: r[0], nome: r[1], ordem: r[2]})),
     tb_tipo_serie: [{tipo_serie_id: 'trabalho', nome: 'Trabalho', conta_volume: true}, {tipo_serie_id: 'aquecimento', nome: 'Aquecimento', conta_volume: false}],
     tb_tipo_cardio: [['bike', 'Bike ergométrica', true], ['caminhada', 'Caminhada no plano', true], ['eliptico', 'Elíptico', true], ['natacao', 'Natação', true], ['escada', 'Escada', false], ['corrida', 'Corrida', false]]
       .map(r => ({tipo_cardio_id: r[0], nome: r[1], baixo_impacto: r[2]})),
