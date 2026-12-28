@@ -12,7 +12,6 @@
 .ev-m.ev-nada{fill:var(--surface)}
 .ev-m.ev-abaixo{fill:var(--accent-soft);fill:color-mix(in srgb,var(--accent) 42%,var(--surface))}
 .ev-m.ev-faixa{fill:var(--accent)}
-.ev-m.ev-acima{fill:url(#ev-riscas)}
 .ev-r1{fill:var(--accent)}.ev-r2{fill:var(--ink)}
 .ev-m.on{stroke:var(--ink);stroke-width:2.4}
 .ev-sel{text-align:center;font-size:15px;min-height:1.45em}
