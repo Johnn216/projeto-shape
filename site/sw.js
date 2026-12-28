@@ -1,6 +1,46 @@
 // Casca offline do app. A versão muda a cada publicação; o banco nunca passa por aqui.
 const VERSAO = 'shape-202612282222';
-const CASCA = ['./', 'index.html', 'fontes.css', 'tema.css', 'app.css', 'dieta.css', 'layout.css', 'treino.css', 'pwa.css', 'manifest.webmanifest', 'vendor/supabase.js', 'js/tema.js', 'js/config.js', 'js/semente.js', 'js/nucleo.js', 'js/treinador.js', 'js/plano.js', 'js/editor.js', 'js/alimentos.js', 'js/dieta.js', 'js/dieta-tela.js', 'js/ajustes.js', 'js/treino.js', 'js/corpo.js', 'js/dados.js', 'js/pwa.js', 'js/imagem.js', 'js/fotos.js', 'js/batimentos.js', 'js/app.js', 'icons/icon-192.png', 'fontes/big-shoulders-display-800-900.woff2', 'fontes/barlow-condensed-700.woff2', 'fontes/barlow-condensed-800.woff2', 'fontes/hanken-grotesk-400-700.woff2'];
+// Um arquivo por linha: duas frentes que acrescentam arquivos ao mesmo tempo não brigam pela mesma linha.
+const CASCA = [
+  './',
+  'index.html',
+  'fontes.css',
+  'tema.css',
+  'app.css',
+  'dieta.css',
+  'layout.css',
+  'treino.css',
+  'historico.css',
+  'pwa.css',
+  'manifest.webmanifest',
+  'vendor/supabase.js',
+  'js/tema.js',
+  'js/config.js',
+  'js/semente.js',
+  'js/nucleo.js',
+  'js/treinador.js',
+  'js/catalogo.js',
+  'js/plano.js',
+  'js/editor.js',
+  'js/alimentos.js',
+  'js/dieta.js',
+  'js/dieta-tela.js',
+  'js/ajustes.js',
+  'js/treino.js',
+  'js/corpo.js',
+  'js/dados.js',
+  'js/historico.js',
+  'js/pwa.js',
+  'js/imagem.js',
+  'js/batimentos.js',
+  'js/avisos.js',
+  'js/app.js',
+  'icons/icon-192.png',
+  'fontes/big-shoulders-display-800-900.woff2',
+  'fontes/barlow-condensed-700.woff2',
+  'fontes/barlow-condensed-800.woff2',
+  'fontes/hanken-grotesk-400-700.woff2',
+];
 // No site publicado o app sai sempre da cópia guardada: abre na hora, igual com ou sem internet, e só muda quando a VERSAO muda.
 // Em prévia de pull request (deploy-preview-12--...) e no computador de quem desenvolve a VERSAO não muda a cada envio: ali a rede vem primeiro.
 const REDE_PRIMEIRO = /--|^localhost$|^127\.0\.0\.1$/.test(self.location.hostname);
@@ -27,3 +67,13 @@ self.addEventListener('fetch', e => {
 
 // A página pergunta a versão (Ajustes > Aplicativo) por um canal de mensagem.
 self.addEventListener('message', e => { if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO}); });
+
+// Aviso vindo do servidor. O navegador exige mostrar algo sempre, então conteúdo ilegível vira um aviso genérico.
+self.addEventListener('push', e => {
+  let a = {}; try { a = e.data.json() || {}; } catch (erro) { /* genérico */ }
+  e.waitUntil(self.registration.showNotification(a.titulo || 'Projeto Shape', {body: a.corpo || 'Abra o app para ver o seu dia.', icon: 'icons/icon-192.png', badge: 'icons/aviso-96.png', tag: a.tipo || 'aviso', lang: 'pt-BR', data: {tela: a.tela || 'hoje'}}));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const t = e.notification.data && e.notification.data.tela, tela = /^[a-z]+$/.test(t || '') ? t : 'hoje';
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(async js => { const j = js.find(c => c.visibilityState === 'visible') || js[0]; if (!j) return self.clients.openWindow('./#' + tela); await j.focus().catch(() => {}); j.postMessage({tipo: 'ir', tela}); }));
+});
