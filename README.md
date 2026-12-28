@@ -7,11 +7,32 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 | Pasta | O que tem |
 | --- | --- |
 | `site/` | O app. É exatamente o que a Netlify publica. |
-| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `catalogo.js` biblioteca de exercícios (só vai para a conta o que a pessoa usa), `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `historico.js` lista de treinos, calendário e relatórios, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
+| `site/js/` | O código do app. Lista logo abaixo. |
 | `testes/` | Testes automáticos. `testes/navegador/` abre o app inteiro no Chromium. |
 | `banco/` | Migrações do Supabase (convites, contas e dieta), com os testes delas. Ver `banco/LEIA-ME.md`. |
 | `ferramentas/` | `gera_alimentos.py` gera `site/js/alimentos.js` a partir da TACO (`ferramentas/taco/taco4.csv`) e das medidas caseiras; as fontes estão no começo do arquivo. |
 | `.github/workflows/` | O que o GitHub roda em cada pull request. |
+
+O que tem em `site/js/` (uma linha por arquivo):
+
+- `semente.js`: dados iniciais e modelos de treino
+- `nucleo.js`: dados e sincronização
+- `treinador.js`: regras do treinador
+- `catalogo.js`: biblioteca de exercícios (só vai para a conta o que a pessoa usa)
+- `classificacao.js`: recordes, classe de cada exercício, treino contra o anterior e nível de força
+- `plano.js` e `editor.js`: editor de treino
+- `alimentos.js`: tabela de alimentos (gerada)
+- `dieta.js`: cardápio e porções
+- `dieta-tela.js`: tela da dieta
+- `treino.js`: tela de treino e descanso
+- `corpo.js`: tela Corpo
+- `historico.js`: lista de treinos, calendário e relatórios
+- `pwa.js`: instalação, versão nova e uso sem internet
+- `imagem.js`: imagem do treino para compartilhar
+- `batimentos.js`: cinta cardíaca
+- `avisos.js`: notificações
+- `app.js`: demais telas
+- `config.js`: endereço e chave publicável do banco
 
 ## Como uma mudança chega ao site
 
