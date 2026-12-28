@@ -88,6 +88,14 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
   .col.grade{max-width:1120px;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:start;gap:18px}
   .hero.larga .in{max-width:1088px}
   .col.grade>.coluna{gap:16px}
+  /* Telas de leitura em duas colunas: os cartões descem pela primeira e continuam na segunda, sem partir nenhum ao meio.
+     Para outra aba entrar, acrescente o nome dela nas listas abaixo. O editor de plano (.editando) fica numa coluna só. */
+  #app:is([data-tela="hoje"],[data-tela="evolucao"],[data-tela="plano"]):not(.editando)>.col{display:block;max-width:1120px;columns:2;column-gap:18px}
+  #app:is([data-tela="hoje"],[data-tela="evolucao"],[data-tela="plano"]):not(.editando)>.col>*{break-inside:avoid;margin:0 0 16px}
+  #app:is([data-tela="hoje"],[data-tela="evolucao"],[data-tela="plano"]):not(.editando)>.col>a{display:block}
+  /* Hoje: à esquerda o que o treinador diz e a semana; à direita o registro do dia. */
+  #app[data-tela="hoje"]>.col>.tiles{break-before:column}
+  #app[data-tela="hoje"] .hero .in{max-width:1088px}
 }
 
 /* ---------- Ajustes ---------- */

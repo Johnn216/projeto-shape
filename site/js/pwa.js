@@ -1,11 +1,11 @@
-// PWA: instalação guiada, versão nova, uso sem internet e recursos do aparelho (tela acesa, compartilhar, selo no ícone).
+// PWA: instalação guiada, versão nova, uso sem internet e recursos do aparelho (compartilhar, selo no ícone, dados protegidos).
 // Não desenha telas: o app.js só encaixa PWA.convite() (Hoje), PWA.cartao() e PWA.ajusteTela() (Ajustes); os cliques em data-pwa são tratados aqui.
 (function (g) {
   'use strict';
   const d = g.document, nav = g.navigator, $ = s => d.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const K = 'ps2:pwa';
-  let prefs = {tela: true, convite: true, avisouOffline: false};
+  let prefs = {convite: true, avisouOffline: false};
   try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(K) || '{}')); } catch (e) { /* segue com o padrão */ }
   const salva = () => { try { localStorage.setItem(K, JSON.stringify(prefs)); } catch (e) { /* segue */ } };
   const toast = t => { if (g.__app) g.__app.toast(t); };
@@ -35,7 +35,7 @@
   const mm = q => { try { return g.matchMedia(q).matches; } catch (e) { return false; } };
   const est = {
     prompt: null, instalado: mm('(display-mode: standalone)') || mm('(display-mode: window-controls-overlay)') || mm('(display-mode: minimal-ui)') || nav.standalone === true,
-    reg: null, sw: 'nao', versao: null, nova: false, protegido: null, trava: null      // sw: 'nao' | 'preparando' | 'pronto'
+    reg: null, sw: 'nao', versao: null, nova: false, protegido: null      // sw: 'nao' | 'preparando' | 'pronto'
   };
 
   // ---------- instalar ----------
@@ -60,7 +60,7 @@
   // A versão nova assume sozinha assim que termina de baixar; falta só recarregar a página. Se a pessoa ainda não tocou em nada
   // (acabou de abrir o app), recarrega em silêncio; no meio do uso, mostra a faixa e ela escolhe a hora.
   let tocou = false, ultimaBusca = Date.now();
-  ['pointerdown', 'keydown'].forEach(t => d.addEventListener(t, () => { tocou = true; ativo(); }, {capture: true, passive: true}));
+  ['pointerdown', 'keydown'].forEach(t => d.addEventListener(t, () => { tocou = true; }, {capture: true, passive: true}));
   function chegouNova() {
     if (!tocou && d.visibilityState === 'visible') return location.reload();
     est.nova = true; const el = $('#novo'); if (el) el.hidden = false; pinta();
@@ -99,22 +99,6 @@
     if (est.protegido !== antes) pinta();
   }
 
-  // ---------- tela acesa durante o treino ----------
-  // Vale na aba Treino, com o app à vista e com uso recente (10 min) ou descanso correndo: celular esquecido na aba não fica aceso para sempre.
-  const PARADO = 10 * 60000; let visto = Date.now(), pedindo = false;
-  const querTela = () => prefs.tela && 'wakeLock' in nav && d.visibilityState === 'visible' && location.hash === '#treino' && Date.now() - visto < PARADO;
-  async function tela() {
-    if (!querTela()) { if (est.trava) { const t = est.trava; est.trava = null; try { await t.release(); } catch (e) { /* já solta */ } } return; }
-    if (est.trava || pedindo) return;
-    pedindo = true;
-    try { const t = await nav.wakeLock.request('screen'); t.addEventListener('release', () => { if (est.trava === t) est.trava = null; }); est.trava = t; }
-    catch (e) { /* bateria fraca ou economia de energia: o sistema recusou */ }
-    pedindo = false; if (!querTela()) tela();
-  }
-  function ativo() { const antes = visto; visto = Date.now(); if (visto - antes > 5000 || !est.trava) tela(); }
-  g.addEventListener('hashchange', ativo);
-  setInterval(() => { const t = $('#timer'); if (t && t.classList.contains('on')) visto = Date.now(); tela(); }, 30000);
-
   // ---------- compartilhar pelo menu do aparelho (WhatsApp, e-mail...) ----------
   const podeCompartilhar = typeof nav.share === 'function';
   async function compartilhar(texto, titulo) {
@@ -140,7 +124,9 @@
       + AJ.linha('Versão', est.nova ? 'Há uma versão nova pronta.' : fmtVersao(est.versao), est.nova ? '<button type="button" class="btn sm pri" data-pwa="atualizar">Atualizar agora</button>' : '<button type="button" class="btn sm" data-pwa="buscar">Buscar atualização</button>')
       + '</section>';
   }
-  const ajusteTela = () => 'wakeLock' in nav ? g.AJ.interruptor({id: 'aj-tela', rotulo: 'Tela acesa no treino', nota: 'O celular não apaga a tela enquanto você está na aba Treino.', ligado: prefs.tela, attrs: 'data-pwa="tela"'}) : '';
+  // Quem segura a tela acesa é o treino (js/treino.js), com o treino em andamento; aqui fica só o interruptor da preferência, guardada com as do app.
+  const telaLigada = () => !g.__app || g.__app.prefs.telaAcesa !== false;
+  const ajusteTela = () => 'wakeLock' in nav ? g.AJ.interruptor({id: 'aj-tela', rotulo: 'Tela acesa no treino', nota: 'O celular não apaga a tela enquanto o treino está em andamento.', ligado: telaLigada(), attrs: 'data-pwa="tela"'}) : '';
 
   // ---------- cliques ----------
   d.addEventListener('click', ev => {
@@ -151,7 +137,7 @@
       case 'atualizar': return location.reload();
       case 'buscar': return void buscar();
       case 'proteger': return void protege(true).then(() => toast(est.protegido ? 'Dados protegidos neste aparelho.' : 'O navegador não liberou. Instalar o app costuma liberar.'));
-      case 'tela': prefs.tela = !prefs.tela; salva(); tela(); return b.setAttribute('aria-checked', String(prefs.tela));     // acerta no lugar: o foco do teclado fica
+      case 'tela': { const a = g.__app; a.prefs.telaAcesa = !telaLigada(); a.salvaPrefs(); return b.setAttribute('aria-checked', String(a.prefs.telaAcesa)); }     // acerta no lugar: o foco do teclado fica
       case 'compartilhar': return void compartilhar(b.dataset.texto || (g.T ? g.T.relatorio(14) : ''), b.dataset.texto ? 'Projeto Shape' : 'Relatório do Projeto Shape');
     }
   });
@@ -159,7 +145,6 @@
   // ---------- idas e voltas do app e da conexão ----------
   d.addEventListener('visibilitychange', () => {
     if (d.visibilityState !== 'visible') return selo();
-    visto = Date.now(); tela();
     // app instalado fica dias aberto sem "navegar": procura versão nova ao voltar, no máximo uma vez por hora
     if (est.reg && Date.now() - ultimaBusca > 3600000) { ultimaBusca = Date.now(); est.reg.update().catch(() => {}); }
   });

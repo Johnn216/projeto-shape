@@ -130,18 +130,18 @@ test('instalar em navegador sem botão próprio (Firefox no Android): os Ajustes
   await vai(t.pag, 'ajustes'); assert.match(await t.pag.locator('#pwa-cartao .pwa-passos').textContent(), /três pontinhos.*Adicionar à tela inicial/s);
 });
 
-test('tela acesa: liga na aba Treino, solta ao sair dela, e o interruptor dos Ajustes desliga de vez', async () => {
-  const falso = () => { const w = window.__tela = {pedidos: 0, soltas: 0}; Object.defineProperty(navigator, 'wakeLock', {configurable: true, value: {request: async () => { w.pedidos++; const t = new EventTarget(); t.release = async () => { w.soltas++; t.dispatchEvent(new Event('release')); }; return t; }}}); };
-  const t = await abre({antes: falso}); await cadastra(t.pag);
-  assert.equal(await t.pag.evaluate(() => window.__tela.pedidos), 0, 'fora do treino a tela apaga normalmente');
-  await vai(t.pag, 'treino'); await t.pag.waitForFunction(() => window.__tela.pedidos === 1 && window.PWA._est.trava);
-  await vai(t.pag, 'corpo'); await t.pag.waitForFunction(() => window.__tela.soltas === 1 && !window.PWA._est.trava);
+test('tela acesa: o interruptor dos Ajustes liga e desliga a preferência que o treino respeita', async () => {
+  const t = await abre({antes: () => { Object.defineProperty(navigator, 'wakeLock', {configurable: true, value: {request: async () => { const x = new EventTarget(); x.release = async () => {}; return x; }}}); }}); await cadastra(t.pag);
   await vai(t.pag, 'ajustes');
   assert.equal(await t.pag.getAttribute('[data-pwa="tela"]', 'aria-checked'), 'true'); await t.pag.click('[data-pwa="tela"]');
   assert.equal(await t.pag.getAttribute('[data-pwa="tela"]', 'aria-checked'), 'false');
-  await vai(t.pag, 'treino'); await t.pag.waitForTimeout(150);
-  assert.equal(await t.pag.evaluate(() => window.__tela.pedidos), 1, 'desligado nos Ajustes, não pede mais');
+  assert.equal(await t.pag.evaluate(() => JSON.parse(localStorage.getItem('ps2:prefs')).telaAcesa), false);
+  await t.pag.reload(); await t.pag.waitForSelector('[data-pwa="tela"]');
+  assert.equal(await t.pag.getAttribute('[data-pwa="tela"]', 'aria-checked'), 'false', 'a escolha fica guardada');
+  await t.pag.click('[data-pwa="tela"]'); assert.equal(await t.pag.evaluate(() => window.__app.prefs.telaAcesa), true);
   assert.deepEqual(t.erros, []);
+  const s = await abre({antes: () => { Object.defineProperty(navigator, 'wakeLock', {configurable: true, value: undefined}); delete Navigator.prototype.wakeLock; }}); await cadastra(s.pag);
+  await vai(s.pag, 'ajustes'); assert.equal(await s.pag.locator('[data-pwa="tela"]').count(), 0, 'aparelho sem o recurso não mostra o interruptor');
 });
 
 test('compartilhar: o relatório sai pelo menu do aparelho; onde não há menu, o botão nem aparece', async () => {
