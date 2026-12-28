@@ -1,0 +1,17 @@
+{
+  "name": "projeto-shape",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Projeto Shape: app de treino, dieta e peso. O site publicado é a pasta site/; aqui ficam só as ferramentas de teste.",
+  "scripts": {
+    "test": "node --test \"testes/*.test.js\"",
+    "test:navegador": "node --test \"testes/navegador/*.test.js\"",
+    "test:tudo": "npm test && npm run test:navegador"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}
