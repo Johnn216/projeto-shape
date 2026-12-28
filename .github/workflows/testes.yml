@@ -1,0 +1,46 @@
+# Roda em todo pull request e a cada mudança na main e na desenvolvimento.
+# Nada aqui usa segredo nem toca no banco: os testes de navegador barram qualquer pedido para fora.
+name: Testes
+
+on:
+  pull_request:
+  push:
+    branches: [main, desenvolvimento]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    name: Testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instala as ferramentas de teste
+        run: npm ci
+
+      - name: Regras do treinador, plano e estrutura do site
+        run: npm test
+
+      - name: Versão do app trocada (só em pull request para a main)
+        if: github.event_name == 'pull_request' && github.base_ref == 'main'
+        run: node testes/confere-versao.js origin/main
+
+      - name: Instala o Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: App inteiro no navegador
+        run: npm run test:navegador
