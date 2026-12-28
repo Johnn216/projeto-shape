@@ -140,7 +140,7 @@ test('tela acesa: o interruptor dos Ajustes liga e desliga a preferência que o 
   assert.equal(await t.pag.getAttribute('[data-pwa="tela"]', 'aria-checked'), 'false', 'a escolha fica guardada');
   await t.pag.click('[data-pwa="tela"]'); assert.equal(await t.pag.evaluate(() => window.__app.prefs.telaAcesa), true);
   assert.deepEqual(t.erros, []);
-  const s = await abre({antes: () => { Object.defineProperty(navigator, 'wakeLock', {configurable: true, value: undefined}); delete Navigator.prototype.wakeLock; }}); await cadastra(s.pag);
+  const s = await abre({antes: () => { delete Navigator.prototype.wakeLock; }}); await cadastra(s.pag);
   await vai(s.pag, 'ajustes'); assert.equal(await s.pag.locator('[data-pwa="tela"]').count(), 0, 'aparelho sem o recurso não mostra o interruptor');
 });
 

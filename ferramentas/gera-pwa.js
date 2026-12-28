@@ -26,14 +26,15 @@ const FUNDO = '#131518', TRACO = '#F5B91A';
       await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== '127.0.0.1') return r.abort(); return u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); });
       await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]');
       await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-      await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+      await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForFunction(() => window.T.perfil() && !document.querySelector('#tabs').hidden);
       await pag.evaluate(() => document.fonts.ready);
       return pag;
     };
     const foto = async (pag, aba, nome) => {
       await pag.evaluate(a => { location.hash = a; }, aba);
-      await pag.waitForFunction(a => document.querySelector('#tabs a[href="#' + a + '"]').getAttribute('aria-current') === 'page', aba);
-      await pag.evaluate(() => { const t = document.querySelector('#toast'); if (t) t.classList.remove('on'); document.querySelector('#app').scrollTop = 0; });
+      await pag.waitForFunction(a => window.__app.E.tab === a, aba);
+      // a foto mostra o app de quem tem conta: sem o aviso de modo demonstração, sem avisos passageiros e sem convite de instalar
+      await pag.evaluate(() => { document.querySelectorAll('#toast, .faixa, #pwa-convite').forEach(e => e.remove()); const n = document.querySelector('#nuvem'); n.className = 'nuvem ok'; n.textContent = 'Salvo'; document.querySelector('#app').scrollTop = 0; });
       await pag.screenshot({path: path.join(SITE, 'telas', nome + '.png')});
     };
     const cel = await abre({width: 360, height: 780}, 3);

@@ -126,7 +126,7 @@
   }
   // Quem segura a tela acesa é o treino (js/treino.js), com o treino em andamento; aqui fica só o interruptor da preferência, guardada com as do app.
   const telaLigada = () => !g.__app || g.__app.prefs.telaAcesa !== false;
-  const ajusteTela = () => 'wakeLock' in nav ? g.AJ.interruptor({id: 'aj-tela', rotulo: 'Tela acesa no treino', nota: 'O celular não apaga a tela enquanto o treino está em andamento.', ligado: telaLigada(), attrs: 'data-pwa="tela"'}) : '';
+  const ajusteTela = () => nav.wakeLock ? g.AJ.interruptor({id: 'aj-tela', rotulo: 'Tela acesa no treino', nota: 'O celular não apaga a tela enquanto o treino está em andamento.', ligado: telaLigada(), attrs: 'data-pwa="tela"'}) : '';
 
   // ---------- cliques ----------
   d.addEventListener('click', ev => {

@@ -27,6 +27,15 @@ branch da frente  ──pull request──▶  desenvolvimento  ──pull reque
 
 Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou republique um deploy anterior no painel da Netlify.
 
+## App instalável e uso sem internet
+
+- `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão.
+- `site/js/pwa.js` cuida da instalação guiada por aparelho, do aviso de versão nova, do compartilhar e do cartão "Aplicativo" dos Ajustes. As telas só encaixam `PWA.convite()`, `PWA.cartao()`, `PWA.ajusteTela()` e `PWA.botaoCompartilhar()`.
+- Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
+- As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
+- `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
+- No computador de quem desenvolve o service worker fica desligado. Abra com `?sw=1` para ligar.
+
 ## Testes
 
 Precisa do Node 22 ou mais novo.
