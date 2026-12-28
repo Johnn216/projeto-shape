@@ -121,7 +121,8 @@
       ${r.recordes.length ? `<div class="trn-rec"><span class="pill good">Recorde</span>${r.recordes.map(x => `<p><b>${esc(x.nome)}</b> ${kg(x.serie.carga_kg)} kg × ${x.serie.repeticoes}</p>`).join('')}</div>` : ''}
       ${s.esforco_percebido || s.observacao ? `<p class="nota">${s.esforco_percebido ? 'Esforço ' + s.esforco_percebido + ' de 10' : ''}${s.esforco_percebido && s.observacao ? ' · ' : ''}${esc(s.observacao || '')}</p>` : ''}
       ${pl && pl.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(pl.orientacao_cardio)}</p>` : ''}
-      <div class="acoes"><button type="button" class="btn sm" data-a="tr-reabrir">Reabrir treino</button>${g.PWA ? g.PWA.botaoCompartilhar('Compartilhar', 'Treino ' + ((N.por('tb_treino', s.treino_id) || {}).nome || '') + ' concluído no Projeto Shape: ' + r.series + ' séries, ' + num(r.volume, 0) + ' kg de volume' + (r.minutos ? ', ' + r.minutos + ' min' : '') + '.' + (r.recordes.length ? ' Recorde: ' + r.recordes.map(x => x.nome + ' ' + kg(x.serie.carga_kg) + ' kg × ' + x.serie.repeticoes).join(', ') + '.' : ''), 'btn sm') : ''}</div></section>`;
+      ${g.BT ? g.BT.resumo(s.sessao_id) : ''}
+      <div class="acoes"><button type="button" class="btn sm" data-a="tr-reabrir">Reabrir treino</button>${g.IMG ? g.IMG.botao(s.sessao_id) : ''}</div></section>`;
   }
   function formFim() {
     const u = ui(), esf = u.trEsf || 7, regs = T.regioes();
@@ -159,7 +160,7 @@
     const apagar = e.virtual ? '' : `<button type="button" class="btn sm perigo trn-del" data-a="tr-excluir">${u.confirma === s.sessao_id ? 'Toque de novo para excluir' : 'Excluir este treino'}</button>`;
     // Duas colunas em tela larga (a moldura junta as duas numa só no celular, na mesma ordem): exercícios de um lado, fechar o treino do outro.
     return `${a.faixa()}<div class="col grade trn t-${a.corDe(tr)}"><div class="coluna"><header class="trn-topo"><h1 class="trn-nome">${esc(tr.nome)}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span> · ` : !conc && !feitas ? '~' + estimativaMin(e) + ' min · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
-      ${escolha(cx, u.trEscolha)}${barra}
+      ${escolha(cx, u.trEscolha)}${barra}${hj && !conc && g.BT ? g.BT.vivo() : ''}
       ${conc ? resumoFim(s, pl) : pr.nivel !== 'boa' && !feitas ? `<p class="trn-pr"><span class="pill warn">Prontidão ${esc(pr.nivel)}</span>${esc(pr.conselho)}</p>` : ''}
       ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
       <div class="coluna trn-lado">${conc ? '' : extra(e)}${fim}${orient}${apagar}</div></div>`;
