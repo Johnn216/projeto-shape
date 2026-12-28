@@ -7,7 +7,7 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 | Pasta | O que tem |
 | --- | --- |
 | `site/` | O app. É exatamente o que a Netlify publica. |
-| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
+| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `calculos.js` anilhas, aquecimento, quilos e libras, `ajustes.js` peças dos Ajustes e preferências do treino, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
 | `testes/` | Testes automáticos. `testes/navegador/` abre o app inteiro no Chromium. |
 | `banco/` | Migrações do Supabase (convites, contas e dieta), com os testes delas. Ver `banco/LEIA-ME.md`. |
 | `ferramentas/` | `gera_alimentos.py` gera `site/js/alimentos.js` a partir da TACO (`ferramentas/taco/taco4.csv`) e das medidas caseiras; as fontes estão no começo do arquivo. |
