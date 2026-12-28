@@ -1,0 +1,39 @@
+# Roda as migrações de banco/ e os testes delas num Postgres descartável do próprio GitHub.
+# Não usa segredo e nunca toca no banco real.
+name: Banco
+
+on:
+  pull_request:
+    paths: ['banco/**', '.github/workflows/banco.yml']
+  push:
+    branches: [main, desenvolvimento]
+    paths: ['banco/**', '.github/workflows/banco.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: banco-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  banco:
+    name: Migrações e testes do banco
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Migrações de convite e testes
+        run: banco/testes/rodar_local.sh "postgresql://postgres:postgres@localhost:5432/postgres"
