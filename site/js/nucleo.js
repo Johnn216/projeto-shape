@@ -8,7 +8,7 @@
     tb_exercicio: ['exercicio_id'], tb_exercicio_musculo: ['exercicio_id', 'grupo_muscular_id'], tb_exercicio_substituto: ['exercicio_id', 'substituto_exercicio_id'],
     tb_plano: ['plano_id'], tb_plano_orientacao: ['plano_orientacao_id'], tb_treino: ['treino_id'], tb_plano_dia: ['plano_id', 'dia_semana'], tb_treino_exercicio: ['treino_exercicio_id'],
     tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'],
-    tb_refeicao: ['refeicao_id'], tb_cardio: ['cardio_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
+    tb_refeicao: ['refeicao_id'], tb_cardapio_item: ['cardapio_item_id'], tb_preferencia_dieta: ['usuario_id'], tb_cardio: ['cardio_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
     tb_regiao_monitorada: ['usuario_id', 'regiao_corporal_id'], tb_registro_dor: ['registro_dor_id'], tb_recado: ['recado_id'], tb_alerta_dispensado: ['usuario_id', 'regra_treinador_id', 'chave_contexto']
   };
   const ORDEM = Object.keys(TAB), DOM = Object.keys(S.DOMINIOS), SEP = '\u0001';
@@ -42,7 +42,7 @@
   };
 
   // ---------- estado ----------
-  let C = {}, P = {}, V = {}, memo = {}, sb = null, sess = null, uid = null, modo = 'local';
+  let C = {}, P = {}, V = {}, memo = {}, sb = null, sess = null, uid = null, modo = 'local', cfgN = null;
   let estado = {sinc: 'local', baixou: false, erro: null, rejeitados: 0};
   const ouvintes = [];
   const emite = (tipo, extra) => ouvintes.forEach(f => { try { f(tipo, extra); } catch (e) { console.error(e); } });
@@ -52,8 +52,10 @@
   };
   const kC = () => 'ps2:c:' + uid, kP = () => 'ps2:p:' + uid;
   let tC = null;
-  const salvaCache = () => { clearTimeout(tC); tC = setTimeout(() => { const o = {}; ORDEM.forEach(t => { o[t] = Object.values(C[t] || {}); }); ls.set(kC(), o); }, 900); };
-  const salvaPend = () => ls.set(kP(), P);
+  // "cheio": o aparelho recusou guardar (memória do navegador esgotada); a tela avisa para a pessoa conectar e enviar.
+  const guardaCache = () => { clearTimeout(tC); tC = null; const o = {}; ORDEM.forEach(t => { o[t] = Object.values(C[t] || {}); }); if (!ls.set(kC(), o)) emite('cheio'); };
+  const salvaCache = () => { clearTimeout(tC); tC = setTimeout(guardaCache, 900); };
+  const salvaPend = () => { if (!ls.set(kP(), P)) emite('cheio'); };
   const toca = t => { V[t] = (V[t] || 0) + 1; delete memo[t]; };
 
   function carregaLocal() {
@@ -97,6 +99,9 @@
   let tE = null, ocupado = false;
   function agenda(ms) { if (modo !== 'nuvem') { if (modo === 'local') { P = {}; salvaPend(); } return; } clearTimeout(tE); tE = setTimeout(enviar, ms); }
   const ehRede = e => !e || (!e.code && !e.status) || /fetch|network|timeout|load failed/i.test(e.message || '');
+  // O banco ainda não tem a tabela ou a coluna (o app chegou antes da migração): nada se perde, a fila espera.
+  const ehEsquema = e => !!e && /^(PGRST204|PGRST205|42P01|42703)$/.test(e.code || '');
+  let ausentes = new Set();
   async function enviar() {
     if (modo !== 'nuvem' || !sb || !sess) return;
     if (ocupado) return agenda(900);
@@ -112,11 +117,12 @@
       }
       for (const t of ORDEM) {
         const meus = ks.filter(x => P[x] && !P[x].del && x.startsWith(t + SEP));
-        if (!meus.length) continue;
+        if (!meus.length || ausentes.has(t)) continue;
         const lote = meus.map(k => ({k, m: P[k].t, r: C[t][k.slice(t.length + 1)]})).filter(x => x.r);
         const manda = async itens => sb.from(t).upsert(itens.map(x => x.r), {onConflict: pkDe(t).join(',')});
         let {error} = lote.length ? await manda(lote) : {error: null};
         if (error && ehRede(error)) { denovo = 6000; throw error; }
+        if (ehEsquema(error)) { console.warn('o banco ainda não aceita', t, error.message); continue; }      // fica na fila até o banco ser atualizado
         if (error && lote.length > 1) {            // uma linha ruim não segura as outras
           for (const x of lote) { const r = await manda([x]); if (r.error && ehRede(r.error)) { denovo = 6000; throw r.error; } if (r.error) rejeita(t, x, r.error); else if (P[x.k] && P[x.k].t === x.m) delete P[x.k]; }
         } else if (error) rejeita(t, lote[0], error);
@@ -144,8 +150,12 @@
   async function baixar() {
     if (modo !== 'nuvem' || !sess) return false;
     try {
-      const todas = DOM.concat(ORDEM), res = await Promise.all(todas.map(pagina));
+      // tabela que o banco ainda não tem não derruba o resto: ela fica como está neste aparelho
+      const todas = DOM.concat(ORDEM), res = await Promise.all(todas.map(t => pagina(t).catch(e => { if (ehEsquema(e)) return null; throw e; })));
+      ausentes = new Set(todas.filter((t, i) => res[i] === null));
+      if (ausentes.size) console.warn('tabelas que o banco ainda não tem:', Array.from(ausentes).join(', '));
       todas.forEach((t, i) => {
+        if (res[i] === null) return;
         const novo = {}; res[i].forEach(r => { novo[chave(t, r)] = r; });
         if (TAB[t]) Object.keys(P).forEach(k => { if (!k.startsWith(t + SEP)) return; const id = k.slice(t.length + 1); if (P[k].del) delete novo[id]; else if (C[t][id]) novo[id] = C[t][id]; });
         else if (!res[i].length) return;      // domínio vazio no servidor: fica o da semente
@@ -159,17 +169,23 @@
   // ---------- login ----------
   async function iniciar(cfg) {
     if (cfg && cfg.url && cfg.chave && g.supabase) {
-      modo = 'nuvem'; estado.sinc = 'ligando';
+      modo = 'nuvem'; estado.sinc = 'ligando'; cfgN = cfg;
       sb = g.supabase.createClient(cfg.url, cfg.chave, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
-      const {data} = await sb.auth.getSession();
-      define(data && data.session);
-      sb.auth.onAuthStateChange((ev, s) => { const antes = uid; define(s); if (ev === 'PASSWORD_RECOVERY') emite('recuperacao'); else if (uid !== antes) emite('auth'); });
+      // Com sessão guardada, abre na hora com os dados do aparelho e a biblioteca confirma ou renova o token por trás.
+      // Esperar getSession() sem rede e com o token vencido (ele dura 1 h) leva ~25 s e devolve "sem sessão": a pessoa caía no login na academia.
+      const guardada = sessaoGuardada(cfg), temLink = /[#?&](access_token|code|error|error_code|type)=/.test(g.location ? g.location.hash + g.location.search : '');
+      if (guardada && !temLink) define(guardada);
+      else { const {data} = await sb.auth.getSession(); define((data && data.session) || sessaoGuardada(cfg)); }
+      // Sem rede a biblioteca avisa "sem sessão" sem ter apagado nada: só SIGNED_OUT (saiu ou o servidor recusou o token) derruba o login.
+      sb.auth.onAuthStateChange((ev, s) => { if (!s && ev !== 'SIGNED_OUT' && sessaoGuardada(cfg)) return; const antes = uid; define(s); if (ev === 'PASSWORD_RECOVERY') emite('recuperacao'); else if (uid !== antes) emite('auth'); });
       g.addEventListener('online', () => { baixar(); });
     } else { modo = 'local'; uid = 'local'; estado.sinc = 'local'; estado.baixou = true; carregaLocal(); }
     return modo;
   }
+  // A sessão que o Supabase guarda neste aparelho, lida direto da chave padrão da biblioteca (sb-<projeto>-auth-token).
+  const sessaoGuardada = cfg => { try { const s = ls.get('sb-' + new URL(cfg.url).hostname.split('.')[0] + '-auth-token'); return s && s.refresh_token && s.user && s.user.id ? s : null; } catch (e) { return null; } };
   function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { uid = novo; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; } }
-  const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
+  const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
   async function entrar(email, senha) { const {error} = await sb.auth.signInWithPassword({email, password: senha}); if (error) throw new Error(msgAuth(error)); }
   async function criarConta(email, senha) {
     const {data, error} = await sb.auth.signUp({email, password: senha});
@@ -183,6 +199,15 @@
     const {data, error} = await sb.rpc(nome, args || {});
     if (error) throw new Error(ehRede(error) ? 'Sem conexão. Tente de novo.' : error.message || 'Não foi possível concluir.');
     return data;
+  }
+  // A conta dona cria a conta de outra pessoa sem sair da própria: libera o e-mail e cadastra por um
+  // cliente à parte, que não guarda sessão neste aparelho. Nenhum e-mail é enviado.
+  async function criarContaPara(email, senha) {
+    await rpc('fn_convidar', {p_email: email});
+    const outro = g.supabase.createClient(cfgN.url, cfgN.chave, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'ps2-conta-nova'}});
+    const {data, error} = await outro.auth.signUp({email, password: senha});
+    if (error) throw new Error(msgAuth(error));
+    if (data && data.session) { try { await outro.auth.signOut(); } catch (e) { /* a sessão provisória expira sozinha */ } }
   }
   async function sair() { clearTimeout(tE); if (sb) await sb.auth.signOut(); }
 
@@ -223,7 +248,15 @@
     return n;
   }
 
-  g.N = {U, TAB, ORDEM, linhas, por, idx, de, grava, apaga, pendentes, iniciar, baixar, enviar, entrar, criarConta, recuperar, novaSenha, sair, rpc, semear, resumoLocal, importarLocal,
+  // Em segundo plano o navegador congela os temporizadores e pode encerrar o app: ao sair de vista grava na hora e tenta enviar; ao voltar, retoma a fila.
+  function aoMudarVista(ev) {
+    const oculto = (ev && ev.type === 'pagehide') || g.document.visibilityState === 'hidden';
+    if (oculto && uid && tC) guardaCache();
+    if (modo === 'nuvem' && sess && pendentes()) enviar();
+  }
+  if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); }
+
+  g.N = {U, TAB, ORDEM, linhas, por, idx, de, grava, apaga, pendentes, iniciar, baixar, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
     _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; memo = {}; uid = 'local'; modo = 'local'; }}};
 })(typeof window !== 'undefined' ? window : globalThis);

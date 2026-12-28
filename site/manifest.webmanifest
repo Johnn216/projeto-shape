@@ -1,2 +1,35 @@
-{"name": "Projeto Shape", "short_name": "Shape", "description": "Treino, dieta e peso com a carga do dia calculada pelo seu histórico.", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait", "background_color": "#131518", "theme_color": "#131518",
- "icons": [{"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
+{
+  "id": "/",
+  "name": "Projeto Shape",
+  "short_name": "Shape",
+  "description": "Treino, dieta e peso em um lugar, com a carga de cada exercício calculada pelo seu histórico. Funciona sem internet e sincroniza depois.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#131518",
+  "theme_color": "#131518",
+  "categories": ["health", "fitness", "sports"],
+  "prefer_related_applications": false,
+  "launch_handler": {"client_mode": ["navigate-existing", "auto"]},
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Treino de hoje", "short_name": "Treino", "description": "Abre direto no treino do dia", "url": "./#treino", "icons": [{"src": "icons/atalho-treino.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Registrar peso", "short_name": "Peso", "description": "Abre na aba Corpo", "url": "./#corpo", "icons": [{"src": "icons/atalho-corpo.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Registrar refeição", "short_name": "Dieta", "description": "Abre na aba Dieta", "url": "./#dieta", "icons": [{"src": "icons/atalho-dieta.png", "sizes": "192x192", "type": "image/png"}]},
+    {"name": "Ver evolução", "short_name": "Evolução", "description": "Abre na aba Evolução", "url": "./#evolucao", "icons": [{"src": "icons/atalho-evolucao.png", "sizes": "192x192", "type": "image/png"}]}
+  ],
+  "screenshots": [
+    {"src": "telas/celular-hoje.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Hoje: prontidão, semana e metas do dia"},
+    {"src": "telas/celular-treino.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Treino: a carga de cada série calculada pelo seu histórico"},
+    {"src": "telas/celular-corpo.png", "sizes": "1080x2340", "type": "image/png", "form_factor": "narrow", "label": "Corpo: peso e medidas rumo à meta"},
+    {"src": "telas/computador-hoje.png", "sizes": "1920x1200", "type": "image/png", "form_factor": "wide", "label": "O mesmo app no computador"}
+  ]
+}

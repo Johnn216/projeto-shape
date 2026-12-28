@@ -7,8 +7,10 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 | Pasta | O que tem |
 | --- | --- |
 | `site/` | O app. É exatamente o que a Netlify publica. |
-| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `plano.js` e `editor.js` editor de treino, `app.js` telas, `config.js` endereço e chave publicável do banco. |
+| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
 | `testes/` | Testes automáticos. `testes/navegador/` abre o app inteiro no Chromium. |
+| `banco/` | Migrações do Supabase (convites, contas e dieta), com os testes delas. Ver `banco/LEIA-ME.md`. |
+| `ferramentas/` | `gera_alimentos.py` gera `site/js/alimentos.js` a partir da TACO (`ferramentas/taco/taco4.csv`) e das medidas caseiras; as fontes estão no começo do arquivo. |
 | `.github/workflows/` | O que o GitHub roda em cada pull request. |
 
 ## Como uma mudança chega ao site
@@ -24,6 +26,15 @@ branch da frente  ──pull request──▶  desenvolvimento  ──pull reque
 4. A `main` é sempre a versão no ar. Ninguém envia direto para ela.
 
 Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou republique um deploy anterior no painel da Netlify.
+
+## App instalável e uso sem internet
+
+- `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão.
+- `site/js/pwa.js` cuida da instalação guiada por aparelho, do aviso de versão nova, do compartilhar e do cartão "Aplicativo" dos Ajustes. As telas só encaixam `PWA.convite()`, `PWA.cartao()`, `PWA.ajusteTela()` e `PWA.botaoCompartilhar()`.
+- Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
+- As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
+- `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
+- No computador de quem desenvolve o service worker fica desligado. Abra com `?sw=1` para ligar.
 
 ## Testes
 
