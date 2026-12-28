@@ -1,6 +1,12 @@
 /* Dieta por alimento. Só variáveis do tema: nenhuma cor fixa e nenhuma largura fixa de tela. */
 .dt .seg{--pc:var(--accent)}
 .dt .tile small{min-height:1.2em}
+/* tela larga: dia e resumo atravessam as duas colunas; a coluna da direita acompanha a rolagem */
+.dt-res{display:flex;flex-direction:column;gap:8px;min-width:0}
+@media (min-width:1360px){
+  .dt.grade>.navdia,.dt.grade>.dt-res{grid-column:1/-1}
+  .dt.grade>.dt-lado{position:sticky;top:22px}
+}
 .dt-aviso{border:1px solid var(--line);border-radius:var(--radius,8px);color:var(--ink)}
 
 /* cartão de cada refeição: o anel é a anilha do treino, vazio enquanto falta e cheio quando a refeição foi feita */
@@ -36,11 +42,11 @@
 .dt .pk-i:active{background:var(--accent-soft,var(--surface2))}
 .dt-grupos{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
 .dt-grupos::-webkit-scrollbar{display:none}
-.dt-grupos .chip{flex:none;white-space:nowrap;min-height:36px}
+.dt-grupos .chip{flex:none;white-space:nowrap;min-height:44px}
 .dt .chip{color:var(--ink)}
 .dt .chip.on{background:var(--accent-soft,var(--surface));border-color:var(--accent);color:var(--ink)}
 .dt-troca{margin-top:2px}
 
-details.dt-manual>summary{cursor:pointer;font-weight:700;min-height:28px;display:flex;align-items:center}
+details.dt-manual>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 details.dt-manual form{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .dt-fonte{font-size:12px}

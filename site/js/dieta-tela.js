@@ -6,6 +6,7 @@
   const ui = () => { const E = app().E; return E.ui.dt || (E.ui.dt = {pick: null, busca: '', grupo: '', troca: null, ajuste: null, editar: false, prefs: false, conf: null, rasc: null}); };
   const dia = () => app().E.ui.dataDieta || hoje();
   const NOME = {}; D.TIPOS.forEach(t => { NOME[t.id] = t.nome; });
+  const frase = (t, m, f) => NOME[t] + ' ' + (t === 'ceia' ? f : m) + '.';      // "Almoço registrado", "Ceia registrada"
   const COMUNS = ['arroz_branco', 'feijao_carioca', 'frango_peito', 'ovo_cozido', 'ovo_frito', 'patinho', 'carne_moida', 'pao_frances', 'banana_prata', 'leite_integral', 'cafe', 'queijo_minas', 'macarrao', 'batata_cozida', 'salada', 'iogurte_natural', 'maca', 'aveia', 'whey', 'azeite'];
   const cmp = (...cs) => (a, b) => { for (const c of cs) { if (a[c] < b[c]) return -1; if (a[c] > b[c]) return 1; } return 0; };
   const barra = (v, alvo, cls) => `<div class="barra ${cls || ''}"><i style="width:${Math.max(0, Math.min(100, alvo ? v / alvo * 100 : 0)).toFixed(0)}%"></i></div>`;
@@ -134,19 +135,20 @@
     const falta = Math.max(0, m.proteina - nut.prot), pend = pl.length && tipos.some(t => !porTipo[t] && pl.some(it => it.tipo_refeicao_id === t));
     const fechar = d === h && nut.n && falta > 10 && !pend && !u.editar ? D.fecharProteina(falta, excluidos()) : [];
     const outros = porTipo[''] || [];
-    return `<div class="col dt"><div class="navdia"><button type="button" class="btn sm" data-a="dieta-dia" data-n="-1" aria-label="Dia anterior">‹</button><b>${d === h ? 'Hoje' : U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d)}</b><button type="button" class="btn sm" data-a="dieta-dia" data-n="1" aria-label="Próximo dia"${d >= h ? ' disabled' : ''}>›</button></div>
-      ${resumo(d, nut, m)}
-      ${u.editar ? '<p class="faixa dt-aviso">Editando o cardápio: mude quantidades, tire ou adicione alimentos. Nada aqui conta como comido.</p>' : ''}
+    // Em tela larga a grade vira duas colunas (layout.css): refeições à esquerda, resumo do cardápio e registro avulso à direita.
+    return `<div class="col grade dt"><div class="navdia"><button type="button" class="btn sm" data-a="dieta-dia" data-n="-1" aria-label="Dia anterior">‹</button><b>${d === h ? 'Hoje' : U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d)}</b><button type="button" class="btn sm" data-a="dieta-dia" data-n="1" aria-label="Próximo dia"${d >= h ? ' disabled' : ''}>›</button></div>
+      <div class="dt-res">${resumo(d, nut, m)}</div>
+      <div class="coluna">${u.editar ? '<p class="faixa dt-aviso">Editando o cardápio: mude quantidades, tire ou adicione alimentos. Nada aqui conta como comido.</p>' : ''}
       ${!pl.length && !u.prefs ? formPrefs(m, true) : ''}
-      ${tipos.map(t => cartaoRefeicao(t, d, pl.filter(it => it.tipo_refeicao_id === t), porTipo[t] || [], t === vez)).join('')}
-      ${outros.length ? `<section class="card"><h2>Outros registros</h2><div class="dt-lista">${outros.map(r => linhaComida(r, true)).join('')}</div></section>` : ''}
+      ${tipos.map(t => cartaoRefeicao(t, d, pl.filter(it => it.tipo_refeicao_id === t), porTipo[t] || [], t === vez)).join('')}</div>
+      <div class="coluna dt-lado">${outros.length ? `<section class="card"><h2>Outros registros</h2><div class="dt-lista">${outros.map(r => linhaComida(r, true)).join('')}</div></section>` : ''}
       ${fechar.length ? `<section class="card"><h2>Para fechar a proteína</h2><p class="nota">Faltam ${num(falta, 0)} g. Qualquer uma destas opções resolve; toque para registrar.</p><div class="pk">${fechar.map(f => { const a = D.alimento(f.alimento_id);
         return `<button type="button" class="pk-i" data-a="dt-fechar" data-al="${esc(a.id)}" data-q="${f.quantidade}"><b>${esc(D.porcao(a, f.medida_id, f.quantidade))} de ${esc(a.n.toLowerCase())}</b><span class="nota">${num(f.proteina, 0)} g de proteína · ${num(f.kcal, 0)} kcal</span></button>`; }).join('')}</div></section>` : ''}
       ${pl.length ? cartaoCardapio(pl, m) : ''}
       <details class="card dt-manual"><summary>Não achei o alimento</summary><form data-form="dt-manual"><p class="nota">Digite o nome e os valores do rótulo.</p><label class="campo" for="d-nome"><span>O que comeu</span><input id="d-nome" type="text" maxlength="80" required placeholder="Ex.: barra de proteína"></label>
         <div class="linha"><label class="campo" for="d-kcal"><span>Calorias</span><input id="d-kcal" type="number" inputmode="decimal" step="any" min="0" max="9999" required></label><label class="campo" for="d-prot"><span>Proteína, g</span><input id="d-prot" type="number" inputmode="decimal" step="any" min="0" max="999" required></label></div>
         <button class="btn" type="submit">Adicionar</button></form></details>
-      <p class="nota dt-fonte">Valores da Tabela Brasileira de Composição de Alimentos (TACO, 4ª edição, Unicamp). As medidas caseiras são médias: quem pesa a comida pode trocar a medida para gramas.</p></div>`;
+      <p class="nota dt-fonte">Valores da Tabela Brasileira de Composição de Alimentos (TACO, 4ª edição, Unicamp). As medidas caseiras são médias: quem pesa a comida pode trocar a medida para gramas.</p></div></div>`;
   }
 
   // ---------- ações ----------
@@ -159,11 +161,12 @@
   }
   function acao(nome, b) {
     const u = ui(), d = dia(), ds = b.dataset, conf = u.conf; u.conf = null;
+    if (ds.tipo && !NOME[ds.tipo]) return true;
     switch (nome) {
       case 'dt-comi': { const its = plano().filter(it => it.tipo_refeicao_id === ds.tipo); if (!its.length) return true;
-        its.forEach((it, i) => registra(ds.tipo, D.alimento(it.alimento_id), it.medida_id, +it.quantidade, d, i)); u.troca = null; app().render(true); app().toast(NOME[ds.tipo] + ' registrado.'); return true; }
+        its.forEach((it, i) => registra(ds.tipo, D.alimento(it.alimento_id), it.medida_id, +it.quantidade, d, i)); u.troca = null; app().render(true); app().toast(frase(ds.tipo, 'registrado', 'registrada')); return true; }
       case 'dt-desfazer': { if (conf !== 'desf:' + ds.tipo) { u.conf = 'desf:' + ds.tipo; app().render(true); return true; }
-        T.refeicoes(d).filter(r => r.tipo_refeicao_id === ds.tipo).forEach(r => N.apaga('tb_refeicao', r)); app().render(true); app().toast(NOME[ds.tipo] + ' desfeito.'); return true; }
+        T.refeicoes(d).filter(r => r.tipo_refeicao_id === ds.tipo).forEach(r => N.apaga('tb_refeicao', r)); app().render(true); app().toast(frase(ds.tipo, 'desfeito', 'desfeita')); return true; }
       case 'dt-pick': u.pick = {tipo: ds.tipo, plano: !!ds.plano}; u.busca = ''; u.grupo = ''; u.troca = null; app().render(true); { const i = $('#dt-busca'); if (i) { i.focus(); if (i.scrollIntoView) i.scrollIntoView({block: 'center'}); } } return true;
       case 'dt-pick-fechar': u.pick = null; u.ajuste = null; app().render(true); return true;
       case 'dt-ajuste': u.ajuste = u.ajuste === ds.tipo ? null : ds.tipo; u.pick = null; app().render(true); return true;
@@ -201,7 +204,7 @@
     if (k === 'busca') { if (ev.type !== 'input' || u.busca === el.value) return true; u.busca = el.value; const pk = $('#dt-pk'); if (pk) pk.innerHTML = listaPick(); return true; }
     if ((k === 'medida' || k === 'pmedida') && ev.type === 'change') {
       const tab = k === 'medida' ? 'tb_refeicao' : 'tb_cardapio_item', linha = N.por(tab, el.dataset.id), a = linha && D.alimento(linha.alimento_id);
-      if (a) { const q = D.converter(a, linha.medida_id, +linha.quantidade, el.value); N.grava(tab, tab === 'tb_refeicao' ? Object.assign({}, linha, D.linha(a, el.value, q)) : Object.assign({}, linha, {medida_id: el.value, quantidade: q})); }
+      if (a) { const mid = D.medida(a, el.value)[0], q = D.converter(a, linha.medida_id, +linha.quantidade, mid); N.grava(tab, tab === 'tb_refeicao' ? Object.assign({}, linha, D.linha(a, mid, q)) : Object.assign({}, linha, {medida_id: mid, quantidade: q})); }
       app().render(true); return true;
     }
     return !!k;
