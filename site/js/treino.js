@@ -135,8 +135,9 @@
   function extra(e) {
     const u = ui(), naSessao = new Set(e.itens.map(it => it.se.exercicio_id)), porGrupo = {};
     if (!u.trExtra) return '<button type="button" class="btn trn-ex" data-a="tr-extra">+ Exercício fora do plano</button>';
-    N.linhas('tb_exercicio').filter(x => x.ativo !== false && !naSessao.has(x.exercicio_id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(x => { const m = T.musculos(x.exercicio_id).find(q => +q.fator_volume === 1), gn = m ? (N.por('tb_grupo_muscular', m.grupo_muscular_id) || {}).nome : 'Outros'; (porGrupo[gn] = porGrupo[gn] || []).push(x); });
-    return `<section class="card"><label class="troca" for="tr-extra-ex">Fazer hoje um exercício que não está no plano<select id="tr-extra-ex">${Object.keys(porGrupo).sort((a, b) => a.localeCompare(b, 'pt-BR')).map(gn => `<optgroup label="${esc(gn)}">${porGrupo[gn].map(x => `<option value="${esc(x.exercicio_id)}">${esc(x.nome)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    N.linhas('tb_exercicio').filter(x => x.ativo !== false && !naSessao.has(x.exercicio_id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(x => { const m = T.musculos(x.exercicio_id).find(q => +q.fator_volume === 1), gn = m ? (N.por('tb_grupo_muscular', m.grupo_muscular_id) || {}).nome : 'Outros'; (porGrupo[gn] = porGrupo[gn] || []).push({v: x.exercicio_id, nome: x.nome}); });
+    g.CAT.disponiveis().forEach(x => { const gn = (N.por('tb_grupo_muscular', x.musculos[0][0]) || {}).nome || 'Outros'; (porGrupo[gn] = porGrupo[gn] || []).push({v: 'cat:' + x.id, nome: x.nome}); });
+    return `<section class="card"><label class="troca" for="tr-extra-ex">Fazer hoje um exercício que não está no plano<select id="tr-extra-ex">${Object.keys(porGrupo).sort((a, b) => a.localeCompare(b, 'pt-BR')).map(gn => `<optgroup label="${esc(gn)}">${porGrupo[gn].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(x => `<option value="${esc(x.v)}">${esc(x.nome)}</option>`).join('')}</optgroup>`).join('')}</select></label>
       <div class="acoes"><button type="button" class="btn sm" data-a="tr-extra-add">Adicionar a este treino</button><button type="button" class="btn sm" data-a="tr-extra">Cancelar</button></div></section>`;
   }
 
@@ -212,7 +213,7 @@
         else if (ss.length > 1 && !feita(ult)) N.apaga('tb_serie', ult);
         a.render(true); return true; }
       case 'tr-extra': u.trExtra = !u.trExtra; a.render(true); return true;
-      case 'tr-extra-add': { const exId = ($('#tr-extra-ex') || {}).value; if (!exId) return true; const m = a.materializa(d, tid), novo = U.uuid(), ord = Math.max(0, ...m.itens.map(it => it.se.ordem)) + 1;
+      case 'tr-extra-add': { const v = ($('#tr-extra-ex') || {}).value || '', exId = v.startsWith('cat:') ? g.CAT.usar(v.slice(4)) : v; if (!exId) return true; const m = a.materializa(d, tid), novo = U.uuid(), ord = Math.max(0, ...m.itens.map(it => it.se.ordem)) + 1;
         N.grava('tb_sessao_exercicio', {sessao_exercicio_id: novo, sessao_id: m.sessao.sessao_id, exercicio_id: exId, treino_exercicio_id: null, ordem: ord});
         for (let k = 1; k <= 3; k++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: novo, ordem: k, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null});
         u.trExtra = false; u.trAberto = novo; u.trSerie = null; a.render(true); rola(novo); a.toast(((N.por('tb_exercicio', exId) || {}).nome || 'Exercício') + ' entrou no treino.'); return true; }
