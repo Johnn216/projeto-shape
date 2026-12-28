@@ -153,6 +153,27 @@ test('esqueceu de concluir: a hora de término é a da última série', () => {
   const t = nova(), e = comeca(t.treino_id), h = n => new Date(Date.now() - n * 36e5).toISOString(), s = N.grava('tb_sessao', Object.assign({}, e.sessao, {iniciada_em: h(9)})); N.grava('tb_serie', Object.assign({}, T.seriesDe(ids(e)[0])[0], {carga_kg: 20, repeticoes: 10, concluida_em: h(8)}));
   assert.ok(Math.abs(RT.termino(s) - Date.parse(h(8))) < 2000);
 });
+// Treino feito de h1 a h2 horas atrás, com duas séries.
+const passou = (h1, h2, extra) => { const t = nova(), e = comeca(t.treino_id), h = n => new Date(Date.now() - n * 36e5).toISOString(), ss = T.seriesDe(ids(e)[0]); RT.esquece && RT.esquece(e.sessao.sessao_id);
+  [h1 - .1, h2 + .1].forEach((n, i) => N.grava('tb_serie', Object.assign({}, ss[i], {carga_kg: 20, repeticoes: 10, concluida_em: h(n)}))); const s = N.grava('tb_sessao', Object.assign({}, e.sessao, {data_sessao: h(h1).slice(0, 10), iniciada_em: h(h1), concluida_em: h(h2)}, extra));
+  return {s, h, sid: s.sessao_id, marca: n => N.grava('tb_serie', Object.assign({}, ss[2], {carga_kg: 20, repeticoes: 10, concluida_em: h(n)}))}; };
+const perto = (a, b, txt) => assert.ok(Math.abs(a - Date.parse(b)) < 2000, txt + ': ' + new Date(a).toISOString() + ' em vez de ' + b);
+test('reabrir treino antigo: corrigir ou marcar série que faltava não muda a duração', () => {
+  for (const h of [48, 8]) { const x = passou(h, h - 1); let s = RT.reabre(x.s); assert.equal(s.concluida_em, null); perto(RT.termino(s), x.h(h - 1), 'só reabriu'); x.marca(0); perto(RT.termino(s), x.h(h - 1), 'série nova');
+    s = N.grava('tb_sessao', Object.assign({}, s, {concluida_em: new Date(RT.termino(s)).toISOString()})); assert.equal(T.resumoSessao(s).minutos, 60); }
+});
+test('reabrir logo depois: sem série nova fica o fim de antes; continuando o treino, vale agora', () => {
+  const x = passou(1.5, .5), s = RT.reabre(x.s); perto(RT.termino(s), x.h(.5), 'só conferiu'); x.marca(-0.001); perto(RT.termino(s), x.h(0), 'continuou');
+});
+test('reaberto e com o início corrigido: a duração acompanha', () => {
+  const x = passou(48, 47), s = RT.reabre(x.s); perto(RT.termino(Object.assign({}, s, {iniciada_em: x.h(50)})), x.h(49), 'início duas horas antes');
+});
+test('reaberto em outro aparelho, que não sabe o fim de antes: vale a última série do treino, não a de agora', () => {
+  const x = passou(48, 47), s = N.grava('tb_sessao', Object.assign({}, x.s, {concluida_em: null})); x.marca(0); perto(RT.termino(s), x.h(47.1), 'última série seguida');
+});
+test('pausa longa no meio não encerra o treino', () => {
+  const x = passou(6, 5), s = N.grava('tb_sessao', Object.assign({}, x.s, {concluida_em: null, pausa_segundos: 4 * 3600})); x.marca(0.5); perto(RT.termino(s), x.h(0), 'voltou da pausa');
+});
 
 // ---------- 13. atualizar a rotina ----------
 test('rotina igual não pergunta: pular exercício, aquecimento, drop e troca de carga não contam como mudança', () => {
