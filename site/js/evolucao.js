@@ -258,5 +258,5 @@
   // Abre a Evolução já no gráfico do exercício, de qualquer tela.
   function abre(exId) { est().ex = exId; location.hash = 'evolucao'; setTimeout(mostraGrafico, 60); }
 
-  g.EV = {tela, acao, campo, abre, inicio, musculos, maisFeitos, blocos, metricasDe, pontos, METRICAS, NIVEL, FRENTE, COSTAS};
+  g.EV = {tela, acao, campo, abre, grafico, inicio, musculos, maisFeitos, blocos, metricasDe, pontos, METRICAS, NIVEL, FRENTE, COSTAS};
 })(typeof window !== 'undefined' ? window : globalThis);

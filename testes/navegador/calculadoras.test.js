@@ -135,7 +135,7 @@ test('o descanso padrão entra no exercício fora do plano', async () => {
   const {ctx, pag} = await abre();
   await pag.selectOption('#pt-descanso', '150'); await vai(pag, 'treino');
   if (await pag.locator('[data-a=tr-sel]').count()) await pag.locator('[data-a=tr-sel]').first().click();
-  await pag.click('[data-a=tr-extra]'); await pag.click('[data-a=tr-extra-add]');
+  await pag.click('[data-a=tr-extra]'); await pag.locator('.ex-pg .ex-p').first().click();
   assert.match(await pag.locator('.exr.aberto .exr-t small').textContent(), /descanso 2:30/); await ctx.close();
 });
 

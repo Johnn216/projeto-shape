@@ -196,7 +196,7 @@ test('treino: trocar o exercício, mais e menos série, exercício fora do plano
   }
 
   const cartoes = await pag.locator('.exr').count();
-  await pag.click('[data-a=tr-extra]'); await pag.click('[data-a=tr-extra-add]'); await aviso(pag, /entrou no treino/);
+  await pag.click('[data-a=tr-extra]'); await pag.locator('.ex-pg .ex-p').first().click(); await aviso(pag, /entrou no treino/);
   assert.equal(await pag.locator('.exr').count(), cartoes + 1);
   assert.equal(await pag.locator('.exr.aberto .sr > li').count(), 3, 'exercício fora do plano entra aberto, com 3 séries');
   await pag.click('.exr.aberto .exr-mais summary'); await pag.click('[data-a=tr-extra-rm]');

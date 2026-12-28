@@ -313,7 +313,7 @@
   const pill = c => `<span class="pill ${c.tom}">${esc(c.rotulo)}</span>`, resto = (xs, n, f, rot) => xs.slice(0, n).map(f).join('') + (xs.length > n ? `</div><details class="dica"><summary>${esc(rot(xs.length - n))}</summary><div class="lista">${xs.slice(n).map(f).join('')}</div></details><div>` : '');
   function cartaoClasses(data) {
     const cs = classes(data); if (!cs.length) return '';
-    const linha = c => `<div class="item"><span class="g">${esc(c.nome)}<br><span class="nota">${esc(c.texto)}</span></span>${pill(c)}</div>`;
+    const linha = c => `<div class="item"><span class="g">${g.EX ? g.EX.link(c.id, c.nome) : esc(c.nome)}<br><span class="nota">${esc(c.texto)}</span></span>${pill(c)}</div>`;
     return `<section class="card" data-cl="classes"><div class="cab"><h2>Quem avança e quem parou</h2><span class="nota">últimas 8 semanas</span></div><div class="lista">${resto(cs, 8, linha, n => 'Ver mais ' + n)}</div><p class="nota">Um dia ruim não muda a classe. Volta depois de uma pausa e semana de deload marcada não contam como queda.</p></section>`;
   }
   function cartaoNiveis(data) {

@@ -18,6 +18,8 @@ e duas linhas","Bench Press (Barbell)",,"pausa embaixo",1,"normal",80,8,,,8.5
 "Treino B","8 Sep 2026, 07:10","8 Sep 2026, 07:40","","Running",,"",0,"normal",,,5.25,1800,
 "Treino B","8 Sep 2026, 07:10","8 Sep 2026, 07:40","","Pull Up",,"",0,"normal",,7,,,
 `;
+// Nomes que a biblioteca não tem, para exercitar a criação de exercício.
+const SO_NOVOS = HEVY.replace(/"(Bench Press|Lat Pulldown|Bicep Curl|Plank|Running|Pull Up)/g, '"Zercher $1');
 const STRONG_ANTIGO = `Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE
 2026-03-02 07:05:00,"Peito",1h 5m,"Bench Press (Barbell)",1,135,8,0,0,"","",
 2026-03-02 07:05:00,"Peito",1h 5m,"Bench Press (Barbell)",2,135,7,0,0,"","",9
@@ -105,11 +107,11 @@ test('exercício com o mesmo nome é reaproveitado; a pessoa pode trocar a liga�
   assert.equal(DD.previa(l, {mapa: {[ex.nome.toUpperCase()]: outro}}).linhas.tb_sessao_exercicio[0].exercicio_id, outro);
 });
 test('exercício novo entra com equipamento, músculo e forma de registro deduzidos do arquivo', () => {
-  contaNova(); importa(HEVY.replace(/Bench Press/g, 'Zercher Bench Press')); const por = n => N.linhas('tb_exercicio').find(e => e.nome === n), grupo = n => (T.musculos(por(n).exercicio_id).find(m => +m.fator_volume === 1) || {}).grupo_muscular_id;
+  contaNova(); importa(SO_NOVOS); const por = n => N.linhas('tb_exercicio').find(e => e.nome === n), grupo = n => (T.musculos(por(n).exercicio_id).find(m => +m.fator_volume === 1) || {}).grupo_muscular_id;
   assert.deepEqual([por('Zercher Bench Press (Barbell)').tipo_equipamento_id, por('Zercher Bench Press (Barbell)').tipo_registro_id, grupo('Zercher Bench Press (Barbell)')], ['barra', 'carga_reps', 'peito']);
-  assert.deepEqual([por('Lat Pulldown (Cable)').tipo_equipamento_id, grupo('Lat Pulldown (Cable)')], ['polia', 'costas']);
-  assert.deepEqual([por('Plank').tipo_registro_id, por('Running').tipo_registro_id, por('Pull Up').tipo_registro_id], ['tempo', 'distancia_tempo', 'corpo_reps']);
-  assert.equal(T.musculos(por('Running').exercicio_id).length, 0, 'corrida não conta série para músculo nenhum');
+  assert.deepEqual([por('Zercher Lat Pulldown (Cable)').tipo_equipamento_id, grupo('Zercher Lat Pulldown (Cable)')], ['polia', 'costas']);
+  assert.deepEqual([por('Zercher Plank').tipo_registro_id, por('Zercher Running').tipo_registro_id, por('Zercher Pull Up').tipo_registro_id], ['tempo', 'distancia_tempo', 'corpo_reps']);
+  assert.equal(T.musculos(por('Zercher Running').exercicio_id).length, 0, 'corrida não conta série para músculo nenhum');
 });
 test('o mesmo exercício repetido no treino vira um só, com as séries na ordem', () => {
   contaNova(); const cab = 'title,start_time,end_time,exercise_title,set_type,weight_kg,reps\n', li = (e, kg) => 'A,"6 Sep 2026, 18:00","6 Sep 2026, 19:00",' + e + ',normal,' + kg + ',10\n';
@@ -145,9 +147,9 @@ test('desfazer tira tudo que veio na importação e só isso', () => {
   const p = importa(HEVY); assert.notDeepEqual(foto(), antes); DD.desfaz(p.id); assert.deepEqual(foto(), antes);
 });
 test('desfazer mantém o exercício importado que a pessoa já usou em outro treino', () => {
-  const g = contaNova(), p = importa(HEVY), ex = N.linhas('tb_exercicio').find(e => e.nome === 'Pull Up'), te = T.prescricao(T.treinos()[0].treino_id)[0];
+  const g = contaNova(), p = importa(SO_NOVOS), ex = N.linhas('tb_exercicio').find(e => e.nome === 'Zercher Pull Up'), te = T.prescricao(T.treinos()[0].treino_id)[0];
   sessao(g, '2026-09-20', {treino_id: te.treino_id, exercicio_id: ex.exercicio_id, treino_exercicio_id: null}, [[0, 8]]);
-  DD.desfaz(p.id); assert.ok(N.por('tb_exercicio', ex.exercicio_id)); assert.equal(N.linhas('tb_exercicio').some(e => e.nome === 'Plank'), false); assert.equal(sessoes().length, 1);
+  DD.desfaz(p.id); assert.ok(N.por('tb_exercicio', ex.exercicio_id)); assert.equal(N.linhas('tb_exercicio').some(e => e.nome === 'Zercher Plank'), false); assert.equal(sessoes().length, 1);
 });
 
 // ---------- exportar ----------
@@ -192,8 +194,9 @@ test('com a biblioteca, o nome em inglês cai no item certo e não cria exercíc
   assert.equal(T.historico(ex.exercicio_id).length, 1); assert.equal(ex.importacao_id, p.id); assert.equal(C.doExercicio(ex.exercicio_id).id, id); DD.desfaz(p.id); assert.equal(C.naConta(id), null);
 });
 test('item da biblioteca com nome em inglês próprio é achado por palavras, em qualquer ordem', () => {
-  contaNova(); const C = globalThis.CAT, item = C.ITENS.find(x => x.id === C.FORCA.terra), antes = item.en; item.en = ['Cable Lat Pulldown'];
-  try { assert.equal(DD.previa(DD.le(HEVY), {}).exercicios.find(x => x.nome === 'Lat Pulldown (Cable)').catalogo, item.nome); } finally { if (antes === undefined) delete item.en; else item.en = antes; }
+  contaNova(); const acha = n => { const x = DD.previa(DD.le(HEVY.replace(/Lat Pulldown \(Cable\)/g, n)), {}).exercicios.find(y => y.nome === n); return x.catalogo || (N.por('tb_exercicio', x.destino) || {}).nome; };
+  assert.equal(acha('Lat Pulldown (Cable)'), 'Puxada frente', 'já está na conta'); assert.equal(acha('Cable Lat Pulldown'), 'Puxada frente');
+  assert.equal(acha('Barbell Squat'), 'Agachamento com barra', 'só está na biblioteca'); assert.equal(acha('Zercher Pulldown'), undefined);
 });
 test('conta grande: 12 mil séries passam pela prévia e pela gravação em poucos segundos', () => {
   contaNova(); const L = ['title,start_time,end_time,exercise_title,set_type,weight_kg,reps'];
