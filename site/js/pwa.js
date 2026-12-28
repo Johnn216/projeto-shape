@@ -9,7 +9,12 @@
   try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem(K) || '{}')); } catch (e) { /* segue com o padrão */ }
   const salva = () => { try { localStorage.setItem(K, JSON.stringify(prefs)); } catch (e) { /* segue */ } };
   const toast = t => { if (g.__app) g.__app.toast(t); };
-  const pinta = () => { if (g.__app) g.__app.render(); };          // sem forçar: não tira o foco de quem está digitando
+  // Redesenha só as peças deste arquivo que estiverem na tela, no lugar. Não chama o render do app: ele refaz a tela inteira
+  // e apagaria um formulário que a pessoa estivesse preenchendo (login, primeiro acesso) só porque o estado da instalação mudou.
+  function pinta() {
+    const foco = d.activeElement && d.activeElement.dataset ? d.activeElement.dataset.pwa : null;
+    [['#pwa-convite', convite], ['#pwa-cartao', cartao]].forEach(x => { const el = $(x[0]); if (!el) return; const tinhaFoco = foco && el.contains(d.activeElement); el.outerHTML = x[1](); if (tinhaFoco) { const b = $(x[0] + ' [data-pwa="' + foco + '"]'); if (b) b.focus(); } });
+  }
   const pend = () => (g.N && g.N.pendentes ? g.N.pendentes() : 0);
 
   // ---------- em que aparelho e navegador estamos ----------
@@ -45,7 +50,7 @@
   const passos = () => '<ol class="pwa-passos">' + PASSOS[onde].map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>';
   // Cartão da tela Hoje: aparece só enquanto o app não está instalado e a pessoa não dispensou.
   function convite() {
-    if (est.instalado || !prefs.convite || !(est.prompt || iOS)) return '';
+    if (est.instalado || !prefs.convite || !(est.prompt || iOS)) return '<div id="pwa-convite" hidden></div>';       // a vaga fica na tela para o convite poder aparecer depois
     return '<section class="card" id="pwa-convite"><h2>Instalar o app</h2><p class="nota">Abre em tela cheia, com ícone próprio, e funciona sem internet na academia.</p>'
       + (est.prompt ? '<div class="acoes"><button type="button" class="btn pri" data-pwa="instalar">Instalar app</button><button type="button" class="btn" data-pwa="depois">Agora não</button></div>'
         : passos() + '<div class="acoes"><button type="button" class="btn" data-pwa="depois">Entendi</button></div>') + '</section>';

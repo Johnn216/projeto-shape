@@ -33,7 +33,7 @@ async function abre(o) {
 async function cadastra(pag) {
   await pag.waitForSelector('form[data-form="inicio"]');
   await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#app .hero .titulo');
+  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForFunction(() => window.T.perfil() && document.querySelector('#app .hero .titulo'));
 }
 const vai = async (pag, aba) => { await pag.evaluate(a => { location.hash = a; }, aba); await pag.waitForFunction(a => window.__app.E.tab === a, aba); };
 const swPronto = pag => pag.waitForFunction(() => navigator.serviceWorker.controller && window.PWA._est.versao);
@@ -93,7 +93,7 @@ test('versão nova: quem acabou de abrir o app e ainda não tocou em nada recebe
 
 test('instalar no Android e no computador: o botão aparece quando o navegador oferece e some depois de instalar', async () => {
   const t = await abre(); await cadastra(t.pag);
-  assert.equal(await t.pag.locator('#pwa-convite').count(), 0, 'sem oferta do navegador não há convite na tela Hoje');
+  assert.equal(await t.pag.locator('#pwa-convite').isHidden(), true, 'sem oferta do navegador não há convite na tela Hoje');
   await vai(t.pag, 'ajustes'); assert.match(await t.pag.locator('#pwa-cartao .pwa-passos').textContent(), /ícone de instalar/);
   await vai(t.pag, 'hoje');
   await t.pag.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__pediu = (window.__pediu || 0) + 1; }; e.userChoice = Promise.resolve({outcome: 'accepted'}); window.dispatchEvent(e); });
@@ -102,8 +102,16 @@ test('instalar no Android e no computador: o botão aparece quando o navegador o
   await t.pag.click('#pwa-cartao [data-pwa="instalar"]'); assert.equal(await t.pag.evaluate(() => window.__pediu), 1);
   await t.pag.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
   await t.pag.waitForFunction(() => /Instalado/.test(document.querySelector('#pwa-cartao .pill').textContent));
-  await vai(t.pag, 'hoje'); assert.equal(await t.pag.locator('#pwa-convite').count(), 0);
+  await vai(t.pag, 'hoje'); assert.equal(await t.pag.locator('#pwa-convite').isHidden(), true);
   assert.deepEqual(t.erros, []);
+});
+
+test('o estado da instalação muda sem apagar o que a pessoa está digitando', async () => {
+  const t = await abre(); await t.pag.waitForSelector('form[data-form="inicio"]');
+  await t.pag.fill('#i-peso', '82.5'); await t.pag.fill('#i-meta', '76');
+  await t.pag.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; e.userChoice = new Promise(() => {}); window.dispatchEvent(e); window.dispatchEvent(new Event('appinstalled')); });
+  await t.pag.locator('#i-meta').blur(); await t.pag.waitForTimeout(200);
+  assert.equal(await t.pag.inputValue('#i-peso'), '82.5'); assert.equal(await t.pag.inputValue('#i-meta'), '76');
 });
 
 test('instalar no iPhone: passo a passo do Safari na tela Hoje, e "Entendi" não volta a mostrar', async () => {
@@ -111,14 +119,14 @@ test('instalar no iPhone: passo a passo do Safari na tela Hoje, e "Entendi" não
   const txt = await t.pag.locator('#pwa-convite').textContent();
   assert.match(txt, /Compartilhar/); assert.match(txt, /Adicionar à Tela de Início/); assert.equal(await t.pag.locator('#pwa-convite [data-pwa="instalar"]').count(), 0);
   assert.ok(await t.pag.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'o passo a passo cabe na tela');
-  await t.pag.click('#pwa-convite [data-pwa="depois"]'); assert.equal(await t.pag.locator('#pwa-convite').count(), 0);
-  await t.pag.reload(); await t.pag.waitForSelector('#app .hero .titulo'); assert.equal(await t.pag.locator('#pwa-convite').count(), 0);
+  await t.pag.click('#pwa-convite [data-pwa="depois"]'); assert.equal(await t.pag.locator('#pwa-convite').isHidden(), true);
+  await t.pag.reload(); await t.pag.waitForFunction(() => window.T && window.T.perfil() && document.querySelector('#pwa-convite')); assert.equal(await t.pag.locator('#pwa-convite').isHidden(), true);
   await vai(t.pag, 'ajustes'); assert.match(await t.pag.locator('#pwa-cartao .pwa-passos').textContent(), /Adicionar à Tela de Início/, 'nos Ajustes o passo a passo continua à mão');
 });
 
 test('instalar em navegador sem botão próprio (Firefox no Android): os Ajustes ensinam pelo menu', async () => {
   const t = await abre({ua: ANDROID_FIREFOX}); await cadastra(t.pag);
-  assert.equal(await t.pag.locator('#pwa-convite').count(), 0);
+  assert.equal(await t.pag.locator('#pwa-convite').isHidden(), true);
   await vai(t.pag, 'ajustes'); assert.match(await t.pag.locator('#pwa-cartao .pwa-passos').textContent(), /três pontinhos.*Adicionar à tela inicial/s);
 });
 
