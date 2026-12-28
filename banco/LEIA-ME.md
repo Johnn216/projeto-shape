@@ -15,15 +15,14 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | --- | --- | --- |
 | `004_convites.sql` | `fn_sou_dono`, `fn_convites`, `fn_convidar`, `fn_desconvidar` e `privado.fn_dono_id` | aplicada em 28/12/2026 |
 | `005_senha_provisoria.sql` | `fn_redefinir_senha`: a conta dona define uma senha provisória para outra pessoa | aplicada em 28/12/2026 |
-| `006_dieta_por_alimento.sql` | Dieta por alimento: `tb_tipo_refeicao`, `tb_cardapio_item`, `tb_preferencia_dieta` e cinco colunas novas e opcionais em `tb_refeicao` | **ainda não aplicada** |
+| `006_dieta_por_alimento.sql` | Dieta por alimento: `tb_tipo_refeicao`, `tb_cardapio_item`, `tb_preferencia_dieta` e cinco colunas novas e opcionais em `tb_refeicao` | aplicada em 28/12/2026 |
 
 Todas as funções são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
 dentro delas se quem chama é a conta dona.
 
-A 006 só acrescenta tabelas e colunas, então pode entrar no banco com a versão antiga do app no ar, e o certo é aplicá-la
-**antes** de a versão do app com a dieta nova chegar à `main`. Se o app chegar antes, nada quebra nem se perde: o resto
-sincroniza, e o cardápio e as refeições ficam guardados no aparelho, na fila, até a 006 entrar no banco (`js/nucleo.js`, `ehEsquema`).
-Enquanto isso a dieta não passa de um aparelho para outro.
+A 006 só acrescenta tabelas e colunas, e entrou no banco antes de a versão do app com a dieta nova chegar à `main`, que é a ordem certa
+para qualquer migração futura. Se um dia o app chegar antes do banco, nada quebra nem se perde: o resto sincroniza, e o que depende
+da tabela ou coluna nova fica guardado no aparelho, na fila, até o banco ser atualizado (`js/nucleo.js`, `ehEsquema`).
 Cada pessoa só lê e grava o próprio cardápio (RLS `dono`), e visitante sem login não tem acesso a nenhuma das tabelas novas.
 
 ## Testes
