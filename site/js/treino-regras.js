@@ -127,12 +127,16 @@
     return {tipo: 'manter', carga: ref, dist: menor + 5, ultima: u, titulo: 'Mais 5 metros', texto: 'Mesma carga, ' + distTxt(menor + 5) + ' ou mais em todas as séries.'};
   }
 
+  // Alvo da rotina para esta série: a linha de mesma posição entre as do mesmo tipo (some se a pessoa fez mais séries que o planejado).
+  function alvoDe(it, j, px) { const as = px.alvos || [], t = it.series[j].tipo_serie_id || 'trabalho', mesmo = x => (x.tipo_serie_id || 'trabalho') === t; if (!as.length) return null; return as.filter(mesmo)[it.series.slice(0, j).filter(mesmo).length] || null; }
+  const faixaTxt = a => !a ? '' : a.repeticoes_max ? (a.repeticoes_min && a.repeticoes_min !== a.repeticoes_max ? a.repeticoes_min + '–' : '') + a.repeticoes_max + ' reps' : a.tempo_segundos ? tempoUn(a.tempo_segundos) : a.distancia_m ? distTxt(+a.distancia_m) : '';
   // ---------- valores que a série já traz preenchidos ----------
   // Carga do treinador (ou a que a pessoa já usou hoje) e as repetições, o tempo ou a distância que fazem sentido com ela.
   function previsto(it, j, px) {
-    const te = it.te, x = it.series[j], med = px.med || MEDIDAS.carga_reps, mn = te.repeticoes_min, mx = te.repeticoes_max;
-    const antes = it.series.slice(0, j).filter(y => feita(y) && !aquec(y)).pop(), alvo = (px.alvos || [])[j], aq = aquec(x), o = {};
+    const te = it.te, x = it.series[j], med = px.med || MEDIDAS.carga_reps, alvo = alvoDe(it, j, px), mn = alvo && alvo.repeticoes_min || te.repeticoes_min, mx = alvo && alvo.repeticoes_max || Math.max(mn, te.repeticoes_max);
+    const antes = it.series.slice(0, j).filter(y => feita(y) && !aquec(y)).pop(), aq = aquec(x), o = {};
     let c = x.carga_kg != null ? +x.carga_kg : null;
+    if (c == null && (aq || drop(x)) && alvo && alvo.carga_kg != null) c = +alvo.carga_kg;
     if (c == null && aq) c = px.carga > 0 ? arred(px.carga * 0.5, px.passo > 0 ? px.passo : 1) : px.carga;
     if (c == null && drop(x)) { const de = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga; c = de > 0 ? Math.max(0, px.passo > 0 ? Math.min(de - px.passo, arred(de * 0.8, px.passo)) : arred(de * 0.8, 1)) : de; }
     if (c == null) c = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga == null && alvo && alvo.carga_kg != null ? +alvo.carga_kg : px.carga;
@@ -144,9 +148,9 @@
       return o;
     }
     if (x.repeticoes > 0) return {c, r: x.repeticoes};
-    if (aq) return {c, r: 8};
+    if (aq) return {c, r: alvo && alvo.repeticoes_max || 8};
     if (drop(x)) return {c, r: mx};
-    if (!u) return {c, r: alvo && alvo.repeticoes_max || mx};
+    if (!u) return {c, r: mx};
     const ur = uj.repeticoes, cu = +uj.carga_kg || 0, menor = Math.min.apply(null, u.series.map(s => s.repeticoes)), dif = c == null ? 0 : (c - cu) * (med.id === 'corpo_ajuda' ? -1 : 1);
     let r;
     if (dif > 0) r = Math.max(mn, ur - 2);                             // ficou mais pesado: menos repetições, sem sair da faixa
@@ -306,5 +310,5 @@
   }
 
   g.RT = {LIM, MEDIDAS, TIPOS, pronto, com, medida, segDe, equipDe, passoCarga, tempoTxt, tempoUn, leTempo, distTxt, aquec, drop, conta, pendente, pendentes, rotuloSerie, grupoDe, seguinte, retoma, descansoDe, naUnidade, dica, previsto, curto, valores,
-    minutosDe, emCurso, retomada, termino, horario, monta, rascunho, gravaRascunho, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs};
+    minutosDe, emCurso, retomada, termino, horario, monta, rascunho, gravaRascunho, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo};
 })(typeof window !== 'undefined' ? window : globalThis);

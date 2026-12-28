@@ -81,17 +81,17 @@ test('editar abre o treino daquele dia na tela de treino; copiar deixa o de hoje
   assert.deepEqual(erros, []); await ctx.close();
 });
 
-test('treino de plano trocado: corrige no próprio histórico e número inválido é recusado', async () => {
+test('treino de plano trocado: abre na tela de treino, corrige a série e volta certo para o histórico', async () => {
   const {ctx, pag, erros} = await abre(); await semeia(pag);
   await pag.evaluate(() => { const d = window.PL.rascunho(); d.treinos.forEach(t => { t.nome += ' novo'; }); window.PL.salvar(d); window.__app.render(true); });
-  await vai(pag); await pag.locator('.ht-l').first().click(); await pag.click('[data-a="ht-editar"]');
-  const campo = pag.locator('.ht-ed input').first();
-  await campo.fill('5000'); await pag.click('.ht-ed [type=submit]'); await aviso(pag, /Carga: use de 0 a 1\.000/);
-  await campo.fill('40,5'); await pag.click('.ht-ed [type=submit]'); await aviso(pag, /Treino corrigido/);
+  await vai(pag); await pag.locator('.ht-l').first().click(); await pag.click('[data-a="ht-editar"]'); await pag.waitForSelector('.trn-ok');
+  assert.match(await pag.textContent('.trn-q'), /Registrando · sex, 25\/12/); assert.doesNotMatch(await pag.textContent('.trn-nome'), /novo/, 'é o treino do plano antigo');
+  await pag.locator('.exr-cab').first().click(); await pag.locator('.sr-l.ok').first().click();
+  await pag.fill('.sr-p [data-tr=c]', '40,5'); await pag.click('[data-a=tr-feita]'); await pag.waitForSelector('.sr-p', {state: 'detached'});
+  await pag.click('#tabs a[href="#evolucao"]'); await vai(pag); if (!await pag.locator('.ht-det').count()) await pag.locator('.ht-l').first().click();
   assert.match(await pag.textContent('.ht-det .ht-exs li:first-child'), /40,5×10 · 32×9/);
-  await pag.click('[data-a="ht-copiar"]'); await pag.waitForSelector('.ht-esc');
-  await pag.locator('.ht-esc [data-t]').first().click(); await pag.waitForSelector('.trn-nome');
-  assert.match(await pag.textContent('.trn-nome'), /novo/); assert.deepEqual(erros, []); await ctx.close();
+  await pag.click('[data-a="ht-copiar"]'); await pag.waitForSelector('.sr-p'); assert.match(await pag.textContent('.trn-q'), /Hoje/);
+  assert.equal(await pag.inputValue('.sr-p [data-tr=c]'), '40,5'); assert.deepEqual(erros, []); await ctx.close();
 });
 
 test('mês: tocar no dia abre o treino, mês vazio e limites da navegação', async () => {
