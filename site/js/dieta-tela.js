@@ -210,7 +210,8 @@
     const f = ev.target.dataset.form, u = ui();
     if (f === 'dt-montar') { const p = prefs(), r = u.rasc || {refeicoes_dia: p.refeicoes_dia, ex: new Set(p.alimentos_excluidos)}; return monta({refeicoes_dia: r.refeicoes_dia, alimentos_excluidos: Array.from(r.ex).slice(0, 200), variacao: +p.variacao || 0}); }
     if (f === 'dt-manual') { const nome = ($('#d-nome').value || '').trim(), kcal = U.toNum($('#d-kcal').value), prot = U.toNum($('#d-prot').value); if (!nome || kcal == null || prot == null) return;
-      N.grava('tb_refeicao', {refeicao_id: U.uuid(), data_refeicao: dia(), descricao: nome.slice(0, 80), kcal: Math.max(0, Math.min(9999, kcal)), proteina_g: Math.max(0, Math.min(999, prot)), carboidrato_g: null, gordura_g: null, registrada_em: U.agora()});
+      N.grava('tb_refeicao', {refeicao_id: U.uuid(), data_refeicao: dia(), descricao: nome.slice(0, 80), kcal: Math.max(0, Math.min(9999, kcal)), proteina_g: Math.max(0, Math.min(999, prot)), carboidrato_g: null, gordura_g: null,
+        tipo_refeicao_id: null, alimento_id: null, medida_id: null, quantidade: null, gramas: null, registrada_em: U.agora()});
       app().render(true); app().toast('Refeição adicionada.'); }
   }
   // para a tela Hoje: a próxima refeição do cardápio, em uma linha
