@@ -7,7 +7,7 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 | Pasta | O que tem |
 | --- | --- |
 | `site/` | O app. É exatamente o que a Netlify publica. |
-| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `historico.js` lista de treinos, calendário e relatórios, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
+| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `catalogo.js` biblioteca de exercícios (só vai para a conta o que a pessoa usa), `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `historico.js` lista de treinos, calendário e relatórios, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
 | `testes/` | Testes automáticos. `testes/navegador/` abre o app inteiro no Chromium. |
 | `banco/` | Migrações do Supabase (convites, contas e dieta), com os testes delas. Ver `banco/LEIA-ME.md`. |
 | `ferramentas/` | `gera_alimentos.py` gera `site/js/alimentos.js` a partir da TACO (`ferramentas/taco/taco4.csv`) e das medidas caseiras; as fontes estão no começo do arquivo. |
@@ -34,6 +34,10 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 - Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
 - `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
+- `site/js/imagem.js` desenha o resumo do treino (Story e Post) para compartilhar. Peso, medidas, dor e notas não entram na imagem.
+- `site/js/fotos.js` cuida das fotos de evolução: reduz, tira a localização, guarda no aparelho (IndexedDB) e envia para a pasta da conta num balde privado. Ao sair da conta, as já enviadas saem do aparelho.
+- `site/js/batimentos.js` lê a cinta cardíaca por Bluetooth (Chrome e Edge, no Android e no PC). No iPhone o botão não aparece.
+- Fotos e cinta só aparecem na conta quando o banco já tem as tabelas delas (`N.tem`). No modo demonstração aparecem sempre.
 - No computador de quem desenvolve o service worker fica desligado. Abra com `?sw=1` para ligar.
 
 ## Testes

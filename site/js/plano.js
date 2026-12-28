@@ -104,6 +104,7 @@
     const nome = (x.nome || '').trim().replace(/\s+/g, ' ');
     if (nome.length < 2 || nome.length > 80) throw new Error('O nome do exercício precisa ter de 2 a 80 letras.');
     if (N.linhas('tb_exercicio').some(e => e.nome.toLowerCase() === nome.toLowerCase())) throw new Error('Já existe um exercício com esse nome.');
+    if (g.CAT.porNome(nome)) throw new Error('Esse exercício já está na biblioteca. Procure pelo nome na lista.');
     if (!N.por('tb_tipo_equipamento', x.tipo_equipamento_id)) throw new Error('Escolha o equipamento.');
     if (!N.por('tb_grupo_muscular', x.principal)) throw new Error('Escolha o grupo muscular principal.');
     const eid = U.uuid();
