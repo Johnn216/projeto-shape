@@ -28,6 +28,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `ajustes.js`: peças dos Ajustes e preferências do treino
 - `treino.js`: tela de treino e descanso
 - `corpo.js`: tela Corpo
+- `dados.js`: planilhas e importação do Strong e do Hevy
 - `historico.js`: lista de treinos, calendário e relatórios
 - `evolucao.js`: mapa do corpo, treinos por semana e gráfico de cada exercício
 - `pwa.js`: instalação, versão nova e uso sem internet
