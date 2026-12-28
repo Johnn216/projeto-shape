@@ -105,6 +105,13 @@ test('pausa não conta na duração, e o horário errado se corrige depois', asy
   t = await hoje(pag); assert.equal(new Date(t.s.iniciada_em).toISOString(), '2026-12-28T10:15:00.000Z'); assert.equal(await pag.evaluate(id => Math.round(T.resumoSessao(N.por('tb_sessao', id)).minutos), t.s.sessao_id), 50); assert.deepEqual(erros, []);
 });
 
+test('reabrir treino de outro dia, marcar uma série e concluir: a duração continua a de antes, mesmo recarregando no meio', async () => {
+  const {pag, erros} = await abre({antes: passado}), dur = () => pag.evaluate(() => { const s = N.linhas('tb_sessao')[0]; return [s.concluida_em && new Date(s.concluida_em).toISOString(), T.resumoSessao(s).minutos, T.feitasDaSessao(s.sessao_id).length]; }), antes = await dur(); assert.equal(antes[1], 60);
+  const reabre = async () => { await pag.evaluate(() => TR.abreSessao(N.linhas('tb_sessao')[0].sessao_id)); await pag.click('[data-a=tr-reabrir]'); await pag.locator('.exr-cab').first().click().catch(() => {}); };
+  await reabre(); await pag.reload(); await pag.waitForSelector('.trn-nome'); await pag.evaluate(() => TR.abreSessao(N.linhas('tb_sessao')[0].sessao_id)); await pag.waitForSelector('[data-a=tr-concluir]'); if (!await pag.locator('.exr.aberto').count()) await pag.locator('.exr-cab').first().click();
+  await pag.click('.exr.aberto [data-a=tr-mais-serie]'); await feita(pag); await conclui(pag); const d = await dur(); assert.deepEqual(d.slice(0, 2), antes.slice(0, 2)); assert.equal(d[2], antes[2] + 1); assert.deepEqual(erros, []);
+});
+
 test('rotina: igual ao plano não pergunta; mudou, pergunta; recusar não altera nada e aceitar atualiza', async () => {
   const plano = pag => pag.evaluate(() => T.prescricao(T.treinos()[0].treino_id).map(te => [N.por('tb_exercicio', te.exercicio_id).nome, te.series_alvo])), tudo = async pag => { while (await pag.locator('[data-a=tr-feita]').count()) { if (await pag.inputValue('.sr-p [data-tr=c]').catch(() => 'x') === '') await pag.fill('.sr-p [data-tr=c]', '20'); await feita(pag); } };
   const um = await abre({antes: passado}); await tudo(um.pag); await conclui(um.pag); assert.equal(await um.pag.locator('[data-a=tr-rotina-sim]').count(), 0); assert.deepEqual(um.erros, []);
