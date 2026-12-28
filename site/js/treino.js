@@ -10,7 +10,7 @@
     som: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="onda" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/><path class="mudo" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
   };
   const pref = (k, padrao) => { const p = (A() || {}).prefs || {}; return p[k] == null ? padrao : p[k]; };
-  const calmo = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  const calmo = () => { try { return g.TEMA ? !!g.TEMA.ler().calmo : matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };   // menos movimento: o dos Ajustes ou o do aparelho
   const vibra = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
   const faixaReps = te => te.repeticoes_min === te.repeticoes_max ? String(te.repeticoes_min) : te.repeticoes_min + '–' + te.repeticoes_max;
   const sobraTxt = v => v === 4 ? '4+' : String(v);
@@ -117,7 +117,7 @@
   function resumoFim(s, pl) {
     const r = T.resumoSessao(s), dv = r.variacaoVolumePct;
     return `<section class="card trn-ok"><p class="trn-selo">Treino concluído</p>
-      <div class="stats trn-st"><div class="stat"><b>${r.series}</b><span>séries feitas</span></div><div class="stat"><b>${num(r.volume, 0)}</b><span>kg de volume${dv != null ? ' (' + (dv >= 0 ? '+' : '−') + num(Math.abs(dv), 0) + '%)' : ''}</span></div><div class="stat"><b>${r.cumprimento == null ? '–' : r.cumprimento + '%'}</b><span>séries na faixa</span></div><div class="stat"><b>${r.minutos == null ? '–' : r.minutos}</b><span>minutos</span></div></div>
+      <div class="stats trn-st"><div class="stat"><b>${r.series}</b><span>séries feitas</span></div><div class="stat"><b>${num(r.volume, 0)}</b><span>kg de volume${dv != null ? ' (' + (dv >= 0 ? '+' : '−') + num(Math.abs(dv), 0) + '%)' : ''}</span></div><div class="stat"><b>${r.cumprimento == null ? '–' : r.cumprimento + '%'}</b><span>séries na faixa</span></div>${r.minutos == null ? '' : `<div class="stat"><b>${r.minutos}</b><span>minutos</span></div>`}</div>
       ${r.recordes.length ? `<div class="trn-rec"><span class="pill good">Recorde</span>${r.recordes.map(x => `<p><b>${esc(x.nome)}</b> ${kg(x.serie.carga_kg)} kg × ${x.serie.repeticoes}</p>`).join('')}</div>` : ''}
       ${s.esforco_percebido || s.observacao ? `<p class="nota">${s.esforco_percebido ? 'Esforço ' + s.esforco_percebido + ' de 10' : ''}${s.esforco_percebido && s.observacao ? ' · ' : ''}${esc(s.observacao || '')}</p>` : ''}
       ${pl && pl.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(pl.orientacao_cardio)}</p>` : ''}
@@ -157,11 +157,12 @@
     if (!conc) fim = u.fim ? formFim() : `<button type="button" class="btn${feitas === total ? ' pri' : ''} trn-conc" data-a="tr-concluir"${feitas ? '' : ' disabled'}>Concluir treino</button>${feitas && feitas < total ? `<p class="nota trn-falta">Faltam ${total - feitas} séries. Dá para concluir assim mesmo.</p>` : ''}`;
     const orient = !conc && pl && (pl.aquecimento || pl.orientacao_cardio) ? `<details class="dica trn-or"><summary>Aquecimento e depois do treino</summary>${pl.aquecimento ? `<p class="nota">${esc(pl.aquecimento)}</p>` : ''}${pl.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(pl.orientacao_cardio)}</p>` : ''}</details>` : '';
     const apagar = e.virtual ? '' : `<button type="button" class="btn sm perigo trn-del" data-a="tr-excluir">${u.confirma === s.sessao_id ? 'Toque de novo para excluir' : 'Excluir este treino'}</button>`;
-    return `${a.faixa()}<div class="col trn t-${a.corDe(tr)}"><header class="trn-topo"><h1 class="trn-nome">${esc(tr.nome)}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span> · ` : !conc && !feitas ? '~' + estimativaMin(e) + ' min · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
+    // Duas colunas em tela larga (a moldura junta as duas numa só no celular, na mesma ordem): exercícios de um lado, fechar o treino do outro.
+    return `${a.faixa()}<div class="col grade trn t-${a.corDe(tr)}"><div class="coluna"><header class="trn-topo"><h1 class="trn-nome">${esc(tr.nome)}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span> · ` : !conc && !feitas ? '~' + estimativaMin(e) + ' min · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
       ${escolha(cx, u.trEscolha)}${barra}
       ${conc ? resumoFim(s, pl) : pr.nivel !== 'boa' && !feitas ? `<p class="trn-pr"><span class="pill warn">Prontidão ${esc(pr.nivel)}</span>${esc(pr.conselho)}</p>` : ''}
-      ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}
-      ${conc ? '' : extra(e)}${fim}${orient}${apagar}</div>`;
+      ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
+      <div class="coluna trn-lado">${conc ? '' : extra(e)}${fim}${orient}${apagar}</div></div>`;
   }
 
   // ---------- gravações ----------
@@ -215,8 +216,8 @@
         for (let k = 1; k <= 3; k++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: novo, ordem: k, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null});
         u.trExtra = false; u.trAberto = novo; u.trSerie = null; a.render(true); rola(novo); a.toast(((N.por('tb_exercicio', exId) || {}).nome || 'Exercício') + ' entrou no treino.'); return true; }
       case 'tr-extra-rm': { const se = N.por('tb_sessao_exercicio', seid); if (se) { T.seriesDe(seid).forEach(x => N.apaga('tb_serie', x)); N.apaga('tb_sessao_exercicio', se); } u.trAberto = null; a.render(true); return true; }
-      case 'tr-concluir': u.fim = true; a.render(true); rola(null); return true;
-      case 'tr-fim-nao': u.fim = false; a.render(true); return true;
+      case 'tr-concluir': u.fim = true; u.trAberto = ''; u.trSerie = null; a.render(true); rola(null); return true;   // fecha o exercício aberto: na tela fica uma ação principal só
+      case 'tr-fim-nao': u.fim = false; u.trAberto = null; a.render(true); return true;
       case 'tr-esf': { u.trEsf = +b.dataset.v; b.parentNode.querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', el === b)); const o = $('#tr-esf-o'); if (o) o.textContent = u.trEsf; return true; }
       case 'tr-reabrir': { const s = T.sessaoDe(tid, d); if (s) N.grava('tb_sessao', Object.assign({}, s, {concluida_em: null})); u.fim = false; a.render(true); return true; }
       case 'tr-excluir': { const s = T.sessaoDe(tid, d); if (!s) return true; if (u.confirma !== s.sessao_id) { u.confirma = s.sessao_id; a.render(true); return true; }

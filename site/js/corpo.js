@@ -49,8 +49,8 @@
     const s = p.serie, dias = diasEntre(s[0].data, s[s.length - 1].data), per = u.cpPer != null ? u.cpPer : dias > 120 ? 90 : 0, de = per ? addDias(h, -per) : s[0].data;
     let jan = s.filter(m => m.data >= de); if (jan.length < 2) jan = s.slice(-2);
     const meta = p.fase ? +p.fase.peso_meta_kg : null, ops = [[30, '30 dias'], [90, '90 dias'], [0, 'Tudo']].filter(o => !o[0] || dias > o[0] + 5);
-    const desde = p.fase ? p.atual - p.fase.peso_inicial_kg : null, cv = curva(jan, meta);
-    return `<section class="card"><div class="cab"><h2>Tendência</h2><span class="pill ${ST[p.status][0]}">${ST[p.status][1]}</span></div>
+    const desde = p.fase ? p.atual - p.fase.peso_inicial_kg : null, cv = curva(jan, meta), st = ST[p.status] || ST.sem_dados;
+    return `<section class="card"><div class="cab"><h2>Tendência</h2><span class="pill ${st[0]}">${st[1]}</span></div>
       <div class="val"><span class="big">${num(p.atual)}</span><span class="un">kg · média de 7 dias</span></div>
       <div class="stats"><div class="stat"><b>${p.ritmoKg != null ? sinal(-p.ritmoKg, 2) : '–'}</b><span>kg por semana</span></div><div class="stat"><b>${desde != null ? sinal(desde, 1) : '–'}</b><span>kg desde o início</span></div><div class="stat"><b>${p.falta != null ? num(p.falta) : '–'}</b><span>kg até a meta</span></div></div>
       ${p.ritmoKg == null ? '<p class="nota">O ritmo aparece com 6 pesagens em duas semanas.</p>' : p.previsao ? `<p class="nota">Nesse ritmo, a meta chega por volta de ${fmtData(p.previsao)}.</p>` : ''}
@@ -88,14 +88,14 @@
         ${co.base ? `<p>Desde ${fmtData(co.base.data)}: cintura ${sinal(co.deltaCintura, 1)} cm${co.deltaGordura != null ? ' · gordura ' + sinal(co.deltaGordura, 1) + ' kg · massa magra ' + sinal(co.deltaMagra, 1) + ' kg' : ''}.</p>` : ''}
         <p class="nota">${ca.gorduraPct == null ? 'Falta a medida do pescoço para estimar gordura e massa magra. ' : ''}Estimativa por fita métrica (medida de ${fmtData(ca.data)}): vale mais pela tendência entre duas medidas do que pelo número do dia.</p>`;
     return `<section class="card crp-m">${cab}${comp}
-      <form class="crp-mf" data-form="cp-medidas"><div class="crp-mg">${inds.map(i => { const ul = T.medicoes(i.indicador_id).pop(); return `<label class="campo" for="cp-m-${i.indicador_id}"><span>${esc(i.nome)}</span><input id="cp-m-${i.indicador_id}" data-ind="${i.indicador_id}" type="text" inputmode="decimal" autocomplete="off" placeholder="${ul ? esc(num(ul.valor)) : 'cm'}"></label>`; }).join('')}</div>
+      <form class="crp-mf" data-form="cp-medidas"><div class="crp-mg">${inds.map(i => { const ul = T.medicoes(i.indicador_id).pop(); return `<label class="campo" for="cp-m-${esc(i.indicador_id)}"><span>${esc(i.nome)}</span><input id="cp-m-${esc(i.indicador_id)}" data-ind="${esc(i.indicador_id)}" type="text" inputmode="decimal" autocomplete="off" placeholder="${ul ? esc(num(ul.valor)) : 'cm'}"></label>`; }).join('')}</div>
         <p class="nota">Preencha só as que quiser. A cintura, na altura do umbigo, é a que mais conta.</p><button class="btn" type="submit">Salvar medidas de hoje</button></form>
       ${datas.length ? `<div class="rolagem"><table class="tab"><thead><tr><th>Dia</th>${indsH.map(i => `<th class="n">${esc(i.nome)}</th>`).join('')}</tr></thead><tbody>${datas.slice(0, 8).map(dt => `<tr><td>${fmtData(dt)}</td>${indsH.map(i => { const m = T.medicao(i.indicador_id, dt); return `<td class="n">${m ? num(m.valor) : '–'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''}</section>`;
   }
 
   function tela() {
     const a = A(), h = hoje(), p = T.peso(h);
-    return `${a.faixa()}<div class="col crp">${cartaoPeso(h)}${cartaoTendencia(h, p)}${cartaoMarcos(h)}${cartaoPesagens()}${cartaoGasto(h)}${cartaoMedidas(h)}</div>`;
+    return `${a.faixa()}<div class="col grade crp"><div class="coluna">${cartaoPeso(h)}${cartaoTendencia(h, p)}</div><div class="coluna">${cartaoMarcos(h)}${cartaoPesagens()}${cartaoGasto(h)}${cartaoMedidas(h)}</div></div>`;
   }
   function acao(nome, b) {
     const a = A(), u = ui();

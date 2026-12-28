@@ -19,7 +19,7 @@
 .stp label span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);line-height:1}
 
 /* ---------- Treino ---------- */
-.trn{gap:10px}
+.trn,.trn>.coluna{gap:10px}
 .trn-topo{display:flex;align-items:flex-end;justify-content:space-between;gap:4px 14px;flex-wrap:wrap}
 .trn-topo .trn-q{flex-direction:column;align-items:flex-end;justify-content:flex-end;gap:0;margin-left:auto;text-align:right}
 .trn-sub{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -162,3 +162,5 @@
 .crp-mf{display:flex;flex-direction:column;gap:10px}
 .crp-mg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media (min-width:560px){.crp-mg{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* Tela larga: a coluna de fechar o treino acompanha a rolagem dos exercícios */
+@media (min-width:1360px){.trn>.trn-lado{position:sticky;top:22px;padding-top:6px}}
