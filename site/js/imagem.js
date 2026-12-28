@@ -8,19 +8,23 @@
   const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
   // ---------- o que vai na imagem ----------
+  // A melhor série do exercício no jeito dele: mais tempo, mais longe, menos ajuda ou maior força estimada.
+  function melhorSerie(f, tipo) {
+    const nota = x => tipo === 'tempo' ? +x.tempo_segundos || x.repeticoes || 0 : tipo === 'distancia' ? +x.distancia_m || 0 : tipo === 'assistido' ? -(+x.carga_kg || 0) + (x.repeticoes || 0) / 1000 : +x.carga_kg > 0 ? 1000 + T.e1rm(x) : (x.repeticoes || 0) / 1000;
+    return f.reduce((a, x) => nota(x) > nota(a) ? x : a);
+  }
   function dados(sid) {
     const s = N.por('tb_sessao', sid); if (!s) return null;
-    const r = T.resumoSessao(s), t = N.por('tb_treino', s.treino_id) || {}, nomesRec = new Set(r.recordes.map(x => x.nome));
+    const r = T.resumoSessao(s), t = N.por('tb_treino', s.treino_id) || {}, recs = new Set(g.CL.recordesDoTreino(sid).map(x => x.exercicio_id)), p = g.AJ.treino.ler(), un = x => g.RT.naUnidade(x, p);
     const exercicios = T.exDaSessao(sid).map(se => {
       const f = T.seriesDe(se.sessao_exercicio_id).filter(x => T.feita(x) && T.deTrabalho(x)); if (!f.length) return null;
-      const nome = (N.por('tb_exercicio', se.exercicio_id) || {}).nome || 'Exercício', comCarga = f.filter(x => +x.carga_kg > 0);
-      const b = comCarga.length ? T.melhor(comCarga) : null;
-      return {nome, series: f.length, melhor: b ? kg(b.carga_kg) + ' kg × ' + b.repeticoes : plural(Math.max(...f.map(x => +x.repeticoes || 0)), 'repetição', 'repetições'), recorde: nomesRec.has(nome)};
+      const nome = (N.por('tb_exercicio', se.exercicio_id) || {}).nome || 'Exercício', t0 = g.CL.tipoDe(se.exercicio_id), tipo = t0 === 'carga' && !f.some(x => +x.carga_kg > 0) ? 'corpo' : t0;
+      return {nome, series: f.length, melhor: un(g.CL.serieTxt(melhorSerie(f, tipo), tipo)), recorde: recs.has(se.exercicio_id)};
     }).filter(Boolean);
     const numeros = [[String(r.series), r.series === 1 ? 'série' : 'séries']];
-    if (r.volume > 0) numeros.push([num(r.volume, 0), 'kg de volume']);
+    if (r.volume > 0) { const v = g.CALC.txtVolume(r.volume, p.unidade).split(' '); numeros.push([v[0], v[1] + ' de volume']); }
     if (r.minutos) numeros.push([String(r.minutos), r.minutos === 1 ? 'minuto' : 'minutos']);
-    return {nome: t.nome || 'Treino', foco: t.foco || '', cor: ['push', 'pull', 'legs'][((t.ordem || 1) - 1) % 3], quando: U.DIAS[U.diaSemana(s.data_sessao)] + ', ' + U.fmtData(s.data_sessao), numeros, exercicios, recordes: r.recordes.length};
+    return {nome: s.nome || t.nome || 'Treino', foco: t.foco || '', cor: ['push', 'pull', 'legs'][((t.ordem || 1) - 1) % 3], quando: U.DIAS[U.diaSemana(s.data_sessao)] + ', ' + U.fmtData(s.data_sessao), numeros, exercicios, recordes: recs.size};
   }
   const texto = x => 'Treino ' + x.nome + ' concluído no Projeto Shape: ' + x.numeros.map(n => n.join(' ')).join(', ') + '.' + (x.recordes ? ' ' + plural(x.recordes, 'recorde', 'recordes') + '.' : '');
 

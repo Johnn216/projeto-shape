@@ -30,7 +30,7 @@
   const sessoesDoDia = data => N.de('tb_sessao', 'data_sessao', data);
   const exDaSessao = sid => N.de('tb_sessao_exercicio', 'sessao_id', sid).slice().sort(cmp('ordem'));
   const seriesDe = seid => N.de('tb_serie', 'sessao_exercicio_id', seid).slice().sort(cmp('ordem'));
-  const feita = x => !!x.concluida_em && x.repeticoes > 0;
+  const feita = x => !!x.concluida_em && (x.repeticoes > 0 || x.tempo_segundos > 0 || x.distancia_m > 0);
   const deTrabalho = x => x.tipo_serie_id !== 'aquecimento';
   const seriesDaSessao = sid => [].concat.apply([], exDaSessao(sid).map(e => seriesDe(e.sessao_exercicio_id)));
   const feitasDaSessao = sid => seriesDaSessao(sid).filter(x => feita(x) && deTrabalho(x));
@@ -52,11 +52,14 @@
       return f.length ? {data: s.data_sessao, series: f} : null;
     }).filter(Boolean).sort(cmp('data'));
   }
+  // Só as séries contadas em repetições (as de tempo e distância não têm força estimada). Sem os drops, que saem com menos carga de propósito.
+  const comReps = (exId, antes, semDrop) => historico(exId, antes).map(h => ({data: h.data, series: h.series.filter(x => x.repeticoes > 0 && !(semDrop && x.tipo_serie_id === 'drop'))})).filter(h => h.series.length);
+  const contaAjuda = ex => (ex.tipo_registro_id || ((g.CAT && g.CAT.doExercicio(ex.exercicio_id)) || {}).registro) === 'corpo_ajuda';   // a carga é o peso da ajuda: menos é melhor
   // Dupla progressão com autorregulação: o que fazer hoje neste exercício.
   function proxima(te, data, exId) {
     exId = exId || te.exercicio_id;
     const ex = N.por('tb_exercicio', exId) || {}, eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id) || {incremento_kg: 2.5};
-    const inc = +eq.incremento_kg, h = historico(exId, data), mn = te.repeticoes_min, mx = te.repeticoes_max, base = {faixa: [mn, mx], porLado: !!eq.carga_por_lado, ultima: h[h.length - 1] || null, sessoes: h.length};
+    const inc = +eq.incremento_kg, h = comReps(exId, data, true), mn = te.repeticoes_min, mx = te.repeticoes_max, base = {faixa: [mn, mx], porLado: !!eq.carga_por_lado, ultima: h[h.length - 1] || null, sessoes: h.length};
     if (!h.length) return Object.assign(base, {tipo: 'primeira', carga: null, titulo: 'Primeira vez', texto: 'Ache a carga que permite ' + mx + ' repetições com ' + te.rir_alvo + ' de sobra. A partir da próxima sessão a carga vem calculada.'});
     const u = base.ultima, ref = mediana(u.series.map(x => +x.carga_kg || 0)), reps = u.series.map(x => x.repeticoes);
     const topo = u.series.length >= te.series_alvo && reps.every(r => r >= mx), abaixo = reps.some(r => r < mn), rir = media(u.series.filter(x => x.rir != null).map(x => x.rir));
@@ -76,7 +79,7 @@
   function forca(data) {
     const out = [];
     N.linhas('tb_exercicio').forEach(ex => {
-      const h = historico(ex.exercicio_id, addDias(data, 1)); if (!h.length) return;
+      const h = contaAjuda(ex) ? [] : comReps(ex.exercicio_id, addDias(data, 1)); if (!h.length) return;
       const b = h.map(x => ({data: x.data, e: e1rm(melhor(x.series)), s: melhor(x.series)}));
       const rec = b.filter(x => x.data > addDias(data, -14)), ant = b.filter(x => x.data <= addDias(data, -14) && x.data > addDias(data, -42));
       const mr = rec.length ? Math.max.apply(null, rec.map(x => x.e)) : null, ma = ant.length ? Math.max.apply(null, ant.map(x => x.e)) : null;
@@ -247,7 +250,7 @@
   }
   // ---------- recordes: melhor força estimada e maior carga de cada exercício ----------
   function recordes(data) {
-    return N.linhas('tb_exercicio').map(ex => { const h = historico(ex.exercicio_id, addDias(data, 1)), ss = [].concat.apply([], h.map(x => x.series.map(s => ({s, data: x.data})))).filter(x => +x.s.carga_kg > 0); if (!ss.length) return null;
+    return N.linhas('tb_exercicio').map(ex => { const h = contaAjuda(ex) ? [] : comReps(ex.exercicio_id, addDias(data, 1)), ss = [].concat.apply([], h.map(x => x.series.map(s => ({s, data: x.data})))).filter(x => +x.s.carga_kg > 0); if (!ss.length) return null;
       const b = ss.reduce((a, x) => e1rm(x.s) > e1rm(a.s) ? x : a), c = ss.reduce((a, x) => +x.s.carga_kg > +a.s.carga_kg || (+x.s.carga_kg === +a.s.carga_kg && x.s.repeticoes > a.s.repeticoes) ? x : a);
       return {id: ex.exercicio_id, nome: ex.nome, sessoes: h.length, forca: e1rm(b.s), serie: b.s, data: b.data, maiorCarga: c.s, dataCarga: c.data}; }).filter(Boolean).sort((a, b) => b.sessoes - a.sessoes || b.forca - a.forca);
   }
@@ -320,14 +323,16 @@
     return A.sort((a, b) => ord[a.grav] - ord[b.grav]);
   }
   // ---------- resumo de sessão e relatório ----------
+  // Quilos levantados: sem tempo, sem distância e sem o peso da ajuda.
+  const volumeDaSessao = sid => soma(exDaSessao(sid).map(se => contaAjuda(N.por('tb_exercicio', se.exercicio_id) || {}) ? 0 : soma(seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x)).map(x => (+x.carga_kg || 0) * (x.repeticoes || 0)))));
   function resumoSessao(s) {
-    const exs = exDaSessao(s.sessao_id), fs = feitasDaSessao(s.sessao_id), vol = soma(fs.map(x => (+x.carga_kg || 0) * x.repeticoes));
-    const antS = N.de('tb_sessao', 'treino_id', s.treino_id).filter(x => x.data_sessao < s.data_sessao && feitasDaSessao(x.sessao_id).length).sort(cmp('data_sessao')).pop();
-    const volAnt = antS ? soma(feitasDaSessao(antS.sessao_id).map(x => (+x.carga_kg || 0) * x.repeticoes)) : null, pres = prescricao(s.treino_id);
-    const alvo = soma(pres.map(t => t.series_alvo)), naFaixa = soma(exs.map(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); return seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && (!te || x.repeticoes >= te.repeticoes_min)).length; }));
-    const recordes = exs.map(se => { const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && x.carga_kg > 0); if (!f.length) return null; const b = melhor(f), ant = [].concat.apply([], historico(se.exercicio_id, s.data_sessao).map(h => h.series)).filter(x => x.carga_kg > 0);
+    const exs = exDaSessao(s.sessao_id), fs = feitasDaSessao(s.sessao_id), vol = volumeDaSessao(s.sessao_id);
+    const antS = !s.treino_id ? null : N.de('tb_sessao', 'treino_id', s.treino_id).filter(x => x.data_sessao < s.data_sessao && feitasDaSessao(x.sessao_id).length).sort(cmp('data_sessao')).pop();
+    const volAnt = antS ? volumeDaSessao(antS.sessao_id) : null, pres = s.treino_id ? prescricao(s.treino_id) : [];
+    const alvo = soma(pres.map(t => t.series_alvo)), naFaixa = soma(exs.map(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); return seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && (!te || !(x.repeticoes > 0) || x.repeticoes >= te.repeticoes_min)).length; }));
+    const recordes = exs.map(se => { const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && x.carga_kg > 0 && x.repeticoes > 0); if (!f.length) return null; const b = melhor(f), ant = [].concat.apply([], historico(se.exercicio_id, s.data_sessao).map(h => h.series)).filter(x => x.carga_kg > 0);
       return ant.length && e1rm(b) > Math.max.apply(null, ant.map(e1rm)) + 0.01 ? {nome: (N.por('tb_exercicio', se.exercicio_id) || {}).nome, serie: b} : null; }).filter(Boolean);
-    const min = s.iniciada_em && s.concluida_em ? Math.round((new Date(s.concluida_em) - new Date(s.iniciada_em)) / 6e4) : null;
+    const min = s.iniciada_em && s.concluida_em ? Math.round(((new Date(s.concluida_em) - new Date(s.iniciada_em)) / 1000 - (s.pausa_segundos || 0)) / 60) : null;
     return {series: fs.length, alvo, volume: vol, variacaoVolumePct: volAnt ? (vol - volAnt) / volAnt * 100 : null, cumprimento: alvo ? Math.min(100, Math.round(naFaixa / alvo * 100)) : null, minutos: min != null && min > 0 && min < 300 ? min : null, recordes};
   }
   function relatorio(dias) {
@@ -344,8 +349,8 @@
       if (x.length) L.push(fmtData(d) + ' (' + U.DIAS3[U.diaSemana(d)] + '): ' + x.join(' · ')); }
     L.push('', 'TREINOS');
     N.linhas('tb_sessao').filter(s => s.data_sessao >= de).sort(cmp('data_sessao')).forEach(s => { const r = resumoSessao(s), t = N.por('tb_treino', s.treino_id) || {};
-      L.push(fmtData(s.data_sessao) + ' ' + t.nome + (s.concluida_em ? '' : ' (em aberto)') + ': ' + r.series + ' séries, volume ' + Math.round(r.volume) + ' kg' + (s.esforco_percebido ? ', esforço ' + s.esforco_percebido + '/10' : ''));
-      exDaSessao(s.sessao_id).forEach(se => { const f = seriesDe(se.sessao_exercicio_id).filter(feita); if (f.length) L.push('  ' + (N.por('tb_exercicio', se.exercicio_id) || {}).nome + ': ' + f.map(x => kg(x.carga_kg) + '×' + x.repeticoes + (x.rir != null ? ' (sobra ' + x.rir + ')' : '')).join(', ')); });
+      L.push(fmtData(s.data_sessao) + ' ' + (s.nome || t.nome || 'Treino livre') + (s.concluida_em ? '' : ' (em aberto)') + ': ' + r.series + ' séries, volume ' + Math.round(r.volume) + ' kg' + (s.esforco_percebido ? ', esforço ' + s.esforco_percebido + '/10' : ''));
+      exDaSessao(s.sessao_id).forEach(se => { const f = seriesDe(se.sessao_exercicio_id).filter(feita); if (f.length) L.push('  ' + (N.por('tb_exercicio', se.exercicio_id) || {}).nome + ': ' + f.map(x => (x.repeticoes > 0 ? kg(x.carga_kg) + '×' + x.repeticoes : [x.distancia_m > 0 ? kg(x.distancia_m) + ' m' : null, x.tempo_segundos > 0 ? U.seg2(x.tempo_segundos) + ' min' : null, x.carga_kg > 0 ? kg(x.carga_kg) + ' kg' : null].filter(Boolean).join(' · ')) + (deTrabalho(x) ? '' : ' (aquecimento)') + (x.rir != null ? ' (sobra ' + x.rir + ')' : '')).join(', ')); });
       if (s.observacao) L.push('  nota: ' + s.observacao); });
     const ds = N.linhas('tb_registro_dor').filter(x => x.data_registro >= de).sort(cmp('data_registro'));
     if (ds.length) { L.push('', 'DOR'); ds.forEach(x => L.push(fmtData(x.data_registro) + ' ' + ((N.por('tb_regiao_corporal', x.regiao_corporal_id) || {}).nome || '') + ': ' + x.intensidade + '/10 (' + x.momento_dor_id + ')')); }

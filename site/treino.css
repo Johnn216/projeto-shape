@@ -62,6 +62,11 @@
 .exr-s{display:grid;place-items:center;color:var(--muted)}
 .exr-s svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease-out}
 .exr.aberto .exr-s svg{transform:rotate(180deg)}
+/* supersérie: os exercícios do grupo ficam colados, com um trilho comum do lado */
+.exr.sup{border-left:5px solid var(--accent)}
+.exr.sup:not(.sup-fim){margin-bottom:-10px;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-style:dashed}
+.exr.sup+.exr.sup{border-top-left-radius:0;border-top-right-radius:0}
+.exr.sup .exr-cab{padding-left:10px}
 .exr-c{display:flex;flex-direction:column;gap:10px;padding:0 14px 14px 10px;min-width:0}
 .exr-av{font-size:14px}
 .exr .coach{padding:8px 12px}
@@ -73,10 +78,28 @@
 .sr>.sr-p{flex:0 0 100%;scroll-margin:56px 0 12px}
 .sr-l{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px 0 10px;border:1px dashed var(--line);border-radius:99px;background:none;color:var(--muted);font:700 16px/1 var(--body);font-variant-numeric:tabular-nums;cursor:pointer}
 .sr-l .n{font:800 15px/1 var(--display);opacity:.75}
+.sr-l.aq{opacity:.8}
+.sr-l .rc{color:var(--good);font-size:15px}
 .sr-l.ok{border:1px solid transparent;background:var(--surface2);color:var(--ink)}
 .sr-p{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;border-radius:var(--radius,8px);background:var(--surface2);border:1px solid var(--line)}
 .sr-rot{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .sr-rot b{color:var(--ink)}
+.sr-rot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-8px 0 -6px}
+.sr-tb{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 6px 0 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.sr-tb svg,.sr-tp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease-out}
+.sr-tb[aria-expanded=true] svg{transform:rotate(180deg)}
+/* tipo da série: aquecimento, falha e drop */
+.sr-tp{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sr-tp button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:52px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm,6px);background:var(--surface);color:var(--ink);text-align:left;cursor:pointer}
+.sr-tp b{font-size:15px}.sr-tp small{font-size:12px;line-height:1.25;color:var(--muted)}
+.sr-tp button[aria-pressed=true]{border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink);background:var(--accent-soft,var(--surface2))}
+.sr-an-c:empty{display:none}
+.sr-an summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.sr-an summary::-webkit-details-marker{display:none}
+.sr-an summary::after{content:"+";margin-left:auto;font:800 18px/1 var(--display)}
+.sr-an[open] summary::after{content:"−"}
+.sr-an-c{margin:-6px 0}
+.sr-rec{font-size:14px;font-variant-numeric:tabular-nums}
 .sr-n{display:grid;gap:8px}
 /* Sobra: os cinco botões nunca ficam com menos de 44 px. Se o rótulo não couber ao lado (fonte maior, tela estreita), ele sobe para a linha de cima. */
 .sr-rir{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
@@ -102,6 +125,10 @@
 .exr-mais summary::-webkit-details-marker,.trn-or summary::-webkit-details-marker{display:none}
 .exr-mais summary::before,.trn-or summary::before{content:"+";width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:800 16px/1 var(--display);color:var(--muted);flex:none}
 .exr-mais[open] summary::before,.trn-or[open] summary::before{content:"−"}
+
+.trn-pausa{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:var(--radius,8px);background:var(--surface2);border-left:4px solid var(--warn)}
+.trn-rot ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:15px}
+.trn-esc .btn[aria-pressed=true]{border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink)}
 
 /* fim do treino */
 .trn-ex,.trn-conc{width:100%;min-height:52px}
