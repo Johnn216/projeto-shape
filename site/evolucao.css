@@ -1,0 +1,68 @@
+/* Evolução: mapa do corpo, barras de treinos e gráfico do exercício. Só variáveis do tema, nenhuma cor fixa.
+   Os quatro níveis (sem treino, abaixo, na faixa, acima) usam a mesma pintura no mapa, na legenda e nas barras. O de cima é listrado, para não depender só da cor. */
+.ev-seg button{flex:1 1 auto;min-width:0;padding:0 4px;font-size:14px;border-bottom-width:3px}
+.ev-seg{--pc:var(--accent)}
+.ev-seg button[aria-pressed=false]{color:var(--muted)}
+
+/* mapa */
+.ev-mapa{display:block;width:100%;max-width:400px;height:auto;margin:2px auto 0}
+.ev-mapa text{font:700 15px var(--body);fill:var(--muted)}
+.ev-corpo{fill:var(--line)}
+.ev-m{cursor:pointer;stroke:var(--line);stroke-width:1.2;stroke-linejoin:round}
+.ev-m.ev-nada{fill:var(--surface)}
+.ev-m.ev-abaixo{fill:var(--accent-soft);fill:color-mix(in srgb,var(--accent) 42%,var(--surface))}
+.ev-m.ev-faixa{fill:var(--accent)}
+.ev-r1{fill:var(--accent)}.ev-r2{fill:var(--ink)}
+.ev-m.on{stroke:var(--ink);stroke-width:2.4}
+.ev-sel{text-align:center;font-size:15px;min-height:1.45em}
+.ev-leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:13px;color:var(--muted)}
+.ev-leg span{display:inline-flex;align-items:center;gap:6px}
+.ev-q{display:inline-block;flex:none;width:14px;height:14px;border-radius:4px;border:1px solid var(--muted)}
+.ev-q.ev-abaixo{background:var(--accent-soft);background:color-mix(in srgb,var(--accent) 42%,var(--surface))}
+.ev-q.ev-faixa{background:var(--accent)}
+.ev-q.ev-acima,.faixaV i.ev-acima{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,var(--ink) 3px 5px)}
+
+/* lista de músculos e de exercícios */
+.ev-lista{display:flex;flex-direction:column}
+.ev-mus{border-top:1px solid var(--line)}
+.ev-l{display:flex;flex-direction:column;gap:5px;width:100%;min-height:44px;padding:9px 0;border:0;background:none;color:var(--ink);text-align:left;font-size:15px;cursor:pointer}
+.ev-l small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ev-t{display:flex;align-items:center;gap:8px;min-width:0}
+.ev-t b{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.ev-t .num,.ev-mus li .num{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ev-t .num small{font-weight:400}
+.ev-l .faixaV{display:block}
+.faixaV i.ev-faixa{background:var(--accent)}
+.faixaV i.ev-abaixo{background:var(--accent);opacity:.6}
+.ev-mus ul,.ev-ex{list-style:none;margin:0;padding:0}
+.ev-mus ul{padding:2px 0 12px 22px;display:flex;flex-direction:column;gap:5px;font-size:14px}
+.ev-mus li{display:flex;justify-content:space-between;gap:12px}
+.ev-mus>.nota{padding:0 0 12px 22px}
+.ev-h3{font:800 20px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;margin-top:6px;padding-top:16px;border-top:1px solid var(--line)}
+.ev-ex li+li{border-top:1px solid var(--line)}
+.ev-ex .ev-l{justify-content:center}
+
+/* número lido, em cima dos dois gráficos */
+.ev-lido{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ev-lido b{font:900 32px/1 var(--display);color:var(--ink)}
+
+/* barras: a altura é calculada sobre o espaço livre, então 5 e 6 treinos nunca saem iguais */
+.ev-cols{position:relative;display:flex;height:150px}
+.ev-cols button{flex:1 1 0;min-width:0;max-width:64px;height:100%;padding:0;border:0;background:none;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:11px;line-height:16px;font-variant-numeric:tabular-nums}
+.ev-cols b{height:18px;color:var(--ink);font-size:13px;line-height:18px;white-space:nowrap}
+.ev-cols b.fim{align-self:flex-end}.ev-cols b.ini{align-self:flex-start}
+.ev-cols i{flex:none;width:calc(100% - 4px);height:calc((100% - 38px)*var(--h));min-height:2px;border-radius:4px 4px 0 0;background:var(--accent);opacity:.5}
+.ev-cols button[aria-pressed=true] i{opacity:1}
+.ev-cols span{height:20px;padding-top:4px;white-space:nowrap}
+.ev-cols button[aria-pressed=true] span{color:var(--ink);font-weight:700}
+.ev-cols.muitas i{width:calc(100% - 2px)}
+.ev-cols u{position:absolute;left:0;right:0;bottom:calc(20px + (100% - 38px)*var(--h));border-top:1.5px dashed var(--good);pointer-events:none}
+
+/* gráfico do exercício */
+.ev-cx>.campo{flex-basis:200px}
+.ev-g{display:flex;flex-direction:column;gap:8px}
+.ev-svg{touch-action:pan-y;cursor:crosshair}
+.ev-svg .pt.leve{fill:var(--surface);stroke:var(--muted);stroke-width:1.2}
+.ev-mira{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}
+.ev-melhor{fill:none;stroke:var(--good);stroke-width:2}
+@media (hover:hover){.ev-l:hover b{text-decoration:underline;text-underline-offset:3px}.ev-m:hover{stroke:var(--ink)}.ev-cols button:hover i{opacity:1}}
