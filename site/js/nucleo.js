@@ -52,8 +52,10 @@
   };
   const kC = () => 'ps2:c:' + uid, kP = () => 'ps2:p:' + uid;
   let tC = null;
-  const salvaCache = () => { clearTimeout(tC); tC = setTimeout(() => { const o = {}; ORDEM.forEach(t => { o[t] = Object.values(C[t] || {}); }); ls.set(kC(), o); }, 900); };
-  const salvaPend = () => ls.set(kP(), P);
+  // "cheio": o aparelho recusou guardar (memória do navegador esgotada); a tela avisa para a pessoa conectar e enviar.
+  const guardaCache = () => { clearTimeout(tC); tC = null; const o = {}; ORDEM.forEach(t => { o[t] = Object.values(C[t] || {}); }); if (!ls.set(kC(), o)) emite('cheio'); };
+  const salvaCache = () => { clearTimeout(tC); tC = setTimeout(guardaCache, 900); };
+  const salvaPend = () => { if (!ls.set(kP(), P)) emite('cheio'); };
   const toca = t => { V[t] = (V[t] || 0) + 1; delete memo[t]; };
 
   function carregaLocal() {
@@ -169,13 +171,19 @@
     if (cfg && cfg.url && cfg.chave && g.supabase) {
       modo = 'nuvem'; estado.sinc = 'ligando'; cfgN = cfg;
       sb = g.supabase.createClient(cfg.url, cfg.chave, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
-      const {data} = await sb.auth.getSession();
-      define(data && data.session);
-      sb.auth.onAuthStateChange((ev, s) => { const antes = uid; define(s); if (ev === 'PASSWORD_RECOVERY') emite('recuperacao'); else if (uid !== antes) emite('auth'); });
+      // Com sessão guardada, abre na hora com os dados do aparelho e a biblioteca confirma ou renova o token por trás.
+      // Esperar getSession() sem rede e com o token vencido (ele dura 1 h) leva ~25 s e devolve "sem sessão": a pessoa caía no login na academia.
+      const guardada = sessaoGuardada(cfg), temLink = /[#?&](access_token|code|error|error_code|type)=/.test(g.location ? g.location.hash + g.location.search : '');
+      if (guardada && !temLink) define(guardada);
+      else { const {data} = await sb.auth.getSession(); define((data && data.session) || sessaoGuardada(cfg)); }
+      // Sem rede a biblioteca avisa "sem sessão" sem ter apagado nada: só SIGNED_OUT (saiu ou o servidor recusou o token) derruba o login.
+      sb.auth.onAuthStateChange((ev, s) => { if (!s && ev !== 'SIGNED_OUT' && sessaoGuardada(cfg)) return; const antes = uid; define(s); if (ev === 'PASSWORD_RECOVERY') emite('recuperacao'); else if (uid !== antes) emite('auth'); });
       g.addEventListener('online', () => { baixar(); });
     } else { modo = 'local'; uid = 'local'; estado.sinc = 'local'; estado.baixou = true; carregaLocal(); }
     return modo;
   }
+  // A sessão que o Supabase guarda neste aparelho, lida direto da chave padrão da biblioteca (sb-<projeto>-auth-token).
+  const sessaoGuardada = cfg => { try { const s = ls.get('sb-' + new URL(cfg.url).hostname.split('.')[0] + '-auth-token'); return s && s.refresh_token && s.user && s.user.id ? s : null; } catch (e) { return null; } };
   function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { uid = novo; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; } }
   const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
   async function entrar(email, senha) { const {error} = await sb.auth.signInWithPassword({email, password: senha}); if (error) throw new Error(msgAuth(error)); }
@@ -239,6 +247,14 @@
     ls.set(K_LOCAL + ':importado', o); try { localStorage.removeItem(K_LOCAL); localStorage.removeItem('ps2:p:local'); } catch (e) { /* segue */ }
     return n;
   }
+
+  // Em segundo plano o navegador congela os temporizadores e pode encerrar o app: ao sair de vista grava na hora e tenta enviar; ao voltar, retoma a fila.
+  function aoMudarVista(ev) {
+    const oculto = (ev && ev.type === 'pagehide') || g.document.visibilityState === 'hidden';
+    if (oculto && uid && tC) guardaCache();
+    if (modo === 'nuvem' && sess && pendentes()) enviar();
+  }
+  if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); }
 
   g.N = {U, TAB, ORDEM, linhas, por, idx, de, grava, apaga, pendentes, iniciar, baixar, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
