@@ -1,0 +1,152 @@
+/* Moldura do app (cabeçalho, navegação, barra lateral em tela larga) e peças da tela de Ajustes.
+   Carregar depois de app.css. Nenhuma cor fixa aqui: tudo vem das variáveis de tema.css (a única exceção é o arco-íris do botão de cor livre). */
+
+/* ---------- regras gerais ligadas ao tema ---------- */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+::selection{background:var(--accent);color:var(--on-accent)}
+html{-webkit-text-size-adjust:100%}
+body{-webkit-tap-highlight-color:transparent}
+a,button,summary,label,select,input[type=checkbox],input[type=range]{touch-action:manipulation}
+/* Tamanho: amplia o conteúdo inteiro (texto, campos e botões), e a tela se rearruma. */
+:root[data-tamanho="grande"] #app{zoom:1.1}
+:root[data-tamanho="maior"] #app{zoom:1.2}
+/* Os títulos gigantes já são medidos pela largura da tela: ficam do tamanho de sempre, senão passariam da borda. */
+:root[data-tamanho="grande"] .hero .titulo{zoom:.9091}
+:root[data-tamanho="maior"] .hero .titulo{zoom:.8333}
+/* Menos movimento, pedido nos Ajustes (o pedido do aparelho já é tratado em app.css). */
+:root[data-movimento="reduzido"] *,:root[data-movimento="reduzido"] *::before,:root[data-movimento="reduzido"] *::after{animation:none!important;transition:none!important}
+/* Troca de tema com um esmaecer curto; a camada da transição não pode engolir toques. */
+::view-transition{pointer-events:none}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}
+@media (hover:hover){#app,#tabs{scrollbar-width:thin;scrollbar-color:var(--line) transparent}}
+
+/* ---------- resposta ao toque ---------- */
+.btn{transition:background-color .15s,border-color .15s,transform .1s}
+.btn:active:not(:disabled){transform:scale(.98)}
+@media (hover:hover){
+  .btn:hover:not(:disabled){border-color:var(--muted)}
+  .btn.pri:hover:not(:disabled){border-color:var(--accent);filter:brightness(1.06)}
+}
+
+/* Semana (tela Hoje): os sete dias cabem em qualquer largura. O .dia do editor de plano tem largura mínima e folga lateral que aqui estouravam o cartão no celular. */
+.semana .dia{min-width:0;min-height:0;padding:8px 0 7px;font-size:12px}
+.semana .dia .mini{max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}
+
+/* ---------- cabeçalho ---------- */
+header.topo{gap:6px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+header.topo .nuvem{margin-right:6px}
+.topo .eng{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;color:var(--muted);transition:color .15s}
+.topo .eng::before{content:"";position:absolute;inset:5px;border-radius:50%;background:transparent;transition:background-color .15s}
+.topo .eng svg{position:relative;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.topo .eng[aria-current=page]{color:var(--ink)}
+.topo .eng[aria-current=page]::before{background:var(--accent-soft)}
+@media (hover:hover){.topo .eng:hover{color:var(--ink)}.topo .eng:not([aria-current=page]):hover::before{background:var(--surface2)}}
+/* Sem a engrenagem (antes de entrar), o estado da nuvem encosta na borda com a folga de sempre. */
+header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
+
+/* ---------- navegação de baixo (celular e tablet) ---------- */
+#tabs{padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+#tabs a{transition:color .15s,background-color .15s}
+#tabs a.so-lado{display:none}
+/* O título do topo e os cartões começam na mesma linha: a coluna tem 16px de respiro de cada lado, o topo desconta os mesmos 32px. */
+.hero .in{max-width:588px}
+@media (min-width:700px) and (max-width:1079.98px){
+  #tabs{justify-content:center}
+  #tabs a{flex:0 1 132px}
+  .col{max-width:680px}
+  .hero .in{max-width:648px}
+}
+
+/* ---------- barra lateral (a partir de 1080 px de largura) ----------
+   Cobre monitores Full HD mesmo com o zoom de 125% ou 150% do Windows, e tablets deitados.
+   Só vale com a navegação visível: body.com-nav é ligado pelo app depois que a pessoa entra. */
+@media (min-width:1080px){
+  body.com-nav{padding-left:var(--lado)}
+  body.com-nav header.topo{position:fixed;left:0;top:0;z-index:3;width:var(--lado);height:80px;padding:0 26px;background:none;border:0;pointer-events:none}
+  body.com-nav header.topo>*{pointer-events:auto}
+  body.com-nav .marca{font-size:25px}
+  body.com-nav .topo .eng{display:none}
+  body.com-nav header.topo .nuvem{position:fixed;left:26px;bottom:22px;margin:0}
+  body.com-nav #tabs{position:fixed;left:0;top:0;bottom:0;z-index:2;width:var(--lado);flex-direction:column;gap:2px;padding:88px 12px 64px;border-top:0;border-right:1px solid var(--line);overflow-y:auto}
+  body.com-nav #tabs a{position:relative;flex:none;flex-direction:row;justify-content:flex-start;gap:14px;min-height:46px;padding:0 14px;margin:0;border:0;border-radius:var(--radius);font-size:15px}
+  body.com-nav #tabs a[aria-current=page]{background:var(--accent-soft);color:var(--ink);font-weight:700}
+  body.com-nav #tabs a[aria-current=page]::before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:4px;border-radius:0 4px 4px 0;background:var(--accent)}
+  body.com-nav #tabs a.so-lado{display:flex;margin-top:auto}
+  body.com-nav #toast{left:calc(50% + var(--lado)/2);bottom:40px}
+  body.com-nav #timer{padding-left:24px;padding-right:24px}
+  .col{max-width:760px}
+  .hero .in{max-width:728px}
+  .col{padding-top:22px;gap:16px}
+  .hero{padding-top:30px;padding-bottom:30px}
+  .faixa{padding-left:24px;padding-right:24px}
+  #app{padding-bottom:56px}
+}
+@media (min-width:1080px) and (hover:hover){body.com-nav #tabs a:not([aria-current=page]):hover{background:var(--surface2);color:var(--ink)}}
+/* Coluna dupla opcional para telas de leitura (cada .coluna empilha seus cartões). No celular vira uma coluna só. */
+.col.grade>.coluna{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media (min-width:1360px){
+  .col.grade{max-width:1120px;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:start;gap:18px}
+  .hero.larga .in{max-width:1088px}
+  .col.grade>.coluna{gap:16px}
+}
+
+/* ---------- Ajustes ---------- */
+.aj-hero .titulo{font-size:min(84px,17vw)}
+.aj{gap:18px}
+.aj-g{display:flex;flex-direction:column;gap:8px;min-width:0}
+.aj-g>.nota{font-size:13px}
+/* opções de tema, com uma miniatura da tela */
+.aj-modos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.aj-modo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:8px 8px 9px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);cursor:pointer;text-align:left;transition:border-color .15s,background-color .15s}
+.aj-modo b{font-size:15px;line-height:1.2;margin-top:7px;overflow-wrap:anywhere}
+.aj-modo[aria-checked=true]{border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink);background:var(--accent-soft)}
+.aj-mini{display:flex;width:100%;height:58px;border-radius:5px;overflow:hidden;border:1px solid var(--line)}
+.aj-tela{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;padding:8px 8px 0;background:var(--m-bg)}
+.aj-tela i{display:block;height:8px;border-radius:2px;background:var(--m-ink);width:46%}
+.aj-tela i:nth-child(2){flex:1;width:100%;height:auto;border-radius:3px 3px 0 0;background:var(--m-sf);border:1px solid var(--m-ln);border-bottom:0;position:relative}
+.aj-tela i:nth-child(2)::after{content:"";position:absolute;left:6px;top:7px;width:44%;height:7px;border-radius:2px;background:var(--m-ac)}
+.aj-tela i:nth-child(3){display:none}
+.aj-mini.meio .aj-tela:first-child{padding-right:0}
+.aj-mini.meio .aj-tela:last-child{padding-left:0}
+.aj-mini.meio .aj-tela:first-child i:nth-child(2){border-right:0;border-radius:3px 0 0 0}
+.aj-mini.meio .aj-tela:last-child i:first-child{visibility:hidden}
+.aj-mini.meio .aj-tela:last-child i:nth-child(2){border-left:0;border-radius:0 3px 0 0}
+.aj-mini.meio .aj-tela:last-child i:nth-child(2)::after{display:none}
+/* cores: cada uma é uma anilha */
+.aj-cores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+@media (min-width:600px){.aj-cores{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.aj-cor{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:84px;padding:10px 2px 8px;border:1px solid transparent;border-radius:var(--radius);background:transparent;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);transition:background-color .15s,color .15s}
+.aj-cor span{overflow-wrap:anywhere;text-align:center;line-height:1.2}
+.aj-anilha{width:44px;height:44px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--surface) 0 11%,var(--c) 12.5% 27%,var(--surface) 28.5% 32%,var(--c) 33.5% 100%);transition:transform .15s}
+:root[data-modo="escuro"] .aj-anilha{--c:var(--ce)}
+.aj-cor[aria-checked=true],.aj-cor.on{background:var(--surface2);border-color:var(--line);color:var(--ink)}
+.aj-cor[aria-checked=true] .aj-anilha,.aj-cor.on .aj-anilha{box-shadow:0 0 0 2px var(--surface2),0 0 0 4px var(--ink)}
+.aj-livre input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.aj-livre:focus-within{outline:2px solid var(--focus);outline-offset:2px}
+.aj-livre:not(.on) .aj-anilha{background:conic-gradient(from 210deg,#E5484D,#F5B91A,#30A46C,#12A594,#3E63DD,#D6297B,#E5484D)}
+@media (hover:hover){.aj-cor:hover{color:var(--ink)}.aj-cor:hover .aj-anilha{transform:scale(1.06)}.aj-modo:hover{border-color:var(--muted)}}
+/* tamanho */
+.aj-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--surface)}
+.aj-tam{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 6px;border:0;border-left:1px solid var(--line);background:transparent;font-weight:600;font-size:14px;cursor:pointer;color:var(--muted);transition:background-color .15s,color .15s}
+.aj-tam:first-child{border-left:0}
+.aj-tam span{font:800 17px/1 var(--display);letter-spacing:.02em;color:var(--ink)}
+.aj-tam.t1 span{font-size:21px}.aj-tam.t2 span{font-size:25px}
+.aj-tam[aria-checked=true]{background:var(--accent-soft);color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent-ink)}
+/* linha com interruptor */
+.aj-linha{display:flex;align-items:center;gap:14px;min-width:0;min-height:48px}
+.aj-linha .g{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.aj-linha .g b{font-weight:600}
+.aj-linha .g .nota{font-size:13px}
+.aj-linha+.aj-linha,.aj .lista+.aj-linha{border-top:1px solid var(--line);padding-top:12px}
+.interruptor{position:relative;flex:none;width:52px;height:32px;padding:0;border-radius:99px;border:1px solid var(--muted);background:var(--surface2);cursor:pointer;transition:background-color .18s,border-color .18s}
+.interruptor::after{content:"";position:absolute;inset:-9px -4px}
+.interruptor i{position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .18s,background-color .18s}
+.interruptor[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
+.interruptor[aria-checked=true] i{transform:translateX(20px);background:var(--on-accent)}
+.interruptor:disabled{opacity:.55;cursor:default}
+:root:not([data-modo="escuro"]) .so-escuro{display:none}
+.so-escuro{border-top:1px solid var(--line);padding-top:12px}
+.aj .so-escuro+.aj-g{border-top:1px solid var(--line);padding-top:14px}
+.aj .aj-g+.aj-linha{border-top:1px solid var(--line);padding-top:12px}
+.aj-versao{font-size:13px;color:var(--muted);text-align:center;padding:4px 0 8px}
+@media (max-width:359.98px){.aj-tam{min-height:56px}}
