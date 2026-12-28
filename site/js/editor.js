@@ -8,6 +8,7 @@
   const nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício';
   const grupoDe = id => { const m = T.musculos(id).find(x => +x.fator_volume === 1); return m ? m.grupo_muscular_id : ''; };
   const rotulo = id => { const e = N.por('tb_exercicio', id) || {}, gm = N.por('tb_grupo_muscular', grupoDe(id)), eq = N.por('tb_tipo_equipamento', e.tipo_equipamento_id); return [gm && gm.nome, eq && eq.nome].filter(Boolean).join(' · '); };
+  const rotuloCat = x => [N.por('tb_grupo_muscular', x.musculos[0][0]), N.por('tb_tipo_equipamento', x.equip)].filter(Boolean).map(r => r.nome).join(' · ');
   const grupos = () => N.linhas('tb_grupo_muscular').slice().sort((a, b) => a.ordem - b.ordem);
   const vazio = () => ({nome: 'Meu plano', treinos: [{ref: null, nome: 'Treino A', foco: '', dias: [], ex: []}]});
   const abrir = () => { app().E.ui.ed = {d: PL.rascunho(), pick: null, novo: null, busca: '', grupo: ''}; if (!st().d.treinos.length) st().d = vazio(); };
@@ -15,8 +16,8 @@
 
   function listaPick(ti) {
     const e = st(), t = e.d.treinos[ti], tem = new Set(t.ex.map(x => x.exercicio_id)), q = e.busca.trim().toLowerCase();
-    const xs = N.linhas('tb_exercicio').filter(x => x.ativo !== false && !tem.has(x.exercicio_id) && (!e.grupo || T.musculos(x.exercicio_id).some(m => m.grupo_muscular_id === e.grupo && +m.fator_volume === 1)) && (!q || x.nome.toLowerCase().includes(q))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    return xs.length ? xs.map(x => `<button type="button" class="pk-i" data-a="ed-pick" data-ti="${ti}" data-ex="${esc(x.exercicio_id)}"><b>${esc(x.nome)}</b><span class="nota">${esc(rotulo(x.exercicio_id))}</span></button>`).join('') : '<p class="nota">Nenhum exercício com esse filtro. Dá para criar o seu.</p>';
+    const xs = N.linhas('tb_exercicio').filter(x => x.ativo !== false && !tem.has(x.exercicio_id) && (!e.grupo || T.musculos(x.exercicio_id).some(m => m.grupo_muscular_id === e.grupo && +m.fator_volume === 1)) && (!q || x.nome.toLowerCase().includes(q))).concat(g.CAT.disponiveis().filter(x => (!e.grupo || x.musculos[0][0] === e.grupo) && (!q || x.busca.includes(g.CAT.sem(q))))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    return xs.length ? xs.map(x => `<button type="button" class="pk-i" data-a="ed-pick" data-ti="${ti}" data-${x.exercicio_id ? 'ex' : 'cat'}="${esc(x.exercicio_id || x.id)}"><b>${esc(x.nome)}</b><span class="nota">${esc(x.exercicio_id ? rotulo(x.exercicio_id) : rotuloCat(x))}</span></button>`).join('') : '<p class="nota">Nenhum exercício com esse filtro. Dá para criar o seu.</p>';
   }
   function picker(ti) {
     const e = st(), n = e.novo, gs = grupos();
@@ -67,8 +68,8 @@
     const e = st(); if (!e) return a.indexOf('ed-') === 0;
     const d = e.d, ti = +b.dataset.ti, xi = +b.dataset.xi, t = d.treinos[ti], troca = (xs, i, j) => { const x = xs[i]; xs[i] = xs[j]; xs[j] = x; }, A = app();
     switch (a) {
-      case 'ed-cancelar': A.E.ui.ed = null; A.main.scrollTop = 0; break;
-      case 'ed-salvar': try { const r = PL.salvar(d); A.E.ui.ed = null; A.E.virt = {}; A.E.ui.treinoSel = null; A.main.scrollTop = 0; A.toast(r.versaoNova ? 'Plano novo valendo a partir de hoje.' : 'Plano atualizado.'); } catch (err) { A.toast(err.message); } break;
+      case 'ed-cancelar': g.CAT.devolver(e.doCat); A.E.ui.ed = null; A.main.scrollTop = 0; break;
+      case 'ed-salvar': try { const r = PL.salvar(d); g.CAT.devolver(e.doCat); A.E.ui.ed = null; A.E.virt = {}; A.E.ui.treinoSel = null; A.main.scrollTop = 0; A.toast(r.versaoNova ? 'Plano novo valendo a partir de hoje.' : 'Plano atualizado.'); } catch (err) { A.toast(err.message); } break;
       case 'ed-modelo': { const id = ($('#ed-modelo') || {}).value; if (!id) return A.toast('Escolha um modelo na lista.'), true; e.d = id === 'vazio' ? vazio() : PL.doModelo(id); e.pick = null; e.novo = null; A.toast('Modelo carregado no rascunho.'); break; }
       case 'ed-t-add': if (d.treinos.length < PL.LIM.treinos) d.treinos.push({ref: null, nome: 'Treino ' + (LETRAS[d.treinos.length] || d.treinos.length + 1), foco: '', dias: [], ex: []}); break;
       case 'ed-t-rm': d.treinos.splice(ti, 1); e.pick = null; e.novo = null; break;
@@ -77,7 +78,9 @@
       case 'ed-dia': { const w = +b.dataset.dia, tinha = t.dias.includes(w); d.treinos.forEach(x => { x.dias = x.dias.filter(y => y !== w); }); if (!tinha) { t.dias.push(w); t.dias.sort(); } break; }
       case 'ed-add': e.pick = ti; e.novo = null; e.busca = ''; e.grupo = ''; break;
       case 'ed-fecha-pick': e.pick = null; e.novo = null; break;
-      case 'ed-pick': if (t.ex.length < PL.LIM.exercicios && !t.ex.some(x => x.exercicio_id === b.dataset.ex)) t.ex.push(PL.exNovo(b.dataset.ex)); if (t.ex.length >= PL.LIM.exercicios) e.pick = null; break;
+      case 'ed-pick': if (t.ex.length < PL.LIM.exercicios) { const cat = b.dataset.cat, exId = cat ? g.CAT.usar(cat) : b.dataset.ex;
+        if (cat) (e.doCat = e.doCat || []).push(exId);                 // entrou na conta por este rascunho: sai se a pessoa não ficar com ele
+        if (exId && !t.ex.some(x => x.exercicio_id === exId)) t.ex.push(PL.exNovo(exId)); } if (t.ex.length >= PL.LIM.exercicios) e.pick = null; break;
       case 'ed-x-rm': t.ex.splice(xi, 1); break;
       case 'ed-x-sobe': if (xi > 0) troca(t.ex, xi, xi - 1); break;
       case 'ed-x-desce': if (xi < t.ex.length - 1) troca(t.ex, xi, xi + 1); break;

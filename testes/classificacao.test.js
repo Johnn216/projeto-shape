@@ -223,8 +223,18 @@ test('nível: sai do melhor treino recente do exercício com barra, e diz o que 
 
 test('catálogo: o vínculo manda, mesmo com o nome trocado', () => {
   const {g, CL, exercicio, treino} = cenario({sexo_biologico_id: 'masculino'}), ex = exercicio('Meu agacho', 'barra'), falso = exercicio('Agachamento', 'barra');
+  const real = g.CAT;
   g.CAT = {doExercicio: id => id === ex ? {id: 'agachamento-com-barra', registro: 'carga_reps'} : id === falso ? {id: 'agachamento-frontal', registro: 'carga_reps'} : null};
-  try { treino('2026-12-01', [[ex, [[100, 5]]], [falso, [[180, 5]]]]); assert.equal(CL.niveis(HOJE)[0].exercicio_id, ex); } finally { delete g.CAT; }
+  try { treino('2026-12-01', [[ex, [[100, 5]]], [falso, [[180, 5]]]]); assert.equal(CL.niveis(HOJE)[0].exercicio_id, ex); } finally { g.CAT = real; }
+});
+
+test('catálogo: os três levantamentos existem com as chaves que o nível de força procura', () => {
+  const {g, CL, treino} = cenario({sexo_biologico_id: 'masculino'}), {CAT} = g;
+  assert.deepEqual(CAT.FORCA, {agachamento: 'agachamento-com-barra', supino: 'supino-reto-com-barra', terra: 'levantamento-terra-com-barra'});
+  const ids = Object.values(CAT.FORCA).map(id => CAT.usar(id)), ex = ids.map(x => x && x.exercicio_id || x);
+  treino('2026-12-20', ex.map(id => [id, [[100, 5]]]));
+  assert.deepEqual(CL.niveis(HOJE).map(n => n.exercicio_id), ex);
+  assert.ok(CL.niveis(HOJE).every(n => n.resultado));
 });
 
 // ---------- cartões ----------

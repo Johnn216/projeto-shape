@@ -14,7 +14,7 @@ function carregar() {
     setItem: (k, v) => { guardado[k] = String(v); },
     removeItem: k => { delete guardado[k]; }
   };
-  for (const f of ['semente', 'nucleo', 'treinador', 'classificacao', 'plano']) vm.runInThisContext(ler('js/' + f + '.js'), {filename: 'site/js/' + f + '.js'});
+  for (const f of ['semente', 'nucleo', 'treinador', 'catalogo', 'classificacao', 'plano']) vm.runInThisContext(ler('js/' + f + '.js'), {filename: 'site/js/' + f + '.js'});
   return globalThis;
 }
 
