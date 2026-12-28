@@ -31,3 +31,7 @@
 .ft-cmp.sobre::after{content:"";position:absolute;top:0;bottom:0;left:var(--c,50%);width:2px;margin-left:-1px;background:var(--surface);pointer-events:none}
 .ft-desl[hidden]{display:none}.ft-desl input{min-height:44px;width:100%}
 .ft-datas{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* Cinta cardíaca (js/batimentos.js) */
+.bt{display:flex;align-items:center;gap:8px;min-height:44px}.bt .lkb:last-child{margin-left:auto}.bt .lkb:first-child{margin-left:0}
+.bt-c{width:22px;height:22px;flex:none;fill:var(--bad)}.bt-n{min-width:2.1ch;font:900 30px/1 var(--display);font-variant-numeric:tabular-nums}.bt-t{font-size:14px;color:var(--muted);min-width:0}
+.bt-r h3{margin:0;font:800 18px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
