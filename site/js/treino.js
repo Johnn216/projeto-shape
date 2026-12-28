@@ -84,7 +84,7 @@
     const c = 'c' in rs ? rs.c : pv.c, r = 'r' in rs ? rs.r : pv.r, rir = 'rir' in rs ? rs.rir : x.rir, anima = u.trAnima === x.serie_id; if (anima) u.trAnima = null;
     return `<li class="sr-p${anima ? ' entra' : ''}" data-s="${esc(x.serie_id)}"><p class="sr-rot"><b>Série ${j + 1}</b> de ${n}${ed ? ' · corrigindo' : ''}</p>
       <div class="sr-n">${degraus('c', c, passoDe(ex), px.porLado ? 'kg por halter' : 'kg', LIM.cargaMax, 'kg de carga')}${degraus('r', r, 1, 'reps', LIM.repsMax, 'repetições')}</div>
-      <div class="sr-rir" role="group" aria-label="Repetições de sobra, opcional"><span>Sobra</span>${[0, 1, 2, 3, 4].map(v => `<button type="button" data-a="tr-rir" data-v="${v}" aria-pressed="${rir === v}" aria-label="${v === 4 ? '4 ou mais' : v} de sobra">${sobraTxt(v)}</button>`).join('')}</div>
+      <div class="sr-rir" role="group" aria-label="Repetições de sobra, opcional"><span>Sobra</span><div class="sr-rg">${[0, 1, 2, 3, 4].map(v => `<button type="button" data-a="tr-rir" data-v="${v}" aria-pressed="${rir === v}" aria-label="${v === 4 ? '4 ou mais' : v} de sobra">${sobraTxt(v)}</button>`).join('')}</div></div>
       <div class="sr-ac"><button type="button" class="btn pri sr-ok" data-a="tr-feita">${IC.ok}${ed ? 'Salvar série' : 'Série feita'}</button>${ed ? '<button type="button" class="btn" data-a="tr-desmarca">Desmarcar</button>' : ''}</div></li>`;
   }
   function corpoEx(it, i, cx, e, px, aj, ex) {
