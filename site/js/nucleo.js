@@ -315,7 +315,8 @@
     if (error) throw new Error(msgAuth(error));
     if (data && data.session) { try { await outro.auth.signOut(); } catch (e) { /* a sessão provisória expira sozinha */ } }
   }
-  async function sair() { clearTimeout(tE); if (sb) await sb.auth.signOut(); }
+  const despedidas = [];      // o que precisa acontecer ainda com a conta aberta (ex.: desligar os avisos deste aparelho); no máximo 4 s
+  async function sair() { clearTimeout(tE); await Promise.race([Promise.allSettled(despedidas.map(f => f())), new Promise(ok => setTimeout(ok, 4000))]); if (sb) await sb.auth.signOut(); }
 
   // ---------- semente do usuário: catálogo, plano, metas e fase ----------
   function semear(p) {
@@ -363,6 +364,6 @@
   if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); }
 
   g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, iniciar, baixar, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
-    ouvir: f => ouvintes.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
+    ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
     _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; memo = {}; uid = 'local'; modo = 'local'; }}};
 })(typeof window !== 'undefined' ? window : globalThis);
