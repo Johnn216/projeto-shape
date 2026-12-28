@@ -17,7 +17,7 @@ test('index.html só aponta para arquivos que existem', () => {
 });
 
 test('os scripts entram na ordem em que um depende do outro', () => {
-  const ordem = ['vendor/supabase.js', 'js/config.js', 'js/semente.js', 'js/nucleo.js', 'js/treinador.js', 'js/plano.js', 'js/editor.js', 'js/app.js'];
+  const ordem = ['vendor/supabase.js', 'js/config.js', 'js/semente.js', 'js/nucleo.js', 'js/treinador.js', 'js/catalogo.js', 'js/plano.js', 'js/editor.js', 'js/app.js'];
   const pos = ordem.map(f => scripts.indexOf(f));
   assert.ok(pos.every(p => p >= 0), 'script fora do index.html: ' + ordem.filter((f, i) => pos[i] < 0));
   assert.deepEqual(pos, pos.slice().sort((a, b) => a - b));
