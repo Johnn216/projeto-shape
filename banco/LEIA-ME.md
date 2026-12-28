@@ -14,7 +14,7 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | Migração | O que faz | No banco real |
 | --- | --- | --- |
 | `004_convites.sql` | `fn_sou_dono`, `fn_convites`, `fn_convidar`, `fn_desconvidar` e `privado.fn_dono_id` | aplicada em 28/12/2026 |
-| `005_senha_provisoria.sql` | `fn_redefinir_senha`: a conta dona define uma senha provisória para outra pessoa | aplicar antes de publicar o app que usa o botão Nova senha |
+| `005_senha_provisoria.sql` | `fn_redefinir_senha`: a conta dona define uma senha provisória para outra pessoa | aplicada em 28/12/2026 |
 
 Todas as funções são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
 dentro delas se quem chama é a conta dona.
