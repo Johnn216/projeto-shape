@@ -195,11 +195,24 @@
   function minutosDe(s, agora) { if (!s.iniciada_em) return null; agora = s.concluida_em ? Date.parse(s.concluida_em) : agora || Date.now(); return Math.max(0, Math.round(((agora - Date.parse(s.iniciada_em)) / 1000 - pausaSeg(s, agora)) / 60)); }
   const emCurso = s => !!s && !s.concluida_em && !!s.iniciada_em && Date.now() - Date.parse(s.iniciada_em) < LIM.emCursoH * 36e5;
   const retomada = s => s.pausada_em ? com(s, {pausa_segundos: Math.min(86400, pausaSeg(s, Date.now())), pausada_em: null}) : s;
-  // Hora de término: agora ou, se a pessoa esqueceu de concluir, a hora da última série.
+  // Reabrir apaga o término da sessão; o aparelho guarda o de antes, para uma correção não esticar a duração.
+  const K_RE = 'ps2:reabertos'; let memo = {};
+  const reabertos = () => { try { return JSON.parse(localStorage.getItem(K_RE) || '{}') || {}; } catch (e) { return memo; } };
+  function lembra(sid, v) { const m = reabertos(); delete m[sid]; if (v) m[sid] = v; const ks = Object.keys(m); if (ks.length > 20) delete m[ks[0]]; memo = m; try { localStorage.setItem(K_RE, JSON.stringify(m)); } catch (e) { /* fica na memória */ } }
+  function reabre(s) {
+    if (s.concluida_em) lembra(s.sessao_id, {fim: Date.parse(s.concluida_em), ini: s.iniciada_em ? Date.parse(s.iniciada_em) : null, em: Date.now()});
+    return N.grava('tb_sessao', Object.assign({}, s, {concluida_em: null}));
+  }
+  const esquece = sid => { if (reabertos()[sid]) lembra(sid, null); };
+  // Hora de término: agora, se o treino ainda está acontecendo. Série marcada horas depois das outras é correção, não treino:
+  // vale o término de antes de reabrir ou, sem ele, a última série feita em seguida.
   function termino(s) {
-    const ag = Date.now(), ult = T.seriesDaSessao(s.sessao_id).filter(feita).map(x => Date.parse(x.concluida_em)).sort((a, b) => a - b).pop();
-    if (!s.iniciada_em) return ag;
-    const ini = Date.parse(s.iniciada_em); return Math.max(ini, ult && ag - ult > LIM.esquecidoH * 36e5 ? ult : ag);
+    const ag = Date.now(), ini = s.iniciada_em ? Date.parse(s.iniciada_em) : null, limite = LIM.esquecidoH * 36e5, r = reabertos()[s.sessao_id];
+    const ts = T.seriesDaSessao(s.sessao_id).filter(feita).map(x => Date.parse(x.concluida_em)).sort((a, b) => a - b);
+    if (r) { const nova = ts.find(t => t >= r.em); if (nova == null || nova - r.fim > limite) return Math.min(ag, Math.max(ini || 0, r.fim + (ini && r.ini ? ini - r.ini : 0))); }
+    if (!ini) return ag;
+    const folga = limite + pausaSeg(s, ag) * 1000, fim = ts.reduce((f, t) => f == null || t - f <= folga ? t : f, null);
+    return Math.max(ini, fim != null && ag - fim > folga ? fim : ag);
   }
   // {data, inicio 'HH:MM', dur e pausa em minutos} → campos da sessão, ou {erro}.
   function horario(s, f) {
@@ -350,5 +363,5 @@
   }
 
   g.RT = {LIM, MEDIDAS, TIPOS, pronto, com, medida, segDe, equipDe, passoCarga, tempoTxt, tempoUn, leTempo, distTxt, aquec, drop, conta, pendente, pendentes, rotuloSerie, grupoDe, seguinte, retoma, descansoDe, naUnidade, dica, previsto, curto, valores,
-    minutosDe, emCurso, retomada, termino, horario, monta, rascunho, gravaRascunho, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo};
+    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo};
 })(typeof window !== 'undefined' ? window : globalThis);

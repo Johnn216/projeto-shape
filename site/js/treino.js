@@ -231,7 +231,7 @@
       if (!ts.length) return `${a.faixa()}<div class="col"><section class="card"><h2>Sem plano</h2><p class="nota">Nenhum plano de treino vigente. Monte o seu em Plano${RT.pronto() ? ' ou comece um treino livre e escolha os exercícios na hora' : ''}.</p><div class="acoes"><a class="btn pri" href="#plano">Abrir o plano</a>${RT.pronto() ? '<button type="button" class="btn" data-a="tr-livre">Começar um treino livre</button>' : ''}</div></section></div>`;
       return `${a.faixa()}<div class="col trn t-descanso"><header class="trn-topo"><h1 class="trn-nome">Descanso</h1><div class="trn-q"><p class="eyebrow">${quando}</p></div></header><p class="nota">O plano não tem treino neste dia. Para treinar mesmo assim, escolha o treino.</p>${escolha(cx, null, true)}</div>`; }
     const tr = N.por('tb_treino', tid), s = e.sessao, conc = !!s.concluida_em, plano = tid ? T.plano() : null, pr = T.prontidao(d), aj = tid ? T.ajustesDor(tid, d) : {}, vazio = !e.itens.length;
-    const ct = e.itens.map(RT.conta), feitas = ct.reduce((n, x) => n + x.f, 0), total = ct.reduce((n, x) => n + x.n, 0), aberto = abertoId(e), min = RT.minutosDe(s), comecou = e.itens.some(it => it.series.some(feita)), andando = hj && !conc && comecou, pausa = !conc && !!s.pausada_em;
+    const ct = e.itens.map(RT.conta), feitas = ct.reduce((n, x) => n + x.f, 0), total = ct.reduce((n, x) => n + x.n, 0), aberto = abertoId(e), min = RT.minutosDe(s, RT.termino(s)), comecou = e.itens.some(it => it.series.some(feita)), andando = hj && !conc && comecou, pausa = !conc && !!s.pausada_em;
     u.trTela = {sid: s.sessao_id}; telaAcesa(andando && !pausa);
     if (andando && aberto && u.trVisto !== s.sessao_id) setTimeout(() => rola(aberto), 0);   // voltou para a aba no meio do treino: já cai no exercício da vez
     u.trVisto = s.sessao_id;
@@ -325,7 +325,7 @@
       case 'tr-concluir': u.fim = true; u.trAberto = ''; u.trSerie = null; paraCrono(); a.render(true); rola(null); return true;   // fecha o exercício aberto: na tela fica uma ação principal só
       case 'tr-fim-nao': u.fim = false; u.trAberto = null; a.render(true); return true;
       case 'tr-esf': { u.trEsf = +b.dataset.v; b.parentNode.querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', el === b)); const o = $('#tr-esf-o'); if (o) o.textContent = u.trEsf; return true; }
-      case 'tr-reabrir': if (cx.s) { N.grava('tb_sessao', Object.assign({}, cx.s, {concluida_em: null})); u.trSessao = cx.s.sessao_id; } u.fim = false; u.trHora = false; u.trAtualiza = null; a.render(true); return true;
+      case 'tr-reabrir': if (cx.s) { RT.reabre(cx.s); u.trSessao = cx.s.sessao_id; } u.fim = false; u.trHora = false; u.trAtualiza = null; a.render(true); return true;
       case 'tr-rotina-sim': try { RT.atualizaRotina(u.trAtualiza); a.E.virt = {}; a.toast('Rotina atualizada.'); } catch (e) { a.toast(e.message); } u.trAtualiza = null; a.render(true); return true;
       case 'tr-rotina-nao': u.trAtualiza = null; a.render(true); return true;
       case 'tr-excluir': { const s = cx.s; if (!s) return true; if (u.confirma !== s.sessao_id) { u.confirma = s.sessao_id; a.render(true); return true; }
@@ -363,6 +363,7 @@
     if (f.dataset.form !== 'tr-fim') return false;
     const e = materializa(cx), s = RT.retomada(e.sessao);
     N.grava('tb_sessao', Object.assign({}, s, {concluida_em: new Date(RT.termino(s)).toISOString(), esforco_percebido: u.trEsf || s.esforco_percebido || 7, observacao: ($('#tr-nota').value || '').trim().slice(0, 600) || null}));
+    RT.esquece(s.sessao_id);
     f.querySelectorAll('[data-reg]').forEach(el => a.registraDor(el.dataset.reg, 'pos_treino', cx.d, +el.value));
     paraCrono(); Object.assign(u, {fim: false, trAberto: null, trSerie: null, trEsf: null, trDesfaz: null, trHora: false, trSessao: s.sessao_id, trAtualiza: RT.mudancas(s.sessao_id) ? s.sessao_id : null});
     paraTimer(); a.render(true); a.main.scrollTop = 0; vibra([30, 60, 30]); a.toast('Treino concluído.');
@@ -447,7 +448,7 @@
   const emAndamento = () => { const a = A(); if (!a || a.E.tab !== 'treino' || !a.E.ui.trTela) return false; const s = N.por('tb_sessao', a.E.ui.trTela.sid); return !!s && !s.concluida_em && !s.pausada_em && (s.data_sessao === hoje() || RT.emCurso(s)) && T.seriesDaSessao(s.sessao_id).some(feita); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { telaAcesa(emAndamento()); pintaTimer(); } });
   addEventListener('hashchange', () => { if (location.hash.slice(1) !== 'treino') { const a = A(); if (a) a.E.ui.trVisto = null; } setTimeout(() => telaAcesa(emAndamento()), 0); });
-  setInterval(() => { const el = $('#tr-min'), a = A(); if (!el || !a || !a.E.ui.trTela) return; const s = N.por('tb_sessao', a.E.ui.trTela.sid), m = s && RT.minutosDe(s); if (m != null) el.textContent = m + ' min'; }, 20000);
+  setInterval(() => { const el = $('#tr-min'), a = A(); if (!el || !a || !a.E.ui.trTela) return; const s = N.por('tb_sessao', a.E.ui.trTela.sid), m = s && RT.minutosDe(s, RT.termino(s)); if (m != null) el.textContent = m + ' min'; }, 20000);
 
   g.TR = {tela, acao, campo, enviar, abreSessao, previsto: RT.previsto, estrutura: (d, tid) => estrutura(doTreino(d, tid)), materializa: (d, tid) => materializa(doTreino(d, tid)), timer: {iniciar: iniciaTimer, parar: paraTimer, estado: () => tm, som: () => { if (tm) agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); }}};
 })(typeof window !== 'undefined' ? window : globalThis);
