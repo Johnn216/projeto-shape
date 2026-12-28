@@ -157,7 +157,7 @@ test('treino: descanso com +30 s e pular, e o treino continua de onde parou depo
   const t1 = seg(await pag.locator('#timer b').textContent());
   assert.ok(t1 >= t0 + 28 && t1 <= t0 + 30, '+30 s: ' + t0 + ' -> ' + t1);
   assert.equal(await pag.getAttribute('.t-som', 'aria-pressed'), 'true');
-  await pag.click('[data-a=tr-t-som]');
+  await pag.click("[data-a=t-som]");
   assert.equal(await pag.getAttribute('.t-som', 'aria-pressed'), 'false');
 
   await pag.clock.runFor(1500);                                           // o cache local grava com um pequeno atraso

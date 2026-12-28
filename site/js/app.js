@@ -224,6 +224,7 @@
     if (nome.indexOf('tr-') === 0 && window.TR.acao(nome, b)) return;
     if (nome.indexOf('cp-') === 0 && window.CP.acao(nome, b)) return;
     switch (nome) {
+      case 't-som': prefs.som = !prefs.som; salvaPrefs(); window.TR.timer.som(); if (E.tab === 'ajustes') render(true); return;   // som do fim do descanso: vale para a barra do cronômetro e para a tela de Ajustes
       case 'rm-ref': { const r = N.por('tb_refeicao', b.dataset.id); if (r) N.apaga('tb_refeicao', r); return render(true); }
       case 'chip': { const r = (E.rec || [])[+b.dataset.n]; if (r) addRefeicao(r.descricao, r.kcal, r.proteina_g, r.carboidrato_g, r.gordura_g); return; }
       case 'dieta-dia': { const d = addDias(E.ui.dataDieta || hoje(), +b.dataset.n); E.ui.dataDieta = d >= hoje() ? null : d; return render(true); }

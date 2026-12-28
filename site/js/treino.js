@@ -10,7 +10,6 @@
     som: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="onda" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/><path class="mudo" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
   };
   const pref = (k, padrao) => { const p = (A() || {}).prefs || {}; return p[k] == null ? padrao : p[k]; };
-  const guardaPref = (k, v) => { const a = A(); if (a.prefs) { a.prefs[k] = v; if (a.salvaPrefs) a.salvaPrefs(); } };
   const calmo = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   const vibra = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
   const faixaReps = te => te.repeticoes_min === te.repeticoes_max ? String(te.repeticoes_min) : te.repeticoes_min + '–' + te.repeticoes_max;
@@ -224,7 +223,6 @@
         T.exDaSessao(s.sessao_id).forEach(se => { T.seriesDe(se.sessao_exercicio_id).forEach(x => N.apaga('tb_serie', x)); N.apaga('tb_sessao_exercicio', se); }); N.apaga('tb_sessao', s); zera(u); paraTimer(); a.render(true); a.toast('Treino excluído.'); return true; }
       case 'tr-t-mais': if (tm) { tm.fim = Math.max(tm.fim, Date.now()) + 30000; tm.total = Math.max(tm.total, Math.ceil((tm.fim - Date.now()) / 1000)); tm.vib = false; guardaTimer(); agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); } return true;
       case 'tr-t-pular': paraTimer(); return true;
-      case 'tr-t-som': guardaPref('som', !pref('som', true)); if (tm) agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); return true;
     }
     return false;
   }
@@ -282,7 +280,7 @@
   function montaTimer() {
     const el = $('#timer'); if (!el || el.dataset.tr) return el;
     el.dataset.tr = '1';
-    el.innerHTML = `<i class="t-f"></i><b>0:00</b><span class="t-x">Descanso</span><button type="button" class="t-som" data-a="tr-t-som" aria-label="Som do fim do descanso">${IC.som}</button><button type="button" data-a="tr-t-mais" aria-label="Mais 30 segundos">+30 s</button><button type="button" class="t-p" data-a="tr-t-pular">Pular</button><small class="t-n"></small>`;
+    el.innerHTML = `<i class="t-f"></i><b>0:00</b><span class="t-x">Descanso</span><button type="button" class="t-som" data-a="t-som" aria-label="Som do fim do descanso">${IC.som}</button><button type="button" data-a="tr-t-mais" aria-label="Mais 30 segundos">+30 s</button><button type="button" class="t-p" data-a="tr-t-pular">Pular</button><small class="t-n"></small>`;
     return el;
   }
   function iniciaTimer(seg, prox) { tm = {fim: Date.now() + seg * 1000, total: seg, prox: prox || ''}; guardaTimer(); agendaBip(seg); pintaTimer(); if (!tick) tick = setInterval(pintaTimer, 250); }
@@ -315,5 +313,5 @@
   addEventListener('hashchange', () => { if (location.hash.slice(1) !== 'treino') { const a = A(); if (a) a.E.ui.trVisto = null; } setTimeout(() => telaAcesa(emAndamento()), 0); });
   setInterval(() => { const el = $('#tr-min'), a = A(); if (!el || !a || !a.E.ui.trTela) return; const s = T.sessaoDe(a.E.ui.trTela.tid, a.E.ui.trTela.d), m = s && minutosDe(s); if (m != null) el.textContent = m + ' min'; }, 20000);
 
-  g.TR = {tela, acao, campo, enviar, previsto, timer: {iniciar: iniciaTimer, parar: paraTimer, estado: () => tm}};
+  g.TR = {tela, acao, campo, enviar, previsto, timer: {iniciar: iniciaTimer, parar: paraTimer, estado: () => tm, som: () => { if (tm) agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); }}};
 })(typeof window !== 'undefined' ? window : globalThis);
