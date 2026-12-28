@@ -16,7 +16,7 @@
   const volCurto = v => un() === 'kg' && v >= 10000 ? num(v / 1000, 1) + ' t' : volTxt(v);   // como no Histórico
   const tempoTxt = s => s < 60 ? num(s, 0) + ' s' : U.seg2(s) + ' min', distTxt = m => m < 1000 ? kg(m) + ' m' : kg(m / 1000) + ' km';
   const durTxt = m => m < 60 ? num(m, 0) + ' min' : Math.floor(m / 60) + ' h' + (Math.round(m % 60) ? ' ' + U.pad(Math.round(m % 60)) : '');
-  const serieTxt = (x, tipo) => un() === 'lb' ? CL.serieTxt(Object.assign({}, x, {carga_kg: naUn(+x.carga_kg || 0)}), tipo).replace(/ kg/g, ' lb') : CL.serieTxt(x, tipo);
+  const serieTxt = CL.serieTxt;                                           // já sai na unidade da conta
 
   // ---------- períodos ----------
   const PERIODOS = {sem: 'Semana', d30: '30 dias', m3: '3 meses', a1: '1 ano', tudo: 'Tudo'}, MESES_DE = {m3: 3, a1: 12};
