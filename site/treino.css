@@ -13,7 +13,7 @@
 .stp-b:active{transform:scale(.94);background:var(--surface2)}
 .stp label{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-width:0;height:54px;border-radius:var(--radius,8px);border:1px solid var(--line);background:var(--surface);cursor:text}
 .stp label:focus-within{border-color:var(--focus,var(--accent));box-shadow:0 0 0 1px var(--focus,var(--accent))}
-.stp input{width:100%;min-width:0;border:0;background:transparent;text-align:center;font:900 36px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink);padding:0;user-select:text;-webkit-user-select:text}
+.stp input{width:100%;height:34px;min-width:0;border:0;background:transparent;text-align:center;font:900 36px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink);padding:0;user-select:text;-webkit-user-select:text}
 .stp input:focus{outline:none}
 .stp input::placeholder{color:var(--muted);opacity:.6}
 .stp label span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);line-height:1}
@@ -143,7 +143,7 @@
 .crp-stp{grid-template-columns:64px minmax(0,1fr) 64px}
 .crp-stp .stp-b,.crp-stp label{height:92px;gap:1px}
 .crp-stp .stp-b{font-size:38px}
-.crp-stp input{font-size:68px}
+.crp-stp input{font-size:68px;height:62px}
 .crp-h .btn.pri{min-height:52px;font:800 20px/1 var(--display);letter-spacing:.05em;text-transform:uppercase}
 .crp-ok{color:var(--good)}
 .crp-per{--pc:var(--accent)}
