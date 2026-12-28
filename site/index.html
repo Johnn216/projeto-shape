@@ -10,16 +10,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" as="font" type="font/woff2" href="fontes/hanken-grotesk-400-700.woff2" crossorigin>
+<link rel="preload" as="font" type="font/woff2" href="fontes/big-shoulders-display-800-900.woff2" crossorigin>
+<link rel="stylesheet" href="fontes.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="pwa.css">
 </head>
 <body>
 <header class="topo"><a class="marca" href="#hoje">Projeto <b>Shape</b></a><span id="nuvem" class="nuvem">Abrindo</span></header>
-<div id="novo" hidden><span>Nova versão do app disponível.</span><button type="button" data-a="atualizar-app">Atualizar</button></div>
+<div id="novo" hidden><span>Nova versão do app disponível.</span><button type="button" data-pwa="atualizar">Atualizar</button></div>
 <main id="app">
   <section class="hero t-push"><div class="in"><p class="eyebrow">Abrindo seu diário</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/3.6))">Shape</h1><p class="foco">Treino, dieta e peso em um lugar, com a carga de cada exercício calculada pelo seu histórico.</p></div><div class="anilha"></div></section>
 </main>
@@ -40,6 +39,7 @@
 <script src="js/treinador.js"></script>
 <script src="js/plano.js"></script>
 <script src="js/editor.js"></script>
+<script src="js/pwa.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

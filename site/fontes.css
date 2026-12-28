@@ -1,0 +1,6 @@
+/* Fontes servidas pelo próprio site (antes vinham do Google Fonts): assim o app abre igual sem internet e nenhum pedido sai para terceiros.
+   Só o recorte latino, que cobre o português. Licença em fontes/LICENCA.txt. */
+@font-face{font-family:'Big Shoulders Display';font-style:normal;font-weight:800 900;font-display:swap;src:url(fontes/big-shoulders-display-800-900.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:700;font-display:swap;src:url(fontes/barlow-condensed-700.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-style:normal;font-weight:800;font-display:swap;src:url(fontes/barlow-condensed-800.woff2) format('woff2')}
+@font-face{font-family:'Hanken Grotesk';font-style:normal;font-weight:400 700;font-display:swap;src:url(fontes/hanken-grotesk-400-700.woff2) format('woff2')}

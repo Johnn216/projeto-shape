@@ -111,7 +111,7 @@
       <a class="tile" href="#dieta"><span class="rot">Calorias</span><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">de ${num(mk, 0)}</span></div>${barra(nut.kcal, mk, kAc ? 'warn' : kOk ? 'good' : '')}<small>${kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, mk - nut.kcal), 0) + ' kcal'}</small></a></div>
     <form class="card" data-form="cardio"><div class="cab"><h2>Cardio</h2><span class="nota">${cardioHoje} min hoje</span></div><div class="linha"><label class="campo" for="k-tipo"><span>Tipo</span><select id="k-tipo">${N.linhas('tb_tipo_cardio').map(c => `<option value="${esc(c.tipo_cardio_id)}">${esc(c.nome)}${c.baixo_impacto ? '' : ' (alto impacto)'}</option>`).join('')}</select></label><label class="campo" for="k-min"><span>Minutos</span><input id="k-min" type="number" inputmode="numeric" min="1" max="600" required></label><button class="btn pri" type="submit">Registrar</button></div></form>
     ${p && p.fase ? `<section class="card"><div class="cab"><h2>Rumo aos ${num(p.fase.peso_meta_kg, 0)} kg</h2><a class="lk" href="#corpo">Ver curva</a></div><div class="regua"><i style="width:${(p.progresso * 100).toFixed(1)}%"></i></div><div class="pontas"><span>início ${num(p.fase.peso_inicial_kg)}</span><b>${num(p.atual)} kg</b><span>meta ${num(p.fase.peso_meta_kg)}</span></div></section>` : ''}
-    ${E.instalar ? `<section class="card"><h2>Instalar</h2><p class="nota">Coloque o app na tela inicial, com ícone próprio e tela cheia.</p><div class="acoes"><button type="button" class="btn pri" data-a="instalar">Instalar app</button></div></section>` : ''}</div>`;
+    ${window.PWA.convite()}</div>`;
   }
 
   // ---------- Treino ----------
@@ -124,7 +124,7 @@
     let topo = '';
     if (s.concluida_em) { const r = T.resumoSessao(s);
       topo = `<section class="card recado"><h2>Treino concluído</h2><div class="stats"><div class="stat"><b>${r.series}</b><span>séries feitas</span></div><div class="stat"><b>${num(r.volume, 0)}</b><span>kg de volume${r.variacaoVolumePct != null ? ' (' + (r.variacaoVolumePct >= 0 ? '+' : '') + num(r.variacaoVolumePct, 0) + '%)' : ''}</span></div><div class="stat"><b>${r.cumprimento == null ? '–' : r.cumprimento + '%'}</b><span>séries na faixa</span></div></div>
-      ${r.recordes.length ? `<p><span class="pill good">Recorde</span> ${r.recordes.map(x => esc(x.nome) + ' ' + kg(x.serie.carga_kg) + ' kg × ' + x.serie.repeticoes).join(' · ')}</p>` : ''}<p class="nota">${r.minutos ? r.minutos + ' min · ' : ''}${s.esforco_percebido ? 'esforço ' + s.esforco_percebido + ' de 10' : ''}${s.observacao ? ' · ' + esc(s.observacao) : ''}</p><div class="acoes"><button type="button" class="btn sm" data-a="reabrir">Reabrir treino</button></div></section>`; }
+      ${r.recordes.length ? `<p><span class="pill good">Recorde</span> ${r.recordes.map(x => esc(x.nome) + ' ' + kg(x.serie.carga_kg) + ' kg × ' + x.serie.repeticoes).join(' · ')}</p>` : ''}<p class="nota">${r.minutos ? r.minutos + ' min · ' : ''}${s.esforco_percebido ? 'esforço ' + s.esforco_percebido + ' de 10' : ''}${s.observacao ? ' · ' + esc(s.observacao) : ''}</p><div class="acoes"><button type="button" class="btn sm" data-a="reabrir">Reabrir treino</button>${window.PWA.botaoCompartilhar('Compartilhar', 'Treino ' + (tr ? tr.nome : '') + ' concluído no Projeto Shape: ' + r.series + ' séries, ' + num(r.volume, 0) + ' kg de volume' + (r.minutos ? ', ' + r.minutos + ' min' : '') + '.' + (r.recordes.length ? ' Recorde: ' + r.recordes.map(x => x.nome + ' ' + kg(x.serie.carga_kg) + ' kg × ' + x.serie.repeticoes).join(', ') + '.' : ''), 'btn sm')}</div></section>`; }
     const cards = e.itens.map((it, i) => {
       const ex = N.por('tb_exercicio', it.se.exercicio_id) || {}, te = it.te, px = T.proxima(te, d, it.se.exercicio_id), a = te.treino_exercicio_id ? aj[te.treino_exercicio_id] : null, orig = te.treino_exercicio_id ? te.exercicio_id : it.se.exercicio_id;
       const subs = [orig].concat(N.de('tb_exercicio_substituto', 'exercicio_id', orig).map(x => x.substituto_exercicio_id)), u = px.ultima;
@@ -230,7 +230,7 @@
       <form class="card" data-form="checkin"><h2>Check-in da semana</h2><p class="nota">Semana de ${fmtData(seg)}. De 1 (ruim) a 5 (ótimo).</p><div class="linha">${dims.map(dm => `<label class="campo" for="ck-${dm.dimensao_bem_estar_id}"><span>${esc(dm.nome)}</span><select id="ck-${dm.dimensao_bem_estar_id}" data-dim="${dm.dimensao_bem_estar_id}">${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${nota(dm.dimensao_bem_estar_id) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
       ${T.regioes().map(r => { const x = N.linhas('tb_registro_dor').find(q => q.regiao_corporal_id === r.regiao_corporal_id && q.momento_dor_id === 'dia_a_dia' && q.data_registro === seg), v = x ? x.intensidade : 0; return `<label class="campo" for="ck-d-${esc(r.regiao_corporal_id)}"><span>${esc(r.nome)} no dia a dia: <output id="ck-d-${esc(r.regiao_corporal_id)}-o">${v}</output> de 10</span><input id="ck-d-${esc(r.regiao_corporal_id)}" data-reg="${esc(r.regiao_corporal_id)}" type="range" min="0" max="10" step="1" value="${v}"></label>`; }).join('')}
       <label class="campo" for="ck-nota"><span>Como foi a semana</span><textarea id="ck-nota" maxlength="600">${esc(ck && ck.observacao || '')}</textarea></label><button class="btn pri" type="submit">${ck ? 'Atualizar check-in' : 'Salvar check-in'}</button></form>
-      <section class="card"><h2>Relatório</h2><p class="nota">Resumo em texto dos últimos 14 dias, com os avisos do treinador.</p><div class="acoes"><button type="button" class="btn" data-a="copiar">Copiar relatório</button></div>${E.ui.rel ? `<label class="campo" for="r-txt"><span>Selecione e copie</span><textarea id="r-txt" readonly rows="8">${esc(E.ui.rel)}</textarea></label>` : ''}</section></div>`;
+      <section class="card"><h2>Relatório</h2><p class="nota">Resumo em texto dos últimos 14 dias, com os avisos do treinador.</p><div class="acoes"><button type="button" class="btn" data-a="copiar">Copiar relatório</button>${window.PWA.botaoCompartilhar('Compartilhar')}</div>${E.ui.rel ? `<label class="campo" for="r-txt"><span>Selecione e copie</span><textarea id="r-txt" readonly rows="8">${esc(E.ui.rel)}</textarea></label>` : ''}</section></div>`;
   }
 
   // ---------- Plano ----------
@@ -350,8 +350,6 @@
       case 'esqueci': { const em = $('#l-email').value.trim(); if (!em) return toast('Digite seu e-mail primeiro.'); return void comErro(async () => { await N.recuperar(em); toast('Se o e-mail tiver conta, o link de redefinição foi enviado.'); }); }
       case 'sair': return void N.sair();
       case 'sincronizar': return void N.baixar().then(ok => toast(ok ? 'Sincronizado.' : 'Sem conexão agora.'));
-      case 'instalar': if (E.instalar) { E.instalar.prompt(); E.instalar = null; render(true); } return;
-      case 'atualizar-app': return location.reload();
     }
   }
   function addRefeicao(desc, kcal, prot, carb, gord) {
@@ -398,7 +396,6 @@
       ev.target.querySelectorAll('[data-reg]').forEach(el => registraDor(el.dataset.reg, 'pos_treino', c.d, +el.value)); E.ui.fim = false; E.timer = null; calaBip(); pintaTimer(); render(true); main.scrollTop = 0; toast('Treino concluído.'); }
   });
   addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.indexOf(t) >= 0 && t !== E.tab) ir(t); });
-  addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); E.instalar = ev; render(); });
 
   // ---------- início ----------
   N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else pintaNuvem(); });
@@ -407,7 +404,6 @@
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }
     render(true); if (N.modo === 'nuvem' && N.logado) N.baixar();
     setInterval(() => { if (E.tab === 'hoje' && E.dia !== hoje()) { E.dia = hoje(); render(); } }, 60000); E.dia = hoje();
-    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').then(reg => { reg.addEventListener('updatefound', () => { const w = reg.installing; w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) { const el = $('#novo'); if (el) el.hidden = false; } }); }); }).catch(() => {});
   })();
   window.__app = {E, render, estrutura, toast, main};
 })();
