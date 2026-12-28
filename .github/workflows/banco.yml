@@ -35,5 +35,5 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Migrações de convite e testes
+      - name: Migrações e testes
         run: banco/testes/rodar_local.sh "postgresql://postgres:postgres@localhost:5432/postgres"

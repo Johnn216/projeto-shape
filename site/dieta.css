@@ -1,0 +1,52 @@
+/* Dieta por alimento. Só variáveis do tema: nenhuma cor fixa e nenhuma largura fixa de tela. */
+.dt .seg{--pc:var(--accent)}
+.dt .tile small{min-height:1.2em}
+/* tela larga: dia e resumo atravessam as duas colunas; a coluna da direita acompanha a rolagem */
+.dt-res{display:flex;flex-direction:column;gap:8px;min-width:0}
+@media (min-width:1360px){
+  .dt.grade>.navdia,.dt.grade>.dt-res{grid-column:1/-1}
+  .dt.grade>.dt-lado{position:sticky;top:22px}
+}
+.dt-aviso{border:1px solid var(--line);border-radius:var(--radius,8px);color:var(--ink)}
+
+/* cartão de cada refeição: o anel é a anilha do treino, vazio enquanto falta e cheio quando a refeição foi feita */
+.dt-ref{border-left:5px solid var(--line)}
+.dt-ref.vez{border-left-color:var(--accent)}
+.dt-ref.feito{border-left-color:var(--good)}
+.dt-cab{display:flex;align-items:center;gap:10px;min-width:0}
+.dt-tit{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.dt-tit h2{overflow-wrap:anywhere}
+.dt-tit .nota{font-variant-numeric:tabular-nums}
+.dt-anel{width:22px;height:22px;border-radius:50%;border:5px solid var(--line);flex:none}
+.dt-ref.vez .dt-anel{border-color:var(--accent)}
+.dt-ref.feito .dt-anel{border-color:var(--good);background:var(--good);box-shadow:inset 0 0 0 2px var(--surface)}
+
+/* linha de alimento: quantidade grande em tipo condensado, como as séries do treino */
+.dt-lista{display:flex;flex-direction:column}
+.dt-it{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
+.dt-it:first-child{border-top:0;padding-top:2px}
+.dt-l1{display:flex;align-items:center;gap:10px;min-width:0}
+.dt-l1 .g{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;overflow-wrap:anywhere;line-height:1.25}
+.dt-n{font:900 30px/1 var(--display);font-variant-numeric:tabular-nums;min-width:1.6em;text-align:center;flex:none}
+.dt-un{font-size:14px;color:var(--muted);font-weight:400}
+.dt-tr{min-height:44px;padding:0 4px 0 10px;border:0;background:transparent;color:var(--accent-ink);font-weight:700;font-size:14px;cursor:pointer;flex:none}
+.dt-qt{display:flex;align-items:center;gap:8px;min-width:0}
+.dt-b{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:800 26px/1 var(--display);cursor:pointer;flex:none;padding:0;touch-action:manipulation}
+.dt-b:active{background:var(--accent-soft,var(--line))}
+.dt-med{flex:1;min-width:0;height:44px;padding:0 8px;border:1px solid var(--line);border-radius:var(--radius-sm,6px);background:var(--surface2);color:var(--ink);font-size:15px}
+
+/* busca de alimento e trocas */
+.dt-pick .pk{max-height:340px}
+.dt .pk>.rot{padding:10px 12px 4px;margin:0}
+.dt .pk-i{width:100%;flex:none}
+.dt .pk-i:active{background:var(--accent-soft,var(--surface2))}
+.dt-grupos{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.dt-grupos::-webkit-scrollbar{display:none}
+.dt-grupos .chip{flex:none;white-space:nowrap;min-height:44px}
+.dt .chip{color:var(--ink)}
+.dt .chip.on{background:var(--accent-soft,var(--surface));border-color:var(--accent);color:var(--ink)}
+.dt-troca{margin-top:2px}
+
+details.dt-manual>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+details.dt-manual form{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.dt-fonte{font-size:12px}
