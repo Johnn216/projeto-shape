@@ -1,0 +1,220 @@
+# Contrato de campos do banco (funções novas do treino)
+
+Versão 2, 28/12/2026 (entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
+Se um campo não servir, avise a frente Banco: não crie campo por conta própria, porque o pacote é um só.
+
+## Regras gerais
+
+- **Ausente ou `null` = como o app funciona hoje.** Todas as colunas novas em tabelas que já existem são opcionais. Nenhuma linha antiga muda.
+- Leia com `== null`, nunca `=== null`: linha antiga guardada no aparelho não tem a chave.
+- Gravar e ler continua igual: `N.grava(tabela, linha)`, `N.apaga`, `N.por`, `N.de`. `usuario_id` entra sozinho.
+- Pesos sempre em quilos. Datas `AAAA-MM-DD`. Horários em ISO com fuso.
+- Recurso que depende de tabela nova só aparece se `N.tem('tb_...')` (na demonstração é sempre verdadeiro).
+- Ler preferência já com os padrões: `N.pref('tb_preferencia_treino')`.
+
+## Funções novas do nucleo.js
+
+| Função | Para que serve |
+| --- | --- |
+| `N.pref(tabela)` | A linha de preferência da conta por cima dos padrões. Vale para `tb_preferencia_treino` e `tb_preferencia_programa` |
+| `N.apagaArvore(tabela, linha)` | Apaga a linha e tudo que depende dela (treino feito, plano, importação) com um pedido só ao banco. Devolve quantas linhas saíram, ou `false` se algo em uso impede (exercício que está num treino). `N.apaga` continua apagando uma linha |
+| `N.gravaLote([[tabela, linhas], ...])` | Muitas linhas de várias tabelas de uma vez. Tudo ou nada: devolve `false` e não deixa nada se não couber no aparelho. Avisa a tela uma vez só |
+| `N.recusados()` | O que o banco recusou e está guardado na fila: `[{tabela, chave, erro, desde}]` |
+| `U.uuidDe(texto)` | uuid sempre igual para o mesmo texto e a mesma conta. Dois aparelhos sem internet geram a mesma linha em vez de duplicar |
+
+A fila não descarta mais gravação recusada pelo banco: guarda, avisa e tenta de novo.
+
+## Tabelas que já existem: campos novos
+
+### tb_sessao (o treino feito): funções 5, 12, 27, 38, 44, 54, 59
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `treino_id` | uuid ou null | Já existe; agora aceita null = treino vazio ou importado, sem rotina |
+| `nome` | texto, 1 a 60 | Obrigatório quando `treino_id` é null. Com rotina, null = nome da rotina |
+| `pausa_segundos` | inteiro, 0 a 86400 | Total de pausa já encerrada. Duração = concluida_em − iniciada_em − pausa_segundos |
+| `pausada_em` | horário ou null | Preenchido enquanto está em pausa; ao voltar, soma em `pausa_segundos` e vira null. Tem de ser null ao concluir |
+| `eh_deload` | booleano | **A marca de deload vale por treino feito.** true = não conta como queda de força |
+| `prontidao_aplicada` | booleano | true = a pessoa aceitou o ajuste do dia (função 59); desfazer = false |
+| `importacao_id` | uuid ou null | De qual importação veio |
+
+- Agora cabe mais de um treino por dia, inclusive da mesma rotina. `T.sessaoDe(treino, data)` devolve só o primeiro.
+- A nota do treino continua em `observacao` (até 600).
+
+### tb_sessao_exercicio (exercício do treino feito): funções 7, 9, 11
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `grupo_superserie` | inteiro, 1 a 20 | Mesmo número no mesmo treino = mesma supersérie. null = sozinho |
+| `observacao` | texto, até 300 | Nota só daquele dia. A nota fixa continua em `tb_exercicio.anotacao` |
+
+- `ordem` continua única por treino, mas o banco só confere no fim do envio: pode trocar 1 com 2 gravando as duas linhas. Vale também para `tb_serie`, `tb_treino` e `tb_treino_exercicio`.
+- Trocar de exercício: mude `exercicio_id` e mantenha `treino_exercicio_id`.
+
+### tb_serie: funções 6, 8
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `tipo_serie_id` | texto | Além de `trabalho` e `aquecimento`: `falha` e `drop`. Os dois contam volume |
+| `tempo_segundos` | inteiro, 1 a 86400 | **Duração da série** |
+| `distancia_m` | número, até 1 casa, maior que 0 e até 500000 | Em metros |
+
+- Série concluída precisa de pelo menos um: `repeticoes`, `tempo_segundos` ou `distancia_m`. Em série por tempo, `repeticoes` fica null (hoje `T.feita` exige repetições: precisa mudar junto).
+- `carga_kg` já aceita 2 casas decimais. Em `corpo_ajuda` ela é o peso da ajuda, positivo.
+- Limites mais largos: `ordem` até 50 (era 20) e `repeticoes` até 1000 (era 200).
+
+### tb_exercicio: funções 8, 34, 54, 62
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `tipo_registro_id` | texto (tabela abaixo) | **Diz se o exercício é medido por tempo.** null = `corpo_reps` se o equipamento é `peso_corporal`, senão `carga_reps` |
+| `catalogo_id` | texto, 1 a 60 | Item do catálogo, ex.: `supino-reto-barra`. null = criado pela pessoa. Pode repetir (duplicar) |
+| `progressao_desligada` | booleano | true = repete a última carga e não recebe sugestão |
+| `importacao_id` | uuid ou null | Criado por uma importação |
+
+O nome continua único por conta.
+
+**`tb_tipo_registro`** (domínio, só leitura): `tipo_registro_id, nome, usa_carga, usa_repeticoes, usa_tempo, usa_distancia, ordem`
+
+| id | Carga | Repetições | Tempo | Distância |
+| --- | --- | --- | --- | --- |
+| `carga_reps` | sim | sim | | |
+| `corpo_reps` | | sim | | |
+| `corpo_lastro` | sim | sim | | |
+| `corpo_ajuda` | sim (ajuda) | sim | | |
+| `tempo` | | | sim | |
+| `tempo_carga` | sim | | sim | |
+| `distancia_tempo` | | | sim | sim |
+| `distancia_carga` | sim | | | sim |
+
+Medido por tempo = `usa_tempo` do tipo.
+
+### tb_tipo_equipamento: linhas novas
+
+`kettlebell` (sobe de 4 em 4 kg), `elastico` (0), `anilha` (2,5), `suspensao` (0), `outro` (2,5). Nenhum é por lado.
+Os grupos musculares continuam os 10 de hoje.
+
+### tb_treino_exercicio (a rotina): funções 7, 22
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `grupo_superserie` | inteiro, 1 a 20 | Igual ao do treino feito |
+| `observacao` | texto, até 300 | Nota fixa do exercício naquela rotina |
+
+`series_alvo`, `repeticoes_min` e `repeticoes_max` continuam obrigatórios. Em exercício por tempo ou distância, deixe valores válidos (ex.: 8 e 12), a tela ignora, e o alvo vai em `tb_treino_serie`.
+
+### tb_plano: função 20
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `plano_guardado_id` | uuid ou null | De qual plano guardado veio o plano em uso |
+
+### tb_medicao: funções 50, 54
+
+- `importacao_id` (uuid ou null).
+- Indicadores novos: `ombros_cm`, `abdomen_cm`, `braco_esquerdo_cm`, `braco_direito_cm`, `antebraco_esquerdo_cm`, `antebraco_direito_cm`, `coxa_esquerda_cm`, `coxa_direita_cm`, `panturrilha_esquerda_cm`, `panturrilha_direita_cm`, `gordura_pct` (2 a 70).
+- `braco_cm` e `coxa_cm` continuam valendo para o que já foi gravado.
+- Uma medição por indicador e dia, como hoje. Ao importar, pule o dia que já tem valor.
+
+### tb_regra_treinador: linhas novas (para poder dispensar o aviso)
+
+`prontidao_baixa`, `retorno_treino`, `veredito_semana`, `ciclo_treino`, `troca_por_dor`, `variar_exercicio`.
+
+## Tabelas novas
+
+### tb_preferencia_treino (uma linha por conta): funções 14 a 17
+
+| Campo | Formato | Padrão |
+| --- | --- | --- |
+| `usuario_id` | chave | |
+| `unidade` | `kg` ou `lb` | `kg` |
+| `barra_kg`, `smith_kg`, `maquina_anilha_kg` | número, 0 a 100, 2 casas | 20, 0, 0 |
+| `anilhas_kg` | lista de 1 a 12 números | [25,20,15,10,5,2.5,1.25] |
+| `anilhas_lb` | lista de 1 a 12 números, em libras | [45,35,25,10,5,2.5] |
+| `aquecimento` | lista de 0 a 6 `{"pct": 0 a 95, "reps": 1 a 30}` | [{"pct":50,"reps":8},{"pct":70,"reps":4},{"pct":85,"reps":2}] |
+| `descanso_padrao_segundos` | inteiro, 15 a 600 | 90 |
+| `som`, `vibracao`, `tela_acesa` | booleano | true |
+| `ultima_vez` | `rotina` ou `qualquer` | `qualquer` |
+
+### tb_preferencia_programa (uma linha por conta): funções 24, 29
+
+| Campo | Formato | Padrão |
+| --- | --- | --- |
+| `usuario_id` | chave | |
+| `objetivo` | `hipertrofia`, `forca`, `resistencia` ou `saude` | null = nunca respondeu |
+| `nivel` | `iniciante`, `intermediario` ou `avancado` | null |
+| `dias_semana` | inteiro, 1 a 7 | null |
+| `minutos_treino` | inteiro, 15 a 180 | null |
+| `equipamentos` | lista de `tipo_equipamento_id` | [] = todos |
+| `musculos_foco` | lista de `grupo_muscular_id` | [] |
+| `variedade` | `manter`, `por_ciclo` ou `toda_semana` | `manter` |
+| `exercicios_recusados` | lista de até 500: `catalogo_id` ou, se não houver, `exercicio_id` | [] |
+
+### tb_plano_guardado: função 20
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `plano_guardado_id` | uuid, chave | |
+| `nome` | texto, 2 a 80 | |
+| `pasta` | texto, 1 a 40, ou null | Mesma palavra = mesma pasta |
+| `conteudo` | objeto JSON, até 100 mil caracteres | O rascunho do editor: `{nome, treinos: [{nome, foco, dias, ex: [...]}]}` |
+| `criado_em`, `atualizado_em` | horário | |
+
+- Guardar = gravar o rascunho aqui. Usar = `PL.salvar(rascunho)`, que já abre versão nova sem mexer no histórico, e gravar `tb_plano.plano_guardado_id`.
+- Não guarde plano como linha fechada de `tb_plano`: `limparVazios` apaga plano fechado que nunca teve treino, inclusive num aparelho com a versão antiga do app.
+- Dentro de `conteudo`, a frente Rotinas decide os campos. O mesmo formato serve para o arquivo da função 23.
+
+### tb_treino_serie (alvo por série na rotina): funções 6, 8, 22
+
+| Campo | Formato |
+| --- | --- |
+| `treino_serie_id` | uuid, chave |
+| `treino_exercicio_id` | uuid; some junto com o exercício da rotina |
+| `ordem` | inteiro, 1 a 50, única no exercício |
+| `tipo_serie_id` | como em `tb_serie`; padrão `trabalho` |
+| `carga_kg` | número, 0 a 1000, ou null |
+| `repeticoes_min`, `repeticoes_max` | inteiro, 1 a 1000, ou null; máximo ≥ mínimo |
+| `rir_alvo` | inteiro, 0 a 10, ou null |
+| `tempo_segundos`, `distancia_m` | como em `tb_serie`, ou null |
+
+Sem linha aqui, vale o alvo único de `tb_treino_exercicio`. Com linhas, `series_alvo` = quantas delas não são aquecimento (de 1 a 10).
+
+### tb_ciclo (ciclo de semanas com deload): função 27
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `ciclo_id` | uuid, chave | |
+| `data_inicio` | data | Sempre segunda-feira |
+| `semanas` | inteiro, 2 a 12 | Conta a de deload, que é a última |
+| `rir_inicial`, `rir_final` | inteiro, 0 a 5 | Sobra da primeira e da última semana de treino pesado |
+| `semanas_adiadas` | inteiro, 0 a 4 | Padrão 0. Adiar = somar 1 |
+| `deload_pulado` | booleano | Padrão false |
+| `data_fim` | data ou null | null = em andamento; só um por conta |
+
+Semana do ciclo = dias desde `data_inicio` ÷ 7 + 1. Deload na semana `semanas + semanas_adiadas`, salvo se pulado. O treino feito nela grava `tb_sessao.eh_deload = true`.
+
+### tb_importacao: função 54
+
+| Campo | Formato |
+| --- | --- |
+| `importacao_id` | uuid, chave |
+| `origem` | `strong`, `hevy` ou `shape` (arquivo do próprio app) |
+| `nome_arquivo` | texto, até 120, ou null |
+| `importada_em` | horário |
+
+- Desfazer = `N.apagaArvore('tb_importacao', linha)`: leva os treinos, exercícios feitos, séries e medições dela. Os exercícios criados por ela ficam, sem o vínculo; antes de desfazer, liste os que não têm outro uso e apague com `N.apagaArvore('tb_exercicio', e)` depois.
+- Não duplicar: use `U.uuidDe('imp:' + origem + ':' + horário + ':' + título)` como `sessao_id` e pule o que `N.por('tb_sessao', id)` já achar.
+- Ordem de gravação: importação, exercícios, treinos, exercícios do treino, séries.
+- **Atenção ao espaço:** o navegador guarda cerca de 5 milhões de caracteres por site, e cada série ocupa uns 300. Acima de umas 10 mil séries (uns 500 treinos) o aparelho enche. A prévia precisa contar as séries e avisar.
+
+### Aparelho: funções 56, 58
+
+Nomes e formatos de `../aparelho/contrato-banco.md`, sem mudança. O que ficou decidido além dele:
+
+- **Fotos (51):** saíram da versão por decisão do Johnn em 28/12/2026. O pacote não tem tabela de foto nem usa o armazenamento de arquivos do Supabase.
+- **Batimentos:** como no contrato.
+- **`tb_aviso`:** `usuario_id, tipo_aviso_id, ativo, horario, fuso`. Fuso desconhecido é recusado. `fechar_semana` sai no domingo, se o check-in daquela semana ainda não foi feito.
+- **`tb_aparelho_push`:** só pelas funções `fn_registrar_aparelho(p_endereco, p_p256dh, p_auth, p_nome)` e `fn_remover_aparelho(p_endereco)`. A conta só lê as próprias linhas. Até 10 aparelhos por conta; o mais antigo sai.
+- **Envio:** o agendador roda a cada 15 minutos e só chama a função de borda `enviar-avisos` quando há aviso vencido. Ela recebe o segredo no cabeçalho `x-avisos-segredo` e chama, com a chave de serviço:
+  - `fn_avisos_a_enviar()` → `{tipo_aviso_id, treino_nome, endereco, chave_p256dh, chave_auth}`, uma linha por aparelho, já marcadas como enviadas no dia;
+  - `fn_aparelho_recusado(p_endereco)` quando o serviço responder que o endereço não existe mais (404 ou 410).
