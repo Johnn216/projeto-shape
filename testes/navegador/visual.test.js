@@ -210,7 +210,7 @@ test('o que saiu do Plano funciona nos Ajustes: perfil, som e dados', async () =
   await pag.waitForFunction(() => /Perfil salvo/.test(document.querySelector('#toast').textContent)); assert.equal(await pag.inputValue('#p-altura'), '181');
   assert.equal(await pag.getAttribute('[data-a=t-som]', 'aria-checked'), 'true'); await pag.click('[data-a=t-som]');
   assert.equal(await pag.getAttribute('[data-a=t-som]', 'aria-checked'), 'false'); assert.equal(await pag.evaluate(() => JSON.parse(localStorage.getItem('ps2:prefs')).som), false);
-  assert.equal(await pag.locator('#app [data-a=backup]').count(), 1); assert.equal(await pag.locator('#app [data-a=buscar-versao]').count(), 1);
+  assert.equal(await pag.locator('#app [data-a=backup]').count(), 1); assert.equal(await pag.locator('#app [data-pwa=buscar]').count(), 1);
   assert.deepEqual(erros, []); await ctx.close();
 });
 

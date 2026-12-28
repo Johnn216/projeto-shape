@@ -1,0 +1,155 @@
+// PWA no navegador de verdade (Chromium): abrir e registrar sem internet com o service worker, versão nova,
+// instalação guiada por aparelho, tela acesa, compartilhar e o cartão "Aplicativo" dos Ajustes.
+// Nada sai da máquina: qualquer pedido para fora é barrado. ?sw=1 liga o service worker fora de https.
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const {iniciar} = require('./servidor');
+const {ler, contaNova} = require('../apoio');
+
+const VERSAO = /const VERSAO = '([^']+)'/.exec(ler('sw.js'))[1];
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
+const ANDROID_FIREFOX = 'Mozilla/5.0 (Android 15; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0';
+let nav; const abertos = [];
+test.before(async () => { nav = await chromium.launch(); });
+test.afterEach(async () => { for (const f of abertos.splice(0)) await f(); });      // fecha página e servidor mesmo quando o teste falha
+test.after(async () => { await nav.close(); });
+
+// Modo demonstração (config vazio servido pelo próprio servidor, porque o service worker busca os arquivos por conta própria).
+// `estado.sw` troca o sw.js no meio do teste, para simular uma publicação nova.
+async function abre(o) {
+  o = Object.assign({demo: true, sw: false, ua: undefined, antes: null, guardado: null}, o);
+  const estado = {sw: null}, srv = await iniciar(p => p === '/js/config.js' && o.demo ? 'window.CONFIG = {};' : p === '/sw.js' ? estado.sw : null);
+  const ctx = await nav.newContext({viewport: {width: 390, height: 844}, locale: 'pt-BR', userAgent: o.ua}), pag = await ctx.newPage(), fora = [], erros = [];
+  pag.on('pageerror', e => erros.push(e.message));
+  await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname === '127.0.0.1') return r.continue(); fora.push(u.hostname); return r.abort(); });
+  if (o.guardado) await ctx.addInitScript(g => { for (const k in g) if (localStorage.getItem(k) == null) localStorage.setItem(k, g[k]); }, o.guardado);
+  if (o.antes) await ctx.addInitScript(o.antes);
+  const url = srv.url + (o.sw ? '?sw=1' : '');
+  await pag.goto(url);
+  abertos.push(async () => { await ctx.close(); await srv.fechar(); });
+  return {ctx, pag, fora, erros, estado, url};
+}
+async function cadastra(pag) {
+  await pag.waitForSelector('form[data-form="inicio"]');
+  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
+  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#app .hero .titulo');
+}
+const vai = async (pag, aba) => { await pag.evaluate(a => { location.hash = a; }, aba); await pag.waitForFunction(a => window.__app.E.tab === a, aba); };
+const swPronto = pag => pag.waitForFunction(() => navigator.serviceWorker.controller && window.PWA._est.versao);
+
+test('sem internet: o app instalado abre, mostra as fontes próprias e guarda o que for registrado', async () => {
+  const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
+  await t.ctx.setOffline(true); await t.pag.reload();
+  await t.pag.waitForSelector('#app .hero .titulo');
+  assert.equal(await t.pag.evaluate(() => document.fonts.ready.then(() => document.fonts.check('800 40px "Big Shoulders Display"') && document.fonts.check('16px "Hanken Grotesk"'))), true, 'as fontes vêm do próprio app');
+  await t.pag.fill('#h-peso_kg', '81.9'); await t.pag.locator('#h-peso_kg').blur();
+  await vai(t.pag, 'treino'); await t.pag.waitForSelector('#app .card');
+  // bloqueou o celular logo depois de anotar (antes dos 0,9 s da gravação normal) e o sistema encerrou o app
+  await t.pag.evaluate(() => { Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => 'hidden'}); document.dispatchEvent(new Event('visibilitychange')); });
+  const outra = await t.ctx.newPage(); await outra.goto(t.url + '#corpo');      // abriu de novo, ainda sem rede
+  await outra.waitForFunction(() => /81,9/.test(document.querySelector('#app').textContent));
+  assert.deepEqual(t.fora, [], 'nenhum pedido para fora da máquina (nem fontes)'); assert.deepEqual(t.erros, []);
+});
+
+test('sem internet com conta: login guardado e vencido abre o app com os dados do aparelho, e o registro entra na fila', async () => {
+  const g = contaNova(), uid = '22222222-2222-4222-8222-222222222222', ref = /https:\/\/([a-z0-9]+)\./.exec(ler('js/config.js'))[1], cache = {};
+  g.N.ORDEM.forEach(tb => { cache[tb] = g.N.linhas(tb).map(r => Object.assign({}, r, 'usuario_id' in r ? {usuario_id: uid} : {})); });
+  const guardado = {['sb-' + ref + '-auth-token']: JSON.stringify({access_token: 'vencido', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: 1, user: {id: uid, email: 'pessoa@exemplo.invalid', aud: 'authenticated', role: 'authenticated'}}), ['ps2:c:' + uid]: JSON.stringify(cache)};
+  const t = await abre({demo: false, sw: true, guardado});
+  await t.pag.waitForSelector('#app .hero .titulo', {timeout: 5000});        // antes: ~25 s parado e depois a tela de login
+  assert.equal(await t.pag.locator('#l-email').count(), 0, 'não caiu na tela de login');
+  await t.pag.fill('#h-peso_kg', '79.5'); await t.pag.locator('#h-peso_kg').blur();
+  await t.pag.waitForFunction(u => Object.keys(JSON.parse(localStorage.getItem('ps2:p:' + u) || '{}')).length >= 1, uid);
+  await vai(t.pag, 'ajustes');
+  assert.match(await t.pag.locator('#pwa-cartao').textContent(), /1 registro aguardando envio/);
+  assert.ok(t.fora.length && t.fora.every(h => h.endsWith('.supabase.co')), 'só o banco é procurado lá fora, e o teste barra');
+});
+
+test('versão nova: no meio do uso aparece a faixa e a pessoa escolhe a hora; Ajustes mostra a versão', async () => {
+  const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
+  await vai(t.pag, 'ajustes');
+  assert.match(await t.pag.locator('#pwa-cartao').textContent(), /Uso sem internet.*Pronto/s);
+  assert.match(await t.pag.locator('#pwa-cartao').textContent(), /Publicada em \d\d\/\d\d\/\d{4}/);
+  await t.pag.click('[data-pwa="buscar"]'); await t.pag.waitForFunction(() => /já está na versão mais recente/.test(document.querySelector('#toast').textContent));
+  assert.equal(await t.pag.locator('#novo').isHidden(), true);
+  t.estado.sw = ler('sw.js').replace(VERSAO, 'shape-209901010000');           // saiu uma publicação
+  await t.pag.click('[data-pwa="buscar"]');
+  await t.pag.waitForSelector('#novo:not([hidden])'); await t.pag.waitForSelector('#pwa-cartao [data-pwa="atualizar"]');
+  await t.pag.evaluate(() => { window.__mesmaPagina = true; });
+  await t.pag.click('#novo [data-pwa="atualizar"]');
+  await t.pag.waitForFunction(() => !window.__mesmaPagina && window.PWA && window.PWA._est.versao === 'shape-209901010000');
+  assert.equal(await t.pag.locator('#novo').isHidden(), true);
+  assert.deepEqual(await t.pag.evaluate(() => caches.keys()), ['shape-209901010000'], 'a cópia da versão antiga foi apagada');
+});
+
+test('versão nova: quem acabou de abrir o app e ainda não tocou em nada recebe a versão nova sem precisar fazer nada', async () => {
+  const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
+  t.estado.sw = ler('sw.js').replace(VERSAO, 'shape-209901020000');
+  await t.pag.reload();                       // abre o app: o navegador confere o sw.js e baixa a versão nova por trás
+  await t.pag.waitForFunction(() => window.PWA && window.PWA._est.versao === 'shape-209901020000', null, {timeout: 15000});
+  assert.equal(await t.pag.locator('#novo').isHidden(), true, 'sem faixa: já está na versão nova');
+});
+
+test('instalar no Android e no computador: o botão aparece quando o navegador oferece e some depois de instalar', async () => {
+  const t = await abre(); await cadastra(t.pag);
+  assert.equal(await t.pag.locator('#pwa-convite').count(), 0, 'sem oferta do navegador não há convite na tela Hoje');
+  await vai(t.pag, 'ajustes'); assert.match(await t.pag.locator('#pwa-cartao .pwa-passos').textContent(), /ícone de instalar/);
+  await vai(t.pag, 'hoje');
+  await t.pag.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__pediu = (window.__pediu || 0) + 1; }; e.userChoice = Promise.resolve({outcome: 'accepted'}); window.dispatchEvent(e); });
+  await t.pag.waitForSelector('#pwa-convite [data-pwa="instalar"]');
+  await vai(t.pag, 'ajustes'); assert.equal(await t.pag.locator('#pwa-cartao [data-pwa="instalar"]').count(), 1);
+  await t.pag.click('#pwa-cartao [data-pwa="instalar"]'); assert.equal(await t.pag.evaluate(() => window.__pediu), 1);
+  await t.pag.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+  await t.pag.waitForFunction(() => /Instalado/.test(document.querySelector('#pwa-cartao .pill').textContent));
+  await vai(t.pag, 'hoje'); assert.equal(await t.pag.locator('#pwa-convite').count(), 0);
+  assert.deepEqual(t.erros, []);
+});
+
+test('instalar no iPhone: passo a passo do Safari na tela Hoje, e "Entendi" não volta a mostrar', async () => {
+  const t = await abre({ua: IPHONE}); await cadastra(t.pag);
+  const txt = await t.pag.locator('#pwa-convite').textContent();
+  assert.match(txt, /Compartilhar/); assert.match(txt, /Adicionar à Tela de Início/); assert.equal(await t.pag.locator('#pwa-convite [data-pwa="instalar"]').count(), 0);
+  assert.ok(await t.pag.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'o passo a passo cabe na tela');
+  await t.pag.click('#pwa-convite [data-pwa="depois"]'); assert.equal(await t.pag.locator('#pwa-convite').count(), 0);
+  await t.pag.reload(); await t.pag.waitForSelector('#app .hero .titulo'); assert.equal(await t.pag.locator('#pwa-convite').count(), 0);
+  await vai(t.pag, 'ajustes'); assert.match(await t.pag.locator('#pwa-cartao .pwa-passos').textContent(), /Adicionar à Tela de Início/, 'nos Ajustes o passo a passo continua à mão');
+});
+
+test('instalar em navegador sem botão próprio (Firefox no Android): os Ajustes ensinam pelo menu', async () => {
+  const t = await abre({ua: ANDROID_FIREFOX}); await cadastra(t.pag);
+  assert.equal(await t.pag.locator('#pwa-convite').count(), 0);
+  await vai(t.pag, 'ajustes'); assert.match(await t.pag.locator('#pwa-cartao .pwa-passos').textContent(), /três pontinhos.*Adicionar à tela inicial/s);
+});
+
+test('tela acesa: liga na aba Treino, solta ao sair dela, e o interruptor dos Ajustes desliga de vez', async () => {
+  const falso = () => { const w = window.__tela = {pedidos: 0, soltas: 0}; Object.defineProperty(navigator, 'wakeLock', {configurable: true, value: {request: async () => { w.pedidos++; const t = new EventTarget(); t.release = async () => { w.soltas++; t.dispatchEvent(new Event('release')); }; return t; }}}); };
+  const t = await abre({antes: falso}); await cadastra(t.pag);
+  assert.equal(await t.pag.evaluate(() => window.__tela.pedidos), 0, 'fora do treino a tela apaga normalmente');
+  await vai(t.pag, 'treino'); await t.pag.waitForFunction(() => window.__tela.pedidos === 1 && window.PWA._est.trava);
+  await vai(t.pag, 'corpo'); await t.pag.waitForFunction(() => window.__tela.soltas === 1 && !window.PWA._est.trava);
+  await vai(t.pag, 'ajustes');
+  assert.equal(await t.pag.getAttribute('[data-pwa="tela"]', 'aria-checked'), 'true'); await t.pag.click('[data-pwa="tela"]');
+  assert.equal(await t.pag.getAttribute('[data-pwa="tela"]', 'aria-checked'), 'false');
+  await vai(t.pag, 'treino'); await t.pag.waitForTimeout(150);
+  assert.equal(await t.pag.evaluate(() => window.__tela.pedidos), 1, 'desligado nos Ajustes, não pede mais');
+  assert.deepEqual(t.erros, []);
+});
+
+test('compartilhar: o relatório sai pelo menu do aparelho; onde não há menu, o botão nem aparece', async () => {
+  const t = await abre({antes: () => { Object.defineProperty(navigator, 'share', {configurable: true, value: async d => { window.__enviado = d; }}); }}); await cadastra(t.pag);
+  await vai(t.pag, 'evolucao'); await t.pag.click('#app [data-pwa="compartilhar"]');
+  const d = await t.pag.evaluate(() => window.__enviado);
+  assert.match(d.title, /Relatório/); assert.ok(d.text.length > 80, 'o texto do relatório foi junto');
+  const s = await abre({antes: () => { Object.defineProperty(navigator, 'share', {configurable: true, value: undefined}); }}); await cadastra(s.pag);
+  await vai(s.pag, 'evolucao'); assert.equal(await s.pag.locator('#app [data-pwa="compartilhar"]').count(), 0); assert.equal(await s.pag.locator('#app [data-a="copiar"]').count(), 1);
+});
+
+test('atalhos do ícone: cada endereço do manifesto abre direto na aba certa', async () => {
+  const t = await abre(); await cadastra(t.pag);
+  for (const a of JSON.parse(ler('manifest.webmanifest')).shortcuts) {
+    const pag = await t.ctx.newPage(); await pag.goto(new URL(a.url, t.url).href); const aba = a.url.split('#')[1];
+    await pag.waitForFunction(x => window.__app && window.__app.E.tab === x && document.querySelector('#app .hero, #app .col'), aba);
+    await pag.close();
+  }
+});
