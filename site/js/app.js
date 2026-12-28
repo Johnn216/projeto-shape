@@ -1,7 +1,7 @@
 // Telas e eventos. Os dados vêm do núcleo (N) e as decisões do treinador (T).
 (function () {
   'use strict';
-  const N = window.N, T = window.T, CL = window.CL, SEM = window.SEMENTE, U = N.U, {esc, num, kg, fmtData, addDias, hoje, toNum, diasEntre, segundaDe} = U;
+  const N = window.N, T = window.T, SEM = window.SEMENTE, U = N.U, {esc, num, kg, fmtData, addDias, hoje, toNum, diasEntre, segundaDe} = U;
   const $ = (s, r) => (r || document).querySelector(s), main = $('#app');
   const E = {tab: 'hoje', ui: {}, sujo: false, virt: {}};
   let prefs = {som: true}; try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem('ps2:prefs') || '{}')); } catch (e) {}
@@ -27,22 +27,7 @@
     const r = N.linhas('tb_registro_dor').find(x => x.regiao_corporal_id === regiao && x.momento_dor_id === momento && x.data_registro === data);
     N.grava('tb_registro_dor', {registro_dor_id: r ? r.registro_dor_id : U.uuid(), regiao_corporal_id: regiao, momento_dor_id: momento, data_registro: data, intensidade});
   }
-  // ---------- gráfico de linha ----------
-  function graf(o) {
-    const W = 340, H = 168, L = 40, R = 12, Tp = 12, B = 24, pts = o.pontos, ln = o.linha || pts;
-    const ys = pts.map(p => p.y).concat(ln.map(p => p.y)); if (o.meta != null) ys.push(o.meta);
-    let lo = Math.min.apply(null, ys), hi = Math.max.apply(null, ys); if (hi - lo < 0.5) { hi += 0.5; lo -= 0.5; }
-    const pd = (hi - lo) * 0.1, y0 = lo - pd, y1 = hi + pd, xa = pts[0].x, dx = (pts[pts.length - 1].x - xa) || 1;
-    const X = x => L + (x - xa) / dx * (W - L - R), Y = y => Tp + (y1 - y) / (y1 - y0) * (H - Tp - B), f = n => n.toFixed(1);
-    const d = ln.map((p, i) => (i ? 'L' : 'M') + f(X(p.x)) + ' ' + f(Y(p.y))).join(''), c = o.casas == null ? 1 : o.casas, ult = ln[ln.length - 1];
-    const ticks = Array.from(new Set([lo, (lo + hi) / 2, hi].map(v => +v.toFixed(c))));
-    return `<svg class="graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.aria)}">` +
-      ticks.map(v => `<line class="grade" x1="${L}" x2="${W - R}" y1="${f(Y(v))}" y2="${f(Y(v))}"/><text x="${L - 6}" y="${f(Y(v) + 4)}" text-anchor="end">${num(v, c)}</text>`).join('') +
-      (o.meta != null ? `<line class="meta" x1="${L}" x2="${W - R}" y1="${f(Y(o.meta))}" y2="${f(Y(o.meta))}"/>` : '') +
-      `<path class="area" d="${d}L${f(X(ult.x))} ${H - B}L${f(X(ln[0].x))} ${H - B}Z"/><path class="l1" d="${d}"/>` +
-      pts.map(p => `<circle class="pt" cx="${f(X(p.x))}" cy="${f(Y(p.y))}" r="2.4"/>`).join('') +
-      `<circle class="fim" cx="${f(X(ult.x))}" cy="${f(Y(ult.y))}" r="5"/><text x="${L}" y="${H - 6}">${esc(o.rotX[0])}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${esc(o.rotX[1])}</text></svg>`;
-  }
+  // ---------- aviso do treinador (Hoje e Evolução) ----------
   const cartaoAlerta = a => `<section class="card alerta ${a.grav}"><div class="cab"><span class="pill ${GRAV[a.grav][0]}">${GRAV[a.grav][1]}</span></div><h3>${esc(a.titulo)}</h3><p class="nota">${esc(a.texto)}</p><div class="acoes">` +
     (a.acao ? `<button type="button" class="btn sm pri" data-a="aplicar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">Aplicar</button>` : '') + `<button type="button" class="btn sm" data-a="dispensar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${a.grav === 'vitoria' ? 'Ok' : 'Dispensar'}</button></div></section>`;
 
@@ -100,33 +85,7 @@
   // ---------- Dieta: a tela mora em js/dieta-tela.js ----------
   function vDieta() { return faixa() + window.DT.tela(); }
 
-  // ---------- Evolução ----------
-  function vEvolucao() {
-    const h = hoje(), seg = segundaDe(h), ad = T.aderencia(h), al = T.alertas(h), vol = T.volume(seg), volA = T.volume(addDias(seg, -7)), fo = T.forca(h), sel = fo.find(x => x.id === E.ui.exSel) || fo[0];
-    const sems = Array.from({length: 8}, (_, i) => { const de = addDias(seg, -7 * (7 - i)); return {de, n: T.diasTreinados(de, addDias(de, 6)).size}; }), mt = T.meta('treinos_semana', h) || 6;
-    const escala = Math.max.apply(null, vol.map(v => Math.max(v.max, v.feito, v.planejado))) || 1;
-    const linhaVol = (v, i) => `<div class="mus"><div class="cab"><span>${esc(v.nome)}</span><span class="num">${num(v.feito, 0)} <span class="nota">de ${num(v.planejado, 0)} planejadas · passada ${num(volA[i].feito, 0)}</span></span></div><div class="faixaV"><span class="zona" style="left:${(v.min / escala * 100).toFixed(1)}%;width:${((v.max - v.min) / escala * 100).toFixed(1)}%"></span><i class="${v.status}" style="width:${Math.min(100, v.feito / escala * 100).toFixed(1)}%"></i></div></div>`;
-    let exHtml = '<p class="nota">Conclua os primeiros treinos para ver a progressão de cada exercício.</p>';
-    if (sel) { const b = sel.pontos;
-      exHtml = `<label class="campo" for="e-ex"><span>Exercício</span><select id="e-ex">${fo.map(c => `<option value="${esc(c.id)}"${c.id === sel.id ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select></label>
-        ${b.length >= 2 ? graf({pontos: b.map(x => ({x: diasEntre(b[0].data, x.data), y: x.e})), rotX: [fmtData(b[0].data), fmtData(b[b.length - 1].data)], casas: 0, aria: 'Força estimada em ' + sel.nome}) + '<p class="nota">Força estimada para 1 repetição: carga × (1 + repetições ÷ 30), pela melhor série de cada treino.</p>' : '<p class="nota">Mais um treino com este exercício e a curva aparece.</p>'}
-        <div class="rolagem"><table class="tab"><thead><tr><th>Dia</th><th>Melhor série</th><th class="n">Força est.</th></tr></thead><tbody>${b.slice(-6).reverse().map(x => `<tr><td>${fmtData(x.data)}</td><td>${kg(x.s.carga_kg)} kg × ${x.s.repeticoes}${x.s.rir != null ? ' (sobra ' + x.s.rir + ')' : ''}</td><td class="n">${num(x.e, 0)} kg</td></tr>`).join('')}</tbody></table></div>`; }
-    const ck = N.linhas('tb_checkin_semanal').find(c => c.data_inicio_semana === seg), dims = N.linhas('tb_dimensao_bem_estar').slice().sort(cmp('ordem'));
-    const nota = dm => { const r = ck && N.por('tb_checkin_resposta', ck.checkin_semanal_id, dm); return r ? r.nota : 3; };
-    return `${faixa()}<div class="col">
-      <section class="card"><div class="cab"><h2>Aderência</h2><span class="nota">últimos 7 dias</span></div><div class="val"><span class="big">${ad.nota}</span><span class="un">de 100</span></div>${ad.partes.map(x => `<div class="mus"><div class="cab"><span>${esc(x.nome)}</span><span class="num">${num(x.valor, 0)} de ${num(x.alvo, 0)} <span class="nota">· vale ${x.peso}</span></span></div>${barra(x.valor, x.alvo, x.pct >= 1 ? 'good' : '')}</div>`).join('')}</section>
-      <section class="card"><div class="cab"><h2>Avisos do treinador</h2><span class="nota">${al.length || 'nenhum'}</span></div><p class="nota">Cada aviso sai de uma regra fixa sobre os seus registros. As regras estão na aba Plano.</p></section>${al.map(cartaoAlerta).join('')}
-      <section class="card"><div class="cab"><h2>Volume por músculo</h2><span class="nota">séries nesta semana</span></div>${vol.map(linhaVol).join('')}<p class="nota">Faixa cinza: mínimo e máximo semanais do grupo. Série em músculo auxiliar conta meia.</p></section>
-      <section class="card"><div class="cab"><h2>Treinos por semana</h2><span class="nota">meta: ${mt}</span></div><div class="cols" role="img" aria-label="Treinos feitos em cada uma das últimas 8 semanas">${sems.map(s => `<div><b>${s.n}</b><i style="height:${Math.min(100, s.n / mt * 100).toFixed(0)}%"></i><span>${fmtData(s.de)}</span></div>`).join('')}</div>${window.HT.atalho()}</section>
-      <section class="card"><h2>Progressão de carga</h2>${exHtml}</section>
-      ${CL.cartaoClasses(h)}
-      ${CL.cartaoNiveis(h)}
-      ${CL.cartaoRecordes(h)}
-      <form class="card" data-form="checkin"><h2>Check-in da semana</h2><p class="nota">Semana de ${fmtData(seg)}. De 1 (ruim) a 5 (ótimo).</p><div class="linha">${dims.map(dm => `<label class="campo" for="ck-${dm.dimensao_bem_estar_id}"><span>${esc(dm.nome)}</span><select id="ck-${dm.dimensao_bem_estar_id}" data-dim="${dm.dimensao_bem_estar_id}">${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${nota(dm.dimensao_bem_estar_id) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
-      ${T.regioes().map(r => { const x = N.linhas('tb_registro_dor').find(q => q.regiao_corporal_id === r.regiao_corporal_id && q.momento_dor_id === 'dia_a_dia' && q.data_registro === seg), v = x ? x.intensidade : 0; return `<label class="campo" for="ck-d-${esc(r.regiao_corporal_id)}"><span>${esc(r.nome)} no dia a dia: <output id="ck-d-${esc(r.regiao_corporal_id)}-o">${v}</output> de 10</span><input id="ck-d-${esc(r.regiao_corporal_id)}" data-reg="${esc(r.regiao_corporal_id)}" type="range" min="0" max="10" step="1" value="${v}"></label>`; }).join('')}
-      <label class="campo" for="ck-nota"><span>Como foi a semana</span><textarea id="ck-nota" maxlength="600">${esc(ck && ck.observacao || '')}</textarea></label><button class="btn pri" type="submit">${ck ? 'Atualizar check-in' : 'Salvar check-in'}</button></form>
-      <section class="card"><h2>Relatório</h2><p class="nota">Resumo em texto dos últimos 14 dias, com os avisos do treinador.</p><div class="acoes"><button type="button" class="btn" data-a="copiar">Copiar relatório</button>${window.PWA.botaoCompartilhar('Compartilhar')}</div>${E.ui.rel ? `<label class="campo" for="r-txt"><span>Selecione e copie</span><textarea id="r-txt" readonly rows="8">${esc(E.ui.rel)}</textarea></label>` : ''}</section></div>`;
-  }
+  // ---------- Evolução: a tela mora em js/evolucao.js ----------
 
   // ---------- Plano ----------
   function carregaConvites() {
@@ -159,13 +118,13 @@
         ${E.ui.cvNova ? `<div class="item"><span class="g">Conta criada para <b>${esc(E.ui.cvNova.email)}</b>. Passe o e-mail e a senha para a pessoa.</span><button type="button" class="btn sm" data-a="cv-copiar-acesso">Copiar acesso</button></div>` : ''}
         ${cv.lista.length ? `<div class="lista">${cv.lista.map(x => `<div class="item"><span class="g">${esc(x.email)}</span><span class="${x.ja_entrou ? 'pill good' : 'nota'}">${x.ja_entrou ? 'já entrou' : 'aguardando'}</span>${x.ja_entrou ? `<button type="button" class="btn sm" data-a="cv-senha-abrir" data-email="${esc(x.email)}">Nova senha</button>` : `<button type="button" class="btn sm perigo" data-a="desconvidar" data-email="${esc(x.email)}">Tirar</button>`}</div>${x.ja_entrou && E.ui.cvSenha === x.email ? `<form class="linha" data-form="cv-senha" data-email="${esc(x.email)}" style="margin-bottom:10px"><label class="campo" for="cv-nova"><span>Senha nova de ${esc(x.email)}</span><input id="cv-nova" type="text" required minlength="6" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div class="acoes"><button class="btn pri" type="submit">Salvar senha</button><button type="button" class="btn" data-a="cv-senha-abrir" data-email="">Cancelar</button></div></form>` : ''}`).join('')}</div>` : '<p class="nota">Ninguém convidado ainda.</p>'}
         <div class="acoes"><button type="button" class="btn sm" data-a="copiar-convite">Copiar mensagem de convite</button></div></section>` : ''}`; }
-  function cConta() { return `<section class="card"><h2>Conta</h2><p class="nota">${N.modo === 'nuvem' ? 'Conectado como ' + esc(N.email || '') + '. ' : 'Modo demonstração: os dados ficam só neste aparelho. '}${N.pendentes() ? N.pendentes() + ' registro(s) aguardando envio.' : 'Tudo sincronizado.'}</p><div class="acoes"><button type="button" class="btn" data-a="backup">Baixar meus dados</button>${N.modo === 'nuvem' ? '<button type="button" class="btn" data-a="sincronizar">Sincronizar agora</button><button type="button" class="btn perigo" data-a="sair">Sair</button>' : ''}</div>${N.modo === 'nuvem' ? '<form class="linha" data-form="trocar-senha" style="margin-top:12px"><label class="campo" for="ct-senha"><span>Senha nova</span><input id="ct-senha" type="password" required minlength="6" maxlength="72" autocomplete="new-password"></label><div class="acoes"><button class="btn" type="submit">Trocar senha</button></div></form>' : ''}</section>`; }
+  function cConta() { return `<section class="card"><h2>Conta</h2><p class="nota">${N.modo === 'nuvem' ? 'Conectado como ' + esc(N.email || '') + '. ' : 'Modo demonstração: os dados ficam só neste aparelho. '}${N.pendentes() ? N.pendentes() + ' registro(s) aguardando envio.' : 'Tudo sincronizado.'}</p>${N.modo === 'nuvem' ? '<div class="acoes"><button type="button" class="btn" data-a="sincronizar">Sincronizar agora</button><button type="button" class="btn perigo" data-a="sair">Sair</button></div>' : ''}${N.modo === 'nuvem' ? '<form class="linha" data-form="trocar-senha" style="margin-top:12px"><label class="campo" for="ct-senha"><span>Senha nova</span><input id="ct-senha" type="password" required minlength="6" maxlength="72" autocomplete="new-password"></label><div class="acoes"><button class="btn" type="submit">Trocar senha</button></div></form>' : ''}</section>`; }
   function vAjustes() {
     if (N.modo === 'nuvem' && N.logado && !E.ui.conv) carregaConvites();
     const AJ = window.AJ;
     return `<section class="hero aj-hero larga"><div class="in"><p class="eyebrow">Do seu jeito</p><h1 class="titulo">Ajustes</h1></div></section>${faixa()}
     <div class="col grade"><div class="coluna">${AJ.aparencia()}${AJ.treino.cartao()}</div>
-    <div class="coluna">${AJ.treino.calculadora()}${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${cConta()}</div></div>`;
+    <div class="coluna">${AJ.treino.calculadora()}${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${window.DD.cartao()}${cConta()}</div></div>`;
   }
 
   // ---------- moldura ----------
@@ -181,7 +140,7 @@
     if (N.modo === 'local') { cls = ''; txt = 'Local'; } else if (!N.logado) { cls = ''; txt = 'Entrar'; } else if (st.sinc === 'offline') { cls = 'off'; txt = 'Offline'; } else if (n || !st.baixou) { cls = 'salvando'; txt = st.baixou ? 'Salvando' : 'Carregando'; }
     el.className = 'nuvem ' + cls; el.textContent = txt;
   }
-  const VIEWS = {hoje: vHoje, treino: () => window.TR.tela(), corpo: () => window.CP.tela(), dieta: vDieta, evolucao: vEvolucao, historico: () => window.HT.tela(), plano: vPlano, ajustes: vAjustes}, TABS = Object.keys(VIEWS);
+  const VIEWS = {hoje: vHoje, treino: () => window.TR.tela(), corpo: () => window.CP.tela(), dieta: vDieta, evolucao: () => window.EV.tela(), historico: () => window.HT.tela(), plano: vPlano, ajustes: vAjustes}, TABS = Object.keys(VIEWS);
   function tela() { if (!N.logado) return vLogin; if (E.ui.recuperando) return vLogin; if (!T.perfil()) return N.estado.baixou ? vInicio : () => '<div class="col"><section class="card"><h2>Carregando</h2><p class="nota">Buscando seus dados.</p></section></div>'; return VIEWS[E.tab] || vHoje; }
   function render(forcar) {
     const a = document.activeElement;
@@ -204,6 +163,7 @@
     if (nome.indexOf('tr-') === 0 && window.TR.acao(nome, b)) return;
     if (nome.indexOf('cp-') === 0 && window.CP.acao(nome, b)) return;
     if (nome.indexOf('ht-') === 0 && window.HT.acao(nome, b)) return;
+    if (nome.indexOf('ev-') === 0 && window.EV.acao(nome, b)) return;
     switch (nome) {
       case 't-som': prefs.som = !prefs.som; salvaPrefs(); window.TR.timer.som(); if (E.tab === 'ajustes') render(true); return;   // som do fim do descanso: vale para a barra do cronômetro e para a tela de Ajustes
       case 'dieta-dia': { const d = addDias(E.ui.dataDieta || hoje(), +b.dataset.n); E.ui.dataDieta = d >= hoje() ? null : d; return render(true); }
@@ -230,6 +190,7 @@
     if (ev.target.dataset.dt && window.DT.campo(ev)) return;
     if (ev.target.dataset.tr && window.TR.campo(ev)) return;
     if (ev.target.dataset.cp && window.CP.campo(ev)) return;
+    if (ev.target.dataset.evC && window.EV.campo(ev)) return;
     const el = ev.target;
     if (el.type === 'range') { const o = $('#' + el.id + '-o'); if (o) o.textContent = el.value; }
   });
@@ -238,9 +199,9 @@
     if (ev.target.dataset.dt && window.DT.campo(ev)) return;
     if (ev.target.dataset.tr && window.TR.campo(ev)) return;
     if (ev.target.dataset.cp && window.CP.campo(ev)) return;
+    if (ev.target.dataset.evC && window.EV.campo(ev)) return;
     const el = ev.target;
     if (el.dataset.h) { if (!registra(el.dataset.h, hoje(), toNum(el.value))) el.value = ''; setTimeout(render, 160); return; }
-    if (el.id === 'e-ex') { E.ui.exSel = el.value; return render(true); }
   });
   main.addEventListener('focusout', () => { if (E.sujo) setTimeout(() => { if (E.sujo) render(); }, 80); });
   main.addEventListener('submit', ev => {
@@ -278,5 +239,5 @@
     render(true); if (N.modo === 'nuvem' && N.logado) N.baixar();
     setInterval(() => { if (E.tab === 'hoje' && E.dia !== hoje()) { E.dia = hoje(); render(); } }, 60000); E.dia = hoje();
   })();
-  window.__app = {E, render, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, faixa, corDe, prefs, salvaPrefs, toast, main};
+  window.__app = {E, render, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, faixa, cartaoAlerta, corDe, prefs, salvaPrefs, toast, main};
 })();
