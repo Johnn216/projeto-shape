@@ -90,6 +90,7 @@ test('recordes batidos: um por exercício em cada treino, em ordem, e corrigir t
   assert.deepEqual(CL.recordesBatidos().map(r => [r.data, r.exercicio_id === ex, r.tipo, r.texto]).sort(), [
     ['2026-12-08', false, 'reps', '9 repetições'], ['2026-12-08', true, 'carga', '62,5 kg × 10'], ['2026-12-15', true, 'carga', '65 kg × 10']]);
   assert.deepEqual(CL.recordesBatidos().map(r => r.data), ['2026-12-08', '2026-12-08', '2026-12-15']);
+  assert.deepEqual(CL.recordesDoTreino(s1.sid), []); assert.equal(CL.recordesBatidos().filter(r => CL.recordesDoTreino(r.sessao_id).includes(r)).length, 3);
   assert.equal(CL.recordesBatidos(), CL.recordesBatidos(), 'sem mudança nos dados, a conta não é refeita');
   N.grava('tb_serie', Object.assign({}, N.por('tb_serie', s1.ids[0]), {carga_kg: 70}));
   assert.deepEqual(CL.recordesBatidos().map(r => r.tipo), ['reps']);
