@@ -26,7 +26,9 @@
 .ex-mini .mov{width:54px;height:50px}
 .ex-i,.ex-v{flex:none;width:48px;min-height:48px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--muted);cursor:pointer}
 .ex-mais{margin:10px 12px}
-.ex-lk{border:0;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:2px;text-underline-offset:3px;overflow-wrap:anywhere}
+.ex-lk{display:inline-flex;align-items:center;min-height:44px;border:0;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:2px;text-underline-offset:3px;overflow-wrap:anywhere}
+
+.tab td .ex-lk{margin:-7px 0}.edx-t .ex-lk,.ht-det .ex-lk{margin:-8px 0}
 
 /* página do exercício */
 .ex-pg{border:0;padding:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;background:var(--bg);color:var(--ink)}
@@ -39,7 +41,7 @@
 .ex-rola>*{flex:none}
 .ex-pg h3{font:800 20px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
 .ex-fig{position:relative;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px}
-.ex-fig .btn{position:absolute;right:8px;bottom:8px}
+.ex-fig .btn{position:absolute;right:8px;top:8px}
 .ex-duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ex-duas figure{margin:0}
 .ex-ms{display:flex;flex-wrap:wrap;gap:6px}
 .ex-m{padding:4px 11px;border-radius:99px;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:700}
@@ -51,6 +53,8 @@
 .ex-hd{font-size:14px;color:var(--muted)}
 .ex-par{display:flex;flex-direction:column}.ex-par .ex-p{padding-left:0}
 .ex-form{display:flex;flex-direction:column;gap:12px}
-.ex-form [hidden]{display:none}
-@media (min-width:700px){.ex-pg{margin:auto;width:620px;height:min(92vh,900px);border-radius:var(--radius-lg)}.ex-top{padding-top:6px}}
+.ex-form [hidden]{display:none}.ex-form .dia{justify-content:center}
+.ex-rola .ex-pk{max-height:calc(100dvh - 290px)}
+.ex-pe{padding:10px 14px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surface)}.ex-pe .btn{width:100%}
+@media (min-width:700px){.ex-pg{margin:auto;width:620px;height:min(92vh,900px);border-radius:var(--radius-lg)}.ex-top{padding-top:6px}.ex-rola .ex-pk{max-height:calc(min(92vh,900px) - 270px)}}
 @media (prefers-reduced-motion:no-preference){.ex-pg[open]{animation:ex-sobe .18s ease-out}@keyframes ex-sobe{from{transform:translateY(18px);opacity:0}}}

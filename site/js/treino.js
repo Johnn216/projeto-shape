@@ -25,7 +25,7 @@
     if (tid && !tem(tid)) tid = null;
     return {d, ts, tid, plan};
   }
-  const zera = u => { u.trAberto = null; u.trSerie = null; u.trRasc = {}; u.fim = false; u.confirma = null; u.trExtra = false; };
+  const zera = u => { u.trAberto = null; u.trSerie = null; u.trRasc = {}; u.fim = false; u.confirma = null; };
   const rasc = sid => { const u = ui(); u.trRasc = u.trRasc || {}; return u.trRasc[sid] || (u.trRasc[sid] = {}); };
   // Exercício aberto: o que a pessoa tocou ou, sem escolha, o primeiro com série por fazer.
   function abertoId(e) {
@@ -100,7 +100,7 @@
       <div class="acoes exr-ms">${n < LIM.seriesMax ? '<button type="button" class="btn sm" data-a="tr-mais-serie">+ série</button>' : ''}${n > 1 && !feita(ultimaSerie) ? '<button type="button" class="btn sm" data-a="tr-menos-serie">− série</button>' : ''}</div>
       <details class="dica exr-mais"${ui().trMais === se.sessao_exercicio_id ? ' open' : ''}><summary>Trocar aparelho, execução e anotação</summary>
         ${subs.length > 1 ? `<label class="troca" for="tr-tr-${i}">Aparelho ocupado ou incômodo? Troque por<select id="tr-tr-${i}" data-tr="trocar">${subs.map(id => `<option value="${esc(id)}"${id === se.exercicio_id ? ' selected' : ''}>${esc(nomeEx(id))}</option>`).join('')}</select></label>` : ''}
-        ${ex.dica_execucao ? `<p class="nota"><b>Execução e cuidados.</b> ${esc(ex.dica_execucao)}</p>` : ''}
+        <div class="acoes">${g.EX.botao(ex.exercicio_id, 'Execução, histórico e recordes')}</div>
         <label class="troca" for="tr-an-${i}">Sua anotação: banco, pino, pegada<input id="tr-an-${i}" type="text" maxlength="300" autocomplete="off" data-tr="anot" data-ex="${esc(ex.exercicio_id)}" value="${esc(ex.anotacao || '')}" placeholder="Ex.: banco no 4, pino 7"></label>
         ${!te.treino_exercicio_id && !conc ? '<div class="acoes"><button type="button" class="btn sm perigo" data-a="tr-extra-rm">Tirar deste treino</button></div>' : ''}</details></div>`;
   }
@@ -132,14 +132,7 @@
       <label class="campo" for="tr-nota"><span>Nota do treino (opcional)</span><textarea id="tr-nota" maxlength="600" placeholder="Algo que incomodou, aparelho trocado, como se sentiu"></textarea></label>
       <div class="acoes"><button class="btn pri" type="submit">Salvar e concluir</button><button type="button" class="btn" data-a="tr-fim-nao">Voltar</button></div></form>`;
   }
-  function extra(e) {
-    const u = ui(), naSessao = new Set(e.itens.map(it => it.se.exercicio_id)), porGrupo = {};
-    if (!u.trExtra) return '<button type="button" class="btn trn-ex" data-a="tr-extra">+ Exercício fora do plano</button>';
-    N.linhas('tb_exercicio').filter(x => x.ativo !== false && !naSessao.has(x.exercicio_id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(x => { const m = T.musculos(x.exercicio_id).find(q => +q.fator_volume === 1), gn = m ? (N.por('tb_grupo_muscular', m.grupo_muscular_id) || {}).nome : 'Outros'; (porGrupo[gn] = porGrupo[gn] || []).push({v: x.exercicio_id, nome: x.nome}); });
-    g.CAT.disponiveis().forEach(x => { const gn = (N.por('tb_grupo_muscular', x.musculos[0][0]) || {}).nome || 'Outros'; (porGrupo[gn] = porGrupo[gn] || []).push({v: 'cat:' + x.id, nome: x.nome}); });
-    return `<section class="card"><label class="troca" for="tr-extra-ex">Fazer hoje um exercício que não está no plano<select id="tr-extra-ex">${Object.keys(porGrupo).sort((a, b) => a.localeCompare(b, 'pt-BR')).map(gn => `<optgroup label="${esc(gn)}">${porGrupo[gn].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(x => `<option value="${esc(x.v)}">${esc(x.nome)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-      <div class="acoes"><button type="button" class="btn sm" data-a="tr-extra-add">Adicionar a este treino</button><button type="button" class="btn sm" data-a="tr-extra">Cancelar</button></div></section>`;
-  }
+  const extra = () => '<button type="button" class="btn trn-ex" data-a="tr-extra">+ Exercício fora do plano</button>';
 
   // ---------- a tela ----------
   function tela() {
@@ -164,7 +157,7 @@
       ${escolha(cx, u.trEscolha)}${barra}${hj && !conc && g.BT ? g.BT.vivo() : ''}
       ${conc ? resumoFim(s, pl) : pr.nivel !== 'boa' && !feitas ? `<p class="trn-pr"><span class="pill warn">Prontidão ${esc(pr.nivel)}</span>${esc(pr.conselho)}</p>` : ''}
       ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
-      <div class="coluna trn-lado">${conc ? '' : extra(e)}${fim}${orient}${apagar}</div></div>`;
+      <div class="coluna trn-lado">${conc ? '' : extra()}${fim}${orient}${apagar}</div></div>`;
   }
 
   // ---------- gravações ----------
@@ -196,6 +189,13 @@
     a.render(true);
     if (acabouEx) rola(u.trAberto); else { const p = $('.sr-p'); if (p && p.scrollIntoView) p.scrollIntoView({block: 'nearest', behavior: calmo() ? 'auto' : 'smooth'}); }
   }
+  // Exercício escolhido na biblioteca: entra só no treino deste dia.
+  function somaExercicio(exId) {
+    const a = A(), u = ui(), {d, tid} = contexto(), m = a.materializa(d, tid), novo = U.uuid(), ord = Math.max(0, ...m.itens.map(it => it.se.ordem)) + 1;
+    N.grava('tb_sessao_exercicio', {sessao_exercicio_id: novo, sessao_id: m.sessao.sessao_id, exercicio_id: exId, treino_exercicio_id: null, ordem: ord});
+    for (let k = 1; k <= 3; k++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: novo, ordem: k, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null});
+    u.trAberto = novo; u.trSerie = null; a.render(true); rola(novo); a.toast(((N.por('tb_exercicio', exId) || {}).nome || 'Exercício') + ' entrou no treino.');
+  }
   function acao(nome, b) {
     const a = A(), u = ui(), cx = contexto(), {d, tid} = cx, card = b && b.closest ? b.closest('.exr') : null, seid = card && card.dataset.se;
     switch (nome) {
@@ -212,11 +212,7 @@
         if (nome === 'tr-mais-serie') { if (ss.length < LIM.seriesMax) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: seid, ordem: (ult ? ult.ordem : 0) + 1, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null}); }
         else if (ss.length > 1 && !feita(ult)) N.apaga('tb_serie', ult);
         a.render(true); return true; }
-      case 'tr-extra': u.trExtra = !u.trExtra; a.render(true); return true;
-      case 'tr-extra-add': { const v = ($('#tr-extra-ex') || {}).value || '', exId = v.startsWith('cat:') ? g.CAT.usar(v.slice(4)) : v; if (!exId) return true; const m = a.materializa(d, tid), novo = U.uuid(), ord = Math.max(0, ...m.itens.map(it => it.se.ordem)) + 1;
-        N.grava('tb_sessao_exercicio', {sessao_exercicio_id: novo, sessao_id: m.sessao.sessao_id, exercicio_id: exId, treino_exercicio_id: null, ordem: ord});
-        for (let k = 1; k <= 3; k++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: novo, ordem: k, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null});
-        u.trExtra = false; u.trAberto = novo; u.trSerie = null; a.render(true); rola(novo); a.toast(((N.por('tb_exercicio', exId) || {}).nome || 'Exercício') + ' entrou no treino.'); return true; }
+      case 'tr-extra': g.EX.escolhe({titulo: 'Exercício fora do plano', fora: a.estrutura(d, tid).itens.map(it => it.se.exercicio_id), aoEscolher: somaExercicio}); return true;
       case 'tr-extra-rm': { const se = N.por('tb_sessao_exercicio', seid); if (se) { T.seriesDe(seid).forEach(x => N.apaga('tb_serie', x)); N.apaga('tb_sessao_exercicio', se); } u.trAberto = null; a.render(true); return true; }
       case 'tr-concluir': u.fim = true; u.trAberto = ''; u.trSerie = null; a.render(true); rola(null); return true;   // fecha o exercício aberto: na tela fica uma ação principal só
       case 'tr-fim-nao': u.fim = false; u.trAberto = null; a.render(true); return true;

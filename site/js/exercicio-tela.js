@@ -1,5 +1,5 @@
 // Biblioteca na tela: a lista de escolher exercício (a mesma no editor e no treino) e a página do exercício, que abre de qualquer tela.
-// Quem chama só precisa de EX.seletor(...) para a lista e de EX.link(id) ou EX.botao(id) para abrir a página.
+// A lista entra na tela com EX.seletor(...) ou abre por cima dela com EX.escolhe(...). EX.link(id) e EX.botao(id) abrem a página.
 (function (g) {
   'use strict';
   const N = g.N, T = g.T, U = N.U, CAT = g.CAT, {esc, num, kg, fmtData, diasEntre} = U;
@@ -18,7 +18,7 @@
   const zera = ch => { const l = lugar(ch); l.q = l.musculo = l.equip = ''; l.n = PAGINA; };
   function linha(f, o) {
     const ref = f.id ? `data-ex="${esc(f.id)}"` : `data-cat="${esc(f.item.id)}"`;
-    return `<div class="ex-l"><button type="button" class="pk-i ex-p" data-a="${esc(o.acao)}" ${o.attrs || ''} ${ref}><span class="ex-mini" aria-hidden="true">${desenho(f, {fase: 1}) || esc(f.nome.charAt(0))}</span><span class="ex-t"><b>${esc(f.nome)}</b><span class="nota">${esc(CAT.rotulo(f))}</span></span></button><button type="button" class="ex-i" data-x="abre" data-ref="${esc(f.ref)}" aria-label="Ver ${esc(f.nome)}">${IC.info}</button></div>`;
+    return `<div class="ex-l"><button type="button" class="pk-i ex-p" ${o.acao ? `data-a="${esc(o.acao)}"` : 'data-x="pega"'} ${o.attrs || ''} ${ref}><span class="ex-mini" aria-hidden="true">${desenho(f, {fase: 1}) || esc(f.nome.charAt(0))}</span><span class="ex-t"><b>${esc(f.nome)}</b><span class="nota">${esc(CAT.rotulo(f))}</span></span></button><button type="button" class="ex-i" data-x="abre" data-ref="${esc(f.ref)}" aria-label="Ver ${esc(f.nome)}">${IC.info}</button></div>`;
   }
   function resultados(ch) {
     const l = lugar(ch), r = CAT.busca({q: l.q, musculo: l.musculo, equip: l.equip, fora: l.o.fora}), total = r.meus.length + r.catalogo.length;
@@ -42,6 +42,7 @@
 
   // ---------- página ----------
   const pilha = [];                       // o que está aberto, do primeiro ao de cima; o botão voltar do celular fecha o de cima
+  const marca = String(Math.random());    // separa as entradas desta abertura do app das que ficaram no histórico do navegador
   let caixa = null, depois = null;
   const topo = () => pilha[pilha.length - 1];
 
@@ -50,9 +51,11 @@
     if (calmo()) return `<div class="ex-fig ex-duas"><figure>${desenho(f, {fase: 0, rotulo: 'Uma ponta do movimento: ' + f.nome})}</figure><figure>${desenho(f, {fase: 1, rotulo: 'A outra ponta do movimento: ' + f.nome})}</figure></div>`;
     return `<div class="ex-fig">${desenho(f)}<button type="button" class="btn sm" data-x="pausa" aria-pressed="false">Pausar</button></div>`;
   }
+  // Texto que já veio com o app: o passo a passo da biblioteca diz o mesmo.
+  const padrao = nome => (g.SEMENTE.EXERCICIOS.find(e => e.nome === nome) || {}).dica_execucao;
   function comoFazer(f) {
     const x = f.item, dela = f.linha && f.linha.dica_execucao;
-    if (x) return `<section class="card"><h3>Como fazer</h3><ol class="ex-como"><li><b>Preparação</b><p>${esc(x.preparo)}</p></li><li><b>Execução</b><p>${esc(x.execucao)}</p></li><li class="ex-erro"><b>Erro comum</b><p>${esc(x.erro)}</p></li></ol>${dela && dela !== x.execucao ? `<p class="nota"><b>Observação sua.</b> ${esc(dela)}</p>` : ''}</section>`;
+    if (x) return `<section class="card"><h3>Como fazer</h3><ol class="ex-como"><li><b>Preparação</b><p>${esc(x.preparo)}</p></li><li><b>Execução</b><p>${esc(x.execucao)}</p></li><li class="ex-erro"><b>Erro comum</b><p>${esc(x.erro)}</p></li></ol>${dela && dela !== x.execucao && dela !== padrao(f.nome) ? `<p class="nota"><b>Observação.</b> ${esc(dela)}</p>` : ''}</section>`;
     return `<section class="card"><h3>Como fazer</h3><p${dela ? '' : ' class="nota"'}>${esc(dela || 'Exercício criado por você. Toque em Editar para escrever como se faz.')}</p></section>`;
   }
   // Um número por treino, para a curva: força estimada quando há carga; senão repetições, segundos ou metros.
@@ -110,9 +113,21 @@
     if (reg) x.tipo_registro_id = reg.value || null;
     if (p.modo === 'duplicar' && f.item) x.catalogo_id = f.item.id;
     let id; try { id = p.modo === 'editar' ? CAT.editar(f.id, x) : CAT.criar(x); } catch (e) { al.textContent = e.message; al.hidden = false; $('#ex-nome', form).focus(); return; }
+    const lista = pilha[pilha.length - 2];
+    if (p.aoCriar && lista && lista.modo === 'escolher') return entrega(id);
     depois = () => { const t = topo(); if (t) { t.ref = id; t.aviso = p.modo === 'editar' ? 'Exercício salvo.' : 'Cópia criada. O histórico dela começa do zero.'; } app().render(true); if (p.aoCriar) p.aoCriar(id); };
     history.back();
   }
+
+  // ---------- lista por cima da tela ----------
+  // o: {titulo, fora: Set ou lista de exercicio_id a esconder, aoEscolher(exercicio_id)}. O id recebido já está na conta.
+  function escolhe(o) {
+    zera('pg');
+    empilha({modo: 'escolher', titulo: o.titulo || 'Escolher exercício', aoEscolher: o.aoEscolher, o: {fora: new Set(o.fora || []), aoCriar: () => {}}});
+  }
+  const daLista = () => pilha.map(p => p.modo).lastIndexOf('escolher');
+  // Fecha tudo o que foi aberto a partir da lista, e a lista também, e entrega o escolhido.
+  function entrega(exId) { const i = daLista(), p = pilha[i]; if (!p || !exId) return; depois = () => { p.aoEscolher(exId); }; history.go(i - pilha.length); }
 
   // ---------- caixa por cima da tela ----------
   function monta() {
@@ -123,24 +138,27 @@
     caixa.addEventListener('click', ev => { if (ev.target === caixa) volta(); });   // tocar fora, em tela larga
     return caixa;
   }
+  const escolhivel = f => { const l = pilha[daLista()]; return !!l && !(f.id && l.o.fora.has(f.id)); };
   function pinta(manter) {
     const p = topo(); if (!p) { if (caixa && caixa.open) caixa.close(); if (caixa) caixa.innerHTML = ''; return; }
     const c = monta(), f = p.ref ? CAT.ficha(p.ref) : null, rolou = manter && $('.ex-rola', c) ? $('.ex-rola', c).scrollTop : 0;
-    c.innerHTML = `<div class="ex-in"><header class="ex-top"><button type="button" class="ex-v" data-x="volta" aria-label="Voltar">${IC.volta}</button><h2 id="ex-tit" tabindex="-1">${esc(p.modo ? TITULO[p.modo] : f ? f.nome : 'Exercício')}</h2></header><div class="ex-rola">${p.modo ? formulario(p) : pagina(p)}</div></div>`;
+    c.innerHTML = `<div class="ex-in"><header class="ex-top"><button type="button" class="ex-v" data-x="volta" aria-label="Voltar">${IC.volta}</button><h2 id="ex-tit" tabindex="-1">${esc(p.titulo || TITULO[p.modo] || (f ? f.nome : 'Exercício'))}</h2></header><div class="ex-rola">${p.modo === 'escolher' ? seletor('pg', p.o) : p.modo ? formulario(p) : pagina(p)}</div>${!p.modo && f && escolhivel(f) ? '<div class="ex-pe"><button type="button" class="btn pri" data-x="este">Escolher este exercício</button></div>' : ''}</div>`;
     p.aviso = null;
     if (!c.open) { if (c.showModal) c.showModal(); else c.setAttribute('open', ''); }
     $('.ex-rola', c).scrollTop = rolou; if (!manter) $('#ex-tit', c).focus({preventScroll: true});
   }
-  function empilha(p) { pilha.push(p); history.pushState({ex: pilha.length}, ''); pinta(); }
+  function empilha(p) { pilha.push(p); history.pushState({ex: pilha.length, marca}, ''); pinta(); }
   const abre = ref => { if (CAT.ficha(ref)) empilha({ref}); };
   function volta() { if (pilha.length) history.back(); }
-  g.addEventListener && g.addEventListener('popstate', () => { if (!pilha.length) return; pilha.pop(); const d = depois; depois = null; if (d) d(); pinta(); });
+  g.addEventListener && g.addEventListener('popstate', () => { if (!pilha.length) return; const st = history.state || {}, fica = st.marca === marca ? st.ex : 0; if (fica >= pilha.length) return; pilha.length = fica; const d = depois; depois = null; if (d) d(); pinta(); });
 
   // ---------- eventos ----------
   function acao(b) {
     const p = topo(), a = b.dataset.x, ch = b.dataset.ch;
     if (a === 'abre') return abre(b.dataset.ref);
     if (a === 'volta') return volta();
+    if (a === 'pega') return entrega(b.dataset.cat ? CAT.usar(b.dataset.cat) : b.dataset.ex);
+    if (a === 'este') { const f = CAT.ficha(p.ref); return entrega(f.id || CAT.usar(f.item.id)); }
     if (a === 'mais') { const l = lugar(ch), antes = l.n; l.n += PAGINA; const el = pintaLista(ch), prox = el && el.querySelectorAll('.ex-p')[antes]; if (prox) prox.focus(); return; }
     if (a === 'novo') { const l = lugar(ch), nome = l.q.trim(); return empilha({modo: 'novo', nome: nome.charAt(0).toUpperCase() + nome.slice(1), musculo: l.musculo, equip: l.equip, aoCriar: l.o.aoCriar}); }
     if (!p) return;
@@ -157,7 +175,10 @@
     const s = el.closest('.ex-sel'); if (!s) return; const l = lugar(s.dataset.ch); if (l[k] === el.value) return;   // sair do campo não redesenha: engoliria o toque na lista
     l[k] = el.value; l.n = PAGINA; const lista = pintaLista(s.dataset.ch); if (lista) lista.scrollTop = 0;
   }
-  if (g.document) { document.addEventListener('click', ev => { const b = ev.target.closest('[data-x]'); if (b) acao(b); }); document.addEventListener('input', campo); document.addEventListener('change', campo); }
+  if (g.document) { document.addEventListener('click', ev => { const b = ev.target.closest('[data-x]'); if (b) acao(b); });
+    // Escolher na lista redesenha a tela: a lista volta para onde estava, para somar vários em sequência.
+    document.addEventListener('click', ev => { const l = ev.target.closest('.ex-sel .ex-p[data-a]'), s = l && l.closest('.ex-sel'), y = s && $('.ex-pk', s).scrollTop; if (s) setTimeout(() => { const n = $('.ex-sel[data-ch="' + s.dataset.ch + '"] .ex-pk'); if (n) n.scrollTop = y; }, 0); }, true);
+    document.addEventListener('input', campo); document.addEventListener('change', campo); }
 
-  g.EX = {seletor, zera, link, botao, abre, volta};
+  g.EX = {seletor, escolhe, zera, link, botao, abre, volta};
 })(typeof window !== 'undefined' ? window : globalThis);
