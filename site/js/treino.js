@@ -9,7 +9,7 @@
     seta: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
     som: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z"/><path class="onda" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.6 7.6 0 0 1 0 11"/><path class="mudo" d="M16 9.5l5 5M21 9.5l-5 5"/></svg>'
   };
-  const pref = (k, padrao) => { const p = A().prefs || {}; return p[k] == null ? padrao : p[k]; };
+  const pref = (k, padrao) => { const p = (A() || {}).prefs || {}; return p[k] == null ? padrao : p[k]; };
   const guardaPref = (k, v) => { const a = A(); if (a.prefs) { a.prefs[k] = v; if (a.salvaPrefs) a.salvaPrefs(); } };
   const calmo = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
   const vibra = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
@@ -60,6 +60,7 @@
     return {c, r: Math.max(1, Math.min(LIM.repsMax, r))};
   }
   const passoDe = ex => { const eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id); return eq && +eq.incremento_kg > 0 ? +eq.incremento_kg : eq ? 1 : 2.5; };
+  const semCarga = ex => { const eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id); return !!eq && !(+eq.incremento_kg > 0); };   // peso do corpo
   const estimativaMin = e => { const s = e.itens.reduce((n, it) => n + it.series.length * ((it.te.descanso_segundos || 90) + 40), 0); return Math.max(5, Math.round(s / 300) * 5); };
   const minutosDe = s => s.iniciada_em ? Math.max(0, Math.round((Date.now() - Date.parse(s.iniciada_em)) / 60000)) : null;
 
@@ -176,6 +177,8 @@
     const {it, j, x} = q, px = T.proxima(it.te, d, it.se.exercicio_id), pv = previsto(it, j, px), rs = rasc(sid), era = feita(x);
     const c = 'c' in rs ? rs.c : pv.c, r = 'r' in rs ? rs.r : pv.r;
     if (!(r > 0)) { const el = $('.sr-p [data-tr=r]'); if (el) el.focus(); return a.toast('Informe as repetições antes de marcar.'); }
+    // Primeira vez no exercício não há carga sugerida: gravar 0 kg sem querer estragaria a conta da próxima sessão.
+    if (c == null && !semCarga(N.por('tb_exercicio', it.se.exercicio_id) || {})) { const el = $('.sr-p [data-tr=c]'); if (el) el.focus(); return a.toast('Informe a carga antes de marcar. Sem peso, digite 0.'); }
     N.grava('tb_serie', Object.assign({}, x, {carga_kg: Math.min(LIM.cargaMax, Math.max(0, c == null ? 0 : c)), repeticoes: Math.min(LIM.repsMax, Math.round(r)), rir: 'rir' in rs ? rs.rir : x.rir, concluida_em: x.concluida_em || U.agora()}));
     if (!e.sessao.iniciada_em) N.grava('tb_sessao', Object.assign({}, e.sessao, {iniciada_em: U.agora()}));
     delete u.trRasc[sid]; u.trSerie = null; vibra(15);
@@ -247,6 +250,7 @@
   }
 
   // ---------- botões de mais e menos: um toque dá um passo, segurar repete ----------
+  // O passo sai no clique (e não ao encostar o dedo) para que rolar a tela por cima do botão não mude o número.
   function degrau(stp, dir) {
     const inp = $('input', stp), p = +stp.dataset.p || 1, max = +stp.dataset.max || 999, min = +stp.dataset.min || 0;
     let v = toNum(inp.value); if (v == null) v = toNum(inp.placeholder) || 0;
@@ -254,12 +258,12 @@
     v = Math.max(min, Math.min(max, Math.round(v * 100) / 100));
     inp.value = kg(v); inp.dispatchEvent(new Event('input', {bubbles: true}));
   }
-  let rep = null;
+  let rep = null, repetiu = false;
   const soltaRep = () => { if (rep) { clearTimeout(rep.t); clearInterval(rep.i); rep = null; } };
   document.addEventListener('pointerdown', ev => { const b = ev.target.closest && ev.target.closest('.stp-b'); if (!b || (ev.button != null && ev.button > 0)) return; const stp = b.closest('.stp'), dir = +b.dataset.stp;
-    soltaRep(); degrau(stp, dir); vibra(8); rep = {t: setTimeout(() => { rep.i = setInterval(() => { if (!document.contains(b)) return soltaRep(); degrau(stp, dir); }, 90); }, 420)}; });
+    soltaRep(); repetiu = false; const r = rep = {t: setTimeout(() => { repetiu = true; degrau(stp, dir); vibra(8); r.i = setInterval(() => { if (!document.contains(b)) return soltaRep(); degrau(stp, dir); }, 90); }, 420)}; });
   ['pointerup', 'pointercancel', 'blur'].forEach(t => addEventListener(t, soltaRep, true));
-  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('.stp-b'); if (b && ev.detail === 0) degrau(b.closest('.stp'), +b.dataset.stp); });   // teclado
+  document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('.stp-b'); if (!b) return; if (repetiu) { repetiu = false; return; } degrau(b.closest('.stp'), +b.dataset.stp); vibra(8); });
   document.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('.stp-b')) ev.preventDefault(); });
   document.addEventListener('focusin', ev => { const el = ev.target; if (el.matches && el.matches('.stp input') && el.select) setTimeout(() => { try { el.select(); } catch (e) {} }, 0); });
   document.addEventListener('keydown', ev => { const el = ev.target; if (ev.key !== 'Enter' || !el.matches || !el.matches('.sr-p .stp input')) return; ev.preventDefault(); el.blur(); concluiSerie(el.closest('[data-s]').dataset.s); });
@@ -296,7 +300,7 @@
     $('.t-som', el).setAttribute('aria-pressed', !!pref('som', true)); $('.t-p', el).textContent = r > 0 ? 'Pular' : 'Ok';
     if (r <= 0 && !tm.vib) { tm.vib = true; guardaTimer(); vibra([200, 100, 200]); }
   }
-  try { const t = JSON.parse(sessionStorage.getItem(KT) || 'null'); if (t && t.fim > Date.now() - 20000) { tm = t; tick = setInterval(pintaTimer, 250); } } catch (e) {}
+  try { const t = JSON.parse(sessionStorage.getItem(KT) || 'null'); if (t && t.fim > Date.now() - 20000) { tm = t; tick = setInterval(pintaTimer, 250); pintaTimer(); } } catch (e) {}
 
   // ---------- tela acesa durante o treino (quando o aparelho deixa) ----------
   let trava = null;
