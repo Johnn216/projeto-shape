@@ -5,7 +5,7 @@
   const $ = (s, r) => (r || document).querySelector(s), main = $('#app');
   const E = {tab: 'hoje', ui: {}, sujo: false, virt: {}};
   let prefs = {som: true}; try { prefs = Object.assign(prefs, JSON.parse(localStorage.getItem('ps2:prefs') || '{}')); } catch (e) {}
-  const salvaPrefs = () => { try { localStorage.setItem('ps2:prefs', JSON.stringify(prefs)); } catch (e) {} };
+  const salvaPrefs = () => { try { localStorage.setItem('ps2:prefs', JSON.stringify(prefs)); } catch (e) {}  window.AJ.treino.doAparelho(prefs); };   // som e tela acesa seguem a conta
   const COR = ['push', 'pull', 'pernas', 'descanso'], corDe = t => t ? COR[((t.ordem || 1) - 1) % 3] : 'descanso';
   const dis = () => '', nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício';
   const cmp = c => (a, b) => a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0;
@@ -28,7 +28,7 @@
     N.grava('tb_registro_dor', {registro_dor_id: r ? r.registro_dor_id : U.uuid(), regiao_corporal_id: regiao, momento_dor_id: momento, data_registro: data, intensidade});
   }
   // ---------- sessão: enquanto nada foi digitado ela é só um rascunho em memória, com os ids já definidos ----------
-  const PADRAO_TE = n => ({series_alvo: n, repeticoes_min: 8, repeticoes_max: 12, descanso_segundos: 90, rir_alvo: 2, ordem: 99, treino_exercicio_id: null});
+  const PADRAO_TE = n => ({series_alvo: n, repeticoes_min: 8, repeticoes_max: 12, descanso_segundos: window.AJ.treino.ler().descanso_padrao_segundos, rir_alvo: 2, ordem: 99, treino_exercicio_id: null});
   function estrutura(d, tid) {
     const s = T.sessaoDe(tid, d);
     if (s) return {virtual: false, sessao: s, itens: T.exDaSessao(s.sessao_id).map(se => { const series = T.seriesDe(se.sessao_exercicio_id); return {se, series, te: (se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id)) || PADRAO_TE(series.length)}; })};
@@ -140,8 +140,8 @@
     if (N.modo === 'nuvem' && N.logado && !E.ui.conv) carregaConvites();
     const AJ = window.AJ;
     return `<section class="hero aj-hero larga"><div class="in"><p class="eyebrow">Do seu jeito</p><h1 class="titulo">Ajustes</h1></div></section>${faixa()}
-    <div class="col grade"><div class="coluna">${AJ.aparencia()}<section class="card aj"><h2>Treino</h2>${AJ.interruptor({id: 'aj-som', rotulo: 'Som do descanso', nota: 'Três bipes quando o cronômetro de descanso chega ao fim.', ligado: prefs.som, attrs: 'data-a="t-som"'})}${window.PWA.ajusteTela()}</section></div>
-    <div class="coluna">${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${cConta()}</div></div>`;
+    <div class="col grade"><div class="coluna">${AJ.aparencia()}${AJ.treino.cartao()}</div>
+    <div class="coluna">${AJ.treino.calculadora()}${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${cConta()}</div></div>`;
   }
 
   // ---------- moldura ----------
@@ -149,7 +149,7 @@
     const n = N.pendentes(), st = N.estado;
     if (N.modo === 'local') return '<p class="faixa">Modo demonstração: os dados ficam só neste aparelho.</p>';
     if (st.sinc === 'offline' && n) return `<p class="faixa">Sem conexão. ${n} registro(s) guardado(s) neste aparelho sobem quando a conexão voltar.</p>`;
-    if (st.rejeitados) return `<p class="faixa">${st.rejeitados} registro(s) foram recusados pelo banco e não entraram. Avise o treinador.</p>`;
+    if (st.rejeitados) return `<p class="faixa">${st.rejeitados} registro(s) ainda não entraram no banco. Estão guardados neste aparelho e o app tenta de novo sozinho.</p>`;
     return '';
   }
   function pintaNuvem() {
@@ -252,7 +252,7 @@
   (async function () {
     const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }
-    contaDoTema();
+    contaDoTema(); window.AJ.treino.espelha();
     render(true); if (N.modo === 'nuvem' && N.logado) N.baixar();
     setInterval(() => { if (E.tab === 'hoje' && E.dia !== hoje()) { E.dia = hoje(); render(); } }, 60000); E.dia = hoje();
   })();

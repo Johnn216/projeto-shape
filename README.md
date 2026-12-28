@@ -24,6 +24,8 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `alimentos.js`: tabela de alimentos (gerada)
 - `dieta.js`: cardápio e porções
 - `dieta-tela.js`: tela da dieta
+- `calculos.js`: anilhas, aquecimento, quilos e libras
+- `ajustes.js`: peças dos Ajustes e preferências do treino
 - `treino.js`: tela de treino e descanso
 - `corpo.js`: tela Corpo
 - `historico.js`: lista de treinos, calendário e relatórios
