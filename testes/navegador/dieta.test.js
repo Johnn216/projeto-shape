@@ -11,15 +11,20 @@ test.before(async () => { srv = await iniciar(); nav = await chromium.launch(); 
 test.after(async () => { await nav.close(); await srv.fechar(); });
 
 // Supabase de mentira com memória: guarda as linhas em localStorage (chave __bd) para sobreviver ao recarregar,
-// e anota cada gravação em window.__LOG.
+// e anota cada gravação em window.__LOG. Com localStorage.__antigo = '1' ele imita o banco de antes da migração 006:
+// as tabelas novas não existem (PGRST205) e tb_refeicao recusa as colunas novas (PGRST204), como a API de verdade.
 const FALSO = `(function () {
   const BD = JSON.parse(localStorage.getItem('__bd') || '{}'), LOG = window.__LOG = [], UID = '00000000-0000-4000-8000-0000000000aa';
   const salva = () => localStorage.setItem('__bd', JSON.stringify(BD)), copia = x => JSON.parse(JSON.stringify(x));
-  const from = t => { const linhas = () => BD[t] || (BD[t] = []); return {
-    select() { const q = {order: () => q, range: (a, b) => Promise.resolve({data: copia(linhas().slice(a, b + 1)), error: null})}; return q; },
-    upsert(rs, o) { const pk = o.onConflict.split(','); LOG.push({op: 'upsert', t, rs: copia(rs)});
+  const NOVAS = ['tb_cardapio_item', 'tb_preferencia_dieta'], antigo = () => localStorage.getItem('__antigo') === '1';
+  const falta = (t, col) => { const e = col ? {code: 'PGRST204', message: "Could not find the '" + col + "' column of '" + t + "' in the schema cache"} : {code: 'PGRST205', message: "Could not find the table 'public." + t + "' in the schema cache"};
+    LOG.push({op: 'erro', t, code: e.code}); return Promise.resolve({data: null, error: Object.assign({details: null, hint: null}, e)}); };
+  const from = t => { const linhas = () => BD[t] || (BD[t] = []), sem = () => antigo() && NOVAS.indexOf(t) >= 0; return {
+    select() { const q = {order: () => q, range: (a, b) => sem() ? falta(t) : Promise.resolve({data: copia(linhas().slice(a, b + 1)), error: null})}; return q; },
+    upsert(rs, o) { if (sem()) return falta(t); if (antigo() && t === 'tb_refeicao' && rs.some(r => 'alimento_id' in r)) return falta(t, 'alimento_id');
+      const pk = o.onConflict.split(','); LOG.push({op: 'upsert', t, rs: copia(rs)});
       rs.forEach(r => { const i = linhas().findIndex(x => pk.every(c => x[c] === r[c])); if (i >= 0) Object.assign(linhas()[i], copia(r)); else linhas().push(copia(r)); }); salva(); return Promise.resolve({error: null}); },
-    delete() { return {match(m) { LOG.push({op: 'delete', t, m: copia(m)}); BD[t] = linhas().filter(x => !Object.keys(m).every(c => x[c] === m[c])); salva(); return Promise.resolve({error: null}); }}; }
+    delete() { return {match(m) { if (sem()) return falta(t); LOG.push({op: 'delete', t, m: copia(m)}); BD[t] = linhas().filter(x => !Object.keys(m).every(c => x[c] === m[c])); salva(); return Promise.resolve({error: null}); }}; }
   }; };
   const sessao = {access_token: 'x', user: {id: UID, email: 'pessoa@exemplo.invalid'}};
   window.supabase = {createClient: () => ({from, rpc: () => Promise.resolve({data: false, error: null}),
@@ -27,7 +32,7 @@ const FALSO = `(function () {
 })();`;
 
 // modo 'local' troca o config.js por um vazio (demonstração); modo 'nuvem' mantém o config e troca o Supabase pelo de mentira.
-async function abre(modo, tela) {
+async function abre(modo, tela, bancoAntigo) {
   const ctx = await nav.newContext({viewport: tela || {width: 390, height: 844}, locale: 'pt-BR', serviceWorkers: 'block'}), pag = await ctx.newPage(), erros = [], fora = [];
   pag.on('pageerror', e => erros.push(e.message));
   pag.on('console', m => { if (m.type() === 'error') erros.push(m.text()); });
@@ -41,6 +46,7 @@ async function abre(modo, tela) {
     if (/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) return r.fulfill({contentType: 'text/css', body: ''});
     fora.push(u.hostname); return r.abort();
   });
+  if (bancoAntigo) await pag.addInitScript(() => { if (localStorage.getItem('__antigo') === null) localStorage.setItem('__antigo', '1'); });
   await pag.goto(srv.url);
   return {ctx, pag, erros, fora};
 }
@@ -266,6 +272,53 @@ test('dieta com conta na nuvem: o que o app manda gravar cabe nas tabelas, e vol
   await pag.waitForFunction(n => window.N.pendentes() === 0 && window.__LOG.filter(l => l.op === 'delete' && l.t === 'tb_cardapio_item').length === n, guardado.plano.length, {timeout: 15000});
   const bd = await pag.evaluate(() => JSON.parse(localStorage.getItem('__bd')).tb_cardapio_item.length), agora = await estado(pag);
   assert.equal(bd, agora.plano.length, 'no banco fica só o cardápio novo');
+  assert.deepEqual(erros, [], 'erros no console');
+  assert.deepEqual(fora, [], 'pedidos para fora');
+  await ctx.close();
+});
+
+test('app publicado antes da migração 006: o resto sincroniza, a dieta espera na fila e sobe quando o banco é atualizado', async () => {
+  const {ctx, pag, erros, fora} = await abre('nuvem', null, true);
+  await cadastra(pag);
+  await pag.locator('form[data-form="dt-montar"] button[type=submit]').click();
+  await pag.waitForSelector('.dt-ref');
+  await pag.click('.dt-ref[data-tipo="cafe"] [data-a="dt-comi"]');
+  await pag.waitForSelector('.dt-ref.feito[data-tipo="cafe"]');
+  await pag.click('details.dt-manual summary');
+  await pag.fill('#d-nome', 'Marmita'); await pag.fill('#d-kcal', '650'); await pag.fill('#d-prot', '42');
+  await pag.locator('form[data-form="dt-manual"] button[type=submit]').click();
+  // o banco recusou a dieta (tabela e coluna que ainda não existem), mas o cadastro e o peso subiram
+  await pag.waitForFunction(() => window.__LOG.some(l => l.op === 'erro' && l.t === 'tb_refeicao') && window.__LOG.some(l => l.op === 'upsert' && l.t === 'tb_medicao'), null, {timeout: 15000});
+  const antes = await estado(pag), nDieta = antes.plano.length + antes.refeicoes.length + 1;
+  // mais gravações e mais tentativas de envio: nada pode ser descartado por "tentou três vezes"
+  for (let i = 0; i < 4; i++) { await pag.click('[data-a="dt-editar"]'); await pag.locator('[data-a="dt-pmais"]').first().click(); await pag.click('[data-a="dt-editar"]'); await pag.evaluate(() => window.N.enviar()); }
+  let s = await pag.evaluate(() => ({pend: window.N.pendentes(), rej: window.N.estado.rejeitados, bd: JSON.parse(localStorage.getItem('__bd'))}));
+  assert.equal(s.rej, 0, 'nenhuma linha da dieta foi descartada');
+  assert.equal(s.pend, nDieta, 'cardápio, preferências e refeições ficam na fila');
+  assert.ok((s.bd.tb_perfil || []).length === 1 && (s.bd.tb_medicao || []).length >= 1 && (s.bd.tb_treino || []).length >= 1, 'o resto do app sincroniza normalmente');
+  assert.ok(!(s.bd.tb_cardapio_item || []).length && !(s.bd.tb_refeicao || []).length);
+
+  // abrir de novo com o banco ainda antigo: o app entra, baixa o resto e a dieta continua na tela
+  await pag.waitForTimeout(1200);
+  await pag.reload();
+  await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.click('#tabs a[href="#dieta"]');
+  await pag.waitForSelector('.dt-ref.feito[data-tipo="cafe"]');
+  await pag.waitForFunction(() => window.N.estado.baixou === true);
+  const meio = await estado(pag), ord = l => l.map(x => JSON.stringify(x)).sort();
+  assert.equal(meio.plano.length, antes.plano.length); assert.deepEqual(ord(meio.refeicoes), ord(antes.refeicoes));
+  assert.equal(await pag.evaluate(() => window.N.pendentes()), nDieta);
+  assert.equal(await pag.locator('form[data-form="inicio"]').count(), 0, 'o cadastro não volta');
+
+  // a migração entra no banco: na próxima abertura a fila sobe inteira
+  await pag.evaluate(() => localStorage.setItem('__antigo', '0'));
+  await pag.reload();
+  await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.waitForFunction(() => window.N.estado.baixou === true && window.N.pendentes() === 0, null, {timeout: 15000});
+  s = await pag.evaluate(() => ({rej: window.N.estado.rejeitados, bd: JSON.parse(localStorage.getItem('__bd'))}));
+  assert.equal(s.rej, 0);
+  assert.equal(s.bd.tb_cardapio_item.length, meio.plano.length); assert.equal(s.bd.tb_preferencia_dieta.length, 1); assert.equal(s.bd.tb_refeicao.length, meio.refeicoes.length);
+  assert.ok(s.bd.tb_refeicao.some(r => r.descricao === 'Marmita') && s.bd.tb_refeicao.some(r => r.alimento_id));
   assert.deepEqual(erros, [], 'erros no console');
   assert.deepEqual(fora, [], 'pedidos para fora');
   await ctx.close();
