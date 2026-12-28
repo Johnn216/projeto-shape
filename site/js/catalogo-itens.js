@@ -54,14 +54,14 @@
     ['Crucifixo reto com halteres', 'halter', 'Dumbbell Flyes|Chest Fly Dumbbell', 'Deite com os halteres acima do peito e as palmas viradas uma para a outra.'],
     ['Crucifixo inclinado com halteres', 'halter', 'Incline Dumbbell Flyes|Incline Chest Fly', 'Banco a 30 graus, halteres acima da parte alta do peito.'],
     ['Crucifixo declinado com halteres', 'halter', 'Decline Dumbbell Flyes', 'Pernas presas no banco declinado, halteres acima da parte baixa do peito.'],
-    ['Crucifixo na máquina', 'maquina', 'Butterfly|Pec Deck|Machine Fly|Chest Fly Machine', 'Ajuste o banco para as mãos ficarem na altura do peito, com as costas no encosto.', {d: 'voador', ap: 'voador peck deck'}],
+    ['Crucifixo na máquina', 'maquina', 'Butterfly|Butterfly (Pec Deck)|Pec Deck|Machine Fly|Chest Fly Machine', 'Ajuste o banco para as mãos ficarem na altura do peito, com as costas no encosto.', {d: 'voador', ap: 'voador peck deck'}],
     ['Crucifixo reto na polia', 'polia', 'Flat Bench Cable Flyes', 'Banco no centro do crossover, polias embaixo, palmas viradas para cima.'],
     ['Crucifixo inclinado na polia', 'polia', 'Incline Cable Flye', 'Banco inclinado entre as polias baixas, palmas viradas para cima.']]);
   familia('crossover', {m: 'peito', d: 'crossover',
     pr: 'Um pé à frente, tronco firme e cotovelos levemente dobrados.',
     exec: 'Junte as mãos à frente do corpo em arco, aperte o peito um instante e volte devagar até sentir alongar.',
     erro: 'Usar o peso do corpo para empurrar ou deixar os cotovelos dobrarem no meio do movimento.'}, [
-    ['Crossover na polia alta', 'polia', 'Cable Crossover|High Cable Fly', 'Polias no alto. As mãos terminam na altura do quadril.'],
+    ['Crossover na polia alta', 'polia', 'Cable Crossover|Cable Fly Crossovers|High Cable Fly', 'Polias no alto. As mãos terminam na altura do quadril.'],
     ['Crossover na polia média', 'polia', 'Standing Cable Fly|Cable Chest Fly', 'Polias na altura do peito. As mãos terminam à frente do peito.', {d: 'crossover-medio'}],
     ['Crossover na polia baixa', 'polia', 'Low Cable Crossover|Low to High Cable Fly', 'Polias embaixo. As mãos terminam na altura do queixo.', {d: 'crossover-baixo'}],
     ['Crossover unilateral na polia', 'polia', 'Single Arm Cable Crossover', 'Uma polia só, na altura do peito, com a outra mão na cintura.', {d: 'crossover-medio', um: 1}],
@@ -158,8 +158,8 @@
     pr: 'Pés na plataforma, joelhos levemente dobrados e tronco firme.',
     exec: 'Puxe até o abdômen com os cotovelos para trás e volte devagar, alongando as costas.',
     erro: 'Ir e voltar com o tronco para dar embalo.'}, [
-    ['Remada baixa com triângulo', 'polia', 'Seated Cable Rows|Seated Cable Row V Grip|Seated Row Cable', 'Use o triângulo, com as palmas viradas uma para a outra.'],
-    ['Remada baixa com barra', 'polia', 'Seated Cable Row Bar Grip|Seated Cable Row Wide Grip', 'Barra reta, mãos um pouco além da largura dos ombros.'],
+    ['Remada baixa com triângulo', 'polia', 'Seated Cable Rows|Seated Cable Row V Grip|Seated Row Cable|Seated Cable Row - V Grip (Cable)', 'Use o triângulo, com as palmas viradas uma para a outra.'],
+    ['Remada baixa com barra', 'polia', 'Seated Cable Row Bar Grip|Seated Cable Row Wide Grip|Seated Cable Row - Bar Grip (Cable)', 'Barra reta, mãos um pouco além da largura dos ombros.'],
     ['Remada baixa supinada', 'polia', 'Seated Cable Row Underhand|Reverse Grip Seated Cable Row', 'Barra reta com as palmas viradas para cima.'],
     ['Remada baixa unilateral', 'polia', 'Seated One-arm Cable Pulley Rows|Single Arm Cable Row', 'Uma pega só. Deixe a escápula ir para a frente na volta.'],
     ['Remada sentado com elástico', 'elastico', 'Seated Band Row|Band Row', 'Sente no chão, com o elástico passado pela sola dos pés.', {cabo: 1}]]);
