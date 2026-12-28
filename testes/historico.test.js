@@ -73,19 +73,31 @@ test('mês vazio: tudo zero, sem erro', () => {
   assert.deepEqual([atual.treinos, atual.dias, atual.series, atual.volume, atual.recordes.length, atual.maiorSequencia, antes.treinos], [0, 0, 0, 0, 0, 0, 0]);
 });
 
-test('recordes: a primeira vez não conta, igualar não conta, superar conta no mês em que aconteceu', () => {
+// A regra própria do Histórico só vale sem a Classificação: estes dois testes a tiram do caminho.
+const semCL = f => { const antes = globalThis.CL; delete globalThis.CL; try { f(); } finally { globalThis.CL = antes; } };
+
+test('recordes sem a Classificação: a primeira vez não conta, igualar não conta, superar conta no mês em que aconteceu', () => semCL(() => {
   const c = novo(), {HT} = c;
   sessao(c.g, '2026-05-04', c.te, [[100, 10]]); sessao(c.g, '2026-05-11', c.te, [[100, 10]]);
   const sid = sessao(c.g, '2026-06-01', c.te, [[100, 9], [105, 10]]); sessao(c.g, '2026-06-08', c.te, [[80, 10]]);
   assert.equal(HT.mes('2026-05', '2026-09-01').atual.recordes.length, 0);
   assert.deepEqual(HT.mes('2026-06', '2026-09-01').atual.recordes, [{data: '2026-06-01', sessao_id: sid, exercicio_id: c.te.exercicio_id, tipo: 'forca', texto: '105 kg × 10'}]);
-});
+}));
 
-test('recordes: batem com o resumo que o treino mostra ao concluir', () => {
+test('recordes sem a Classificação: batem com o resumo que o treino mostra ao concluir', () => semCL(() => {
   const c = novo(), {HT, T, N} = c;
   [[90, 8], [92.5, 8], [90, 10], [95, 6], [95, 9]].forEach((x, i) => sessao(c.g, '2026-05-0' + (i + 1), c.te, [x]));
   const porTreino = N.linhas('tb_sessao').reduce((n, s) => n + T.resumoSessao(s).recordes.length, 0);
   assert.ok(porTreino > 0); assert.equal(HT.mes('2026-05', '2026-09-01').atual.recordes.length, porTreino);
+}));
+
+test('recordes com a Classificação de verdade: o mês mostra os mesmos que ela conta, com o texto dela', () => {
+  const c = novo();
+  sessao(c.g, '2026-05-04', c.te, [[100, 10]]); sessao(c.g, '2026-05-11', c.te, [[100, 10]]);
+  const sid = sessao(c.g, '2026-06-01', c.te, [[100, 9], [105, 10]]); sessao(c.g, '2026-06-08', c.te, [[80, 10]]);
+  assert.equal(c.HT.mes('2026-05', '2026-09-01').atual.recordes.length, 0);
+  assert.deepEqual(c.HT.mes('2026-06', '2026-09-01').atual.recordes, globalThis.CL.recordesBatidos());
+  assert.deepEqual(c.HT.mes('2026-06', '2026-09-01').atual.recordes.map(r => [r.sessao_id, r.tipo, r.texto]), [[sid, 'carga', '105 kg × 10']]);
 });
 
 test('recordes: quando a frente Classificação entra, a regra dela vale', () => {
