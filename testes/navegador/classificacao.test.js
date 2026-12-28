@@ -37,6 +37,9 @@ for (const [nome, tela] of [['celular', {width: 360, height: 780}], ['computador
   const rec = pag.locator('[data-cl="recordes"] details', {hasText: 'Agachamento com barra'});
   await rec.locator('summary').click();
   assert.match(await rec.textContent(), /Volume da série137,5 kg × 6 \(825 kg\)/);
+  await pag.evaluate(() => { window.AJ.treino.definir({unidade: 'lb'}); window.__app.render(true); });
+  const lb = await pag.locator('[data-cl]').allTextContents().then(x => x.join(' '));
+  assert.match(lb, /Máxima estimada de 364 lb \(303,1 lb × 6/); assert.match(lb, /Próximo nível: avançado, com \d+ lb/); assert.doesNotMatch(lb, /\d kg/);
   assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'sem rolagem lateral');
   assert.deepEqual(erros, []);
   await ctx.close();
