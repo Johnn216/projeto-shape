@@ -100,9 +100,9 @@ language plpgsql security definer set search_path to '' as $$
 declare v_uid uuid := (select auth.uid());
 begin
   if v_uid is null then raise exception 'Entre na sua conta.' using errcode = '42501'; end if;
-  insert into public.tb_aparelho_push (usuario_id, endereco, chave_p256dh, chave_auth, nome)
-  values (v_uid, p_endereco, p_p256dh, p_auth, nullif(left(btrim(p_nome), 60), ''))
-  on conflict (endereco) do update set usuario_id = excluded.usuario_id, chave_p256dh = excluded.chave_p256dh, chave_auth = excluded.chave_auth, nome = excluded.nome, criado_em = clock_timestamp();
+  insert into public.tb_aparelho_push (usuario_id, endereco, chave_p256dh, chave_auth, nome, criado_em)
+  values (v_uid, p_endereco, p_p256dh, p_auth, nullif(left(btrim(p_nome), 60), ''), clock_timestamp())
+  on conflict (endereco) do update set usuario_id = excluded.usuario_id, chave_p256dh = excluded.chave_p256dh, chave_auth = excluded.chave_auth, nome = excluded.nome, criado_em = excluded.criado_em;
   delete from public.tb_aparelho_push a where a.usuario_id = v_uid and a.endereco <> p_endereco
     and a.aparelho_push_id not in (select b.aparelho_push_id from public.tb_aparelho_push b where b.usuario_id = v_uid and b.endereco <> p_endereco order by b.criado_em desc, b.aparelho_push_id limit 9);
 end $$;

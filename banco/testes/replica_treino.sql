@@ -261,6 +261,12 @@ create trigger tg_meta_valida before insert or update on public.tb_meta for each
 create trigger tg_perfil_atualizado before update on public.tb_perfil for each row execute function privado.fn_toca_atualizado_em();
 
 -- ---------- visões ----------
+-- como no Supabase: tabela e visão novas nascem abertas a todos os papéis, e cada migração fecha as suas
+alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+create view public.vw_medicao with (security_invoker = true) as
+  select m.usuario_id, m.data_medicao, m.indicador_id, i.nome as indicador, m.valor, i.unidade from public.tb_medicao m join public.tb_indicador i on i.indicador_id = m.indicador_id;
+create view public.vw_nutricao_dia with (security_invoker = true) as
+  select usuario_id, data_refeicao, count(*) as refeicoes, sum(kcal) as kcal, sum(proteina_g) as proteina_g, sum(carboidrato_g) as carboidrato_g, sum(gordura_g) as gordura_g from public.tb_refeicao group by usuario_id, data_refeicao;
 create view public.vw_serie_detalhe with (security_invoker = true) as
   select s.usuario_id, se.data_sessao, t.nome as treino, e.exercicio_id, e.nome as exercicio, r.ordem, r.tipo_serie_id, r.carga_kg, r.repeticoes, r.rir, r.concluida_em,
     round(r.carga_kg * (1::numeric + r.repeticoes::numeric / 30.0), 1) as forca_estimada_kg, r.carga_kg * r.repeticoes::numeric as volume_kg
@@ -272,4 +278,4 @@ create view public.vw_volume_semana_grupo with (security_invoker = true) as
   from public.vw_serie_detalhe d join public.tb_tipo_serie ts on ts.tipo_serie_id = d.tipo_serie_id and ts.conta_volume join public.tb_exercicio_musculo m on m.exercicio_id = d.exercicio_id
     join public.tb_grupo_muscular g on g.grupo_muscular_id = m.grupo_muscular_id
   group by d.usuario_id, date_trunc('week', d.data_sessao::timestamptz), g.grupo_muscular_id, g.nome, g.series_min_semana, g.series_max_semana;
-revoke all on public.vw_serie_detalhe, public.vw_volume_semana_grupo from public, anon;
+revoke all on public.vw_medicao, public.vw_nutricao_dia, public.vw_serie_detalhe, public.vw_volume_semana_grupo from public, anon;
