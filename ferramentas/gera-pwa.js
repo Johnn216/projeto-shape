@@ -20,6 +20,11 @@ const FUNDO = '#131518', TRACO = '#F5B91A';
       await pi.screenshot({path: path.join(SITE, 'icons', 'atalho-' + aba + '.png'), clip: {x: 0, y: 0, width: 192, height: 192}});
     }
 
+    // ---- ícone pequeno dos avisos (barra do Android): o halter da aba Treino, branco sobre transparente
+    const mt = /<a href="#treino">(<svg[\s\S]*?<\/svg>)/.exec(html);
+    await pi.setContent(`<body style="margin:0;width:96px;height:96px;background:transparent;display:grid;place-items:center">${mt[1].replace('<svg ', '<svg width="88" height="88" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ')}`);
+    await pi.screenshot({path: path.join(SITE, 'icons', 'aviso-96.png'), clip: {x: 0, y: 0, width: 96, height: 96}, omitBackground: true});
+
     // ---- telas: conta de demonstração recém-criada, tema escuro
     const abre = async (viewport, deviceScaleFactor) => {
       const ctx = await nav.newContext({viewport, deviceScaleFactor, locale: 'pt-BR', colorScheme: 'dark'}), pag = await ctx.newPage();

@@ -30,6 +30,7 @@ const CASCA = [
   'js/pwa.js',
   'js/imagem.js',
   'js/batimentos.js',
+  'js/avisos.js',
   'js/app.js',
   'icons/icon-192.png',
   'fontes/big-shoulders-display-800-900.woff2',
@@ -63,3 +64,13 @@ self.addEventListener('fetch', e => {
 
 // A página pergunta a versão (Ajustes > Aplicativo) por um canal de mensagem.
 self.addEventListener('message', e => { if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO}); });
+
+// Aviso vindo do servidor. O navegador exige mostrar algo sempre, então conteúdo ilegível vira um aviso genérico.
+self.addEventListener('push', e => {
+  let a = {}; try { a = e.data.json() || {}; } catch (erro) { /* genérico */ }
+  e.waitUntil(self.registration.showNotification(a.titulo || 'Projeto Shape', {body: a.corpo || 'Abra o app para ver o seu dia.', icon: 'icons/icon-192.png', badge: 'icons/aviso-96.png', tag: a.tipo || 'aviso', lang: 'pt-BR', data: {tela: a.tela || 'hoje'}}));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const t = e.notification.data && e.notification.data.tela, tela = /^[a-z]+$/.test(t || '') ? t : 'hoje';
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(async js => { const j = js.find(c => c.visibilityState === 'visible') || js[0]; if (!j) return self.clients.openWindow('./#' + tela); await j.focus().catch(() => {}); j.postMessage({tipo: 'ir', tela}); }));
+});
