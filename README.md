@@ -1,1 +1,54 @@
-# projeto-shape
+# Projeto Shape
+
+App de treino, dieta e peso que calcula a carga de cada exercício pelo histórico da pessoa. É um PWA em JavaScript puro, sem etapa de build e sem IA dentro: só regras explícitas. No ar em https://projeto-shape.netlify.app, com os dados no Supabase.
+
+## Pastas
+
+| Pasta | O que tem |
+| --- | --- |
+| `site/` | O app. É exatamente o que a Netlify publica. |
+| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `plano.js` e `editor.js` editor de treino, `app.js` telas, `config.js` endereço e chave publicável do banco. |
+| `testes/` | Testes automáticos. `testes/navegador/` abre o app inteiro no Chromium. |
+| `banco/` | Migrações do Supabase para convites e contas, com os testes delas. Ver `banco/LEIA-ME.md`. |
+| `.github/workflows/` | O que o GitHub roda em cada pull request. |
+
+## Como uma mudança chega ao site
+
+```
+branch da frente  ──pull request──▶  desenvolvimento  ──pull request──▶  main  ──▶  site no ar
+   (uma por assunto)      testes          (junção)           testes       (Netlify publica)
+```
+
+1. Crie uma branch a partir da `desenvolvimento`, uma por assunto (por exemplo `visual/temas` ou `dieta/alimentos`).
+2. Abra um pull request para a `desenvolvimento`. Os testes rodam sozinhos e o pull request só entra com eles verdes.
+3. Quando a `desenvolvimento` está pronta e testada por inteiro, sai dela um único pull request para a `main`, já com a `VERSAO` do `site/sw.js` trocada.
+4. A `main` é sempre a versão no ar. Ninguém envia direto para ela.
+
+Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou republique um deploy anterior no painel da Netlify.
+
+## Testes
+
+Precisa do Node 22 ou mais novo.
+
+```
+npm ci
+npx playwright install chromium   # só na primeira vez
+npm test                          # regras do treinador, plano e estrutura do site
+npm run test:navegador            # o app inteiro no navegador, em tela de celular e em 1920 x 1080
+```
+
+Os testes de navegador rodam no modo demonstração e barram qualquer pedido para fora da máquina, então nunca gravam nada no banco.
+
+Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo pull request. Tela nova? Acrescente um passo em `testes/navegador/app.test.js`.
+
+## Regras da casa
+
+- **O repositório é público.** Nada de dado pessoal no código: plano, metas, lesões e medidas de cada pessoa ficam na conta dela no banco. Um teste barra isso.
+- **Nenhuma chave secreta no código.** A única chave no site é a publicável do Supabase (`sb_publishable_...`), que pode ser pública porque o banco protege cada linha por dono (RLS). Chave secreta, senha e token nunca entram aqui.
+- **Arquivo novo em `site/`** entra no `index.html` e na lista `CASCA` do `site/sw.js`, senão o app quebra offline.
+- **Sem script embutido no HTML** (`<script>` sem `src`, `onclick=`): a política de segurança em `site/_headers` bloqueia.
+- **A `VERSAO` do `site/sw.js` muda a cada publicação.** É ela que faz o app instalado baixar os arquivos novos e avisar "Nova versão disponível". O pull request para a `main` é recusado se o site mudou e a versão não.
+
+## Publicação
+
+A Netlify publica a pasta `site/` da branch `main`, sem build (`netlify.toml`). Os cabeçalhos de segurança e de cache estão em `site/_headers`.
