@@ -190,7 +190,7 @@
     const n = N.pendentes(), st = N.estado;
     if (N.modo === 'local') return '<p class="faixa">Modo demonstração: os dados ficam só neste aparelho.</p>';
     if (st.sinc === 'offline' && n) return `<p class="faixa">Sem conexão. ${n} registro(s) guardado(s) neste aparelho sobem quando a conexão voltar.</p>`;
-    if (st.rejeitados) return `<p class="faixa">${st.rejeitados} registro(s) foram recusados pelo banco e não entraram. Avise o treinador.</p>`;
+    if (st.rejeitados) return `<p class="faixa">${st.rejeitados} registro(s) ainda não entraram no banco. Estão guardados neste aparelho e o app tenta de novo sozinho.</p>`;
     return '';
   }
   function pintaNuvem() {

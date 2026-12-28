@@ -3,9 +3,33 @@
 # Uso: banco/testes/rodar_local.sh "postgresql://usuario:senha@host:porta/banco_vazio"
 set -e
 cd "$(dirname "$0")/.."
-psql "$1" -v ON_ERROR_STOP=1 -q -f testes/replica_local.sql -f migracoes/004_convites.sql -f migracoes/005_senha_provisoria.sql \
-  -f testes/replica_dieta.sql -f migracoes/006_dieta_por_alimento.sql
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+roda() { u=$1; shift; psql "$u" -v ON_ERROR_STOP=1 -q "$@" > /dev/null; }
+roda "$1" -f testes/replica_local.sql -f migracoes/004_convites.sql -f migracoes/005_senha_provisoria.sql \
+  -f testes/replica_dieta.sql -f migracoes/006_dieta_por_alimento.sql -f testes/replica_treino.sql -f testes/replica_agendador.sql
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes"
+# pg_cron e pg_net só existem no Supabase: aqui vale a imitação de replica_agendador.sql.
+grep -v "^create extension" migracoes/009_agendador_de_avisos.sql > "$tmp/009.sql"
+grep -v "^drop extension" desfazer/007_a_009.sql > "$tmp/desfazer.sql"
+roda "$1" -1 -f migracoes/007_treino_completo.sql -f migracoes/008_batimentos_e_avisos.sql -f "$tmp/009.sql"
+
 saida=$(psql "$1" -q -f testes/testes_convites.sql -f testes/testes_senha.sql -f testes/testes_dieta.sql 2>&1 || true)
-echo "$saida" | grep -E "RESULTADO|^ok|^FALHA" || true
-# Passa só se os três blocos chegaram ao fim e nenhuma linha falhou.
-[ "$(echo "$saida" | grep -c "RESULTADO:")" = "3" ] && ! echo "$saida" | grep -q "^FALHA"
+for t in treino avisos; do saida="$saida
+$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)"; done
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+# Passa só se os cinco blocos chegaram ao fim e nenhuma linha falhou.
+[ "$(echo "$saida" | grep -c "RESULTADO:")" = "5" ]
+! echo "$saida" | grep -q "^FALHA"
+
+# O desfazer: para enquanto houver treino que o banco antigo não aceita, para se algo se perderia, e com a confirmação deixa o esquema igual ao de antes.
+recusa() { if saida=$(psql "$1" -v ON_ERROR_STOP=1 -q -f "$tmp/desfazer.sql" 2>&1); then echo "FALHA desfez sem avisar"; exit 1; fi; echo "$saida" | grep -q "$2" || { echo "FALHA $saida"; exit 1; }; echo "ok     desfazer recusado: $2"; }
+roda "$1" -f testes/testes_desfazer.sql
+recusa "$1" "treinos sem rotina: 1"
+roda "$1" -c "delete from public.tb_sessao where nome = 'Treino livre'"
+recusa "$1" "preferências: 1"
+roda "$1" -c "set shape.perder_dados = 'sim'" -f "$tmp/desfazer.sql"
+psql "$1" -At -f testes/impressao.sql > "$tmp/depois"
+diff "$tmp/antes" "$tmp/depois" && echo "ok     desfazer deixa o esquema igual ao de antes"
+# E o pacote entra de novo depois de desfeito.
+roda "$1" -1 -f migracoes/007_treino_completo.sql -f migracoes/008_batimentos_e_avisos.sql -f "$tmp/009.sql"
+echo "ok     o pacote entra de novo depois de desfeito"
