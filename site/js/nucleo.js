@@ -9,7 +9,8 @@
     tb_plano: ['plano_id'], tb_plano_orientacao: ['plano_orientacao_id'], tb_treino: ['treino_id'], tb_plano_dia: ['plano_id', 'dia_semana'], tb_treino_exercicio: ['treino_exercicio_id'],
     tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'],
     tb_refeicao: ['refeicao_id'], tb_cardapio_item: ['cardapio_item_id'], tb_preferencia_dieta: ['usuario_id'], tb_cardio: ['cardio_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
-    tb_regiao_monitorada: ['usuario_id', 'regiao_corporal_id'], tb_registro_dor: ['registro_dor_id'], tb_recado: ['recado_id'], tb_alerta_dispensado: ['usuario_id', 'regra_treinador_id', 'chave_contexto']
+    tb_regiao_monitorada: ['usuario_id', 'regiao_corporal_id'], tb_registro_dor: ['registro_dor_id'], tb_recado: ['recado_id'], tb_alerta_dispensado: ['usuario_id', 'regra_treinador_id', 'chave_contexto'],
+    tb_foto_evolucao: ['foto_id']
   };
   const ORDEM = Object.keys(TAB), DOM = Object.keys(S.DOMINIOS), SEP = '\u0001';
   const pkDom = t => Object.keys(S.DOMINIOS[t][0])[0];
@@ -102,6 +103,8 @@
   // O banco ainda não tem a tabela ou a coluna (o app chegou antes da migração): nada se perde, a fila espera.
   const ehEsquema = e => !!e && /^(PGRST204|PGRST205|42P01|42703)$/.test(e.code || '');
   let ausentes = new Set();
+  // Recurso novo só aparece quando o banco já tem a tabela dele (visto na última descida); na demonstração, sempre.
+  const K_TEM = 'ps2:tem', tem = t => modo === 'local' || (ls.get(K_TEM) || []).indexOf(t) >= 0;
   async function enviar() {
     if (modo !== 'nuvem' || !sb || !sess) return;
     if (ocupado) return agenda(900);
@@ -152,7 +155,7 @@
     try {
       // tabela que o banco ainda não tem não derruba o resto: ela fica como está neste aparelho
       const todas = DOM.concat(ORDEM), res = await Promise.all(todas.map(t => pagina(t).catch(e => { if (ehEsquema(e)) return null; throw e; })));
-      ausentes = new Set(todas.filter((t, i) => res[i] === null));
+      ausentes = new Set(todas.filter((t, i) => res[i] === null)); ls.set(K_TEM, ORDEM.filter(t => !ausentes.has(t)));
       if (ausentes.size) console.warn('tabelas que o banco ainda não tem:', Array.from(ausentes).join(', '));
       todas.forEach((t, i) => {
         if (res[i] === null) return;
@@ -209,6 +212,7 @@
     if (error) throw new Error(msgAuth(error));
     if (data && data.session) { try { await outro.auth.signOut(); } catch (e) { /* a sessão provisória expira sozinha */ } }
   }
+  const arquivos = balde => modo === 'nuvem' && sb && sess ? sb.storage.from(balde) : null;      // armazenamento de arquivos; null fora da conta
   async function sair() { clearTimeout(tE); if (sb) await sb.auth.signOut(); }
 
   // ---------- semente do usuário: catálogo, plano, metas e fase ----------
@@ -256,7 +260,7 @@
   }
   if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); }
 
-  g.N = {U, TAB, ORDEM, linhas, por, idx, de, grava, apaga, pendentes, iniciar, baixar, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, semear, resumoLocal, importarLocal,
+  g.N = {U, TAB, ORDEM, linhas, por, idx, de, grava, apaga, pendentes, iniciar, baixar, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, arquivos, tem, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
     _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; memo = {}; uid = 'local'; modo = 'local'; }}};
 })(typeof window !== 'undefined' ? window : globalThis);
