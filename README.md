@@ -7,7 +7,7 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 | Pasta | O que tem |
 | --- | --- |
 | `site/` | O app. É exatamente o que a Netlify publica. |
-| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `catalogo.js` biblioteca de exercícios (só vai para a conta o que a pessoa usa), `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `historico.js` lista de treinos, calendário e relatórios, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
+| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `catalogo.js` biblioteca de exercícios (só vai para a conta o que a pessoa usa), `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
 | `testes/` | Testes automáticos. `testes/navegador/` abre o app inteiro no Chromium. |
 | `banco/` | Migrações do Supabase (convites, contas e dieta), com os testes delas. Ver `banco/LEIA-ME.md`. |
 | `ferramentas/` | `gera_alimentos.py` gera `site/js/alimentos.js` a partir da TACO (`ferramentas/taco/taco4.csv`) e das medidas caseiras; as fontes estão no começo do arquivo. |
@@ -36,8 +36,6 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 - `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
 - `site/js/imagem.js` desenha o resumo do treino (Story e Post) para compartilhar. Peso, medidas, dor e notas não entram na imagem.
 - `site/js/batimentos.js` lê a cinta cardíaca por Bluetooth (Chrome e Edge, no Android e no PC). No iPhone o botão não aparece.
-- `site/js/avisos.js` liga as notificações (cartão "Avisos" dos Ajustes). O agendador do banco chama a função de borda `banco/funcoes/enviar-avisos`, que cifra e entrega; `site/sw.js` mostra e abre a tela certa. No iPhone só funciona com o app instalado.
-- Para ligar os avisos no ar: com as tabelas no banco, rode `node ferramentas/gera-chaves-avisos.mjs`, guarde os segredos no Supabase, ponha a chave pública em `avisos` no `site/js/config.js` e publique a função com `verify_jwt` desligado. Sem a chave pública o cartão não aparece.
 - A cinta só aparece na conta quando o banco já tem a tabela dela (`N.tem`). No modo demonstração aparece sempre.
 - No computador de quem desenvolve o service worker fica desligado. Abra com `?sw=1` para ligar.
 

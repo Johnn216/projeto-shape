@@ -103,7 +103,7 @@
     <section class="card"><div class="cab"><h2>Prontidão</h2><span class="pill ${pr.nivel === 'boa' ? 'good' : 'warn'}">${pr.nivel}</span></div><p>${esc(pr.conselho)}</p>${pr.motivos.length ? `<p class="nota">Pesou hoje: ${esc(pr.motivos.join(', '))}.</p>` : ''}</section>
     ${al.slice(0, 3).map(cartaoAlerta).join('')}${al.length > 3 ? `<a class="lk" href="#evolucao">Ver os ${al.length} avisos do treinador</a>` : ''}
     ${rec ? `<section class="card recado"><p class="eyebrow">Recado do treinador · ${esc(fmtData(String(rec.criado_em).slice(0, 10)))}</p><p class="txt">${esc(rec.texto)}</p></section>` : ''}
-    <section class="card"><div class="cab"><h2>Semana</h2><span class="nota">aderência ${ad.nota} de 100</span></div><div class="semana">${strip}</div><p class="nota">${tre.size} de ${T.meta('treinos_semana', d) || 6} treinos · cardio ${T.cardioMin(seg, addDias(seg, 6))} de ${mc} min</p><div class="fechar"><p class="eyebrow">Para fechar a semana</p>${T.fecharSemana(d).frases.map(f => `<p>${esc(f)}</p>`).join('')}</div>${window.HT.atalho()}</section>
+    <section class="card"><div class="cab"><h2>Semana</h2><span class="nota">aderência ${ad.nota} de 100</span></div><div class="semana">${strip}</div><p class="nota">${tre.size} de ${T.meta('treinos_semana', d) || 6} treinos · cardio ${T.cardioMin(seg, addDias(seg, 6))} de ${mc} min</p><div class="fechar"><p class="eyebrow">Para fechar a semana</p>${T.fecharSemana(d).frases.map(f => `<p>${esc(f)}</p>`).join('')}</div></section>
     <div class="tiles">${tile('peso_kg', 'Peso de hoje', 'Em jejum, ao acordar', 'decimal')}${tile('sono_h', 'Sono', 'Meta: ' + num(T.meta('sono_h', d) || 7.5) + ' h', 'decimal')}${tile('passos', 'Passos', 'Meta: ' + num(T.meta('passos', d) || 8000, 0), 'numeric')}${tile('agua_l', 'Água', 'Meta: ' + num(T.meta('agua_l', d) || 3) + ' L', 'decimal')}
       <a class="tile" href="#dieta"><span class="rot">Proteína</span><div class="val"><span class="n">${num(nut.prot, 0)}</span><span class="un">de ${num(mp, 0)} g</span></div>${barra(nut.prot, mp, pOk ? 'good' : '')}<small>${pOk ? 'Meta batida' : 'Faltam ' + num(Math.max(0, mp - nut.prot), 0) + ' g'}</small></a>
       <a class="tile" href="#dieta"><span class="rot">Calorias</span><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">de ${num(mk, 0)}</span></div>${barra(nut.kcal, mk, kAc ? 'warn' : kOk ? 'good' : '')}<small>${kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, mk - nut.kcal), 0) + ' kcal'}</small></a></div>
@@ -134,7 +134,7 @@
       <section class="card"><div class="cab"><h2>Aderência</h2><span class="nota">últimos 7 dias</span></div><div class="val"><span class="big">${ad.nota}</span><span class="un">de 100</span></div>${ad.partes.map(x => `<div class="mus"><div class="cab"><span>${esc(x.nome)}</span><span class="num">${num(x.valor, 0)} de ${num(x.alvo, 0)} <span class="nota">· vale ${x.peso}</span></span></div>${barra(x.valor, x.alvo, x.pct >= 1 ? 'good' : '')}</div>`).join('')}</section>
       <section class="card"><div class="cab"><h2>Avisos do treinador</h2><span class="nota">${al.length || 'nenhum'}</span></div><p class="nota">Cada aviso sai de uma regra fixa sobre os seus registros. As regras estão na aba Plano.</p></section>${al.map(cartaoAlerta).join('')}
       <section class="card"><div class="cab"><h2>Volume por músculo</h2><span class="nota">séries nesta semana</span></div>${vol.map(linhaVol).join('')}<p class="nota">Faixa cinza: mínimo e máximo semanais do grupo. Série em músculo auxiliar conta meia.</p></section>
-      <section class="card"><div class="cab"><h2>Treinos por semana</h2><span class="nota">meta: ${mt}</span></div><div class="cols" role="img" aria-label="Treinos feitos em cada uma das últimas 8 semanas">${sems.map(s => `<div><b>${s.n}</b><i style="height:${Math.min(100, s.n / mt * 100).toFixed(0)}%"></i><span>${fmtData(s.de)}</span></div>`).join('')}</div>${window.HT.atalho()}</section>
+      <section class="card"><div class="cab"><h2>Treinos por semana</h2><span class="nota">meta: ${mt}</span></div><div class="cols" role="img" aria-label="Treinos feitos em cada uma das últimas 8 semanas">${sems.map(s => `<div><b>${s.n}</b><i style="height:${Math.min(100, s.n / mt * 100).toFixed(0)}%"></i><span>${fmtData(s.de)}</span></div>`).join('')}</div></section>
       <section class="card"><h2>Progressão de carga</h2>${exHtml}</section>
       ${tend.length ? `<section class="card"><div class="cab"><h2>Tendência de força</h2><span class="nota">14 dias contra os 28 anteriores</span></div><div class="lista">${tend.map(x => `<div class="item"><span class="g">${esc(x.nome)}</span><span class="pill ${x.variacaoPct <= -T.R.quedaForcaPct ? 'warn' : x.variacaoPct >= 1 ? 'good' : ''}">${(x.variacaoPct >= 0 ? '+' : '') + num(x.variacaoPct, 1)}%</span></div>`).join('')}</div></section>` : ''}
       ${(rs => rs.length ? `<section class="card"><div class="cab"><h2>Recordes</h2><span class="nota">melhor série de cada exercício</span></div><div class="lista">${rs.map(x => `<div class="item"><span class="g">${esc(x.nome)}<br><span class="nota">${fmtData(x.data)} · força estimada ${num(x.forca)} kg</span></span><span class="num">${kg(x.serie.carga_kg)} kg × ${x.serie.repeticoes}</span></div>`).join('')}</div></section>` : '')(T.recordes(h).slice(0, 8))}
@@ -181,7 +181,7 @@
     const AJ = window.AJ;
     return `<section class="hero aj-hero larga"><div class="in"><p class="eyebrow">Do seu jeito</p><h1 class="titulo">Ajustes</h1></div></section>${faixa()}
     <div class="col grade"><div class="coluna">${AJ.aparencia()}<section class="card aj"><h2>Treino</h2>${AJ.interruptor({id: 'aj-som', rotulo: 'Som do descanso', nota: 'Três bipes quando o cronômetro de descanso chega ao fim.', ligado: prefs.som, attrs: 'data-a="t-som"'})}${window.PWA.ajusteTela()}</section></div>
-    <div class="coluna">${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${cConta()}</div></div>`;
+    <div class="coluna">${cPerfil()}${cConvites()}${window.PWA.cartao()}${cConta()}</div></div>`;
   }
 
   // ---------- moldura ----------
@@ -189,7 +189,7 @@
     const n = N.pendentes(), st = N.estado;
     if (N.modo === 'local') return '<p class="faixa">Modo demonstração: os dados ficam só neste aparelho.</p>';
     if (st.sinc === 'offline' && n) return `<p class="faixa">Sem conexão. ${n} registro(s) guardado(s) neste aparelho sobem quando a conexão voltar.</p>`;
-    if (st.rejeitados) return `<p class="faixa">${st.rejeitados} registro(s) foram recusados pelo banco e não entraram. Avise o treinador.</p>`;
+    if (st.rejeitados) return `<p class="faixa">${st.rejeitados} registro(s) ainda não entraram no banco. Estão guardados neste aparelho e o app tenta de novo sozinho.</p>`;
     return '';
   }
   function pintaNuvem() {
@@ -197,7 +197,7 @@
     if (N.modo === 'local') { cls = ''; txt = 'Local'; } else if (!N.logado) { cls = ''; txt = 'Entrar'; } else if (st.sinc === 'offline') { cls = 'off'; txt = 'Offline'; } else if (n || !st.baixou) { cls = 'salvando'; txt = st.baixou ? 'Salvando' : 'Carregando'; }
     el.className = 'nuvem ' + cls; el.textContent = txt;
   }
-  const VIEWS = {hoje: vHoje, treino: () => window.TR.tela(), corpo: () => window.CP.tela(), dieta: vDieta, evolucao: vEvolucao, historico: () => window.HT.tela(), plano: vPlano, ajustes: vAjustes}, TABS = Object.keys(VIEWS);
+  const VIEWS = {hoje: vHoje, treino: () => window.TR.tela(), corpo: () => window.CP.tela(), dieta: vDieta, evolucao: vEvolucao, plano: vPlano, ajustes: vAjustes}, TABS = Object.keys(VIEWS);
   function tela() { if (!N.logado) return vLogin; if (E.ui.recuperando) return vLogin; if (!T.perfil()) return N.estado.baixou ? vInicio : () => '<div class="col"><section class="card"><h2>Carregando</h2><p class="nota">Buscando seus dados.</p></section></div>'; return VIEWS[E.tab] || vHoje; }
   function render(forcar) {
     const a = document.activeElement;
@@ -206,7 +206,7 @@
     try { main.innerHTML = v(); } catch (e) { console.error(e); main.innerHTML = `<div class="col"><section class="card"><h2>Algo deu errado nesta tela</h2><p class="nota">Seus registros continuam salvos. Erro: ${esc(e && e.message)}</p></section></div>`; }
     const nav = !!(N.logado && T.perfil() && !E.ui.recuperando), eng = $('.topo .eng');
     main.scrollTop = y; $('#tabs').hidden = !nav; if (eng) eng.hidden = !nav; document.body.classList.toggle('com-nav', nav); main.dataset.tela = nav ? E.tab : ''; main.classList.toggle('editando', E.tab === 'plano' && !!E.ui.ed);
-    document.querySelectorAll('#tabs a, .topo .eng').forEach(x => { if (x.getAttribute('href') === '#' + (E.tab === 'historico' ? 'evolucao' : E.tab)) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); pintaNuvem();
+    document.querySelectorAll('#tabs a, .topo .eng').forEach(x => { if (x.getAttribute('href') === '#' + E.tab) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); pintaNuvem();
   }
   function ir(tab) { if (TABS.indexOf(tab) < 0) tab = 'hoje'; const mudou = tab !== E.tab; E.tab = tab; E.ui.confirma = null; if (mudou) { E.ui.cvNova = null; E.ui.cvSenha = null; } try { if (location.hash.slice(1) !== tab) location.hash = tab; } catch (e) {} if (mudou) { render(true); main.scrollTop = 0; } }
   let toastT = null;
@@ -219,7 +219,6 @@
     if (nome.indexOf('dt-') === 0 && window.DT.acao(nome, b)) return;
     if (nome.indexOf('tr-') === 0 && window.TR.acao(nome, b)) return;
     if (nome.indexOf('cp-') === 0 && window.CP.acao(nome, b)) return;
-    if (nome.indexOf('ht-') === 0 && window.HT.acao(nome, b)) return;
     switch (nome) {
       case 't-som': prefs.som = !prefs.som; salvaPrefs(); window.TR.timer.som(); if (E.tab === 'ajustes') render(true); return;   // som do fim do descanso: vale para a barra do cronômetro e para a tela de Ajustes
       case 'dieta-dia': { const d = addDias(E.ui.dataDieta || hoje(), +b.dataset.n); E.ui.dataDieta = d >= hoje() ? null : d; return render(true); }
@@ -265,7 +264,6 @@
     if (f && f.indexOf('dt-') === 0) return window.DT.enviar(ev);
     if (f && f.indexOf('tr-') === 0) return void window.TR.enviar(ev);
     if (f && f.indexOf('cp-') === 0) return void window.CP.enviar(ev);
-    if (f && f.indexOf('ht-') === 0) return void window.HT.enviar(ev);
     if (f === 'convidar') { const em = ($('#cv-email').value || '').trim().toLowerCase(), se = ($('#cv-senha') || {}).value || ''; if (!em || E.ui.cvOcupado) return; if (se.length < 6) return toast('Digite uma senha provisória de 6 ou mais caracteres, ou toque em Só liberar o e-mail.'); E.ui.cvOcupado = true; return void N.criarContaPara(em, se).then(() => { E.ui.cvOcupado = false; E.ui.cvNova = {email: em, senha: se}; toast('Conta criada para ' + em + '.'); E.ui.conv = null; render(true); }, e => { E.ui.cvOcupado = false; toast(e.message); }); }
     if (f === 'cv-senha') { const em = ev.target.dataset.email, se = ($('#cv-nova') || {}).value || ''; if (se.length < 6) return toast('A senha precisa de 6 ou mais caracteres.'); return void N.rpc('fn_redefinir_senha', {p_email: em, p_senha: se}).then(() => { E.ui.cvSenha = null; E.ui.cvNova = {email: em, senha: se}; toast('Senha nova salva para ' + em + '.'); render(true); }, e => toast(e.message)); }
     if (f === 'trocar-senha') { const se = ($('#ct-senha') || {}).value || ''; if (se.length < 6) return toast('A senha precisa de 6 ou mais caracteres.'); return void N.novaSenha(se).then(() => { toast('Senha alterada.'); render(true); }, e => toast(e.message)); }
