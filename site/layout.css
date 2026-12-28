@@ -10,6 +10,9 @@ a,button,summary,label,select,input[type=checkbox],input[type=range]{touch-actio
 /* Tamanho: amplia o conteúdo inteiro (texto, campos e botões), e a tela se rearruma. */
 :root[data-tamanho="grande"] #app{zoom:1.1}
 :root[data-tamanho="maior"] #app{zoom:1.2}
+/* Os títulos gigantes já são medidos pela largura da tela: ficam do tamanho de sempre, senão passariam da borda. */
+:root[data-tamanho="grande"] .hero .titulo{zoom:.9091}
+:root[data-tamanho="maior"] .hero .titulo{zoom:.8333}
 /* Menos movimento, pedido nos Ajustes (o pedido do aparelho já é tratado em app.css). */
 :root[data-movimento="reduzido"] *,:root[data-movimento="reduzido"] *::before,:root[data-movimento="reduzido"] *::after{animation:none!important;transition:none!important}
 /* Troca de tema com um esmaecer curto; a camada da transição não pode engolir toques. */
@@ -84,7 +87,7 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
 }
 
 /* ---------- Ajustes ---------- */
-.aj-hero .titulo{font-size:min(84px,22vw)}
+.aj-hero .titulo{font-size:min(84px,17vw)}
 .aj{gap:18px}
 .aj-g{display:flex;flex-direction:column;gap:8px;min-width:0}
 .aj-g>.nota{font-size:13px}

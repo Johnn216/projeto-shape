@@ -1,5 +1,5 @@
 /* Tema do Projeto Shape: toda cor do app sai destas variáveis.
-   ARQUIVO GERADO por ferramentas/gera-tema.mjs a partir de site/js/tema.js. Para mudar uma cor, edite tema.js e rode o gerador.
+   ARQUIVO GERADO por ferramentas/gera-tema.js a partir de site/js/tema.js. Para mudar uma cor, edite tema.js e rode o gerador.
    <html> recebe de tema.js: data-modo="claro|escuro", data-cor="anilha|rosa|...|custom" e, se ligado, data-preto. */
 :root{
   --bg:#E8EBED;--surface:#FFFFFF;--surface2:#F1F3F5;--line:#D2D8DC;--ink:#14171A;--muted:#59616A;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#7A5800;--accent-soft:#FEF5DF;--good-soft:#DFEDE7;--warn-soft:#F3E8DF;--bad-soft:#F7E3E4;

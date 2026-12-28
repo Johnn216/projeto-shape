@@ -1,7 +1,8 @@
-// Contas de cor do tema, sem navegador. Rodar: node --test testes/visual/tema.test.mjs
-// Confere o contraste (WCAG) de todas as cores prontas e de uma varredura de cores livres, e se site/tema.css está em dia.
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path';
-import { carregaTema, RAIZ } from '../../ferramentas/tema-node.mjs'; import { gera } from '../../ferramentas/gera-tema.mjs';
+// Cores do tema, sem navegador: contraste (WCAG) de todas as cores prontas e de uma varredura de cores livres,
+// preferências guardadas por aparelho e por conta, e se site/tema.css está em dia com site/js/tema.js.
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs');
+const {carregaTema, gera, DESTINO} = require('../ferramentas/gera-tema');
 
 const { TEMA } = carregaTema(), { paleta, contraste, daCustom, ESTADOS } = TEMA._;
 const VARIANTES = [['claro', false], ['escuro', false], ['escuro', true]];
@@ -37,7 +38,7 @@ test('a anilha continua com as cores originais do app', () => {
 });
 
 test('site/tema.css está em dia com site/js/tema.js', () => {
-  assert.equal(fs.readFileSync(path.join(RAIZ, 'site/tema.css'), 'utf8'), gera(), 'rode: node ferramentas/gera-tema.mjs');
+  assert.equal(fs.readFileSync(DESTINO, 'utf8'), gera(), 'rode: node ferramentas/gera-tema.js');
 });
 
 test('preferências: valores inválidos caem no padrão e as escolhas ficam guardadas', () => {
