@@ -1,0 +1,2 @@
+{"name": "Projeto Shape", "short_name": "Shape", "description": "Treino, dieta e peso com a carga do dia calculada pelo seu histórico.", "lang": "pt-BR", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait", "background_color": "#131518", "theme_color": "#131518",
+ "icons": [{"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"}, {"src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
