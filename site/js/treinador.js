@@ -308,7 +308,8 @@
       add('pausa_dieta', 'bloco' + Math.floor(p.diaFase / R.diasPausaDieta), 'info', Math.floor(p.diaFase / 7) + ' semanas de déficit: hora de uma pausa', 'Uma a duas semanas comendo na manutenção' + (gt.tdee ? ' (perto de ' + num(gt.tdee, 0) + ' kcal)' : '') + ' recuperam treino, sono e fome. Depois o déficit volta de onde parou.'); }
     // composição por fita
     const co = composicao(data);
-    if (f && p && (co.diasSemMedir == null || co.diasSemMedir >= R.diasEntreMedidas)) add('medidas_atrasadas', seg, 'info', co.atual ? 'Medidas: ' + co.diasSemMedir + ' dias sem medir' : 'Faltam as primeiras medidas', (co.atual ? '' : 'A medida do começo é a referência de tudo. ') + 'Cintura e pescoço, de manhã, a cada duas semanas. Com as duas eu estimo gordura e massa magra e vejo se o peso que sai é gordura.');
+    // Medidas com fita são opcionais: só lembra quem já mede. Quem acompanha só pelo peso não recebe cobrança.
+    if (f && p && co.atual && co.diasSemMedir >= R.diasEntreMedidas) add('medidas_atrasadas', seg, 'info', 'Medidas: ' + co.diasSemMedir + ' dias sem medir', 'Cintura e pescoço, de manhã, a cada duas semanas. Com as duas eu estimo gordura e massa magra e vejo se o peso que sai é gordura.');
     else if (co.faltaPescoco) add('medidas_atrasadas', 'pescoco:' + seg, 'info', 'Falta a medida do pescoço', 'Com cintura e pescoço eu estimo gordura e massa magra. Sem o pescoço fico só com a cintura.');
     if (co.deltaPeso != null && co.deltaPeso <= -R.perdaMinComposicao && co.deltaMagra != null && co.fracaoMagra > R.fracaoMagraMax)
       add('massa_magra', co.atual.data, 'atencao', 'Massa magra caindo junto com o peso', 'Dos ' + num(Math.abs(co.deltaPeso)) + ' kg perdidos em ' + co.dias + ' dias, perto de ' + num(Math.abs(co.deltaMagra)) + ' kg saíram de massa magra pela estimativa de fita. Segure o déficit, feche a proteína todo dia e mantenha as cargas.');

@@ -41,10 +41,10 @@ test('primeiro acesso: cadastro, todas as abas, registro de peso e dados guardad
   }
 
   await pag.click('#tabs a[href="#corpo"]');
-  await pag.waitForSelector('form[data-form="peso"] #c-peso');
-  await pag.fill('#c-peso', '82.1');
-  await pag.locator('form[data-form="peso"] button').first().click();
-  await pag.waitForFunction(() => /Peso salvo/.test(document.querySelector('#toast').textContent));
+  await pag.waitForSelector('form[data-form="cp-peso"] #cp-peso');
+  await pag.fill('#cp-peso', '82.1');
+  await pag.locator('form[data-form="cp-peso"] button[type=submit]').click();
+  await pag.waitForFunction(() => /Peso de hoje salvo/.test(document.querySelector('#toast').textContent));
 
   await pag.waitForTimeout(1200);                              // o cache local grava com um pequeno atraso
   await pag.reload();

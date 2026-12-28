@@ -20,6 +20,7 @@
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="dieta.css">
 <link rel="stylesheet" href="layout.css">
+<link rel="stylesheet" href="treino.css">
 </head>
 <body>
 <header class="topo"><a class="marca" href="#hoje">Projeto <b>Shape</b></a><span id="nuvem" class="nuvem">Abrindo</span><a class="eng" href="#ajustes" aria-label="Ajustes" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M17 7h3M4 12h2M11 12h9M4 17h10M19 17h1"/><circle cx="14.5" cy="7" r="2.3"/><circle cx="8.5" cy="12" r="2.3"/><circle cx="16.5" cy="17" r="2.3"/></svg></a></header>
@@ -27,7 +28,7 @@
 <main id="app">
   <section class="hero t-push"><div class="in"><p class="eyebrow">Abrindo seu diário</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/3.6))">Shape</h1><p class="foco">Treino, dieta e peso em um lugar, com a carga de cada exercício calculada pelo seu histórico.</p></div><div class="anilha"></div></section>
 </main>
-<div id="timer" role="timer"><b>0:00</b><span></span><button type="button" data-a="t-som" id="t-som">Som</button><button type="button" data-a="t-mais">+30 s</button><button type="button" data-a="t-pular">Pular</button></div>
+<div id="timer" role="timer"></div>
 <nav id="tabs" aria-label="Seções" hidden>
   <a href="#hoje"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>Hoje</a>
   <a href="#treino"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6M6.5 6v12M17.5 6v12M21 9v6M6.5 12h11"/></svg>Treino</a>
@@ -49,6 +50,8 @@
 <script src="js/dieta.js"></script>
 <script src="js/dieta-tela.js"></script>
 <script src="js/ajustes.js"></script>
+<script src="js/treino.js"></script>
+<script src="js/corpo.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
