@@ -10,7 +10,7 @@
     tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'],
     tb_refeicao: ['refeicao_id'], tb_cardapio_item: ['cardapio_item_id'], tb_preferencia_dieta: ['usuario_id'], tb_cardio: ['cardio_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
     tb_regiao_monitorada: ['usuario_id', 'regiao_corporal_id'], tb_registro_dor: ['registro_dor_id'], tb_recado: ['recado_id'], tb_alerta_dispensado: ['usuario_id', 'regra_treinador_id', 'chave_contexto'],
-    tb_foto_evolucao: ['foto_id'], tb_batimento_sessao: ['sessao_id']
+    tb_batimento_sessao: ['sessao_id']
   };
   const ORDEM = Object.keys(TAB), DOM = Object.keys(S.DOMINIOS), SEP = '\u0001';
   const pkDom = t => Object.keys(S.DOMINIOS[t][0])[0];
@@ -212,7 +212,6 @@
     if (error) throw new Error(msgAuth(error));
     if (data && data.session) { try { await outro.auth.signOut(); } catch (e) { /* a sessão provisória expira sozinha */ } }
   }
-  const arquivos = balde => modo === 'nuvem' && sb && sb.storage && sess ? sb.storage.from(balde) : null;      // armazenamento de arquivos; null fora da conta
   async function sair() { clearTimeout(tE); if (sb) await sb.auth.signOut(); }
 
   // ---------- semente do usuário: catálogo, plano, metas e fase ----------
@@ -260,7 +259,7 @@
   }
   if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); }
 
-  g.N = {U, TAB, ORDEM, linhas, por, idx, de, grava, apaga, pendentes, iniciar, baixar, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, arquivos, tem, semear, resumoLocal, importarLocal,
+  g.N = {U, TAB, ORDEM, linhas, por, idx, de, grava, apaga, pendentes, iniciar, baixar, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
     _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; memo = {}; uid = 'local'; modo = 'local'; }}};
 })(typeof window !== 'undefined' ? window : globalThis);

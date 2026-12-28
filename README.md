@@ -35,9 +35,8 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
 - `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
 - `site/js/imagem.js` desenha o resumo do treino (Story e Post) para compartilhar. Peso, medidas, dor e notas não entram na imagem.
-- `site/js/fotos.js` cuida das fotos de evolução: reduz, tira a localização, guarda no aparelho (IndexedDB) e envia para a pasta da conta num balde privado. Ao sair da conta, as já enviadas saem do aparelho.
 - `site/js/batimentos.js` lê a cinta cardíaca por Bluetooth (Chrome e Edge, no Android e no PC). No iPhone o botão não aparece.
-- Fotos e cinta só aparecem na conta quando o banco já tem as tabelas delas (`N.tem`). No modo demonstração aparecem sempre.
+- A cinta só aparece na conta quando o banco já tem a tabela dela (`N.tem`). No modo demonstração aparece sempre.
 - No computador de quem desenvolve o service worker fica desligado. Abra com `?sw=1` para ligar.
 
 ## Testes
