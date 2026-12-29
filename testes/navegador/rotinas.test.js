@@ -46,6 +46,19 @@ test('programa pronto: filtra, mostra a prévia e entra em uso; o plano de antes
   assert.equal(await pag.evaluate(() => window.N.linhas('tb_serie').length), n, 'o histórico continua inteiro'); await fim();
 });
 
+test('corrida: a prévia mostra os passos, o treino traz o passo do dia e o tempo feito vira cardio', async () => {
+  const {pag, c, fim} = await abre({tela: {width: 360, height: 740}}); await c('[data-pt=programas]'); await c('[data-pt=objetivo][data-id=corrida]'); await c('#pt-lista [data-pt=programa] >> text=Começar a correr do zero');
+  assert.match(await pag.textContent('#pt-seguir'), /7 × 1 min, 6 × 1:30 min, .*, 30 min\. Sobe a cada 3 treinos completos\./);
+  await c('[data-pt=usar-este]'); await pag.waitForSelector('#pt-guardados');
+  // Uma semana já feita, pelas mesmas regras da tela.
+  await pag.evaluate(() => { const {N, T, RT} = window, U = N.U, t = T.treinos()[0]; [7, 5, 2].forEach(n => { const d = U.addDias(U.hoje(), -n), e = RT.gravaRascunho(RT.rascunho(d, t.treino_id));
+    e.itens.forEach(it => { const px = RT.dica(it, d, t.treino_id); it.series.forEach((x, j) => { const v = RT.previsto(it, j, px); N.grava('tb_serie', Object.assign({}, x, {repeticoes: v.r || null, tempo_segundos: v.t || null, concluida_em: d + 'T10:00:00Z'})); }); });
+    N.grava('tb_sessao', Object.assign({}, N.por('tb_sessao', e.sessao.sessao_id), {iniciada_em: d + 'T09:30:00Z', concluida_em: d + 'T10:10:00Z'})); }); });
+  await c('#tabs a[href="#treino"]'); await pag.locator('.exr-cab', {hasText: 'Corrida com pausas andando'}).click(); const card = pag.locator('.exr.aberto');
+  assert.match(await card.locator('.exr-cab small').textContent(), /6 × 1:30 min · descanso 2:00/); assert.match(await card.locator('.coach').textContent(), /Subiu: passo 2 de 9.*Hoje: 6 × 1:30 min/); assert.equal(await card.locator('.sr > li').count(), 6);
+  assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai da tela');
+  assert.equal(await pag.evaluate(() => window.T.cardioMin(window.N.U.addDias(window.N.U.hoje(), -7), window.N.U.hoje())), 63); await fim();
+});
 test('programas por objetivo: escolhe o objetivo, vê o que mais combina, lê como seguir e volta para o mesmo ponto', async () => {
   const {pag, c, fim} = await abre(); await c('[data-pt=programas]');
   assert.equal(await pag.locator('[data-pt=objetivo]:not([data-id=todos])').count(), 9); assert.equal(await pag.locator('[data-pt=objetivo] .mov').count(), 9, 'cada objetivo tem o seu desenho'); assert.equal(await pag.locator('[data-pt=programa]').count(), 0);
