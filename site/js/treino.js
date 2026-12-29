@@ -15,7 +15,7 @@
   const vibra = p => { try { if (navigator.vibrate && pref('vibracao', true)) navigator.vibrate(p); } catch (e) {} };
   const faixaReps = te => te.repeticoes_min === te.repeticoes_max ? String(te.repeticoes_min) : te.repeticoes_min + '–' + te.repeticoes_max;
   const sobraTxt = v => v === 4 ? '4+' : String(v);
-  const nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício';
+  const nomeEx = id => RT.linhaEx(id).nome || 'Exercício';
   const nomeSessao = s => s.nome || (N.por('tb_treino', s.treino_id) || {}).nome || 'Treino livre';
   const pl = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
@@ -148,13 +148,15 @@
     if (s.prontidao_aplicada) linha('Carga segurada', ' warn', 'Só neste treino: mesma carga e 1 repetição a mais de sobra.', bt('tr-segura', 'Desfazer'));
     else if (pr.nivel !== 'boa' && !comecou) linha('Prontidão ' + pr.nivel, ' warn', pr.conselho, pr.nivel === 'baixa' && cx.tid && RT.pronto() && !m.deload ? bt('tr-segura', 'Aplicar a este treino') : '');
     const trocas = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).troca && !it.series.some(feita));
-    if (trocas.length > 1) linha('Dor', ' warn', trocas.length + ' exercícios de hoje pegam na região dolorida.', bt('tr-trocas-dor', 'Trocar todos por outros que poupam'));
+    const parar = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).tipo === 'parar').length, todas = trocas.length > 1 ? bt('tr-trocas-dor', 'Trocar todos por outros que poupam') : '';
+    if (parar) linha('Dor forte', ' warn', (parar === 1 ? '1 exercício de hoje carrega' : parar + ' exercícios de hoje carregam') + ' a região: não faça. Procure um médico ou fisioterapeuta.', todas);
+    else if (trocas.length > 1) linha('Dor', ' warn', trocas.length + ' exercícios de hoje pegam na região dolorida.', todas);
     return L.join('');
   }
   function corpoEx(it, i, cx, e, px, aj, ex, un) {
     const te = it.te, se = it.se, n = it.series.length, at = ativaId(it, e), conc = !!e.sessao.concluida_em, ult = px.ultima, med = px.med, fez = it.series.some(feita), grupo = RT.grupoDe(e, it);
     const recs = it.series.filter(feita).map(recordesDe).filter(r => r.length).pop(), comAq = it.series.some(RT.aquec), aq = px.aquecimento || [];
-    return `<div class="exr-c">${aj ? `<p class="exr-av"><span class="pill warn">${aj.tipo === 'pular' ? 'Pular hoje' : 'Reduzir'}</span> ${esc(aj.texto)}${aj.troca && !conc ? ` <button type="button" class="lkb" data-a="tr-troca-dor" data-cat="${esc(aj.troca.catalogo_id)}">Trocar por ${esc(aj.troca.nome)}</button>` : ''}</p>` : ''}${doDia(it, cx, conc)}
+    return `<div class="exr-c">${aj ? `<p class="exr-av"><span class="pill warn">${aj.tipo === 'parar' ? 'Dor forte' : aj.tipo === 'pular' ? 'Pular hoje' : 'Reduzir'}</span> ${esc(aj.texto)}${aj.troca && !conc ? ` <button type="button" class="lkb" data-a="tr-troca-dor" data-cat="${esc(aj.troca.catalogo_id)}">Trocar por ${esc(aj.troca.nome)}</button>` : ''}</p>` : ''}${doDia(it, cx, conc)}
       ${grupo.length > 1 ? `<p class="exr-av"><span class="pill">Supersérie</span> Alterne com ${esc(grupo.filter(y => y !== it).map(y => nomeEx(y.se.exercicio_id)).join(' e '))}. O descanso vem no fim da volta.</p>` : ''}
       <div class="coach ${px.tipo}"><b>${esc(px.titulo)}</b><span>${esc(px.texto)}</span></div>
       <div class="exr-ref">${ult ? `<span class="exr-u">Última vez, ${fmtData(ult.data)}: ${esc(ult.series.map(x => RT.curto(RT.valores(x, med), med, un)).join(' · '))}</span>` : ''}${aq.length && px.mostraAq && !fez && !comAq ? `<span class="exr-u">Aquecimento: ${aq.map(w => C.txtUn(w.kg, un) + ' × ' + w.reps).join(' · ')}</span>` : ''}${te.observacao ? `<span class="exr-u">Nota da rotina: ${esc(te.observacao)}</span>` : ''}${ex.anotacao ? `<span class="exr-u">Sua anotação: ${esc(ex.anotacao)}</span>` : ''}${se.observacao ? `<span class="exr-u">Hoje: ${esc(se.observacao)}</span>` : ''}</div>
@@ -164,7 +166,7 @@
       ${opcoes(it, i, e, px, ex, conc)}</div>`;
   }
   function cartao(it, i, cx, e, aberto, ajustes) {
-    const se = it.se, te = it.te, id = se.sessao_exercicio_id, ex = N.por('tb_exercicio', se.exercicio_id) || {}, un = RT.prefs().unidade, {f, n} = RT.conta(it), on = aberto === id;
+    const se = it.se, te = it.te, id = se.sessao_exercicio_id, ex = RT.linhaEx(se.exercicio_id), un = RT.prefs().unidade, {f, n} = RT.conta(it), on = aberto === id;
     const px = RT.dica(it, cx.d, cx.tid), med = px.med, aj = te.treino_exercicio_id && te.exercicio_id === se.exercicio_id ? ajustes[te.treino_exercicio_id] : null, gr = RT.grupoDe(e, it), sup = gr.length > 1;
     const alvo = med.r ? faixaReps(te) : med.m ? RT.distTxt(px.dist) : RT.tempoUn(px.tempo), fs = it.series.filter(x => feita(x) && !RT.aquec(x));
     const resumo = (sup ? 'Supersérie · ' : '') + (on ? n + (alvo ? ' × ' + alvo : ' séries') + ' · descanso ' + U.seg2(te.descanso_segundos || 90) + (med.r ? ' · sobra ' + te.rir_alvo : '')
@@ -312,7 +314,7 @@
       case 'tr-original': { const it = estrutura(cx).itens.find(y => y.se.sessao_exercicio_id === seid); if (it) trocaPor(seid, it.te.exercicio_id); return true; }
       // Dia ruim: segura a carga e pede 1 de sobra a mais só neste treino. O mesmo toque desfaz.
       case 'tr-segura': { const s = materializa(b.dataset.t ? doTreino(hoje(), b.dataset.t) : cx).sessao, on = !s.prontidao_aplicada; N.grava('tb_sessao', Object.assign({}, s, {prontidao_aplicada: on})); a.render(true); a.toast(on ? 'Carga segurada só neste treino.' : 'Treino de volta ao normal.'); return true; }
-      case 'tr-prog': { const x = N.por('tb_exercicio', b.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {progressao_desligada: !x.progressao_desligada})); u.trMais = seid; a.render(true); return true; }
+      case 'tr-prog': { const x = RT.poeNaConta(b.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {progressao_desligada: !x.progressao_desligada})); u.trMais = seid; a.render(true); return true; }
       case 'tr-extra-rm': { materializa(cx); const v = RT.tiraExercicio(seid); if (v) u.trDesfaz = {v, nome: nomeEx(v.se.exercicio_id)}; u.trAberto = null; return fica(); }
       case 'tr-desfaz': { const v = u.trDesfaz && u.trDesfaz.v; if (RT.devolveExercicio(v)) u.trAberto = v.se.sessao_exercicio_id; u.trDesfaz = null; return fica(); }
       case 'tr-sobe': case 'tr-desce': materializa(cx); RT.move(seid, nome === 'tr-sobe' ? -1 : 1); u.trAberto = seid; u.trMais = seid; a.render(true); rola(seid); return true;
@@ -327,7 +329,7 @@
       case 'tr-rotina-sim': try { RT.atualizaRotina(u.trAtualiza); a.E.virt = {}; a.toast('Rotina atualizada.'); } catch (e) { a.toast(e.message); } u.trAtualiza = null; a.render(true); return true;
       case 'tr-rotina-nao': u.trAtualiza = null; a.render(true); return true;
       case 'tr-excluir': { const s = cx.s; if (!s) return true; if (u.confirma !== s.sessao_id) { u.confirma = s.sessao_id; a.render(true); return true; }
-        N.apagaArvore('tb_sessao', s); zera(u); u.trSessao = null; if (!s.treino_id) u.treinoSel = null; paraTimer(); a.render(true); a.toast('Treino excluído.'); return true; }
+        N.apagaArvore('tb_sessao', s); RT.tiraVariacoes(); zera(u); u.trSessao = null; if (!s.treino_id) u.treinoSel = null; paraTimer(); a.render(true); a.toast('Treino excluído.'); return true; }
       case 'tr-t-mais': if (tm) { tm.fim = Math.max(tm.fim, Date.now()) + 30000; tm.total = Math.max(tm.total, Math.ceil((tm.fim - Date.now()) / 1000)); tm.vib = false; guardaTimer(); agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); } return true;
       case 'tr-t-pular': paraTimer(); return true;
     }
@@ -339,7 +341,7 @@
       const p = el.closest('[data-s]'); if (!p) return true; const rs = rasc(p.dataset.s), un = RT.prefs().unidade, prende = (v, max, casas) => v == null ? null : Math.max(0, Math.min(max, Math.round(v * casas) / casas));
       if (k === 't' && cr && cr.sid === p.dataset.s) paraCrono();
       rs[k] = k === 'c' ? prende(C.leCarga(el.value, un, el.dataset.kg == null ? null : +el.dataset.kg), LIM.cargaMax, 100) : k === 't' ? prende(RT.leTempo(el.value), LIM.tempoMax, 1) : prende(C.leNumero(el.value), k === 'r' ? LIM.repsMax : LIM.distMax, k === 'r' ? 1 : 10);
-      if (k === 'c') { const c = $('.sr-an-c', p), ex = N.por('tb_exercicio', p.dataset.ex); if (c && ex && c.dataset.sem == null && RT.medida(ex.exercicio_id).id !== 'corpo_ajuda') c.innerHTML = anilhas(rs.c, ex); }
+      if (k === 'c') { const c = $('.sr-an-c', p), ex = RT.linhaEx(p.dataset.ex); if (c && ex.exercicio_id && c.dataset.sem == null && RT.medida(ex.exercicio_id).id !== 'corpo_ajuda') c.innerHTML = anilhas(rs.c, ex); }
       if (fim) { el.value = rs[k] == null ? '' : k === 'c' ? C.txt(rs.c, un) : k === 't' ? RT.tempoTxt(rs.t) : kg(rs[k]); if (k === 'c' && rs.c != null) el.dataset.kg = rs.c; const r = k === 't' && el.nextElementSibling; if (r) r.textContent = rotTempo(rs.t); }
       return true; }
     if (!fim) return true;
@@ -347,9 +349,9 @@
     if (k === 'data') { const v = el.value || hoje(); zera(u); u.dataTreino = v >= hoje() ? null : v; u.treinoSel = null; u.trSessao = null; a.render(true); return true; }
     if (k === 'nome') { const s = materializa(contexto()).sessao, v = el.value.trim().replace(/\s+/g, ' ').slice(0, 60); N.grava('tb_sessao', Object.assign({}, s, {nome: v || 'Treino livre'})); setTimeout(() => a.render(), 0); return true; }
     if (k === 'trocar') { trocaPor(seid, el.value); return true; }
-    if (k === 'anot') { const x = N.por('tb_exercicio', el.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {anotacao: el.value.trim().slice(0, 300) || null})); return true; }
+    if (k === 'anot') { const x = RT.poeNaConta(el.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {anotacao: el.value.trim().slice(0, 300) || null})); return true; }
     if (k === 'notadia') { materializa(contexto()); const x = N.por('tb_sessao_exercicio', seid); if (x) N.grava('tb_sessao_exercicio', RT.com(x, {observacao: el.value.trim().slice(0, 300) || null})); return true; }
-    if (k === 'medida') { const x = N.por('tb_exercicio', el.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {tipo_registro_id: el.value})); T.seriesDe(seid).forEach(y => delete (u.trRasc || {})[y.serie_id]); a.render(true); return true; }
+    if (k === 'medida') { const x = RT.poeNaConta(el.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {tipo_registro_id: el.value})); T.seriesDe(seid).forEach(y => delete (u.trRasc || {})[y.serie_id]); a.render(true); return true; }
     return true;
   }
   function enviar(ev) {
@@ -361,7 +363,7 @@
     if (f.dataset.form !== 'tr-fim') return false;
     const e = materializa(cx), s = RT.retomada(e.sessao);
     N.grava('tb_sessao', Object.assign({}, s, {concluida_em: new Date(RT.termino(s)).toISOString(), esforco_percebido: u.trEsf || s.esforco_percebido || 7, observacao: ($('#tr-nota').value || '').trim().slice(0, 600) || null}));
-    RT.esquece(s.sessao_id);
+    RT.esquece(s.sessao_id); RT.limpaVariacao(s.sessao_id);
     f.querySelectorAll('[data-reg]').forEach(el => a.registraDor(el.dataset.reg, 'pos_treino', cx.d, +el.value));
     paraCrono(); Object.assign(u, {fim: false, trAberto: null, trSerie: null, trEsf: null, trDesfaz: null, trHora: false, trSessao: s.sessao_id, trAtualiza: RT.mudancas(s.sessao_id) ? s.sessao_id : null});
     paraTimer(); a.render(true); a.main.scrollTop = 0; vibra([30, 60, 30]); a.toast('Treino concluído.');

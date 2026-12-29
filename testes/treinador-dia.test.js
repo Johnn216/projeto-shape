@@ -129,7 +129,7 @@ test('dor: a troca aceita volta sozinha no próximo treino e o original retorna 
   dor('ombro_direito', 6, dias(-1)); assert.equal(hoje(), novo); dor('ombro_direito', 3, H); assert.equal(hoje(), it.te.exercicio_id);
 });
 test('dor: exercício que poupa a região não recebe aviso nem troca', () => {
-  const {te, t} = comRegiao('ombro_direito'); N.grava('tb_treino_exercicio', Object.assign({}, te, {exercicio_id: CAT.usar('supino-no-chao-com-halteres')})); dor('ombro_direito', 8); assert.ok(!T.ajustesDor(t.treino_id, H)[te.treino_exercicio_id]);
+  const {te, t} = comRegiao('ombro_direito'); N.grava('tb_treino_exercicio', Object.assign({}, te, {exercicio_id: CAT.usar('supino-no-chao-com-halteres')})); dor('ombro_direito', 6); assert.ok(!T.ajustesDor(t.treino_id, H)[te.treino_exercicio_id]);
 });
 
 // ---------- 26 e 61 ----------
