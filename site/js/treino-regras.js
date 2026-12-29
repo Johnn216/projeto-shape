@@ -85,7 +85,7 @@
     if (!g.CALC || p.unidade !== 'lb') return txt;
     return String(txt).replace(/(\d{1,3}(?:\.\d{3})+|\d+)(,\d+)? kg/g, (_, a, b) => { const v = parseFloat(a.replace(/\./g, '') + (b || '').replace(',', '.')); return g.CALC.txtUn(de != null && Math.abs(v - de) < 0.006 ? para : v, 'lb'); });
   }
-  const sessoesDe = (exId, antes, serve) => T.historico(exId, antes).map(h => ({data: h.data, series: h.series.filter(x => !drop(x) && serve(x))})).filter(h => h.series.length);
+  const sessoesDe = (exId, antes, serve) => T.historico(exId, antes).map(h => ({data: h.data, deload: h.deload, segura: h.segura, series: h.series.filter(x => !drop(x) && serve(x))})).filter(h => h.series.length);
   function alvosDe(te) { return te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')) : []; }
   function dica(it, d, tid) {
     const exId = it.se.exercicio_id, ex = linhaEx(exId), med = medida(exId), eq = equipDe(ex), p = prefs(), te = it.te0 || it.te, dia = it.dia || {}, outro = te.treino_exercicio_id && te.exercicio_id !== exId,
@@ -108,7 +108,7 @@
   // Ajuda, tempo e distância: semana leve, dia ruim, volta de pausa e progressão desligada repetem os números da última vez.
   function comoHoje(ex, d, dia, med, px) {
     const u = px.ultima; if (!u) return ex.progressao_desligada ? Object.assign(px, {tipo: 'manual', titulo: 'Sem sugestão', texto: 'A progressão automática está desligada neste exercício: os números são seus.'}) : px;
-    const pausa = T.retorno(ex.exercicio_id, d), off = ex.progressao_desligada; if (!off && !pausa && !dia.deload && !dia.segura) return px;
+    const pausa = T.retorno(ex.exercicio_id, d), off = ex.progressao_desligada; if (!off && !pausa && !dia.deload && (!dia.segura || px.tipo === 'reduzir')) return px;
     const corte = !off && pausa ? 1 - pausa.pct / 100 : 1, menor = f => Math.min.apply(null, u.series.map(f)), o = {tipo: off ? 'manual' : 'manter', menos: false, folga: off ? 0 : 1, carga: med.c ? mediana(u.series.map(x => +x.carga_kg || 0)) : null};
     if (med.t) o.tempo = med.m ? u.series[0].tempo_segundos || null : Math.max(5, arred(menor(segDe) * corte, 5)); if (med.m) o.dist = Math.max(5, arred(menor(x => +x.distancia_m) * corte, 5));
     return Object.assign(px, o, off ? {titulo: 'Última vez', texto: 'A progressão automática está desligada neste exercício. Os números são os da última vez.'}
@@ -117,11 +117,13 @@
   }
   // Barra fixa e paralela na máquina que ajuda: evoluir é precisar de menos ajuda.
   function ajuda(te, d, exId, b) {
-    const h = sessoesDe(exId, d, x => x.repeticoes > 0), u = h[h.length - 1] || null, mn = te.repeticoes_min, mx = te.repeticoes_max, inc = b.passo > 0 ? b.passo : 5, p = prefs(), un = c => g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg';
+    const mn = te.repeticoes_min, mx = te.repeticoes_max, baixa = h => h.series.some(x => x.repeticoes < mn), todas = sessoesDe(exId, d, x => x.repeticoes > 0), servem = todas.filter(h => !h.deload && !(h.segura && baixa(h)));
+    const h = servem.length ? servem : todas, u = h[h.length - 1] || null, antes = h[h.length - 2], inc = b.passo > 0 ? b.passo : 5, p = prefs(), un = c => g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg';
     if (!u) return {tipo: 'primeira', carga: null, ultima: null, titulo: 'Primeira vez', texto: 'Ache a ajuda que permite ' + mx + ' repetições com ' + te.rir_alvo + ' de sobra. Quanto menos ajuda, melhor.'};
-    const ref = mediana(u.series.map(x => +x.carga_kg || 0)), topo = u.series.length >= te.series_alvo && u.series.every(x => x.repeticoes >= mx), abaixo = u.series.some(x => x.repeticoes < mn);
+    const ref = mediana(u.series.map(x => +x.carga_kg || 0)), topo = u.series.length >= te.series_alvo && u.series.every(x => x.repeticoes >= mx), abaixo = baixa(u);
     if (topo && ref > 0) { const c = Math.max(0, ref - inc); return {tipo: 'subir', menos: true, carga: c, ultima: u, titulo: 'Menos ajuda', texto: 'Você fechou ' + u.series.length + '×' + mx + ' com ' + un(ref) + ' de ajuda. Hoje: ' + un(c) + '.'}; }
     if (topo) return {tipo: 'subir', carga: 0, ultima: u, titulo: 'Sem ajuda', texto: 'Você já fecha a faixa sem ajuda: busque 1 a 2 repetições a mais por série.'};
+    if (abaixo && antes && baixa(antes) && mediana(antes.series.map(x => +x.carga_kg || 0)) <= ref) { const c = ref + inc; return {tipo: 'reduzir', carga: c, ultima: u, titulo: 'Mais ajuda', texto: 'Duas sessões seguidas abaixo de ' + mn + ' repetições. Hoje: ' + un(c) + ' de ajuda, para voltar à faixa.'}; }
     return {tipo: 'manter', carga: ref, ultima: u, titulo: abaixo ? 'Mesma ajuda' : 'Mesma ajuda, mais repetições', texto: 'Mantenha ' + un(ref) + ' de ajuda e ' + (abaixo ? 'feche pelo menos ' + mn + ' em todas.' : 'busque ' + Math.min(mx, Math.min.apply(null, u.series.map(x => x.repeticoes)) + 1) + ' ou mais em todas as séries.')};
   }
   function porTempo(d, exId, med, b) {
@@ -155,7 +157,11 @@
     const k = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)).length, u = px.ultima, uj = u && u.series[Math.min(k, u.series.length - 1)], manual = px.tipo === 'manual' && !!u;
     // Progressão desligada: cada série repete a dela, a não ser que hoje a pessoa já esteja usando outra carga.
     if (c == null && manual && uj.carga_kg != null && (!antes || antes.carga_kg == null || +antes.carga_kg === (+(u.series[Math.min(k - 1, u.series.length - 1)] || {}).carga_kg || 0))) c = +uj.carga_kg;
-    if (c == null && px.cargas) c = px.cargas[Math.min(k, px.cargas.length - 1)];
+    // Carga diferente em cada série: vale a da posição. Se hoje a pessoa mudou a anterior, a diferença acompanha, sem achatar a subida.
+    if (c == null && px.cargas && px.cargas.length) {
+      const da = i => px.cargas[Math.min(i, px.cargas.length - 1)], normais = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)), i = normais.map(y => feita(y) && y.carga_kg != null).lastIndexOf(true);
+      c = Math.max(0, Math.round((da(k) + (i < 0 ? 0 : +normais[i].carga_kg - da(i))) * 100) / 100);
+    }
     if (c == null) c = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga == null && alvo && alvo.carga_kg != null ? +alvo.carga_kg : px.carga;
     if (!med.r) {
       if (med.c) o.c = c;
