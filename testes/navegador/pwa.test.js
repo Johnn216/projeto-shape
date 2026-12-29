@@ -5,6 +5,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 const {ler, contaNova} = require('../apoio');
 
 const VERSAO = /const VERSAO = '([^']+)'/.exec(ler('sw.js'))[1];
@@ -31,9 +32,8 @@ async function abre(o) {
   return {ctx, pag, fora, erros, estado, url};
 }
 async function cadastra(pag) {
-  await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForFunction(() => window.T.perfil() && document.querySelector('#app .hero .titulo'));
+  await pag.waitForSelector(PRIMEIRO);
+  await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForFunction(() => window.T.perfil() && document.querySelector('#app .hero .titulo'));
 }
 const vai = async (pag, aba) => { await pag.evaluate(a => { location.hash = a; }, aba); await pag.waitForFunction(a => window.__app.E.tab === a, aba); };
 const swPronto = pag => pag.waitForFunction(() => navigator.serviceWorker.controller && window.PWA._est.versao);
@@ -129,7 +129,7 @@ test('instalar no Android e no computador: o botão aparece quando o navegador o
 });
 
 test('o estado da instalação muda sem apagar o que a pessoa está digitando', async () => {
-  const t = await abre(); await t.pag.waitForSelector('form[data-form="inicio"]');
+  const t = await abre(); await t.pag.waitForSelector(PRIMEIRO);
   await t.pag.fill('#i-peso', '82.5'); await t.pag.fill('#i-meta', '76');
   await t.pag.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; e.userChoice = new Promise(() => {}); window.dispatchEvent(e); window.dispatchEvent(new Event('appinstalled')); });
   await t.pag.locator('#i-meta').blur(); await t.pag.waitForTimeout(200);

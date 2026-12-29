@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor'), {criar} = require('./nuvem-falsa');
+const {PRIMEIRO, monta} = require('./conta');
 let nav, srv; const abertos = [];
 test.before(async () => { nav = await chromium.launch(); srv = await iniciar(p => p === '/js/config.js' ? 'window.CONFIG = {};' : null); });
 test.afterEach(async () => { for (const c of abertos.splice(0)) await c.close(); });
@@ -20,7 +21,7 @@ async function abre(o) {
   await ctx.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort());
   await pag.clock.install({time: new Date('2026-12-28T10:00:00')});
   if (o.com) await ctx.addInitScript(cinta); else await ctx.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', {configurable: true, value: undefined}));
-  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]'); await pag.fill('#i-peso', '82'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15'); await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForFunction(() => window.T.perfil());
+  await pag.goto(srv.url); await pag.waitForSelector(PRIMEIRO); await monta(pag, {peso_kg: 82, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForFunction(() => window.T.perfil());
   await pag.evaluate(() => { __app.E.ui.treinoSel = T.treinos()[0].treino_id; location.hash = 'treino'; }); await pag.waitForSelector('.trn-barra'); return {pag, erros};
 }
 const comecaTreino = pag => pag.evaluate(() => { const t = T.treinos()[0].treino_id, d = N.U.hoje(), m = __app.materializa(d, t), x = m.itens[0].series[0]; N.grava('tb_sessao', Object.assign({}, m.sessao, {iniciada_em: new Date().toISOString()})); N.grava('tb_serie', Object.assign({}, x, {carga_kg: 20, repeticoes: 10, concluida_em: new Date().toISOString()})); __app.render(true); return m.sessao.sessao_id; });
