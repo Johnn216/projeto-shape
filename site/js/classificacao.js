@@ -170,7 +170,7 @@
   // A última parada longa: 14 dias ou mais, e bem acima do intervalo de costume deste exercício.
   function ultimaPausa(ss) {
     const iv = ss.slice(1).map((s, i) => diasEntre(ss[i].data, s.data));
-    for (let i = iv.length - 1; i >= 0; i--) { const outros = iv.filter((_, j) => j !== i), m = mediana(outros); if (iv[i] >= R.pausaDias && (m == null || iv[i] > m * R.pausaVezes)) return {i: i + 1, dias: iv[i], voltouEm: ss[i + 1].data}; }
+    for (let i = iv.length - 1; i >= 0; i--) { if (!(iv[i] >= R.pausaDias)) continue; const m = mediana(iv.filter((_, j) => j !== i)); if (m == null || iv[i] > m * R.pausaVezes) return {i: i + 1, dias: iv[i], voltouEm: ss[i + 1].data}; }
     return null;
   }
   // Uma classe só por exercício. "pontos" é a força de cada treino: [{data, v, deload}], em ordem. "quedaPct" vem de T.quedas: só a conta única diz que caiu; a tendência daqui serve para subir e parar.
