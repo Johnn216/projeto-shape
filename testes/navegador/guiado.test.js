@@ -3,7 +3,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
-const {iniciar} = require('./servidor');
+const {iniciar} = require('./servidor'), {monta} = require('./conta');
 
 const TERCA = '2026-12-29T10:00:00-03:00';
 let srv, nav;
@@ -17,8 +17,7 @@ async function abre(opc) {
   // O navegador de teste não tem voz: esta anota o que seria dito.
   await ctx.addInitScript(vozes => { window.ditas = []; const s = {speaking: false, pending: false, getVoices: () => vozes, speak: u => window.ditas.push(u.text), cancel: () => {}, addEventListener: () => {}}; Object.defineProperty(window, 'speechSynthesis', {value: s, configurable: true}); window.SpeechSynthesisUtterance = function (t) { this.text = t; }; }, opc.semVoz ? [{lang: 'en-US', localService: true}] : [{lang: 'en-US', localService: true}, {lang: 'pt-BR', localService: true}]);
   const nova = async () => { const pag = await ctx.newPage(); pag.on('pageerror', e => erros.push(e.message)); pag.on('console', m => { if (m.type() === 'error') erros.push(m.text()); }); return pag; };
-  const pag = await nova(); await pag.clock.install({time: new Date(TERCA)}); await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15'); await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  const pag = await nova(); await pag.clock.install({time: new Date(TERCA)}); await pag.goto(srv.url); await monta(pag);
   if (opc.programa) await pag.evaluate(p => { window.PL.usaConteudo(window.PL.programa(p).conteudo); window.__app.E.virt = {}; }, opc.programa);
   await pag.click('#tabs a[href="#treino"]'); if (opc.treino != null) { if (!await pag.locator('[data-a="tr-sel"]').count()) await pag.click('[data-a="tr-escolha"]'); await pag.locator('[data-a="tr-sel"]').nth(opc.treino).click(); }
   return {ctx, pag, erros, fora, nova};
@@ -98,4 +97,14 @@ test('cabe em celular pequeno, em pé e deitado, sem rolar durante o treino', as
     const {ctx, pag} = await abre({programa: 'circuito25', treino: 1, tela}); await pag.click('.gu-ent'); assert.ok(await semTransbordo(pag)); await pag.click('[data-gu=comeca]');
     for (const s of [0, 12, 30, 20, 30]) { await anda(pag, s); assert.ok(await semTransbordo(pag), JSON.stringify(tela) + await fase(pag)); assert.ok(await cabe(pag), 'rola em ' + JSON.stringify(tela) + ' ' + await fase(pag)); }
     await ctx.close(); }
+});
+
+// js/diacurto.js ("tenho 30 minutos") esconde séries do treino de hoje. Aqui o corte é de mentira: uma série por exercício.
+test('treino encurtado: guia só o que ficou para hoje, e o que não coube continua no treino', async () => {
+  const {ctx, pag, erros} = await abre({programa: 'circuito25', treino: 1});
+  const n = await pag.evaluate(() => { window.DC = Object.assign({}, window.DC, {vale: e => e && Object.assign({}, e, {itens: e.itens.map(it => Object.assign({}, it, {series: it.series.slice(0, 1)}))})}); const e = Object.values(window.__app.E.virt)[0]; return {ex: e.itens.length, series: e.itens.reduce((s, it) => s + it.series.length, 0)}; }); assert.ok(n.series > n.ex);
+  await pag.click('.gu-ent'); assert.match(await pag.locator('.gu-bl').textContent(), /1 × /); assert.doesNotMatch(await pag.locator('.gu-bl').textContent(), /[2-9] × /);
+  await pag.click('[data-gu=comeca]'); assert.equal(await pag.evaluate(() => window.N.linhas('tb_serie').length), n.series, 'o treino inteiro vai para a conta, não o cortado');
+  for (let i = 0; i < 90 && !await pag.locator('[data-gu=concluir]').count(); i++) await anda(pag, 16);
+  assert.equal(await pag.locator('[data-gu=concluir]').count(), 1, 'o que ficou para hoje foi feito: oferece concluir'); assert.equal((await feitas(pag)).length, n.ex); assert.equal(await pag.evaluate(() => window.N.linhas('tb_serie').length), n.series); assert.deepEqual(erros, []); await ctx.close();
 });
