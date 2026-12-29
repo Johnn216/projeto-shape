@@ -125,3 +125,12 @@ test('série com drops conta 1 nos músculos e nos mais feitos, igual ao Treinad
   const so = cria(c, 'Ex só drop', 'barra', [['costas', 1]]); poe(sessao(c.g, '2026-12-30', so, []), [['drop', 30, 10]]);
   assert.deepEqual([grupo(c.EV.musculos('sem', H), 'costas').nivel, grupo(c.EV.musculos('sem', H), 'costas').exs.length], ['nada', 0]);
 });
+
+test('total de séries do treino: resumo, lista e relatório do Histórico contam a série com drops como 1', () => {
+  const c = novo(), sid = sessao(c.g, '2026-12-29', c.te, n(2)), se = c.N.de('tb_sessao_exercicio', 'sessao_id', sid)[0], s = c.N.por('tb_sessao', sid), antes = c.T.resumoSessao(s);
+  ['drop', 'drop', 'aquecimento'].forEach((t, i) => c.N.grava('tb_serie', {serie_id: c.U.uuid(), sessao_exercicio_id: se.sessao_exercicio_id, ordem: 10 + i, tipo_serie_id: t, carga_kg: 30, repeticoes: 12, concluida_em: '2026-12-29T10:40:00Z'}));
+  const r = c.T.resumoSessao(s), t = c.HT.feitos()[0], m = c.HT.mes('2026-12', H).atual;
+  assert.deepEqual([r.series, t.series, m.series, c.EV.maisFeitos('tudo', H)[0].series], [2, 2, 2, 2]);
+  assert.equal(r.cumprimento, antes.cumprimento, 'drop não preenche o lugar de uma série que faltou'); assert.deepEqual([r.volume, t.volume, m.volume], [antes.volume + 720, antes.volume + 720, antes.volume + 720]);
+  assert.equal(t.exs[0].series.length, 4, 'o detalhe do treino continua mostrando cada drop');
+});

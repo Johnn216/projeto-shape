@@ -39,7 +39,7 @@
   const seriesDe = seid => N.de('tb_serie', 'sessao_exercicio_id', seid).slice().sort(cmp('ordem'));
   const feita = x => !!x.concluida_em && (x.repeticoes > 0 || x.tempo_segundos > 0 || x.distancia_m > 0);
   const deTrabalho = x => x.tipo_serie_id !== 'aquecimento';
-  // Quantas séries valem para o volume por músculo: a série e os drops dela valem 1. A carga total continua somando os drops.
+  // Quantas séries foram feitas, no treino e por músculo: a série e os drops dela valem 1. A carga total continua somando os drops.
   const contaSeries = xs => xs.filter(x => feita(x) && deTrabalho(x) && x.tipo_serie_id !== 'drop').length;
   const seriesDaSessao = sid => [].concat.apply([], exDaSessao(sid).map(e => seriesDe(e.sessao_exercicio_id)));
   const feitasDaSessao = sid => seriesDaSessao(sid).filter(x => feita(x) && deTrabalho(x));
@@ -468,14 +468,14 @@
   // Quilos levantados: sem tempo, sem distância e sem o peso da ajuda.
   const volumeDaSessao = sid => soma(exDaSessao(sid).map(se => contaAjuda(N.por('tb_exercicio', se.exercicio_id) || {}) ? 0 : soma(seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x)).map(x => (+x.carga_kg || 0) * (x.repeticoes || 0)))));
   function resumoSessao(s) {
-    const exs = exDaSessao(s.sessao_id), fs = feitasDaSessao(s.sessao_id), vol = volumeDaSessao(s.sessao_id);
+    const exs = exDaSessao(s.sessao_id), vol = volumeDaSessao(s.sessao_id);
     const antS = !s.treino_id ? null : N.de('tb_sessao', 'treino_id', s.treino_id).filter(x => x.data_sessao < s.data_sessao && !x.eh_deload && feitasDaSessao(x.sessao_id).length).sort(cmp('data_sessao')).pop();
     const volAnt = antS && !s.eh_deload ? volumeDaSessao(antS.sessao_id) : null, pres = s.treino_id ? prescricao(s.treino_id) : [];
-    const alvo = soma(pres.map(t => s.eh_deload ? Math.ceil(t.series_alvo / 2) : t.series_alvo)), naFaixa = soma(exs.map(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); return seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && (!te || !(x.repeticoes > 0) || x.repeticoes >= te.repeticoes_min)).length; }));
+    const alvo = soma(pres.map(t => s.eh_deload ? Math.ceil(t.series_alvo / 2) : t.series_alvo)), naFaixa = soma(exs.map(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); return contaSeries(seriesDe(se.sessao_exercicio_id).filter(x => !te || !(x.repeticoes > 0) || x.repeticoes >= te.repeticoes_min)); }));
     const recordes = exs.map(se => { const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && x.carga_kg > 0 && x.repeticoes > 0); if (!f.length) return null; const b = melhor(f), ant = [].concat.apply([], historico(se.exercicio_id, s.data_sessao).map(h => h.series)).filter(x => x.carga_kg > 0);
       return ant.length && e1rm(b) > Math.max.apply(null, ant.map(e1rm)) + 0.01 ? {nome: (N.por('tb_exercicio', se.exercicio_id) || {}).nome, serie: b} : null; }).filter(Boolean);
     const min = s.iniciada_em && s.concluida_em ? Math.round(((new Date(s.concluida_em) - new Date(s.iniciada_em)) / 1000 - (s.pausa_segundos || 0)) / 60) : null;
-    return {series: fs.length, alvo, volume: vol, variacaoVolumePct: volAnt ? (vol - volAnt) / volAnt * 100 : null, cumprimento: alvo ? Math.min(100, Math.round(naFaixa / alvo * 100)) : null, minutos: min != null && min > 0 && min < 300 ? min : null, recordes};
+    return {series: contaSeries(seriesDaSessao(s.sessao_id)), alvo, volume: vol, variacaoVolumePct: volAnt ? (vol - volAnt) / volAnt * 100 : null, cumprimento: alvo ? Math.min(100, Math.round(naFaixa / alvo * 100)) : null, minutos: min != null && min > 0 && min < 300 ? min : null, recordes};
   }
   function relatorio(dias) {
     const h = U.hoje(), de = addDias(h, -(dias - 1)), un = unidade(), cg = c => g.CALC ? g.CALC.txt(+c || 0, un) : kg(c), L = [], p = peso(h), gt = gasto(h), ad = aderencia(h);

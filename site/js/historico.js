@@ -37,7 +37,7 @@
     return N.linhas('tb_sessao').map(s => {
       const exs = T.exDaSessao(s.sessao_id).map(se => ({se, series: T.seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && T.deTrabalho(x))})).filter(e => e.series.length);
       if (!exs.length) return null;
-      return {s, id: s.sessao_id, data: s.data_sessao, exs, series: soma(exs.map(e => e.series.length)), volume: soma(exs.map(volumeDe)), minutos: minutosDe(s)};
+      return {s, id: s.sessao_id, data: s.data_sessao, exs, series: soma(exs.map(e => T.contaSeries(e.series))), volume: soma(exs.map(volumeDe)), minutos: minutosDe(s)};
     }).filter(Boolean).sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : (a.s.iniciada_em || '') < (b.s.iniciada_em || '') ? -1 : 1);
   }
   // Recordes batidos em cada treino. A regra é da frente Classificação (CL.recordesBatidos); sem ela, vale a do resumo do treino:
