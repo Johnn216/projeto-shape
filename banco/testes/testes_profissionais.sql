@@ -147,6 +147,13 @@ begin
   x := pg_temp.como(con, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', bia, 'dieta', 'Cardápio', '{}')); y := pg_temp.como(con, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', ana, 'dieta', 'Cardápio', '{}'));
   res := res || (case when x like '%-%' and y = nada then 'ok    ' else 'FALHA ' end || '33 a consultoria atende só quem aceitou');
 
+  x := pg_temp.como(con, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', bia, 'dieta', 'Cardápio 2', '{"v":2}')); y := pg_temp.como(con, format('select string_agg(titulo, %L) from public.fn_prescricoes(%L)', ',', bia));
+  perform pg_temp.como(con, format('select public.fn_prescricao_publicar(%L)', x)); z := pg_temp.como(con, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', bia, 'treino', 'Treino', '{}')); perform pg_temp.como(con, format('select public.fn_prescricao_publicar(%L)', z));
+  perform pg_temp.como(con, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', bia, 'treino', 'Próximo', '{}'));
+  res := res || (case when y = 'Cardápio 2' then 'ok    ' else 'FALHA ' end || '44 salvar de novo sem o número do rascunho muda o que já existe, não cria outro');
+  x := pg_temp.como(con, $q$select count(*) || coalesce(max(treino->>'rascunho'), '-') || coalesce(max(dieta->>'rascunho'), '-') || bool_and((treino->>'valida_ate') is not null and (dieta->>'valida_ate') is not null) from public.fn_prof_alunos()$q$);
+  res := res || (case when x = '1truefalsetrue' then 'ok    ' else 'FALHA ' end || '45 treino e dieta publicados pela mesma pessoa são uma linha só na lista (' || coalesce(x, '-') || ')');
+
   -- 34 a 36: rascunho não escapa por outra porta
   pid := pg_temp.como(tre, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', ana, 'treino', 'Parado', '{}'))::uuid;
   perform pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L], %L)', vt, 'treino.ver', 'v1')); x := pg_temp.como(tre, format('select public.fn_prescricao_publicar(%L)', pid));
@@ -156,6 +163,11 @@ begin
   perform pg_temp.como(ana, format('select public.fn_vinculo_encerrar(%L)', y)); insert into privado.tb_vinculo_permissao values (y::uuid, 'treino.ver'); x := pg_temp.como(con, format('select public.fn_aluno_dados(%L, %L)', ana, 'treino.ver')); delete from privado.tb_vinculo_permissao where vinculo_id = y::uuid;
   res := res || (case when x = nada then 'ok    ' else 'FALHA ' end || '36 vínculo encerrado barra mesmo que uma permissão tenha sobrado');
   perform pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L, %L, %L], %L)', vt, 'corpo.ver', 'treino.prescrever', 'equipe.conversar', 'v1'));
+
+  x := pg_temp.como(tre, $q$select coalesce(dor->>'regiao', 'sem dor') || coalesce(dor->>'intensidade', '') || coalesce(dias_plano::text, ' sem plano') from public.fn_prof_alunos()$q$);
+  perform pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L, %L], %L)', vt, 'saude.ver', 'treino.ver', 'v1')); y := pg_temp.como(tre, $q$select coalesce(dor->>'regiao', 'sem dor') || coalesce(dor->>'intensidade', '') || coalesce(dias_plano::text, ' sem plano') from public.fn_prof_alunos()$q$);
+  perform pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L, %L, %L], %L)', vt, 'corpo.ver', 'treino.prescrever', 'equipe.conversar', 'v1'));
+  res := res || (case when x = 'sem dor sem plano' and y = 'Lombar30' and exists (select 1 from privado.tb_acesso_dia where vinculo_id = vt and permissao_id = 'saude.ver') then 'ok    ' else 'FALHA ' end || '46 dor e plano só aparecem na lista se o aluno liberar, e o acesso fica anotado (' || coalesce(y, '-') || ')');
 
   -- 37 a 40: fim
   perform pg_temp.como(dona, $q$select public.fn_dona_suspender('dieta@exemplo.invalid', 'dieta')$q$); x := pg_temp.como(nut, format('select public.fn_aluno_dados(%L, %L)', ana, 'dieta.ver')); y := pg_temp.como(nut, 'select count(*) from public.fn_prof_alunos()'); perform pg_temp.como(dona, $q$select public.fn_dona_suspender('dieta@exemplo.invalid', 'dieta', false)$q$); z := pg_temp.como(nut, format('select public.fn_aluno_dados(%L, %L)', ana, 'dieta.ver'));

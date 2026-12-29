@@ -37,9 +37,9 @@ mostra a `apresentacao` que a própria pessoa declarou.
 | Todos | `fn_meus_papeis()` | Diz se o app mostra a área profissional |
 | Profissional | `fn_prof_convidar(p_papel, p_nome, p_email)` | Código de 10 letras, 7 dias, uma vez. Com e-mail, libera o cadastro |
 | Profissional | `fn_prof_convites()`, `fn_prof_cancelar_convite(p_convite)` | Convites em aberto |
-| Profissional | `fn_prof_alunos()` | Alunos e o que pede atenção, só do que foi liberado |
+| Profissional | `fn_prof_alunos()` | Alunos e o que pede atenção, só do que foi liberado. `treino` e `dieta` = `{publicada_em, valida_ate, resposta, rascunho}`; `dor` = a mais forte de 7 dias |
 | Profissional | `fn_aluno_dados(p_aluno, p_permissao, p_desde)` | `{tabela: [linhas]}` de uma permissão. Padrão 90 dias, máximo 730 |
-| Profissional | `fn_prescricao_salvar(p_aluno, p_tipo, p_titulo, p_conteudo, p_id)` | Cria ou muda o rascunho |
+| Profissional | `fn_prescricao_salvar(p_aluno, p_tipo, p_titulo, p_conteudo, p_id)` | Cria ou muda o rascunho. Há um por aluno e tipo |
 | Profissional | `fn_prescricao_publicar(p_id, p_recado, p_valida_ate)` | Publica e substitui a anterior. Padrão 30 dias |
 | Profissional | `fn_prescricao_descartar(p_id)` | Apaga o rascunho |
 | Aluno | `fn_convite_ver(p_codigo)`, `fn_convite_aceitar(p_codigo, p_permissoes, p_termo, p_maior_de_idade)` | Vazio = código não vale. Dez erros por hora |
@@ -50,6 +50,13 @@ mostra a `apresentacao` que a própria pessoa declarou.
 | Todos | `fn_excluir_minha_conta(p_senha)` | Apaga a conta (migração 011) |
 
 `conteudo` do treino: o mesmo formato de `tb_plano_guardado.conteudo`. Da dieta: `{"itens": [linhas de tb_cardapio_item sem usuario_id], "metas": {"kcal", "proteina_g"}}`.
+
+## No app
+
+- A área existe se `fn_meus_papeis()` devolver um papel sem suspensão. Sem a migração no banco, a chamada falha e nada muda para ninguém.
+- No aparelho do profissional ficam só os papéis dele (`ps2:papeis:<conta>`). Dado de aluno vive na memória e sai ao fechar a página dele.
+- O mesmo `PR.confere(tipo, conteudo)` (`site/js/prescricao.js`) roda antes de publicar e tem de rodar antes de o aluno aplicar.
+- A mensagem do convite leva `#convite-CODIGO` no endereço, para o app do aluno abrir direto no aceite.
 
 ## Quando o vínculo acaba
 

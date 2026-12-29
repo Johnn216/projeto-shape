@@ -175,8 +175,10 @@ create table privado.tb_prescricao (
   check (resposta is null or situacao <> 'rascunho')
 );
 create unique index uq_prescricao_publicada on privado.tb_prescricao (aluno_id, tipo) where situacao = 'publicada';
+-- Um rascunho por vez: salvar de novo depois de uma queda de conexão não cria outro.
+create unique index uq_prescricao_rascunho on privado.tb_prescricao (autor_id, aluno_id, tipo) where situacao = 'rascunho';
 create index ix_prescricao_aluno on privado.tb_prescricao (aluno_id, tipo, publicada_em desc);
-create index ix_prescricao_autor on privado.tb_prescricao (autor_id);
+create index ix_prescricao_autor on privado.tb_prescricao (autor_id, aluno_id);
 create index ix_prescricao_papel on privado.tb_prescricao (papel_id);
 create function privado.fn_prescricao_fixa() returns trigger language plpgsql set search_path to '' as $$
 begin
@@ -351,9 +353,17 @@ begin
   perform privado.fn_limpa_convites();
 end $$;
 
--- A lista de alunos já traz o que precisa de atenção, só do que cada aluno liberou.
+-- A prescrição publicada deste autor para este aluno e o rascunho aberto. Vazio quando não há nenhum dos dois.
+create function privado.fn_resumo_prescricao(p_autor uuid, p_aluno uuid, p_tipo text) returns jsonb language sql stable security definer set search_path to '' as $$
+  select case when count(*) > 0 then jsonb_build_object('publicada_em', max(p.publicada_em), 'valida_ate', max(p.valida_ate), 'resposta', max(p.resposta), 'rascunho', bool_or(p.situacao = 'rascunho')) end
+  from privado.tb_prescricao p where p.autor_id = p_autor and p.aluno_id = p_aluno and p.tipo = p_tipo and p.situacao in ('publicada', 'rascunho')
+$$;
+
+-- A lista de alunos já traz o que precisa de atenção, só do que cada aluno liberou. Uma linha por vínculo.
+-- treino e dieta: a prescrição publicada e o rascunho de quem pergunta, {publicada_em, valida_ate, resposta, rascunho}; vazio quando não há nenhum dos dois.
+-- dor: a mais forte dos últimos 7 dias, {regiao, intensidade, data}. dias_plano: dias de treino por semana no plano em uso.
 create function public.fn_prof_alunos() returns table (vinculo_id uuid, aluno_id uuid, papel text, nome text, desde timestamptz, permissoes text[],
-  ultimo_treino date, treinos_7d bigint, peso_kg numeric, peso_em date, ultima_refeicao date, prescricao_ate date, prescricao_resposta text)
+  dias_plano bigint, ultimo_treino date, treinos_7d bigint, peso_kg numeric, peso_em date, dor jsonb, ultima_refeicao date, treino jsonb, dieta jsonb)
 language plpgsql security definer set search_path to '' as $$
 #variable_conflict use_column
 declare v_uid uuid := privado.fn_eu(); v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
@@ -361,19 +371,24 @@ begin
   perform privado.fn_anota_acesso(v.vinculo_id, vp.permissao_id)
     from privado.tb_vinculo v join privado.tb_profissional_papel pp on pp.usuario_id = v.profissional_id and pp.papel_id = v.papel_id and not pp.suspenso
       join privado.tb_vinculo_permissao vp on vp.vinculo_id = v.vinculo_id join privado.tb_papel_permissao m on m.papel_id = v.papel_id and m.permissao_id = vp.permissao_id
-    where v.profissional_id = v_uid and v.encerrado_em is null and vp.permissao_id in ('execucao.ver', 'corpo.ver', 'refeicao.ver');
+    where v.profissional_id = v_uid and v.encerrado_em is null and vp.permissao_id in ('treino.ver', 'execucao.ver', 'corpo.ver', 'saude.ver', 'refeicao.ver');
   return query
-    select v.vinculo_id, v.aluno_id, v.papel_id, coalesce(v.apelido, pf.nome_exibicao, 'Aluno'), v.iniciado_em, pm.lista, tr.ultimo, tr.sete, ps.valor, ps.data_medicao, rf.ultima, pr.valida_ate, pr.resposta
+    select v.vinculo_id, v.aluno_id, v.papel_id, coalesce(v.apelido, pf.nome_exibicao, 'Aluno'), v.iniciado_em, pm.lista, pd.dias, tr.ultimo, tr.sete, ps.valor, ps.data_medicao, dr.dor, rf.ultima, pt.resumo, pe.resumo
     from privado.tb_vinculo v
       join privado.tb_profissional_papel pp on pp.usuario_id = v.profissional_id and pp.papel_id = v.papel_id and not pp.suspenso
       left join public.tb_perfil pf on pf.usuario_id = v.aluno_id
       cross join lateral (select coalesce(array_agg(vp.permissao_id order by vp.permissao_id), '{}') as lista from privado.tb_vinculo_permissao vp
         join privado.tb_papel_permissao m on m.papel_id = v.papel_id and m.permissao_id = vp.permissao_id where vp.vinculo_id = v.vinculo_id) pm
+      left join lateral (select count(distinct d.dia_semana) as dias from public.tb_plano_dia d join public.tb_plano p on p.plano_id = d.plano_id
+        where p.usuario_id = v.aluno_id and p.vigente_ate is null) pd on 'treino.ver' = any (pm.lista)
       left join lateral (select max(s.data_sessao) as ultimo, count(*) filter (where s.data_sessao > v_hoje - 7) as sete from public.tb_sessao s
         where s.usuario_id = v.aluno_id and s.concluida_em is not null) tr on 'execucao.ver' = any (pm.lista)
       left join lateral (select m.valor, m.data_medicao from public.tb_medicao m where m.usuario_id = v.aluno_id and m.indicador_id = 'peso_kg' order by m.data_medicao desc limit 1) ps on 'corpo.ver' = any (pm.lista)
+      left join lateral (select jsonb_build_object('regiao', rc.nome, 'intensidade', r.intensidade, 'data', r.data_registro) as dor from public.tb_registro_dor r join public.tb_regiao_corporal rc on rc.regiao_corporal_id = r.regiao_corporal_id
+        where r.usuario_id = v.aluno_id and r.data_registro > v_hoje - 7 and r.intensidade > 0 order by r.intensidade desc, r.data_registro desc limit 1) dr on 'saude.ver' = any (pm.lista)
       left join lateral (select max(r.data_refeicao) as ultima from public.tb_refeicao r where r.usuario_id = v.aluno_id) rf on 'refeicao.ver' = any (pm.lista)
-      left join lateral (select p.valida_ate, p.resposta from privado.tb_prescricao p where p.aluno_id = v.aluno_id and p.autor_id = v_uid and p.papel_id = v.papel_id and p.situacao = 'publicada') pr on true
+      left join lateral (select privado.fn_resumo_prescricao(v_uid, v.aluno_id, 'treino') as resumo) pt on true
+      left join lateral (select privado.fn_resumo_prescricao(v_uid, v.aluno_id, 'dieta') as resumo) pe on true
     where v.profissional_id = v_uid and v.encerrado_em is null
     order by v.iniciado_em desc;
 end $$;
@@ -543,7 +558,9 @@ begin
   select * into v_vinc from privado.tb_vinculo where vinculo_id = privado.fn_exige(p_aluno, p_tipo || '.prescrever');
   if p_id is null then
     insert into privado.tb_prescricao (aluno_id, autor_id, papel_id, tipo, autor_nome, autor_apresentacao, titulo, conteudo)
-    values (p_aluno, v_uid, v_vinc.papel_id, p_tipo, v_vinc.profissional_nome, v_vinc.profissional_apresentacao, btrim(p_titulo), p_conteudo) returning prescricao_id into v;
+    values (p_aluno, v_uid, v_vinc.papel_id, p_tipo, v_vinc.profissional_nome, v_vinc.profissional_apresentacao, btrim(p_titulo), p_conteudo)
+    on conflict (autor_id, aluno_id, tipo) where situacao = 'rascunho' do update set papel_id = excluded.papel_id, autor_nome = excluded.autor_nome, autor_apresentacao = excluded.autor_apresentacao, titulo = excluded.titulo, conteudo = excluded.conteudo, atualizada_em = now()
+    returning prescricao_id into v;
   else
     update privado.tb_prescricao set titulo = btrim(p_titulo), conteudo = p_conteudo, atualizada_em = now()
      where prescricao_id = p_id and aluno_id = p_aluno and autor_id = v_uid and tipo = p_tipo and situacao = 'rascunho' returning prescricao_id into v;
@@ -622,7 +639,7 @@ end $$;
 -- ---------- permissões de execução ----------
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_catalog.pg_proc p where p.pronamespace = 'privado'::regnamespace and p.proname in ('fn_eu', 'fn_vinculo_com', 'fn_anota_acesso', 'fn_exige', 'fn_exige_dona', 'fn_grava_permissoes', 'fn_limpa_convites',
-      'fn_acha_convite', 'fn_so_acrescenta', 'fn_prescricao_fixa', 'fn_exercicios') loop
+      'fn_acha_convite', 'fn_so_acrescenta', 'fn_prescricao_fixa', 'fn_exercicios', 'fn_resumo_prescricao') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
   end loop;
   for f in select p.oid::regprocedure from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('fn_dona_profissional', 'fn_dona_suspender', 'fn_dona_profissionais', 'fn_meus_papeis', 'fn_prof_convidar', 'fn_prof_convites',
