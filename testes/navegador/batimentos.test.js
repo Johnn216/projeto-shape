@@ -2,7 +2,7 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
-const {iniciar} = require('./servidor');
+const {iniciar} = require('./servidor'), {criar} = require('./nuvem-falsa');
 let nav, srv; const abertos = [];
 test.before(async () => { nav = await chromium.launch(); srv = await iniciar(p => p === '/js/config.js' ? 'window.CONFIG = {};' : null); });
 test.afterEach(async () => { for (const c of abertos.splice(0)) await c.close(); });
@@ -53,4 +53,21 @@ test('cinta: desiste depois de várias tentativas e oferece reconectar; fechar a
 
 test('cinta: sem Web Bluetooth (iPhone) o botão não existe e o treino funciona igual', async () => {
   const {pag, erros} = await abre({com: false}); await comecaTreino(pag); assert.equal(await pag.locator('#bt-vivo').count(), 0); assert.ok(await pag.locator('.exr').count() > 0); assert.deepEqual(erros, []);
+});
+
+test('cinta: sair da conta com ela ligada guarda os batimentos do último minuto', async () => {
+  const nuvem = criar(), s = await iniciar(nuvem.troca); nuvem.tab.tb_perfil = [{usuario_id: 'conta-1', nome_exibicao: null, altura_cm: 178, data_nascimento: '1995-06-15', sexo_biologico_id: null, criado_em: '2026-12-01T00:00:00Z', atualizado_em: '2026-12-01T00:00:00Z'}];
+  const ctx = await nav.newContext({viewport: {width: 390, height: 844}, locale: 'pt-BR', serviceWorkers: 'block'}), pag = await ctx.newPage(), erros = []; ctx.setDefaultTimeout(9000); pag.on('pageerror', e => erros.push(e.message));
+  try {
+    await ctx.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort()); await nuvem.liga(ctx, 'conta-1'); await ctx.addInitScript(cinta); await pag.clock.install({time: new Date('2026-12-28T10:00:00')});
+    await pag.goto(s.url); await pag.waitForFunction(() => window.N && N.estado.baixou);
+    const sid = await pag.evaluate(() => { const U = N.U, t = U.agora(), sid = U.uuid(), se = U.uuid(), ex = U.uuid();
+      N.grava('tb_exercicio', {exercicio_id: ex, nome: 'Remada', tipo_equipamento_id: 'halter', eh_composto: true, dica_execucao: null, anotacao: null, ativo: true});
+      N.grava('tb_sessao', {sessao_id: sid, treino_id: null, data_sessao: U.hoje(), iniciada_em: t, concluida_em: null}); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: sid, exercicio_id: ex, ordem: 1});
+      N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: se, ordem: 1, tipo_serie_id: 'normal', carga_kg: 20, repeticoes: 10, concluida_em: t}); location.hash = 'treino'; return sid; });
+    await pag.waitForSelector('[data-bt=conecta]'); await pag.click('[data-bt=conecta]'); await pag.waitForFunction(() => BT._est.fase === 'ligada');
+    await bate(pag, 100, 100, 100, 100, 100, 140, 140, 140, 140, 140); assert.equal(await pag.evaluate(sid => N.por('tb_batimento_sessao', sid).amostras.length, sid), 1, 'até aqui só o primeiro trecho foi gravado');
+    await pag.evaluate(() => { N.sair(); }); await pag.clock.runFor(6000); await pag.waitForFunction(() => !N.uid); assert.equal(await pag.evaluate(() => BT._est.fase), 'solta');
+    await pag.evaluate(() => localStorage.setItem('falso:uid', 'conta-1')); await pag.reload(); await pag.waitForFunction(sid => window.N && N.uid && N.por('tb_batimento_sessao', sid), sid); assert.deepEqual(await pag.evaluate(sid => N.por('tb_batimento_sessao', sid).amostras, sid), [100, 140]); assert.deepEqual(erros, []);
+  } finally { await ctx.close(); await s.fechar(); }
 });
