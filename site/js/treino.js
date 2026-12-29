@@ -21,6 +21,7 @@
 
   // ---------- onde estamos: que treino está na tela ----------
   // Vale o treino que a pessoa abriu; sem escolha, o que está em andamento (mesmo depois da meia-noite), o de hoje e, por fim, o do plano.
+  const sessoesDoDia = d => T.sessoesDoDia(d).filter(s => !RT.juntado(s.sessao_id));
   function contexto() {
     const u = ui(), h = hoje(), ts = T.treinos(), tem = id => ts.some(t => t.treino_id === id);
     let s = u.trSessao ? N.por('tb_sessao', u.trSessao) : null;
@@ -31,7 +32,7 @@
     if (!s && !livre) {
       if (u.treinoSel && tem(u.treinoSel)) { tid = u.treinoSel; s = T.sessaoDe(tid, d); }
       else {
-        const doDia = T.sessoesDoDia(d), abertas = doDia.filter(x => !x.concluida_em), fez = x => T.seriesDaSessao(x.sessao_id).some(feita);
+        const doDia = sessoesDoDia(d), abertas = doDia.filter(x => !x.concluida_em), fez = x => T.seriesDaSessao(x.sessao_id).some(feita);
         const deOntem = () => d === h ? T.sessoesDoDia(addDias(h, -1)).filter(x => RT.emCurso(x) && fez(x)).pop() : null;
         s = abertas.filter(fez).pop() || deOntem() || doDia.filter(x => x.concluida_em && x.treino_id).pop() || abertas.pop() || (plan ? null : doDia.pop()) || null;
         if (!s && plan) tid = plan.treino_id;
@@ -80,7 +81,7 @@
 
   // ---------- pedaços da tela ----------
   function escolha(cx, e, aberta) {
-    const {d, ts, tid} = cx, a = A(), doDia = T.sessoesDoDia(d), atual = cx.s && cx.s.sessao_id;
+    const {d, ts, tid} = cx, a = A(), doDia = sessoesDoDia(d), atual = cx.s && cx.s.sessao_id;
     if (!aberta) return '';
     return `<div class="trn-esc"><label class="campo" for="tr-data"><span>Dia do treino</span><input id="tr-data" data-tr="data" type="date" value="${esc(d)}" max="${hoje()}"></label>
       ${ts.length ? `<div class="seg" role="group" aria-label="Treino">${ts.map(t => `<button type="button" class="t-${a.corDe(t)}" data-a="tr-sel" data-t="${esc(t.treino_id)}" aria-pressed="${t.treino_id === tid}">${esc(t.nome)}</button>`).join('')}</div>` : ''}
@@ -194,6 +195,12 @@
     return `<section class="card trn-rot"><h2>Atualizar a rotina ${esc(nomeSessao(s))}?</h2><p class="nota">Você treinou diferente do planejado:</p><ul>${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       <div class="acoes"><button type="button" class="btn pri" data-a="tr-rotina-sim">Atualizar rotina</button><button type="button" class="btn" data-a="tr-rotina-nao">Manter como está</button></div></section>`;
   }
+  // O mesmo treino em dois registros: quase sempre dois aparelhos sem internet. Pode ter sido de propósito, então a pessoa decide.
+  function cartaoRepetido(s) {
+    const o = RT.repetido(s); if (!o) return ''; const n = x => pl(T.contaSeries(T.seriesDaSessao(x.sessao_id)), 'série', 'séries'), ini = o.iniciada_em && new Date(o.iniciada_em);
+    return `<section class="card trn-rot trn-dup"><h2>${esc(nomeSessao(s))} está em dois registros</h2><p class="nota">Este tem ${n(s)} e o outro${ini ? ', das ' + U.pad(ini.getHours()) + ':' + U.pad(ini.getMinutes()) + ',' : ''} tem ${n(o)}. Isso acontece quando dois aparelhos ficam sem internet. Juntar guarda todas as séries num treino só.</p>
+      <div class="acoes"><button type="button" class="btn" data-a="tr-junta-dois">Juntar em um treino</button><button type="button" class="btn" data-a="tr-separa-dois">Foram dois treinos</button></div></section>`;
+  }
   function formHora(s) {
     const ini = s.iniciada_em ? new Date(s.iniciada_em) : null, min = RT.minutosDe(s);
     return `<form class="card" data-form="tr-hora"><h2>Dia e horário</h2>
@@ -233,7 +240,7 @@
     const tr = N.por('tb_treino', tid), s = e.sessao, conc = !!s.concluida_em, plano = tid ? T.plano() : null, pr = T.prontidao(d), aj = tid ? T.ajustesDor(tid, d) : {}, vazio = !e.itens.length;
     const ct = e.itens.map(RT.conta), feitas = ct.reduce((n, x) => n + x.f, 0), total = ct.reduce((n, x) => n + x.n, 0), aberto = abertoId(e), min = RT.minutosDe(s, RT.termino(s)), comecou = e.itens.some(it => it.series.some(feita)), andando = hj && !conc && comecou, pausa = !conc && !!s.pausada_em;
     u.trTela = {sid: s.sessao_id}; telaAcesa(andando && !pausa);
-    if (andando && aberto && u.trVisto !== s.sessao_id) setTimeout(() => rola(aberto), 0);   // voltou para a aba no meio do treino: já cai no exercício da vez
+    if (andando && aberto && u.trVisto !== s.sessao_id && !RT.repetido(s)) setTimeout(() => rola(aberto), 0);   // voltou para a aba no meio do treino: já cai no exercício da vez
     u.trVisto = s.sessao_id;
     const barra = vazio ? '' : `<div class="trn-fixo"><div class="trn-barra" role="group" aria-label="Exercícios do treino">${e.itens.map((it, i) => { const {f, n} = ct[i], id = it.se.sessao_exercicio_id;
       return `<button type="button" class="ani${n && f === n ? ' ok' : ''}${aberto === id ? ' at' : ''}" data-a="tr-ir" data-se="${esc(id)}" style="--f:${(n ? f / n : 0).toFixed(2)};--h:${Math.min(30, 10 + n * 4)}px" aria-label="${i + 1}. ${esc(nomeEx(it.se.exercicio_id))}: ${f} de ${n} séries"><i></i></button>`; }).join('')}</div>
@@ -246,7 +253,7 @@
     // Duas colunas em tela larga (a moldura junta as duas numa só no celular, na mesma ordem): exercícios de um lado, fechar o treino do outro.
     return `${a.faixa()}<div class="col grade trn t-${a.corDe(tr)}"><div class="coluna"><header class="trn-topo"><h1 class="trn-nome">${esc(nomeSessao(s))}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span>${temHorario() && !pausa ? '<button type="button" class="lkb" data-a="tr-pausa">Pausar</button>' : ''} · ` : !conc && !comecou && !vazio ? '~' + estimativaMin(e) + ' min · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
       ${escolha(cx, e, u.trEscolha)}${pausa ? '<div class="trn-pausa"><b>Treino em pausa</b><button type="button" class="btn pri" data-a="tr-pausa">Retomar</button></div>' : ''}${barra}${hj && !conc && g.BT ? g.BT.vivo() : ''}
-      ${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : avisosDia(cx, e, pr, aj, comecou)}${u.trHora && !e.virtual ? formHora(s) : ''}
+      ${e.virtual || u.fim ? '' : cartaoRepetido(s)}${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : avisosDia(cx, e, pr, aj, comecou)}${u.trHora && !e.virtual ? formHora(s) : ''}
       ${u.trDesfaz ? `<div class="crp-des"><span>${esc(u.trDesfaz.nome)} saiu do treino</span><button type="button" class="lkb" data-a="tr-desfaz">Desfazer</button></div>` : ''}${vazio ? '<p class="nota">Treino livre: escolha o primeiro exercício. A carga da última vez já vem preenchida, e no fim ele fica guardado no Histórico.</p>' : ''}
       ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
       <div class="coluna trn-lado">${somar}${fim}${orient}${apagar}</div></div>`;
@@ -327,6 +334,9 @@
       case 'tr-esf': { u.trEsf = +b.dataset.v; b.parentNode.querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', el === b)); const o = $('#tr-esf-o'); if (o) o.textContent = u.trEsf; return true; }
       case 'tr-reabrir': if (cx.s) { RT.reabre(cx.s); u.trSessao = cx.s.sessao_id; } u.fim = false; u.trHora = false; u.trAtualiza = null; a.render(true); return true;
       case 'tr-rotina-sim': try { RT.atualizaRotina(u.trAtualiza); a.E.virt = {}; a.toast('Rotina atualizada.'); } catch (e) { a.toast(e.message); } u.trAtualiza = null; a.render(true); return true;
+      case 'tr-junta-dois': { const o = RT.repetido(cx.s); if (!o) { a.render(true); return true; } const r = RT.juntaTreinos(cx.s, o); if (r.erro) { a.toast(r.erro); return true; }
+        zera(u); u.trSessao = r.sessao_id; if (r.concluida_em) paraTimer(); a.render(true); a.toast('Os dois viraram um treino só, com todas as séries.'); return true; }
+      case 'tr-separa-dois': { const o = RT.repetido(cx.s); if (o) RT.separaTreinos(cx.s, o); a.render(true); return true; }
       case 'tr-rotina-nao': u.trAtualiza = null; a.render(true); return true;
       case 'tr-excluir': { const s = cx.s; if (!s) return true; if (u.confirma !== s.sessao_id) { u.confirma = s.sessao_id; a.render(true); return true; }
         N.apagaArvore('tb_sessao', s); RT.tiraVariacoes(); zera(u); u.trSessao = null; if (!s.treino_id) u.treinoSel = null; paraTimer(); a.render(true); a.toast('Treino excluído.'); return true; }
@@ -449,6 +459,8 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { telaAcesa(emAndamento()); pintaTimer(); } });
   addEventListener('hashchange', () => { if (location.hash.slice(1) !== 'treino') { const a = A(); if (a) a.E.ui.trVisto = null; } setTimeout(() => telaAcesa(emAndamento()), 0); });
   setInterval(() => { const el = $('#tr-min'), a = A(); if (!el || !a || !a.E.ui.trTela) return; const s = N.por('tb_sessao', a.E.ui.trTela.sid), m = s && RT.minutosDe(s, RT.termino(s)); if (m != null) el.textContent = m + ' min'; }, 20000);
+
+  N.ouvir(t => { if ((t === 'dados' || t === 'sinc') && N.estado.sinc === 'ok') RT.limpaJuntados(); });
 
   g.TR = {tela, acao, campo, enviar, abreSessao, previsto: RT.previsto, estrutura: (d, tid) => estrutura(doTreino(d, tid)), materializa: (d, tid) => materializa(doTreino(d, tid)), timer: {iniciar: iniciaTimer, parar: paraTimer, estado: () => tm, som: () => { if (tm) agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); }}};
 })(typeof window !== 'undefined' ? window : globalThis);
