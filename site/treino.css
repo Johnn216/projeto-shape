@@ -30,35 +30,39 @@
 .trn-esc{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius,8px);background:var(--surface)}
 .trn-pr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:14px;color:var(--muted)}
 
+/* treino em andamento: o topo encolhe para uma linha e sobra tela para o exercício */
+.trn.indo .trn-topo{align-items:center;flex-wrap:nowrap}
+.trn.indo .trn-nome{font-size:30px}
+.trn.indo .trn-topo .eyebrow{display:none}
+
 /* barra do treino: um bloco por exercício, mais alto quanto mais séries, enchendo conforme as séries saem */
 .trn-fixo{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;background:var(--bg);padding:0 0 2px}
 .trn-barra{position:relative;flex:1;display:flex;align-items:center;gap:3px;min-width:0;padding:0 6px}
 .trn-barra::before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--line)}
 .ani{position:relative;flex:1;min-width:0;height:44px;padding:0;border:0;background:none;display:flex;align-items:center;cursor:pointer}
-.ani i{display:block;width:100%;height:var(--h,22px);border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,var(--pc) calc(var(--f,0)*100%),var(--surface) 0)}
-.ani.ok i{border-color:var(--pc)}
+.ani i{display:block;width:100%;height:var(--h,22px);border-radius:3px;border:1px solid var(--line);background:linear-gradient(90deg,var(--good) calc(var(--f,0)*100%),var(--surface) 0)}
+.ani.ok i{border-color:var(--good)}
 .ani.at i{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
 .trn-ct{font:900 28px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
-.trn-ct span{font-size:17px;color:var(--muted)}
+.trn-ct span{font:700 13px/1 var(--body);color:var(--muted)}
 
 /* exercício: fechado é uma linha; aberto mostra o treinador e as séries */
 .exr{padding:0;gap:0;overflow:hidden;scroll-margin-top:56px}
 .exr.aberto{border-left:5px solid var(--pc)}
 .exr-cab{display:grid;grid-template-columns:32px minmax(0,1fr) auto 20px;align-items:center;gap:10px;width:100%;min-height:64px;padding:10px 12px 10px 14px;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
 .exr.aberto .exr-cab{padding-left:10px}
-.exr-cab:has(.pill){grid-template-columns:32px minmax(0,1fr) auto auto 20px}
 .exr-n{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:800 17px/1 var(--display);color:var(--muted)}
 .exr.aberto .exr-n{border-color:var(--pc);color:var(--ink)}
-.exr.feito .exr-n{border-color:var(--good);color:var(--good)}
+.exr.feito .exr-n{border-color:var(--good);background:var(--good);color:var(--surface)}
 .exr-n svg,.sr-ok svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
 .exr-t{display:flex;flex-direction:column;gap:2px;min-width:0}
 .exr-t b{font-size:17px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.exr-t .pill{align-self:flex-start;margin-top:3px}
 .exr-t small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .exr.aberto .exr-t small{white-space:normal}
-.exr-pts{display:flex;gap:4px}
-.exr-pts i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--muted)}
-.exr-pts i.ok{background:var(--good);border-color:var(--good)}
-.exr-ct{font-size:13px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.exr-ct{font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.exr-ct b{font:900 22px/1 var(--display);color:var(--ink)}
+.exr.feito .exr-ct,.exr.feito .exr-ct b{color:var(--good)}
 .exr-s{display:grid;place-items:center;color:var(--muted)}
 .exr-s svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease-out}
 .exr.aberto .exr-s svg{transform:rotate(180deg)}
@@ -69,25 +73,45 @@
 .exr.sup .exr-cab{padding-left:10px}
 .exr-c{display:flex;flex-direction:column;gap:10px;padding:0 14px 14px 10px;min-width:0}
 .exr-av{font-size:14px}
+/* depois da primeira série os números já estão na tabela: a orientação desce e o nome fica junto das séries */
+.exr-c.meio>.sr-t~*{order:2}.exr-c.meio>.coach,.exr-c.meio>.exr-ref{order:1}
 .exr .coach{padding:8px 12px}
 .exr-ref{display:flex;flex-direction:column;gap:2px;margin-top:-2px;padding:0 12px}
 .exr-ref:empty{display:none}
 .exr-u{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 
-/* séries */
-.sr{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+/* séries: uma tabela, uma linha por série, com o ✓ sempre na mesma coluna. Verde e cheio é feita, círculo vazio é o que falta, moldura é a da vez. */
+.sr-t{--sr-g:30px minmax(0,1fr) auto;min-width:0;scroll-margin:56px 0 12px}
+.sr-cab{display:grid;grid-template-columns:var(--sr-g) 44px;align-items:end;gap:8px;padding:0 6px 4px 8px;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.sr-cab span:first-child{white-space:nowrap}
+.sr-cab span:last-child{text-align:center}
+.sr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .sr>li{min-width:0}
-.sr>.sr-p{flex:0 0 100%;scroll-margin:56px 0 12px}
-.sr-l{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px 0 10px;border:1px dashed var(--line);border-radius:99px;background:none;color:var(--muted);font:700 16px/1 var(--body);font-variant-numeric:tabular-nums;cursor:pointer}
-.sr-l .n{font:800 15px/1 var(--display);opacity:.75}
-.sr-l.aq{opacity:.8}
-.sr-l .rc{color:var(--good);font-size:15px}
-.sr-l.ok{border:1px solid transparent;background:var(--surface2);color:var(--ink)}
-.sr-p{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;border-radius:var(--radius,8px);background:var(--surface2);border:1px solid var(--line)}
-.sr-rot{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.sr-rot b{color:var(--ink)}
-.sr-rot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-8px 0 -6px}
-.sr-tb{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 6px 0 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer}
+.sr>.sr-p{scroll-margin:56px 0 12px}
+.sr-i{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;gap:8px;padding-right:6px;border-radius:var(--radius,8px)}
+.sr-i.ok{background:var(--good-soft,var(--surface2))}
+.sr-l{display:grid;grid-template-columns:var(--sr-g);align-items:center;gap:8px;width:100%;min-width:0;min-height:48px;padding:0 0 0 8px;border:0;background:none;color:var(--muted);text-align:left;font-variant-numeric:tabular-nums;cursor:pointer}
+.sr-l.ok{color:var(--ink)}
+.sr-l .n{font:800 19px/1 var(--display);text-align:center}
+.sr-l .v{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0;font:800 23px/1 var(--display)}
+.sr-l .v small{font:600 13px/1 var(--body)}
+.sr-l .u{font-size:14px;color:var(--muted);white-space:nowrap}
+.sr-l.ok .u{color:var(--ink)}
+.sr-l .rc{color:var(--good);font-size:17px}
+.sr-ck{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:transparent;cursor:pointer}
+span.sr-ck{cursor:auto}
+.sr-ck::before{content:"";grid-area:1/1;width:32px;height:32px;border-radius:50%;border:2px solid var(--muted);background:var(--surface)}
+.sr-ck svg{grid-area:1/1;position:relative;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.sr-i.ok .sr-ck,.sr-p.ok .sr-ck{color:var(--surface)}
+.sr-i.ok .sr-ck::before,.sr-p.ok .sr-ck::before{background:var(--good);border-color:var(--good)}
+.sr-ck:active::before{transform:scale(.9)}
+.sr-p{display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;border-radius:var(--radius,8px);background:var(--surface2);border:2px solid var(--ink)}
+.sr-rot{display:flex;align-items:center;gap:8px;margin:-6px -7px -4px 0;font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.sr-rot>span{flex:1;min-width:0;line-height:1.25}
+.sr-rot small{display:block;font-size:13px;font-weight:600}
+.sr-rot b{font:800 21px/1 var(--display);color:var(--ink)}
+.sr-rot .sr-ck{flex:none}
+.sr-tb{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 6px 0 0;border:0;background:none;color:inherit;font:inherit;cursor:pointer}
 .sr-tb svg,.sr-tp svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s ease-out}
 .sr-tb[aria-expanded=true] svg{transform:rotate(180deg)}
 /* tipo da série: aquecimento, falha e drop */
@@ -121,6 +145,14 @@
 @keyframes sr-entra{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
 .sr-p.entra{animation:sr-entra .22s ease-out}
 .exr-ms{margin-top:-2px}
+/* à mão em todo exercício: trocar, anotar e como fazer */
+.exr-at{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:10px;border-top:1px solid var(--line)}
+.exr-at.dois{grid-template-columns:1fr 1fr}
+.exr-at .btn{padding-left:6px;padding-right:6px}
+.exr-at .btn[aria-expanded=true]{border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink)}
+.exr-pn{display:flex;flex-direction:column;gap:8px}
+.exr-pn .btn{min-height:48px;text-align:left;white-space:normal}
+.exr-pn .btn small{font-weight:600;color:var(--muted)}
 .exr-mais{display:flex;flex-direction:column;gap:10px}
 .exr-mais[open] summary{margin-bottom:6px}
 .exr-mais>*+*{margin-top:8px}
@@ -159,9 +191,11 @@
 @media (max-width:559px) and (max-height:780px){
   .trn,.trn>.coluna{gap:8px}
   .exr-cab{padding-top:8px;padding-bottom:8px;min-height:56px}
-  .exr.aberto .exr-pts{display:none}.exr.aberto .exr-cab:has(.exr-pts){grid-template-columns:32px minmax(0,1fr) 20px}
+  .exr.aberto .exr-ct{display:none}.exr.aberto .exr-cab:has(.exr-ct){grid-template-columns:32px minmax(0,1fr) 20px}
   .exr-c{gap:8px}
-  .exr-c>.sr~*{order:2}.exr-c>.exr-ref{order:1}
+  .trn-nome{font-size:44px}
+  .sr-t:has(.sr-p:first-child) .sr-cab{display:none}
+  .exr-c>.sr-t~*{order:2}.exr-c>.exr-ref{order:1}
   .exr .coach{padding:6px 12px}
   .stp label,.stp-b{height:50px}
   .sr-p{gap:6px;padding:8px 12px 10px}

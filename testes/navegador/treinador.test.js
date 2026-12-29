@@ -69,7 +69,7 @@ test('dor: troca todos de uma vez só hoje, a rotina não muda, e volta ao origi
 
 test('progressão desligada e "não sugerir": liga na página do exercício e desfaz no Plano', async () => {
   const {pag, c, aba, fim} = await abre(); await feito(pag, 7); await aba('treino'); await pag.locator('.exr.aberto .exr-mais summary').click(); await c('.exr.aberto [data-a=tr-prog]'); assert.match(await pag.textContent('.exr.aberto .coach'), /Última carga/);
-  await pag.locator('.exr.aberto .exr-mais .acoes button', {hasText: 'Execução'}).click(); await pag.waitForSelector('dialog [data-ge=prog]'); assert.equal(await pag.isChecked('dialog [data-ge=prog]'), false); await pag.check('dialog [data-ge=prog]'); await pag.check('dialog [data-ge=recusa]'); await c('dialog [data-x=volta]'); await pag.waitForSelector('dialog', {state: 'hidden'});
+  await pag.locator('.exr.aberto .exr-at button', {hasText: 'Como fazer'}).click(); await pag.waitForSelector('dialog [data-ge=prog]'); assert.equal(await pag.isChecked('dialog [data-ge=prog]'), false); await pag.check('dialog [data-ge=prog]'); await pag.check('dialog [data-ge=recusa]'); await c('dialog [data-x=volta]'); await pag.waitForSelector('dialog', {state: 'hidden'});
   assert.match(await pag.textContent('.exr.aberto .coach'), /Suba a carga/); await aba('plano'); await pag.locator('#ge-variar summary').click(); await c('[data-a=ge-volta]'); assert.equal(await pag.locator('#ge-variar summary').count(), 0); await fim();
 });
 

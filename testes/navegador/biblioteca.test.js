@@ -90,7 +90,7 @@ test('a página do exercício abre do plano, do treino, do editor, do histórico
   await aba(pag, 'treino');
   await pag.evaluate(id => { const {T} = window; window.__app.E.ui.treinoSel = T.treinos()[0].treino_id; window.__app.render(true); }, ex.id);
   await pag.locator('.exr').first().waitFor(); if (!await pag.locator('.exr.aberto').count()) await pag.locator('.exr-cab').first().click();
-  await pag.locator('.exr.aberto .exr-mais summary').click(); await pag.locator('.exr.aberto ' + sel).click(); await confere('treino');
+  await pag.locator('.exr.aberto ' + sel).click(); await confere('treino');
   await pag.locator('.exr.aberto ' + sel).click(); await pag.locator('.ex-pg [data-x=evolucao]').click(); await pag.waitForSelector('.ex-pg', {state: 'hidden'});
   assert.equal(await pag.locator('#ev-ex').inputValue(), ex.id, 'a Evolução abre no gráfico do exercício'); assert.equal(await pag.evaluate(() => location.hash), '#evolucao');
   assert.deepEqual(erros, []);
