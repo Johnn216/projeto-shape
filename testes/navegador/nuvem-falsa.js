@@ -4,7 +4,7 @@
 const cliente = () => {
   const srv = (...a) => window.__nuvem(...a).then(r => { if (r && r.rede) throw new TypeError('Failed to fetch'); return r; }), rede = e => ({data: null, error: {message: e.message}});
   window.supabase = {createClient: () => { const ouve = [], uid = localStorage.getItem('falso:uid'); let sess = uid ? {user: {id: uid, email: 'pessoa@exemplo.com'}} : null; return {
-    auth: {getSession: async () => ({data: {session: sess}}), onAuthStateChange: f => { ouve.push(f); }, signOut: async () => { localStorage.removeItem('falso:uid'); sess = null; ouve.forEach(f => f('SIGNED_OUT', null)); }},
+    auth: {signInWithPassword: async ({email}) => { const id = email.split('@')[0]; localStorage.setItem('falso:uid', id); sess = {user: {id, email}}; ouve.forEach(f => f('SIGNED_IN', sess)); return {error: null}; }, getSession: async () => ({data: {session: sess}}), onAuthStateChange: f => { ouve.push(f); }, signOut: async () => { localStorage.removeItem('falso:uid'); sess = null; ouve.forEach(f => f('SIGNED_OUT', null)); }},
     rpc: (nome, args) => srv('rpc', nome, args).catch(rede),
     from: t => ({select: () => { let f = () => true; const e = n => { const a = f; f = x => a(x) && n(x); return q; }, q = {order: () => q, limit: () => q, in: (c, vs) => e(x => vs.includes(x[c])), gte: (c, v) => e(x => x[c] >= v), range: () => srv('le', t, sess.user.id).then(r => r.data ? Object.assign(r, {data: r.data.filter(f)}) : r).catch(rede), then: (ok, no) => q.range().then(ok, no)}; return q; },
       upsert: (r, op) => op && op.ignoreDuplicates ? {select: () => srv('cria', t, sess.user.id, r).catch(rede)} : srv('grava', t, sess.user.id, r).catch(rede),
@@ -21,8 +21,10 @@ function criar(o) {
     apaga: (t, uid, m) => { tab[t] = (tab[t] || []).filter(r => !(r.usuario_id === uid && casa(r, m))); return {error: null}; },
     rpc: (nome, args) => { chamadas.push([nome, args]); return o.rpc && o.rpc[nome] ? o.rpc[nome](args) : {data: null, error: null}; }
   };
-  return {tab, quebra, o, chamadas, troca: p => p === '/vendor/supabase.js' ? '(' + cliente + ')();' : p === '/js/config.js' ? "window.CONFIG = {url: 'https://falso.supabase.co', chave: 'publica'};" : null,
-    liga: async (ctx, uid) => { await ctx.exposeFunction('__nuvem', async (op, ...a) => fora.has(ctx) ? {rede: true} : ops[op](...a)); await ctx.addInitScript(u => { if (!sessionStorage.getItem('falso')) { sessionStorage.setItem('falso', '1'); if (!localStorage.getItem('falso:saiu')) localStorage.setItem('falso:uid', u); } }, uid); },
+  const nuvem = {tab, quebra, o, chamadas, demora: null, troca: p => p === '/vendor/supabase.js' ? '(' + cliente + ')();' : p === '/js/config.js' ? "window.CONFIG = {url: 'https://falso.supabase.co', chave: 'publica'};" : null,
+    liga: async (ctx, uid) => { await ctx.exposeFunction('__nuvem', async (op, ...a) => { if (fora.has(ctx)) return {rede: true}; const r = await ops[op](...a), ms = nuvem.demora && nuvem.demora(op, a, ctx); if (ms) await new Promise(ok => setTimeout(ok, ms)); return r; });      // demora: a resposta sai do banco na hora e chega ms depois
+      await ctx.addInitScript(u => { if (!sessionStorage.getItem('falso')) { sessionStorage.setItem('falso', '1'); if (!localStorage.getItem('falso:saiu')) localStorage.setItem('falso:uid', u); } }, uid); },
     cai: ctx => fora.add(ctx), volta: ctx => fora.delete(ctx)};
+  return nuvem;
 }
 module.exports = {criar};

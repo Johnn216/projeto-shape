@@ -68,3 +68,15 @@ test('avisos: o service worker mostra o que chegou, aguenta conteúdo ilegível,
   const sw = ctx.serviceWorkers()[0]; await sw.evaluate(async () => { const n = (await self.registration.getNotifications()).find(x => x.tag === 'treino_do_dia'); self.dispatchEvent(new NotificationEvent('notificationclick', {notification: n})); }); await pag.waitForFunction(() => window.__app.E.tab === 'treino');
   } finally { await inteiro.close(); }
 });
+
+test('avisos: outra conta entra enquanto o pedido espera: nada é ligado nem gravado na conta dela', async () => {
+  const {pag, nuvem} = await abre(); await pag.waitForFunction(() => !N.pendentes()); await pag.evaluate(() => { const pede = Notification.requestPermission; Notification.requestPermission = () => new Promise(ok => { window.__libera = () => pede().then(ok); }); });
+  await pag.click('[data-av=aqui]'); await pag.evaluate(async () => { await N.sair(); await N.entrar('conta-2@exemplo.com', 'x'); }); await pag.waitForFunction(() => N.uid === 'conta-2' && N.estado.baixou); await pag.evaluate(() => window.__libera()); await pag.waitForTimeout(500);
+  assert.equal(chamou(nuvem, 'fn_registrar_aparelho').length, 0); assert.equal(await pag.evaluate(() => N.linhas('tb_aviso').length + N.pendentes()), 0); assert.equal(await pag.evaluate(() => localStorage.getItem('ps2:avisos')), null);
+});
+test('convites: a lista pedida por uma conta não aparece na tela da outra', async () => {
+  const {pag, nuvem} = await abre({cfg: {pk: {}, rpc: {fn_sou_dono: () => ({data: true, error: null}), fn_convites: () => ({data: [{email: 'convidado@exemplo.com', criado_em: '2026-12-01T00:00:00Z'}], error: null})}}});
+  nuvem.demora = (op, a) => op === 'rpc' && a[0] === 'fn_convites' ? 1500 : 0; await pag.evaluate(() => { window.__app.E.ui.conv = null; window.__app.render(true); }); await pag.waitForTimeout(200);
+  nuvem.o.rpc.fn_sou_dono = () => ({data: false, error: null}); await pag.evaluate(async () => { await N.sair(); await N.entrar('conta-2@exemplo.com', 'x'); }); await pag.waitForFunction(() => N.uid === 'conta-2' && N.estado.baixou); await pag.waitForTimeout(2000);
+  assert.equal(await pag.evaluate(() => JSON.stringify(window.__app.E.ui).includes('convidado@')), false);
+});

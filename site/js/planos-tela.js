@@ -66,7 +66,8 @@
     i.addEventListener('change', () => { const f = i.files[0]; i.remove(); if (f) recebe(f); }); d.body.appendChild(i); i.click();
   }
   async function recebe(f) {
-    let r, erro; try { if (f.size > PL.LIM.arquivo * 2) throw new Error('Este arquivo é grande demais para ser um treino do Projeto Shape.'); r = PL.leArquivo(await f.text()); } catch (e) { erro = e.message || 'Não deu para abrir este arquivo.'; }
+    const u = ui(); let r, erro; try { if (f.size > PL.LIM.arquivo * 2) throw new Error('Este arquivo é grande demais para ser um treino do Projeto Shape.'); r = PL.leArquivo(await f.text()); } catch (e) { erro = e.message || 'Não deu para abrir este arquivo.'; }
+    if (ui() !== u) return;      // outra conta entrou enquanto o arquivo abria
     ui().ptErro = erro ? erro + ' Nada mudou no seu plano.' : null; ui().pt = r ? {tela: 'previa', origem: 'arquivo', conteudo: r.conteudo, proprios: r.proprios} : null; pinta(true); if (erro) { const el = $('#pt-plano'); if (el) el.scrollIntoView({block: 'start'}); }
   }
 

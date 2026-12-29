@@ -455,10 +455,11 @@
     trocaFase({fase_id: idManter(v.fase), tipo_fase_id: 'manutencao', peso_inicial_kg: arred(pesoBase(data).atual, 0.1), peso_meta_kg: v.alvo}, data);
     if (v.kcal && v.kcal !== v.atual) gravaMeta('kcal', v.kcal, data, 'algoritmo', 'Meta de ' + kg(v.alvo) + ' kg atingida: a dieta passou para manutenção.'); return true;
   }
-  // Antes de trocar a meta, baixa a conta e vê se a fase ainda é a que estava na tela: 'igual', 'mudou' ou 'sem_rede' (não deu para conferir).
+  // Antes de passar para manutenção, lê a conta de novo e vê se a fase ainda é a que estava na tela: 'igual', 'mudou', 'sem_rede' (não deu para conferir) ou 'outra_conta' (trocaram de conta na espera).
+  // Só grave com 'igual': o que a pessoa de uma conta tocou nunca vale para a conta de outra.
   async function confereFase() {
-    const marca = () => { const f = fase(); return f ? [f.fase_id, f.tipo_fase_id, +f.peso_meta_kg].join('|') : ''; }, era = marca();
-    if (N.modo === 'nuvem' && !(await N.baixar())) return 'sem_rede'; return marca() === era ? 'igual' : 'mudou';
+    const dono = N.uid, marca = () => { const f = fase(); return f ? [f.fase_id, f.tipo_fase_id, +f.peso_meta_kg].join('|') : ''; }, era = marca();
+    if (N.modo === 'nuvem') { const ok = await N.baixarNova(); if (N.uid !== dono) return 'outra_conta'; if (!ok) return 'sem_rede'; } return marca() === era ? 'igual' : 'mudou';
   }
   // O que uma meta nova traria: {tipo, baixo, nome, kcal, proteina_g, ritmo}. baixo = abaixo do peso saudável para a altura. null = falta peso ou o valor não serve.
   function previaMeta(alvo, data) {

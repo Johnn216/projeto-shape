@@ -166,3 +166,35 @@ test('dois aparelhos: sem meta nova, um toque passa a conta para manutenção e 
   await manter(cel.pag).click(); await aviso(cel.pag, /Manutenção valendo, com [\d.]+ kcal por dia/); await calmo(cel.pag); assert.deepEqual(abertas(), ['manutencao 76']); assert.ok(kcal() > 1950);
   await pc.pag.evaluate(() => window.N.baixar()); assert.equal(await pc.pag.evaluate(() => window.T.fase().tipo_fase_id), 'manutencao'); assert.equal(await manter(pc.pag).count(), 0); await fim();
 });
+const novaMeta = async (pag, v) => { await pag.goto(pag.url().split('#')[0] + '#corpo'); await pag.click('[data-a=cp-meta]'); await pag.fill('#cp-meta', String(v)); await pag.click('form[data-form=cp-meta] [type=submit]'); };
+test('4 e 5 da rodada 4: a meta digitada é gravada no toque, sem esperar a internet; fechar o app logo depois não perde', async () => {
+  const {nuvem, cel, abertas, calmo, fim} = await doisAparelhos(); nuvem.demora = (op, a, ctx) => op === 'le' && ctx === cel.ctx ? 4000 : 0;
+  await novaMeta(cel.pag, 70); assert.equal(await cel.pag.locator('[data-a=cp-meta-nao]').count(), 0, 'o formulário fecha na hora: não há meta em conferência para cancelar'); assert.equal(await cel.pag.evaluate(() => +window.T.fase().peso_meta_kg), 70);
+  await cel.pag.reload(); await cel.pag.waitForFunction(() => window.T.fase()); assert.equal(await cel.pag.evaluate(() => +window.T.fase().peso_meta_kg), 70, 'reaberto'); nuvem.demora = null; await calmo(cel.pag); assert.deepEqual(abertas(), ['cutting 70']); await fim();
+});
+test('4 da rodada 4: Cancelar no formulário não muda nada', async () => {
+  const {cel, abertas, fim} = await doisAparelhos(); await cel.pag.goto(cel.pag.url().split('#')[0] + '#corpo'); await cel.pag.click('[data-a=cp-meta]'); await cel.pag.fill('#cp-meta', '70'); await cel.pag.click('[data-a=cp-meta-nao]'); await cel.pag.waitForSelector('[data-a=cp-meta]'); assert.equal(await cel.pag.evaluate(() => window.N.pendentes()), 0); assert.deepEqual(abertas(), ['cutting 76']); await fim();
+});
+test('6 da rodada 4: a conferência não aceita uma leitura que começou antes do toque', async () => {
+  const {nuvem, cel, pc, abertas, kcal, calmo, fim} = await doisAparelhos(); await manter(cel.pag).waitFor(); nuvem.demora = (op, a, ctx) => op === 'le' && ctx === cel.ctx ? 1500 : 0;
+  await cel.pag.evaluate(() => { window.N.baixar(); }); await new Promise(ok => setTimeout(ok, 500)); await novaMeta(pc.pag, 70); await calmo(pc.pag); const k = kcal();
+  await manter(cel.pag).click(); await aviso(cel.pag, /já tinha mudado em outro aparelho: agora é 70 kg/); nuvem.demora = null; await calmo(cel.pag); assert.deepEqual(abertas(), ['cutting 70']); assert.equal(kcal(), k); await fim();
+});
+test('meta nova digitada enquanto a manutenção é conferida: vale a digitada, e o toque anterior não faz mais nada', async () => {
+  const {nuvem, cel, abertas, calmo, fim} = await doisAparelhos(); await manter(cel.pag).waitFor(); nuvem.demora = op => op === 'le' ? 1200 : 0;
+  await manter(cel.pag).click(); await novaMeta(cel.pag, 70); await aviso(cel.pag, /Meta de 70 kg valendo/); await cel.pag.waitForTimeout(2000); nuvem.demora = null; await calmo(cel.pag); assert.deepEqual(abertas(), ['cutting 70']); assert.doesNotMatch(await cel.pag.textContent('body'), /já tinha mudado|Manutenção valendo/); await fim();
+});
+
+// Outra pessoa entra no mesmo celular enquanto um pedido da primeira ainda espera a internet.
+test('3 da rodada 4: trocar de conta durante a conferência não leva a meta de uma pessoa para a outra', async () => {
+  for (const toque of ['meta', 'manter']) {
+    const {nuvem, cel, fim} = await doisAparelhos(), da = u => JSON.stringify(['tb_fase', 'tb_meta'].map(t => nuvem.tab[t].filter(r => r.usuario_id === u)));
+    ['tb_perfil', 'tb_fase', 'tb_meta', 'tb_medicao'].forEach(t => { nuvem.tab[t].push(...nuvem.tab[t].map(r => Object.assign({}, r, {usuario_id: 'conta-2'}, ...['fase_id', 'meta_id', 'medicao_id'].filter(k => r[k]).map(k => ({[k]: 'c' + r[k].slice(1)})), r.peso_meta_kg ? {peso_meta_kg: 74} : null))); });
+    const dois = da('conta-2'), um = da('conta-1'); await manter(cel.pag).waitFor(); nuvem.demora = (op, a) => op === 'le' && a[1] === 'conta-1' && a[0] === 'tb_recado' ? 2500 : 0;
+    if (toque === 'meta') await novaMeta(cel.pag, 55); else await manter(cel.pag).click();
+    await cel.pag.evaluate(async () => { await window.N.sair(); await window.N.entrar('conta-2@exemplo.com', 'x'); }); await cel.pag.waitForFunction(() => window.N.uid === 'conta-2' && window.N.estado.baixou); await cel.pag.waitForTimeout(3000); await cel.pag.waitForFunction(() => !window.N.pendentes());
+    assert.equal(da('conta-2'), dois, toque + ': a conta 2 fica como estava'); assert.equal(await cel.pag.evaluate(() => +window.T.fase().peso_meta_kg), 74); assert.doesNotMatch(await cel.pag.textContent('body'), /Meta de 55 kg|Manutenção valendo/);
+    if (toque === 'manter') assert.equal(da('conta-1'), um); else { await cel.pag.evaluate(async () => { await window.N.sair(); await window.N.entrar('conta-1@exemplo.com', 'x'); }); nuvem.demora = null; await cel.pag.waitForFunction(() => window.N.uid === 'conta-1' && window.N.estado.baixou && !window.N.pendentes()); assert.equal(await cel.pag.evaluate(() => +window.T.fase().peso_meta_kg), 55, 'a meta fica com quem a digitou'); }
+    await fim();
+  }
+});

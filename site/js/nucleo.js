@@ -586,6 +586,8 @@
     clearTimeout(tB); const d = descida = desce().finally(() => { if (descida === d) descida = null; });
     return d;
   }
+  // Uma leitura que começou depois do pedido: a que está em curso pode ter lido o banco antes da mudança do outro aparelho. false = não deu, ou a conta mudou na espera.
+  async function baixarNova() { const dono = uid; if (descida) await descida; const ok = uid === dono && await baixar(); return ok && uid === dono; }
   async function desce() {
     const dono = uid;
     try {
@@ -794,7 +796,7 @@
   }
   if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); g.addEventListener('focus', aoMudarVista); }
 
-  g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
+  g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
     _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); aviso = false; visto = ls.get('ps2:v:local'); uid = 'local'; modo = 'local'; }}};
 })(typeof window !== 'undefined' ? window : globalThis);

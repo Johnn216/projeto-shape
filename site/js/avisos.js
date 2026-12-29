@@ -15,11 +15,13 @@
   const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), texto = b => btoa(Array.from(new Uint8Array(b), x => String.fromCharCode(x)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const nomeAparelho = () => { const u = nav.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || iOS() ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh/.test(u) ? 'Mac' : 'Computador'; };
   const pronto = () => Promise.race([nav.serviceWorker.ready, new Promise((_, nao) => setTimeout(() => nao(new Error('O app ainda está se preparando. Tente de novo em alguns segundos.')), 8000))]);
-  async function registra() {
+  const TROCOU = 'A conta mudou neste aparelho. Ligue os avisos de novo.', fica = uid => { if (N.uid !== uid) throw new Error(TROCOU); };      // quem pediu os avisos é a conta que os recebe, mesmo que outra entre na espera
+  async function registra(uid) {
     const reg = await pronto(); let s = await reg.pushManager.getSubscription();
     if (s && s.options && s.options.applicationServerKey && texto(s.options.applicationServerKey) !== chave) { await s.unsubscribe(); s = null; }      // chave do servidor trocada
     if (!s) s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: bytes(chave)});
-    const uid = N.uid; await N.rpc('fn_registrar_aparelho', {p_endereco: s.endpoint, p_p256dh: texto(s.getKey('p256dh')), p_auth: texto(s.getKey('auth')), p_nome: nomeAparelho()});
+    fica(uid); await N.rpc('fn_registrar_aparelho', {p_endereco: s.endpoint, p_p256dh: texto(s.getKey('p256dh')), p_auth: texto(s.getKey('auth')), p_nome: nomeAparelho()});
+    if (N.uid !== uid) { if (!guarda.get()) await s.unsubscribe(); fica(uid); }      // saiu durante o registro: o endereço morre, e esta conta não recebe avisos no aparelho de outra
     guarda.set({uid, endereco: s.endpoint, em: Date.now()});
   }
   const linha = id => N.por(TAB, N.uid, id), hora = id => ((linha(id) || {}).horario || PADRAO[id] || '07:00').slice(0, 5);
@@ -27,10 +29,10 @@
   async function liga() {
     if (ocupado) return false;
     if (!tem()) { toast(iOS() ? 'No iPhone, instale o app primeiro e ligue os avisos por ele.' : 'Este navegador não recebe avisos.'); return false; }
-    ocupado = true;
+    ocupado = true; const uid = N.uid;
     try {
       const p = await g.Notification.requestPermission(); if (p !== 'granted') { toast(p === 'denied' ? 'Os avisos estão bloqueados. Libere nas configurações do aparelho.' : 'Sem a permissão, o app não consegue avisar.'); return false; }
-      await registra(); if (!N.linhas(TAB).length) grava('treino_do_dia', {ativo: true}); toast('Avisos ligados neste aparelho.'); return true;
+      await registra(uid); if (!N.linhas(TAB).length) grava('treino_do_dia', {ativo: true}); toast('Avisos ligados neste aparelho.'); return true;
     } catch (e) { toast(e && e.name === 'AbortError' ? 'O serviço de avisos deste navegador não respondeu.' : e && e.message || 'Não deu para ligar os avisos.'); return false; }
     finally { ocupado = false; pinta(); }
   }
@@ -64,11 +66,11 @@
   // Ao abrir: refaz o registro que o navegador trocou por conta própria, no máximo uma vez por dia, e acompanha a troca de fuso.
   let conferiu = null;
   async function confere() {
-    if (!vale() || conferiu === N.uid) return; conferiu = N.uid;
-    const r = guarda.get(); if (r && r.uid !== N.uid) { guarda.set(null); return; }
+    const uid = N.uid; if (!vale() || conferiu === uid) return; conferiu = uid;
+    const r = guarda.get(); if (r && r.uid !== uid) { guarda.set(null); return; }
     if (!ligado()) return;
     N.linhas(TAB).filter(l => l.ativo && l.fuso !== fuso()).forEach(l => grava(l.tipo_aviso_id, {}));
-    try { const s = await (await pronto()).pushManager.getSubscription(); if (!s || s.endpoint !== r.endereco || Date.now() - r.em > 864e5) await registra(); } catch (e) { conferiu = null; }
+    try { const s = await (await pronto()).pushManager.getSubscription(); if (!s || s.endpoint !== r.endereco || Date.now() - r.em > 864e5) await registra(uid); } catch (e) { conferiu = null; }
   }
   N.ouvir(t => { if (t === 'dados') { confere(); if (d.activeElement && d.activeElement.dataset.avH) return; pinta(); } });
   N.antesDeSair(desliga);
