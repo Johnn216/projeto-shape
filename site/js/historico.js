@@ -37,7 +37,7 @@
     return N.linhas('tb_sessao').map(s => {
       const exs = T.exDaSessao(s.sessao_id).map(se => ({se, series: T.seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && T.deTrabalho(x))})).filter(e => e.series.length);
       if (!exs.length) return null;
-      return {s, id: s.sessao_id, data: s.data_sessao, exs, series: soma(exs.map(e => e.series.length)), volume: soma(exs.map(volumeDe)), minutos: minutosDe(s)};
+      return {s, id: s.sessao_id, data: s.data_sessao, exs, series: soma(exs.map(e => T.contaSeries(e.series))), volume: soma(exs.map(volumeDe)), minutos: minutosDe(s)};
     }).filter(Boolean).sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : (a.s.iniciada_em || '') < (b.s.iniciada_em || '') ? -1 : 1);
   }
   // Recordes batidos em cada treino. A regra é da frente Classificação (CL.recordesBatidos); sem ela, vale a do resumo do treino:
@@ -68,7 +68,7 @@
   }
   function resumo(c, de, ate) {
     const ts = c.lista.filter(t => t.data >= de && t.data <= ate), mus = {};
-    ts.forEach(t => t.exs.forEach(e => T.musculos(e.se.exercicio_id).forEach(m => { mus[m.grupo_muscular_id] = (mus[m.grupo_muscular_id] || 0) + e.series.length * m.fator_volume; })));
+    ts.forEach(t => t.exs.forEach(e => T.musculos(e.se.exercicio_id).forEach(m => { mus[m.grupo_muscular_id] = (mus[m.grupo_muscular_id] || 0) + T.contaSeries(e.series) * m.fator_volume; })));
     return {treinos: ts.length, dias: new Set(ts.map(t => t.data)).size, series: soma(ts.map(t => t.series)), volume: soma(ts.map(t => t.volume)), minutos: soma(ts.map(t => t.minutos || 0)),
       recordes: c.recs.filter(r => r.data >= de && r.data <= ate), musculos: mus, maiorSequencia: maiorSequencia(ts.map(t => t.data))};
   }
