@@ -199,6 +199,7 @@
 .crp-leg .lg.m{background:repeating-linear-gradient(90deg,var(--good) 0 4px,transparent 4px 7px)}
 .crp .regua{margin-top:4px}
 .crp-des{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;border-radius:var(--radius,8px);background:var(--surface2);font-size:14px}
+.crp-av{margin:0;padding:10px 12px;border-radius:var(--radius,8px);background:var(--surface2);font-size:14px}.crp-av:empty{display:none}
 .crp-mb{display:grid;grid-template-columns:minmax(0,1fr) 20px;align-items:center;gap:10px;width:100%;min-height:48px;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
 .crp-mb span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .crp-mb b{font:800 23px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
