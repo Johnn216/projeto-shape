@@ -33,7 +33,7 @@
 .dt-qt{display:flex;align-items:center;gap:8px;min-width:0}
 .dt-b{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:800 26px/1 var(--display);cursor:pointer;flex:none;padding:0;touch-action:manipulation}
 .dt-b:active{background:var(--accent-soft,var(--line))}
-.dt-med{flex:1;min-width:0;height:44px;padding:0 8px;border:1px solid var(--line);border-radius:var(--radius-sm,6px);background:var(--surface2);color:var(--ink);font-size:15px}
+.dt-med{flex:1;min-width:0;height:44px;padding:0 8px;border:1px solid var(--line);border-radius:var(--radius-sm,6px);background:var(--surface2);color:var(--ink);font-size:16px}
 
 /* busca de alimento e trocas */
 .dt-pick .pk{max-height:340px}

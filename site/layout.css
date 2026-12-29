@@ -30,7 +30,8 @@ a,button,summary,label,select,input[type=checkbox],input[type=range]{touch-actio
 
 /* Semana (tela Hoje): os sete dias cabem em qualquer largura. O .dia do editor de plano tem largura mínima e folga lateral que aqui estouravam o cartão no celular. */
 .semana .dia{min-width:0;min-height:0;padding:8px 0 7px;font-size:12px}
-.semana .dia .mini{max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}
+.semana .dia .mini{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:389px){.semana{gap:2px}.semana .dia .mini{letter-spacing:0}}
 
 /* ---------- cabeçalho ---------- */
 header.topo{gap:6px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}

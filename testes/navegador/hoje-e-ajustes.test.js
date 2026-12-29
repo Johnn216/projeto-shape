@@ -46,3 +46,18 @@ for (const fonte of [null, 'DejaVu Sans']) test('Ajustes em 360 px: o nome de ca
   assert.equal(r.length, 3); r.forEach(x => { assert.equal(x.linhas, 1, x.t); assert.ok(x.dentro, x.t); });
   assert.equal(await pag.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0); await fim();
 });
+
+test('Hoje em 360 px: o nome das rotinas cabe na semana e os links têm altura de toque', async () => {
+  const {pag, fim} = await abre(360);
+  const r = await pag.evaluate(() => ({dias: Array.from(document.querySelectorAll('.semana .mini')).map(m => ({t: m.textContent, sobra: m.clientWidth - m.scrollWidth})), links: Array.from(document.querySelectorAll('main a.lk[href^="#"]')).map(a => a.getBoundingClientRect().height)}));
+  assert.equal(r.dias.length, 7); assert.ok(r.dias.some(x => x.t === 'Pernas')); r.dias.forEach(x => assert.ok(x.sobra >= 0, x.t + ' cortado em ' + -x.sobra + ' px'));
+  assert.ok(r.links.length); r.links.forEach(h => assert.ok(h >= 44, 'link com ' + h + ' px'));
+  assert.equal(await pag.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0); await fim();
+});
+
+test('nenhum campo tem letra menor que 16 px, para o iPhone não aproximar a tela', async () => {
+  const {pag, fim} = await abre(360), pequenos = () => pag.evaluate(() => Array.from(document.querySelectorAll('main input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]), main select, main textarea')).filter(x => parseFloat(getComputedStyle(x).fontSize) < 16).map(x => (x.id || x.className || x.name || x.dataset.a) + ' ' + getComputedStyle(x).fontSize));
+  for (const aba of ['hoje', 'treino', 'corpo', 'dieta', 'evolucao', 'historico', 'plano', 'ajustes']) { await pag.evaluate(t => { location.hash = t; }, aba); await pag.waitForFunction(t => document.querySelector('main').dataset.tela === t, aba);
+    await pag.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; })); assert.deepEqual(await pequenos(), [], aba); }
+  await pag.evaluate(() => { document.body.querySelector('main').insertAdjacentHTML('beforeend', '<div class="troca"><select id="p1"></select><input id="p2"></div><input class="dt-med" id="p3">'); }); assert.deepEqual(await pequenos(), []); await fim();
+});
