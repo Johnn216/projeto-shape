@@ -68,7 +68,7 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 - `site/js/imagem.js` desenha o resumo do treino (Story e Post) para compartilhar. Peso, medidas, dor e notas não entram na imagem.
 - `site/js/batimentos.js` lê a cinta cardíaca por Bluetooth (Chrome e Edge, no Android e no PC). No iPhone o botão não aparece.
 - `site/js/avisos.js` liga as notificações (cartão "Avisos" dos Ajustes). O agendador do banco chama a função de borda `banco/funcoes/enviar-avisos`, que cifra e entrega; `site/sw.js` mostra e abre a tela certa. No iPhone só funciona com o app instalado.
-- Para ligar os avisos no ar: com as tabelas no banco, rode `node ferramentas/gera-chaves-avisos.mjs`, guarde os segredos no Supabase, ponha a chave pública em `avisos` no `site/js/config.js` e publique a função com `verify_jwt` desligado. Sem a chave pública o cartão não aparece.
+- Os avisos estão ligados no banco real desde 29/12/2026. Para refazer do zero ou trocar as chaves: com as tabelas no banco, rode `node ferramentas/gera-chaves-avisos.mjs`, guarde os segredos no Supabase, ponha a chave pública em `avisos` no `site/js/config.js` e publique a função com `verify_jwt` desligado. Sem a chave pública o cartão não aparece.
 - A cinta só aparece na conta quando o banco já tem a tabela dela (`N.tem`). No modo demonstração aparece sempre.
 - No computador de quem desenvolve o service worker fica desligado. Abra com `?sw=1` para ligar.
 
