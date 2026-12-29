@@ -63,3 +63,13 @@ test('6L2: uma pesagem digitada errada não muda média, gasto nem sugestão; mu
   const e = N.grava('tb_medicao', pesa(d, 30)); assert.equal(foto(), antes); assert.equal(T.pesoEstranho(d), true); assert.equal(T.medicoes('peso_kg').pop().valor, 30, 'continua na lista'); N.grava('tb_medicao', Object.assign({}, e, {valor: 90.5})); assert.equal(T.pesoEstranho(d), false); assert.notEqual(foto(), antes);
   conta(PESSOAS.perde); for (let i = 0; i < 10; i++) N.grava('tb_medicao', pesa(dia(i), 95)); for (let i = 0; i < 5; i++) N.grava('tb_medicao', pesa(dia(100 + i), 78)); assert.ok(Math.abs(T.peso(dia(104)).atual - 78) < 0.1, 'voltar depois de meses com outro peso vale');
 });
+test('7M1: quem anota mais do que come não é mandado comer mais com o peso já subindo', () => {
+  // 28 dias parado e 28 subindo: a janela longa ainda mostra pouco, a dos últimos 28 dias já mostra a subida.
+  const historia = (nome, antes, depois, anota) => { const p = PESSOAS[nome]; conta(p); const k = T.meta('kcal', INI); let w = p.peso_kg; for (let i = 0; i < 63; i++) { N.grava('tb_medicao', pesa(dia(i), w + (i % 2 ? 0.2 : -0.2))); N.grava('tb_refeicao', come(dia(i), k * anota)); w += (i < 35 ? antes : depois) / 700 * p.peso_kg; } return T.ajusteCalorias(dia(63)); };
+  for (const anota of [1.1, 1.2, 1.3]) { for (const nome of ['ganha', 'ganhaMagra']) { const a = historia(nome, 0, 0.6, anota); assert.ok(!a || a.sugerida < a.atual, nome + ' ' + anota + ' ' + JSON.stringify(a)); } const m = historia('mantem', -0.7, 0.3, anota); assert.ok(!m || m.sugerida < m.atual, 'mantem ' + anota + ' ' + JSON.stringify(m)); }
+  // A trava não segura quem precisa comer mais: peso parado ou caindo, anotando só parte ou tudo.
+  for (const anota of [0.6, 0.8, 1]) { for (const nome of ['ganha', 'ganhaMagra']) { const a = historia(nome, 0, 0, anota); assert.ok(a && a.sugerida > a.atual, nome + ' ' + anota + ' ' + JSON.stringify(a)); } const m = historia('mantem', -0.3, -0.3, anota); assert.ok(m && m.sugerida > m.atual, 'mantem ' + anota + ' ' + JSON.stringify(m)); }
+});
+test('7L2: a pesagem digitada errada também fica fora da força da barra fixa', () => {
+  conta(PESSOAS.mantem); assert.equal(T.pesoRef(), 72, 'sem pesagem, vale o peso inicial'); for (let i = 0; i < 12; i++) N.grava('tb_medicao', pesa(dia(i), 75)); N.grava('tb_medicao', pesa(dia(12), 45)); assert.equal(T.pesoRef(), 75); N.grava('tb_medicao', pesa(dia(13), 74)); assert.equal(T.pesoRef(), 74);
+});
