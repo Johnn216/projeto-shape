@@ -3,6 +3,8 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {carregar, contaNova} = require('./apoio');
 
+// Os três casos em que outro objetivo ganha: ele tem os dias e o nível pedidos, e o programa próprio erra os dois.
+const FORA_DO_OBJETIVO = ['hipertrofia avancado 5 peso_corporal calistenia5', 'saude intermediario 4 peso_corporal corpo4', 'saude intermediario 4 halter corpo4'];
 const BASES = ['hipertrofia', 'forca', 'resistencia', 'saude'];
 
 test('todo programa diz objetivo, para quem é, como avançar, o cardio e as fontes', () => {
@@ -38,6 +40,13 @@ test('recomenda: respeita equipamento e nível, põe o objetivo primeiro e expli
     xs.forEach(x => { if (eq.length) assert.ok(x.programa.equipamentos.every(e => eq.includes(e)), rot + ': ' + x.programa.id); if (nivel === 'iniciante') assert.equal(x.programa.nivel, 'iniciante', rot);
       const p = x.programa, alvo = p.objetivo === o.id || p.tambem.includes(o.id); assert.match((alvo ? x.combina : x.difere)[0], alvo ? /^(Feito para|Também serve para) / : /^Não é feito só para /, rot); });
   }
+});
+test('recomenda: o programa feito para o objetivo vem antes do que só também serve', () => {
+  const {PRG} = carregar(), fora = [];
+  for (const o of PRG.OBJETIVOS) for (const nivel of ['iniciante', 'intermediario', 'avancado']) for (const dias of [2, 3, 4, 5]) for (const eq of [[], ['peso_corporal'], ['halter']]) {
+    const x = PRG.recomenda({objetivo: o.id, nivel, dias_semana: dias, equipamentos: eq}, 1)[0].programa; if (x.objetivo !== o.id) fora.push([o.id, nivel, dias, eq.join() || 'tudo', x.id].join(' '));
+  }
+  assert.deepEqual(fora, FORA_DO_OBJETIVO); const r = PRG.recomenda({objetivo: 'emagrecimento', nivel: 'iniciante', dias_semana: 4, equipamentos: []}, 1)[0]; assert.equal(r.programa.id, 'emagrece3i'); assert.match(r.difere.join(), /3 dias/);
 });
 test('recomenda e a lista de programas funcionam sem conta aberta e sem nenhuma resposta', () => {
   const g = carregar(); g.N._teste.zera(); assert.ok(g.PL.programas().length >= 31); assert.equal(g.PRG.recomenda().length, 3); assert.equal(g.PRG.recomenda({objetivo: 'saude'}, 1).length, 1); assert.doesNotThrow(() => g.PRG.recomenda({objetivo: 'nada'}));
