@@ -57,11 +57,22 @@
 
   // ---------- passo de cada equipamento, na unidade da pessoa ----------
   function passo(equip, p) { const inc = equip ? +equip.incremento_kg : 0; return !(inc > 0) ? 0 : p.unidade === 'lb' ? Math.max(2.5, Math.round(inc / LB / 5) * 5) : inc; }
-  // Carga do treinador (calculada em quilos) num peso que existe em libras. Com a carga anterior, manter devolve a mesma carga, subir sempre sobe e reduzir sempre reduz.
+  const RITMO = 0.025;                                                    // em carga alta, subir é 2,5%, que pode dar mais de um degrau
+  // O peso seguinte do aparelho (ou, com "desce", o anterior), somado e arredondado na unidade da pessoa. Entra e sai em quilos.
+  // Fora da grade (75 lb numa máquina de 10 em 10), vai ao peso da grade que fica a pelo menos meio degrau.
+  function degrau(kg, equip, p, desce) {
+    const s = passo(equip, p); if (kg == null || !s) return kg;
+    const v = deKg(kg, p.unidade) / s, n = Math.max(1, Math.round(v * RITMO));
+    return paraKg((desce ? Math.max(0, Math.floor(v - 0.5 + 1e-9)) : Math.ceil(v + n - 0.5 - 1e-9)) * s, p.unidade);
+  }
+  // Carga do treinador (calculada em quilos) num peso que existe em libras. Com a carga anterior: manter devolve a mesma carga, a subida normal é um degrau em libras, e reduzir sempre reduz.
   function sugerida(kg, equip, p, anteriorKg) {
     const s = passo(equip, p); if (kg == null || p.unidade !== 'lb' || !s || kg === anteriorKg) return kg;
+    const inc = +equip.incremento_kg, sobe = kg - anteriorKg;
+    // Subida normal em quilos: um degrau (2,5% em carga alta), com até meio degrau de arredondamento. Maior do que isso é retomada depois de pausa.
+    if (anteriorKg != null && sobe > 0 && sobe <= (Math.max(1, Math.round(anteriorKg * RITMO / inc)) + 0.5) * inc + 0.01) return degrau(anteriorKg, equip, p);
     let v = Math.round(deKg(kg, 'lb') / s) * s;
-    if (anteriorKg != null) { const a = deKg(anteriorKg, 'lb'); if (kg > anteriorKg && v <= a) v = (Math.floor(a / s) + 1) * s; else if (kg < anteriorKg && v >= a) v = Math.max(0, (Math.ceil(a / s) - 1) * s); }
+    if (anteriorKg != null) { const a = deKg(anteriorKg, 'lb'); if (sobe > 0 && v <= a) v = (Math.floor(a / s) + 1) * s; else if (sobe < 0 && v >= a) v = Math.max(0, (Math.ceil(a / s) - 1) * s); }
     return paraKg(v, 'lb');
   }
 
@@ -116,5 +127,5 @@
     return r;
   }
 
-  g.CALC = {PADRAO, LIM, normaliza, paraKg, deKg, txt, txtUn, txtVolume, leNumero, leCarga, trocaUnidade, passo, sugerida, usaAnilhas, anilhas, aquecimento, ultimaVez};
+  g.CALC = {PADRAO, LIM, normaliza, paraKg, deKg, txt, txtUn, txtVolume, leNumero, leCarga, trocaUnidade, passo, degrau, sugerida, usaAnilhas, anilhas, aquecimento, ultimaVez};
 })(typeof window !== 'undefined' ? window : globalThis);

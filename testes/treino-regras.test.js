@@ -159,6 +159,19 @@ test('manter com carga diferente em cada série: cada uma repete a sua, em libra
   try { const px = RT.dica(comeca(t.treino_id).itens[0], U.hoje(), t.treino_id); assert.equal(px.tipo, 'manter'); assert.deepEqual(px.cargas, kgs); } finally { delete globalThis.AJ; }
 });
 
+test('suba a carga: um degrau do aparelho em todas as cargas, em quilos e em libras, e o texto diz o mesmo peso', () => {
+  for (const un of ['lb', 'kg']) for (const equip of ['maquina', 'maquina_anilha', 'barra', 'halter', 'polia']) {
+    const t = nova(), te = Object.assign({}, T.prescricao(t.treino_id)[0], {exercicio_id: exercicio('Teste ' + equip, equip), repeticoes_min: 8, repeticoes_max: 12}); N.grava('tb_treino_exercicio', te);
+    const s = g.CALC.passo(N.por('tb_tipo_equipamento', equip), {unidade: un}), seid = T.exDaSessao(sessao(g, U.addDias(U.hoje(), -7), te, Array.from({length: te.series_alvo}, () => [1, 30, 4])))[0].sessao_exercicio_id, it = comeca(t.treino_id).itens[0];
+    globalThis.AJ = {treino: {ler: () => g.CALC.normaliza({unidade: un})}};
+    try { for (let k = 1; k <= 60; k++) {
+      T.seriesDe(seid).forEach(x => N.grava('tb_serie', Object.assign({}, x, {carga_kg: g.CALC.paraKg(k * s, un)})));
+      const px = RT.dica(it, U.hoje(), t.treino_id), nome = equip + ' ' + k * s + ' ' + un, certo = (k + Math.max(1, Math.round(k * 0.025))) * s; assert.equal(px.tipo, 'subir', nome); assert.equal(g.CALC.deKg(px.carga, un), certo, nome);
+      assert.ok(px.texto.includes('Hoje: ' + g.CALC.txtUn(px.carga, un)), nome + ': ' + px.texto);
+    } } finally { delete globalThis.AJ; }
+  }
+});
+
 // ---------- 9. tirar, mover, trocar ----------
 test('tirar e desfazer devolve o exercício no lugar, com as séries feitas', () => {
   const t = nova(), e = comeca(t.treino_id), antes = ids(e), seid = antes[1]; faz(T.seriesDe(seid)[0], {carga_kg: 33}); RT.junta(seid); const v = RT.tiraExercicio(seid);
