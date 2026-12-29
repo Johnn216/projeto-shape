@@ -1,13 +1,80 @@
 // Casca offline do app. A versão muda a cada publicação; o banco nunca passa por aqui.
-const VERSAO = 'shape-202612282222';
-const CASCA = ['./', 'index.html', 'fontes.css', 'tema.css', 'app.css', 'dieta.css', 'layout.css', 'treino.css', 'pwa.css', 'manifest.webmanifest', 'vendor/supabase.js', 'js/tema.js', 'js/config.js', 'js/semente.js', 'js/nucleo.js', 'js/treinador.js', 'js/plano.js', 'js/editor.js', 'js/alimentos.js', 'js/dieta.js', 'js/dieta-tela.js', 'js/ajustes.js', 'js/treino.js', 'js/corpo.js', 'js/pwa.js', 'js/app.js', 'icons/icon-192.png', 'fontes/big-shoulders-display-800-900.woff2', 'fontes/barlow-condensed-700.woff2', 'fontes/barlow-condensed-800.woff2', 'fontes/hanken-grotesk-400-700.woff2'];
+const VERSAO = 'shape-202612291836';
+// Um arquivo por linha: duas frentes que acrescentam arquivos ao mesmo tempo não brigam pela mesma linha.
+const CASCA = [
+  './',
+  'index.html',
+  'fontes.css',
+  'tema.css',
+  'app.css',
+  'dieta.css',
+  'layout.css',
+  'treino.css',
+  'biblioteca.css',
+  'rotinas.css',
+  'calculos.css',
+  'historico.css',
+  'evolucao.css',
+  'pwa.css',
+  'manifest.webmanifest',
+  'vendor/supabase.js',
+  'js/tema.js',
+  'js/config.js',
+  'js/semente.js',
+  'js/nucleo.js',
+  'js/treinador.js',
+  'js/catalogo-itens.js',
+  'js/desenhos.js',
+  'js/catalogo.js',
+  'js/classificacao.js',
+  'js/programas.js',
+  'js/plano.js',
+  'js/gerador.js',
+  'js/exercicio-tela.js',
+  'js/editor.js',
+  'js/planos-tela.js',
+  'js/alimentos.js',
+  'js/dieta.js',
+  'js/dieta-tela.js',
+  'js/calculos.js',
+  'js/ajustes.js',
+  'js/treino-regras.js',
+  'js/treino.js',
+  'js/corpo.js',
+  'js/dados.js',
+  'js/historico.js',
+  'js/evolucao.js',
+  'js/pwa.js',
+  'js/imagem.js',
+  'js/batimentos.js',
+  'js/avisos.js',
+  'js/app.js',
+  'icons/icon-192.png',
+  'fontes/big-shoulders-display-800-900.woff2',
+  'fontes/barlow-condensed-700.woff2',
+  'fontes/barlow-condensed-800.woff2',
+  'fontes/hanken-grotesk-400-700.woff2',
+];
 // No site publicado o app sai sempre da cópia guardada: abre na hora, igual com ou sem internet, e só muda quando a VERSAO muda.
 // Em prévia de pull request (deploy-preview-12--...) e no computador de quem desenvolve a VERSAO não muda a cada envio: ali a rede vem primeiro.
 const REDE_PRIMEIRO = /--|^localhost$|^127\.0\.0\.1$/.test(self.location.hostname);
+const ANTIGAS = './abas-antigas.json';      // as abas que já estavam abertas quando esta versão assumiu
 
 // Instala só se a casca inteira baixar (cache: 'reload' ignora cópia velha do navegador); se um arquivo falhar, a versão anterior continua no ar.
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(CASCA.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('shape-') && k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil((async () => {
+  const velhas = (await caches.keys()).filter(k => k.startsWith('shape-') && k !== VERSAO), abertas = velhas.length ? await self.clients.matchAll({type: 'window', includeUncontrolled: true}) : [];
+  try { await (await caches.open(VERSAO)).put(ANTIGAS, new Response(JSON.stringify(abertas.map(c => c.id)))); } catch (erro) { /* aparelho sem espaço: a versão nova assume mesmo assim */ }
+  await Promise.all(velhas.map(k => caches.delete(k))); await self.clients.claim();
+})()); });
+// Duas versões do app abertas juntas gravam por cima uma da outra no mesmo guardado, e registro feito sem internet se perdia. Uma aba antiga continua como está enquanto for a única;
+// quando o app abre na versão nova, as que já estavam abertas antes dela recarregam. O que foi anotado nelas já está guardado.
+let emCurso = null; const recarregaAntigas = () => emCurso || (emCurso = recarrega().finally(() => { emCurso = null; }));      // duas janelas novas abrindo juntas esperam a mesma recarga
+async function recarrega() {
+  const c = await caches.open(VERSAO), r = await c.match(ANTIGAS), ids = r ? await r.json() : []; if (!ids.length) return;
+  await c.put(ANTIGAS, new Response('[]')); const abertas = await self.clients.matchAll({type: 'window'});
+  await Promise.all(abertas.filter(j => ids.includes(j.id)).map(j => { const u = new URL(j.url); u.searchParams.set('versao', VERSAO); return j.navigate(u.href).catch(() => {}); }));      // com o mesmo endereço e um # a página não recarregaria
+}
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
@@ -26,4 +93,17 @@ self.addEventListener('fetch', e => {
 });
 
 // A página pergunta a versão (Ajustes > Aplicativo) por um canal de mensagem.
-self.addEventListener('message', e => { if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO}); });
+self.addEventListener('message', e => {
+  if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO});
+  if (e.data && e.data.tipo === 'abri') e.waitUntil(recarregaAntigas().catch(() => {}).then(() => { if (e.ports && e.ports[0]) e.ports[0].postMessage({pronto: true}); }));      // quem abriu espera esta resposta antes de ler o guardado
+});
+
+// Aviso vindo do servidor. O navegador exige mostrar algo sempre, então conteúdo ilegível vira um aviso genérico.
+self.addEventListener('push', e => {
+  let a = {}; try { a = e.data.json() || {}; } catch (erro) { /* genérico */ }
+  e.waitUntil(self.registration.showNotification(a.titulo || 'Projeto Shape', {body: a.corpo || 'Abra o app para ver o seu dia.', icon: 'icons/icon-192.png', badge: 'icons/aviso-96.png', tag: a.tipo || 'aviso', lang: 'pt-BR', data: {tela: a.tela || 'hoje'}}));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const t = e.notification.data && e.notification.data.tela, tela = /^[a-z]+$/.test(t || '') ? t : 'hoje';
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(async js => { const j = js.find(c => c.visibilityState === 'visible') || js[0]; if (!j) return self.clients.openWindow('./#' + tela); await j.focus().catch(() => {}); j.postMessage({tipo: 'ir', tela}); }));
+});

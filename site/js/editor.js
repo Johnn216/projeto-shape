@@ -1,65 +1,110 @@
 // Editor de plano: a pessoa monta os próprios treinos e o treinador avalia o rascunho a cada mudança.
 (function (g) {
   'use strict';
-  const N = g.N, T = g.T, PL = g.PL, S = g.SEMENTE, U = N.U, {esc, num} = U;
+  const N = g.N, T = g.T, PL = g.PL, U = N.U, {esc, num} = U;
   const app = () => g.__app, st = () => app().E.ui.ed, $ = s => document.querySelector(s);
   const DESC = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300], SEM = [1, 2, 3, 4, 5, 6, 0], LETRAS = 'ABCDEFG';
   const fmtDesc = s => s < 60 ? s + ' s' : Math.floor(s / 60) + ':' + U.pad(s % 60);
   const nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício';
-  const grupoDe = id => { const m = T.musculos(id).find(x => +x.fator_volume === 1); return m ? m.grupo_muscular_id : ''; };
-  const rotulo = id => { const e = N.por('tb_exercicio', id) || {}, gm = N.por('tb_grupo_muscular', grupoDe(id)), eq = N.por('tb_tipo_equipamento', e.tipo_equipamento_id); return [gm && gm.nome, eq && eq.nome].filter(Boolean).join(' · '); };
-  const grupos = () => N.linhas('tb_grupo_muscular').slice().sort((a, b) => a.ordem - b.ordem);
+  const rotulo = id => { const f = g.CAT.ficha(id); return f ? g.CAT.rotulo(f) : ''; };
   const vazio = () => ({nome: 'Meu plano', treinos: [{ref: null, nome: 'Treino A', foco: '', dias: [], ex: []}]});
-  const abrir = () => { app().E.ui.ed = {d: PL.rascunho(), pick: null, novo: null, busca: '', grupo: ''}; if (!st().d.treinos.length) st().d = vazio(); };
+  // modo: 'uso' mexe no plano em uso; 'guardado' mexe num plano guardado (gid); 'novo' ainda não está em lugar nenhum (programa, arquivo, em branco ou montado pelo treinador).
+  // doCat: exercícios que entraram na conta por este rascunho, para saírem se a pessoa não ficar com eles. aberto: exercício com as opções à mostra.
+  function poeRascunho(d, o) { const e = st(); if (e) g.CAT.devolver(e.doCat); app().E.ui.ed = Object.assign({d, pick: null, modo: 'novo', aberto: null}, o); }
+  const abrir = () => { const d = PL.rascunho(); poeRascunho(d.treinos.length ? d : vazio(), {modo: 'uso'}); };
+  function vai(ti) { const A = app(); A.E.ui.pt = null; if (A.E.tab !== 'plano') location.hash = 'plano'; else { A.main.scrollTop = 0; A.render(true); } if (ti != null) foca(ti); }
+  const foca = ti => setTimeout(() => { const el = $('#ed-t-' + ti); if (el) el.scrollIntoView({block: 'start'}); }, 80);
+  // Abre um plano pronto no editor antes de valer: quem chama é a tela de programas, o arquivo recebido e o treinador que monta o programa.
+  // x: {nome, treinos: [{nome, foco, dias, ex: [...]}]}, com exercicio_id ou catalogo_id em cada exercício. o: {aviso: frase no alto do editor, gid: plano guardado que está sendo mudado}
+  function abreRascunho(x, o) { o = o || {}; const e = st(); if (e) { g.CAT.devolver(e.doCat); app().E.ui.ed = null; }      // antes de abrir: os dois rascunhos podem ter o mesmo exercício
+    const r = PL.abre(x); poeRascunho(r.d, {modo: o.gid ? 'guardado' : 'novo', gid: o.gid || null, aviso: o.aviso || '', doCat: r.novos}); vai(); }
+  // Soma um treino ao rascunho aberto ou, sem rascunho, ao plano em uso. Com o plano cheio, abre um plano novo só com ele.
+  function comTreino(t, novos, aviso) {
+    if (!st()) abrir(); let e = st(); if (e.modo === 'uso' && e.d.treinos.length === 1 && !e.d.treinos[0].ex.length) e.d.treinos = [];
+    let i = PL.somaTreino(e.d, t); if (i < 0) { const doCat = e.doCat; e.doCat = null; poeRascunho({nome: t.nome, treinos: []}, {doCat}); e = st(); i = PL.somaTreino(e.d, t); aviso = 'O plano já tinha ' + PL.LIM.treinos + ' treinos, então este abriu num plano novo.'; }
+    e.doCat = (e.doCat || []).concat(novos || []); vai(i); if (aviso) app().toast(aviso);
+  }
   const opts = (xs, sel, f) => xs.map(x => `<option value="${esc(x)}"${String(x) === String(sel) ? ' selected' : ''}>${esc(f ? f(x) : x)}</option>`).join('');
 
-  function listaPick(ti) {
-    const e = st(), t = e.d.treinos[ti], tem = new Set(t.ex.map(x => x.exercicio_id)), q = e.busca.trim().toLowerCase();
-    const xs = N.linhas('tb_exercicio').filter(x => x.ativo !== false && !tem.has(x.exercicio_id) && (!e.grupo || T.musculos(x.exercicio_id).some(m => m.grupo_muscular_id === e.grupo && +m.fator_volume === 1)) && (!q || x.nome.toLowerCase().includes(q))).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    return xs.length ? xs.map(x => `<button type="button" class="pk-i" data-a="ed-pick" data-ti="${ti}" data-ex="${esc(x.exercicio_id)}"><b>${esc(x.nome)}</b><span class="nota">${esc(rotulo(x.exercicio_id))}</span></button>`).join('') : '<p class="nota">Nenhum exercício com esse filtro. Dá para criar o seu.</p>';
-  }
+  // A lista é a da biblioteca (exercicio-tela.js), igual à da tela de treino.
   function picker(ti) {
-    const e = st(), n = e.novo, gs = grupos();
-    return `<div class="pick"><div class="linha"><label class="campo" for="ed-busca"><span>Buscar</span><input id="ed-busca" type="search" autocomplete="off" data-ed="busca" value="${esc(e.busca)}" placeholder="Nome do exercício"></label>
-      <label class="campo" for="ed-grupo"><span>Grupo</span><select id="ed-grupo" data-ed="grupo"><option value="">Todos</option>${gs.map(x => `<option value="${esc(x.grupo_muscular_id)}"${x.grupo_muscular_id === e.grupo ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label></div>
-      <div class="pk" id="ed-pk">${listaPick(ti)}</div>
-      ${n ? `<form class="novo-ex" data-form="ed-novo-ex"><h3>Exercício novo</h3><label class="campo" for="ed-nn"><span>Nome</span><input id="ed-nn" type="text" maxlength="80" required data-ed="novo-nome" value="${esc(n.nome)}"></label>
-        <div class="linha"><label class="campo" for="ed-ne"><span>Equipamento</span><select id="ed-ne" data-ed="novo-equip">${N.linhas('tb_tipo_equipamento').map(x => `<option value="${esc(x.tipo_equipamento_id)}"${x.tipo_equipamento_id === n.equip ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label>
-        <label class="campo" for="ed-np"><span>Grupo principal</span><select id="ed-np" data-ed="novo-principal">${gs.map(x => `<option value="${esc(x.grupo_muscular_id)}"${x.grupo_muscular_id === n.principal ? ' selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label></div>
-        <p class="rot">Também trabalha (conta meia série)</p><div class="dias">${gs.filter(x => x.grupo_muscular_id !== n.principal).map(x => `<button type="button" class="dia${n.aux.includes(x.grupo_muscular_id) ? ' on' : ''}" data-a="ed-aux" data-g="${esc(x.grupo_muscular_id)}" aria-pressed="${n.aux.includes(x.grupo_muscular_id)}">${esc(x.nome)}</button>`).join('')}</div>
-        <label class="chk" for="ed-nc"><input id="ed-nc" type="checkbox" data-ed="novo-composto"${n.composto ? ' checked' : ''}> Exercício composto (mais de uma articulação)</label>
-        <div class="acoes"><button class="btn pri sm" type="submit">Criar e adicionar</button><button type="button" class="btn sm" data-a="ed-novo-cancela">Cancelar</button></div></form>`
-      : `<div class="acoes"><button type="button" class="btn sm" data-a="ed-novo">Criar exercício</button><button type="button" class="btn sm" data-a="ed-fecha-pick">Fechar lista</button></div>`}</div>`;
+    const t = st().d.treinos[ti];
+    return `<div class="pick">${g.EX.seletor('ed', {acao: 'ed-pick', attrs: `data-ti="${ti}"`, fora: new Set(t.ex.map(x => x.exercicio_id)), aoCriar: poe})}<div class="acoes"><button type="button" class="btn sm" data-a="ed-fecha-pick">Fechar lista</button></div></div>`;
+  }
+  // Exercício próprio recém-criado entra no treino que está com a lista aberta.
+  function poe(id) {
+    const e = st(), t = e && e.d.treinos[e.pick]; if (!t) return;
+    if (t.ex.length < PL.LIM.exercicios && !t.ex.some(x => x.exercicio_id === id)) t.ex.push(PL.exNovo(id)); if (t.ex.length >= PL.LIM.exercicios) e.pick = null;
+    g.EX.zera('ed'); app().render(true); app().toast('Exercício criado e adicionado ao treino.');
+  }
+  const un = () => g.AJ.treino.ler().unidade;
+  const TIPOS = [['trabalho', 'Série'], ['aquecimento', 'Aquec.'], ['falha', 'Falha'], ['drop', 'Drop']], letra = n => String.fromCharCode(64 + ((n - 1) % 26) + 1);
+  // Uma linha por série, só com o que o exercício mede.
+  function series(x, i, j) {
+    const m = PL.medida(x.exercicio_id), u = un(), cols = [['tipo_serie_id', 'Tipo', 'minmax(74px,1.4fr)']].concat(m.c ? [['carga_kg', u, 'minmax(0,1.35fr)']] : [], m.r ? [['repeticoes_min', 'Reps de', 'minmax(0,1fr)'], ['repeticoes_max', 'até', 'minmax(0,1fr)']] : [], m.m ? [['distancia_m', 'Metros', 'minmax(0,1.2fr)']] : [], m.t ? [['tempo_segundos', 'Segundos', 'minmax(0,1.2fr)']] : [], [['rir_alvo', 'Sobra', 'minmax(0,1fr)']]);
+    const cel = (l, k, c) => { const id = `ed-l-${i}-${j}-${k}-${c[0]}`, at = `id="${id}" data-ed="linha" data-c="${c[0]}" data-ti="${i}" data-xi="${j}" data-si="${k}" aria-label="${c[0] === 'tipo_serie_id' ? 'Tipo' : c[1]} da série ${k + 1}"`, v = l[c[0]];
+      if (c[0] === 'tipo_serie_id') return `<select ${at}>${TIPOS.map(t => `<option value="${t[0]}"${t[0] === v ? ' selected' : ''}>${t[1]}</option>`).join('')}</select>`;
+      if (c[0] === 'rir_alvo') return `<select ${at}><option value="">–</option>${opts([0, 1, 2, 3, 4, 5], v == null ? 'x' : v)}</select>`;
+      if (c[0] === 'carga_kg') return `<input ${at} type="text" inputmode="decimal" autocomplete="off" maxlength="7" value="${v == null ? '' : esc(g.CALC.txt(v, u))}">`;
+      return `<input ${at} type="text" inputmode="${c[0] === 'distancia_m' ? 'decimal' : 'numeric'}" autocomplete="off" maxlength="6" value="${v == null ? '' : esc(String(v).replace('.', ','))}">`; };
+    return `<div class="ed-ls" style="--cols:${cols.map(c => c[2]).join(' ')}"><div class="ed-l ed-lt" aria-hidden="true">${cols.map(c => `<span>${esc(c[1])}</span>`).join('')}<span></span></div>${x.series.map((l, k) => `<div class="ed-l${PL.conta(l) ? '' : ' aq'}">${cols.map(c => cel(l, k, c)).join('')}<button type="button" class="xb" data-a="ed-l-rm" data-ti="${i}" data-xi="${j}" data-si="${k}" aria-label="Tirar a série ${k + 1}"${x.series.length > 1 ? '' : ' disabled'}>×</button></div>`).join('')}</div>
+      <div class="acoes"><button type="button" class="btn sm" data-a="ed-l-add" data-ti="${i}" data-xi="${j}"${x.series.filter(PL.conta).length >= PL.LIM.series || x.series.length >= PL.LIM.linhas ? ' disabled' : ''}>Mais uma série</button>${m.r ? `<button type="button" class="btn sm" data-a="ed-l-unico" data-ti="${i}" data-xi="${j}">Voltar ao alvo único</button>` : ''}</div>${m.c ? '<p class="nota">Carga em branco: o treinador escolhe pelo seu histórico.</p>' : ''}`;
+  }
+  function exercicio(x, i, j, t) {
+    const e = st(), n = esc(nomeEx(x.exercicio_id)), at = `data-ti="${i}" data-xi="${j}"`, gr = x.grupo_superserie, novos = PL.temAlvos(), aberto = e.aberto === x, ant = t.ex[j - 1], prox = t.ex[j + 1], junto = prox && gr != null && prox.grupo_superserie === gr;
+    const pausa = `<label class="mini" for="ed-d-${i}-${j}"><span>Pausa</span><select id="ed-d-${i}-${j}" data-ed="descanso_segundos" ${at}>${opts(DESC.includes(+x.descanso_segundos) ? DESC : DESC.concat(+x.descanso_segundos).sort((p, q) => p - q), x.descanso_segundos, fmtDesc)}</select></label>`;
+    const alvo = x.series ? series(x, i, j) + `<div class="edx-g ed-so">${pausa}</div>` : `<div class="edx-g"><label class="mini" for="ed-s-${i}-${j}"><span>Séries</span><select id="ed-s-${i}-${j}" data-ed="series_alvo" ${at}>${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], x.series_alvo)}</select></label>
+          <label class="mini" for="ed-a-${i}-${j}"><span>Reps de</span><input id="ed-a-${i}-${j}" type="number" inputmode="numeric" min="1" max="50" data-ed="repeticoes_min" ${at} value="${esc(x.repeticoes_min)}"></label>
+          <label class="mini" for="ed-b-${i}-${j}"><span>até</span><input id="ed-b-${i}-${j}" type="number" inputmode="numeric" min="1" max="50" data-ed="repeticoes_max" ${at} value="${esc(x.repeticoes_max)}"></label>
+          ${pausa}<label class="mini" for="ed-r-${i}-${j}"><span>Sobra</span><select id="ed-r-${i}-${j}" data-ed="rir_alvo" ${at}>${opts([0, 1, 2, 3, 4, 5], x.rir_alvo)}</select></label></div>`;
+    return `<div class="edx${gr != null ? ' ss' : ''}${junto ? ' ss-j' : ''}"><div class="edx-t">${gr != null && !(ant && ant.grupo_superserie === gr) ? `<span class="pill">Supersérie ${letra(gr)}</span>` : ''}<b>${j + 1}. ${g.EX.link(x.exercicio_id)}</b><span class="nota">${esc(rotulo(x.exercicio_id))}</span></div>
+          ${alvo}
+          ${novos && (aberto || x.observacao) ? `<label class="campo" for="ed-o-${i}-${j}"><span>Nota</span><input id="ed-o-${i}-${j}" type="text" maxlength="${PL.LIM.nota}" autocomplete="off" data-ed="observacao" ${at} value="${esc(x.observacao || '')}" placeholder="Aparece no treino. Ex.: descer em 3 segundos"></label>` : ''}
+          <div class="acoes"><button type="button" class="btn sm" data-a="ed-x-sobe" ${at} aria-label="Subir ${n}"${j ? '' : ' disabled'}>Subir</button><button type="button" class="btn sm" data-a="ed-x-desce" ${at} aria-label="Descer ${n}"${prox ? '' : ' disabled'}>Descer</button><button type="button" class="btn sm perigo" data-a="ed-x-rm" ${at} aria-label="Remover ${n}">Remover</button>${novos ? `<button type="button" class="btn sm" data-a="ed-x-mais" ${at} aria-expanded="${aberto}" aria-label="Mais opções de ${n}">${aberto ? 'Menos' : 'Mais'}</button>` : ''}</div>
+          ${novos && aberto ? `<div class="acoes">${x.series ? '' : `<button type="button" class="btn sm" data-a="ed-l-abre" ${at}>Alvo por série</button>`}${prox && !junto ? `<button type="button" class="btn sm" data-a="ed-x-junta" ${at}>Supersérie com o próximo</button>` : ''}${gr != null ? `<button type="button" class="btn sm" data-a="ed-x-solta" ${at}>Sair da supersérie</button>` : ''}</div>` : ''}</div>`;
+  }
+  // Treinos já feitos, do mais novo para o mais antigo, para virar rotina.
+  const feitos = () => N.linhas('tb_sessao').filter(s => T.feitasDaSessao(s.sessao_id).length).sort((a, b) => a.data_sessao < b.data_sessao ? 1 : a.data_sessao > b.data_sessao ? -1 : 0).slice(0, 12);
+  function listaFeitos() {
+    return `<section class="card"><h2>Usar um treino feito</h2><div class="pk">${feitos().map(s => { const n = T.exDaSessao(s.sessao_id).length, tr = s.treino_id && N.por('tb_treino', s.treino_id); return `<button type="button" class="pk-i" data-a="ed-feito" data-s="${esc(s.sessao_id)}"><b>${esc(s.nome || (tr && tr.nome) || 'Treino livre')}</b><span class="nota">${U.DIAS3[U.diaSemana(s.data_sessao)]}, ${U.fmtData(s.data_sessao)} · ${n} ${n === 1 ? 'exercício' : 'exercícios'}</span></button>`; }).join('')}</div><div class="acoes"><button type="button" class="btn sm" data-a="ed-feitos">Fechar lista</button></div></section>`;
+  }
+  const resumoT = (t, a) => `${a.series} séries · perto de ${a.minutos} min${t.dias.length ? ' · ' + t.dias.length + (t.dias.length === 1 ? ' vez' : ' vezes') + ' por semana' : ' · fora da agenda'}`;
+  function treinador(av) {
+    const avis = av.erros.map(x => ['bad', x]).concat(av.avisos.map(a => [a.grav === 'atencao' ? 'warn' : 'info', a.texto]));
+    return `<div class="cab"><h2>Treinador</h2><span class="pill ${av.valido ? 'good' : 'bad'}">${av.valido ? av.dias + (av.dias === 1 ? ' dia' : ' dias') + ' por semana' : 'falta ajustar'}</span></div>
+      ${avis.length ? avis.map(a => `<p class="av ${a[0]}">${esc(a[1])}</p>`).join('') : '<p class="av ok">Plano equilibrado: todos os grupos na faixa e descanso suficiente entre os treinos.</p>'}
+      <p class="rot">Séries por semana em cada grupo</p><div class="lista vol">${av.volume.map(v => `<div class="item"><span class="g">${esc(v.nome)}</span><span class="${v.status === 'na_faixa' ? 'num' : 'pill warn'}">${num(v.series, v.series % 1 ? 1 : 0)}</span><span class="nota">faixa ${v.min} a ${v.max}</span></div>`).join('')}</div>`;
+  }
+  // Mudança num campo só refaz a avaliação, sem redesenhar os campos: o próximo toque não se perde.
+  function reavalia() {
+    const e = st(), av = PL.avalia(e.d), el = $('#ed-av'); if (el) el.innerHTML = treinador(av);
+    e.d.treinos.forEach((t, i) => { const p = $('#ed-re-' + i); if (p) p.textContent = resumoT(t, av.treinos[i]); });
+    document.querySelectorAll('[data-a="ed-salvar"]').forEach(b => { b.disabled = !av.valido; });
+  }
+  function rodape(e, av, usado) {
+    const b = (a, txt, pri, off) => `<button type="button" class="btn${pri ? ' pri' : ''}" data-a="${a}"${off ? ' disabled' : ''}>${txt}</button>`, cancela = b('ed-cancelar', 'Cancelar'), guarda = PL.temGuardados();
+    if (e.modo === 'uso') return [usado ? 'Seu histórico fica guardado: o plano atual é fechado e o novo vale a partir de hoje. As cargas de cada exercício continuam de onde pararam.' : 'O plano atual ainda não foi usado, então a mudança entra no lugar dele.', b('ed-salvar', 'Salvar plano', 1, !av.valido) + cancela];
+    const troca = guarda ? 'Ao usar, o plano de agora vai para Planos guardados, e o histórico e as cargas continuam.' : 'Ao usar, este plano toma o lugar do atual. O histórico e as cargas continuam.';
+    if (e.modo === 'guardado') return ['Este plano não está em uso: salvar não mexe no seu treino. ' + troca, b('ed-guarda', 'Salvar', 1) + b('ed-salvar', 'Salvar e usar', 0, !av.valido) + cancela];
+    return ['Nada muda até você escolher. ' + troca, b('ed-salvar', 'Usar este plano', 1, !av.valido) + (guarda ? b('ed-guarda', 'Guardar para depois') : '') + cancela];
   }
   function tela() {
-    const e = st(), d = e.d, av = PL.avalia(d), dono = {}, usado = T.treinos().some(t => N.de('tb_sessao', 'treino_id', t.treino_id).length);
+    const e = st(), d = e.d, av = PL.avalia(d), dono = {}, usado = T.treinos().some(t => N.de('tb_sessao', 'treino_id', t.treino_id).length), cheio = d.treinos.length >= PL.LIM.treinos, pe = rodape(e, av, usado);
     d.treinos.forEach((t, i) => t.dias.forEach(x => { dono[x] = i; }));
-    const avis = av.erros.map(x => ['bad', x]).concat(av.avisos.map(a => [a.grav === 'atencao' ? 'warn' : 'info', a.texto]));
-    const cards = d.treinos.map((t, i) => { const a = av.treinos[i];
-      return `<section class="card edt"><div class="linha"><label class="campo" for="ed-n-${i}"><span>Treino ${i + 1}</span><input id="ed-n-${i}" type="text" maxlength="40" data-ed="nome" data-ti="${i}" value="${esc(t.nome)}"></label>
+    const cards = d.treinos.map((t, i) => `<section class="card edt" id="ed-t-${i}"><div class="linha"><label class="campo" for="ed-n-${i}"><span>Treino ${i + 1}</span><input id="ed-n-${i}" type="text" maxlength="40" data-ed="nome" data-ti="${i}" value="${esc(t.nome)}"></label>
         <label class="campo" for="ed-f-${i}"><span>Foco</span><input id="ed-f-${i}" type="text" maxlength="120" data-ed="foco" data-ti="${i}" value="${esc(t.foco)}" placeholder="Ex.: peito e tríceps"></label></div>
         <p class="rot">Dias da semana</p><div class="dias sem" role="group" aria-label="Dias de ${esc(t.nome)}">${SEM.map(w => { const on = dono[w] === i, outro = dono[w] != null && !on; return `<button type="button" class="dia${on ? ' on' : ''}${outro ? ' out' : ''}" data-a="ed-dia" data-ti="${i}" data-dia="${w}" aria-pressed="${on}"${outro ? ` title="Hoje em ${esc(d.treinos[dono[w]].nome)}"` : ''}>${U.DIAS3[w]}</button>`; }).join('')}</div>
-        <p class="nota">${a.series} séries · perto de ${a.minutos} min${t.dias.length ? ' · ' + t.dias.length + (t.dias.length === 1 ? ' vez' : ' vezes') + ' por semana' : ' · fora da agenda'}</p>
-        ${t.ex.map((x, j) => `<div class="edx"><div class="edx-t"><b>${j + 1}. ${esc(nomeEx(x.exercicio_id))}</b><span class="nota">${esc(rotulo(x.exercicio_id))}</span></div>
-          <div class="edx-g"><label class="mini" for="ed-s-${i}-${j}"><span>Séries</span><select id="ed-s-${i}-${j}" data-ed="series_alvo" data-ti="${i}" data-xi="${j}">${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], x.series_alvo)}</select></label>
-          <label class="mini" for="ed-a-${i}-${j}"><span>Reps de</span><input id="ed-a-${i}-${j}" type="number" inputmode="numeric" min="1" max="50" data-ed="repeticoes_min" data-ti="${i}" data-xi="${j}" value="${esc(x.repeticoes_min)}"></label>
-          <label class="mini" for="ed-b-${i}-${j}"><span>até</span><input id="ed-b-${i}-${j}" type="number" inputmode="numeric" min="1" max="50" data-ed="repeticoes_max" data-ti="${i}" data-xi="${j}" value="${esc(x.repeticoes_max)}"></label>
-          <label class="mini" for="ed-d-${i}-${j}"><span>Pausa</span><select id="ed-d-${i}-${j}" data-ed="descanso_segundos" data-ti="${i}" data-xi="${j}">${opts(DESC.includes(+x.descanso_segundos) ? DESC : DESC.concat(+x.descanso_segundos).sort((p, q) => p - q), x.descanso_segundos, fmtDesc)}</select></label>
-          <label class="mini" for="ed-r-${i}-${j}"><span>Sobra</span><select id="ed-r-${i}-${j}" data-ed="rir_alvo" data-ti="${i}" data-xi="${j}">${opts([0, 1, 2, 3, 4, 5], x.rir_alvo)}</select></label></div>
-          <div class="acoes"><button type="button" class="btn sm" data-a="ed-x-sobe" data-ti="${i}" data-xi="${j}" aria-label="Subir ${esc(nomeEx(x.exercicio_id))}"${j ? '' : ' disabled'}>Subir</button><button type="button" class="btn sm" data-a="ed-x-desce" data-ti="${i}" data-xi="${j}" aria-label="Descer ${esc(nomeEx(x.exercicio_id))}"${j < t.ex.length - 1 ? '' : ' disabled'}>Descer</button><button type="button" class="btn sm perigo" data-a="ed-x-rm" data-ti="${i}" data-xi="${j}" aria-label="Remover ${esc(nomeEx(x.exercicio_id))}">Remover</button></div></div>`).join('')}
+        <p class="nota" id="ed-re-${i}">${resumoT(t, av.treinos[i])}</p>
+        ${t.ex.map((x, j) => exercicio(x, i, j, t)).join('')}
         ${e.pick === i ? picker(i) : `<div class="acoes"><button type="button" class="btn pri sm" data-a="ed-add" data-ti="${i}"${t.ex.length >= PL.LIM.exercicios ? ' disabled' : ''}>Adicionar exercício</button></div>`}
-        <div class="acoes fim"><button type="button" class="btn sm" data-a="ed-t-sobe" data-ti="${i}"${i ? '' : ' disabled'}>Treino para cima</button><button type="button" class="btn sm" data-a="ed-t-desce" data-ti="${i}"${i < d.treinos.length - 1 ? '' : ' disabled'}>Para baixo</button><button type="button" class="btn sm perigo" data-a="ed-t-rm" data-ti="${i}">Excluir treino</button></div></section>`; }).join('');
-    return `<section class="hero t-pull"><div class="in"><p class="eyebrow">Editor de plano</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/5.9))">Seu treino</h1><p class="foco">Monte do seu jeito. O treinador confere volume, descanso e agenda a cada mudança.</p></div><div class="anilha"></div></section>
-    <div class="col"><section class="card"><label class="campo" for="ed-nome"><span>Nome do plano</span><input id="ed-nome" type="text" maxlength="80" data-ed="plano-nome" value="${esc(d.nome)}"></label>
-      <div class="linha"><label class="campo" for="ed-modelo"><span>Começar de um modelo</span><select id="ed-modelo"><option value="">Escolha</option>${S.MODELOS.map(m => `<option value="${esc(m.id)}">${esc(m.nome)} · ${m.dias} dias</option>`).join('')}<option value="vazio">Em branco</option></select></label></div>
-      <div class="acoes"><button type="button" class="btn sm" data-a="ed-modelo">Usar o modelo</button></div><p class="nota">O modelo troca os treinos deste rascunho. Nada muda no seu plano até você salvar.</p></section>
-      <section class="card"><div class="cab"><h2>Treinador</h2><span class="pill ${av.valido ? 'good' : 'bad'}">${av.valido ? av.dias + (av.dias === 1 ? ' dia' : ' dias') + ' por semana' : 'falta ajustar'}</span></div>
-      ${avis.length ? avis.map(a => `<p class="av ${a[0]}">${esc(a[1])}</p>`).join('') : '<p class="av ok">Plano equilibrado: todos os grupos na faixa e descanso suficiente entre os treinos.</p>'}
-      <p class="rot">Séries por semana em cada grupo</p><div class="lista vol">${av.volume.map(v => `<div class="item"><span class="g">${esc(v.nome)}</span><span class="${v.status === 'na_faixa' ? 'num' : 'pill warn'}">${num(v.series, v.series % 1 ? 1 : 0)}</span><span class="nota">faixa ${v.min} a ${v.max}</span></div>`).join('')}</div></section>
+        <div class="acoes fim"><button type="button" class="btn sm" data-a="ed-t-sobe" data-ti="${i}"${i ? '' : ' disabled'}>Treino para cima</button><button type="button" class="btn sm" data-a="ed-t-desce" data-ti="${i}"${i < d.treinos.length - 1 ? '' : ' disabled'}>Para baixo</button><button type="button" class="btn sm" data-a="ed-t-dup" data-ti="${i}"${cheio ? ' disabled' : ''}>Duplicar treino</button><button type="button" class="btn sm perigo" data-a="ed-t-rm" data-ti="${i}">Excluir treino</button></div></section>`).join('');
+    return `<section class="hero t-pull"><div class="in"><p class="eyebrow">${{uso: 'Editor de plano', guardado: 'Plano guardado', novo: 'Plano novo'}[e.modo]}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/5.9))">Seu treino</h1><p class="foco">Monte do seu jeito. O treinador confere volume, descanso e agenda a cada mudança.</p></div><div class="anilha"></div></section>
+    <div class="col">${e.aviso ? `<p class="av ok" role="status">${esc(e.aviso)}</p>` : ''}<section class="card"><label class="campo" for="ed-nome"><span>Nome do plano</span><input id="ed-nome" type="text" maxlength="80" data-ed="plano-nome" value="${esc(d.nome)}"></label>
+      <div class="acoes"><button type="button" class="btn sm" data-pt="programas">Escolher programa pronto</button><button type="button" class="btn sm" data-a="ed-vazio">Começar em branco</button></div></section>
+      <section class="card" id="ed-av">${treinador(av)}</section>
       ${cards}
-      <div class="acoes"><button type="button" class="btn" data-a="ed-t-add"${d.treinos.length >= PL.LIM.treinos ? ' disabled' : ''}>Adicionar treino</button></div>
-      <section class="card"><p class="nota">${usado ? 'Seu histórico fica guardado: o plano atual é fechado e o novo vale a partir de hoje. As cargas de cada exercício continuam de onde pararam.' : 'O plano atual ainda não foi usado, então a mudança entra no lugar dele.'}</p>
-      <div class="acoes"><button type="button" class="btn pri" data-a="ed-salvar"${av.valido ? '' : ' disabled'}>Salvar plano</button><button type="button" class="btn" data-a="ed-cancelar">Cancelar</button></div></section></div>`;
+      ${e.feitos ? listaFeitos() : `<div class="acoes"><button type="button" class="btn" data-a="ed-t-add"${cheio ? ' disabled' : ''}>Adicionar treino</button>${feitos().length ? `<button type="button" class="btn" data-a="ed-feitos"${cheio ? ' disabled' : ''}>Usar um treino feito</button>` : ''}</div>`}
+      <section class="card"><p class="nota">${pe[0]}</p><div class="acoes">${pe[1]}</div></section></div>`;
   }
 
   function acao(a, b) {
@@ -67,47 +112,56 @@
     const e = st(); if (!e) return a.indexOf('ed-') === 0;
     const d = e.d, ti = +b.dataset.ti, xi = +b.dataset.xi, t = d.treinos[ti], troca = (xs, i, j) => { const x = xs[i]; xs[i] = xs[j]; xs[j] = x; }, A = app();
     switch (a) {
-      case 'ed-cancelar': A.E.ui.ed = null; A.main.scrollTop = 0; break;
-      case 'ed-salvar': try { const r = PL.salvar(d); A.E.ui.ed = null; A.E.virt = {}; A.E.ui.treinoSel = null; A.main.scrollTop = 0; A.toast(r.versaoNova ? 'Plano novo valendo a partir de hoje.' : 'Plano atualizado.'); } catch (err) { A.toast(err.message); } break;
-      case 'ed-modelo': { const id = ($('#ed-modelo') || {}).value; if (!id) return A.toast('Escolha um modelo na lista.'), true; e.d = id === 'vazio' ? vazio() : PL.doModelo(id); e.pick = null; e.novo = null; A.toast('Modelo carregado no rascunho.'); break; }
+      case 'ed-cancelar': g.CAT.devolver(e.doCat); A.E.ui.ed = null; A.main.scrollTop = 0; break;
+      case 'ed-salvar': try {
+          if (e.modo === 'guardado') PL.guardar(d, {id: e.gid});
+          const r = e.modo === 'uso' ? PL.salvar(d) : PL.trocar(d, e.gid); g.CAT.devolver(e.doCat); A.E.ui.ed = null; A.E.virt = {}; A.E.ui.treinoSel = null; A.main.scrollTop = 0;
+          A.toast(r.anterior ? 'Plano novo valendo. O anterior está em Planos guardados.' : r.versaoNova ? 'Plano novo valendo a partir de hoje.' : 'Plano atualizado.'); } catch (err) { A.toast(err.message); return true; } break;
+      case 'ed-guarda': try { PL.guardar(d, e.gid ? {id: e.gid} : {}); g.CAT.devolver(e.doCat); A.E.ui.ed = null; A.main.scrollTop = 0; A.toast(d.nome.trim() + (e.gid ? ' salvo.' : ' está em Planos guardados.')); } catch (err) { A.toast(err.message); return true; } break;
+      case 'ed-vazio': poeRascunho(vazio(), {modo: e.modo, gid: e.gid}); A.toast('Rascunho em branco. Cancelar desfaz.'); break;
       case 'ed-t-add': if (d.treinos.length < PL.LIM.treinos) d.treinos.push({ref: null, nome: 'Treino ' + (LETRAS[d.treinos.length] || d.treinos.length + 1), foco: '', dias: [], ex: []}); break;
-      case 'ed-t-rm': d.treinos.splice(ti, 1); e.pick = null; e.novo = null; break;
+      case 'ed-t-dup': { const n = PL.duplicaTreino(d, ti); e.pick = null; A.toast('Treino duplicado. Escolha os dias dele.'); foca(n); break; }
+      case 'ed-feitos': e.feitos = !e.feitos; break;
+      case 'ed-feito': { const n = PL.treinoDaSessao(b.dataset.s); if (!n) return A.toast('Este treino não tem série feita.'), true; e.feitos = false; foca(PL.somaTreino(d, n)); A.toast('Rotina criada com o que você fez.'); break; }
+      case 'ed-t-rm': d.treinos.splice(ti, 1); e.pick = null; break;
       case 'ed-t-sobe': if (ti > 0) troca(d.treinos, ti, ti - 1); e.pick = null; break;
       case 'ed-t-desce': if (ti < d.treinos.length - 1) troca(d.treinos, ti, ti + 1); e.pick = null; break;
       case 'ed-dia': { const w = +b.dataset.dia, tinha = t.dias.includes(w); d.treinos.forEach(x => { x.dias = x.dias.filter(y => y !== w); }); if (!tinha) { t.dias.push(w); t.dias.sort(); } break; }
-      case 'ed-add': e.pick = ti; e.novo = null; e.busca = ''; e.grupo = ''; break;
-      case 'ed-fecha-pick': e.pick = null; e.novo = null; break;
-      case 'ed-pick': if (t.ex.length < PL.LIM.exercicios && !t.ex.some(x => x.exercicio_id === b.dataset.ex)) t.ex.push(PL.exNovo(b.dataset.ex)); if (t.ex.length >= PL.LIM.exercicios) e.pick = null; break;
-      case 'ed-x-rm': t.ex.splice(xi, 1); break;
-      case 'ed-x-sobe': if (xi > 0) troca(t.ex, xi, xi - 1); break;
-      case 'ed-x-desce': if (xi < t.ex.length - 1) troca(t.ex, xi, xi + 1); break;
-      case 'ed-novo': e.novo = {nome: e.busca.trim(), equip: 'maquina', principal: e.grupo || grupos()[0].grupo_muscular_id, aux: [], composto: false}; break;
-      case 'ed-novo-cancela': e.novo = null; break;
-      case 'ed-aux': { const gid = b.dataset.g, i = e.novo.aux.indexOf(gid); if (i < 0) e.novo.aux.push(gid); else e.novo.aux.splice(i, 1); break; }
+      case 'ed-add': e.pick = ti; g.EX.zera('ed'); break;
+      case 'ed-fecha-pick': e.pick = null; break;
+      case 'ed-pick': if (t.ex.length < PL.LIM.exercicios) { const cat = b.dataset.cat, exId = cat ? g.CAT.usar(cat) : b.dataset.ex;
+        if (cat) (e.doCat = e.doCat || []).push(exId);                 // entrou na conta por este rascunho: sai se a pessoa não ficar com ele
+        if (exId && !t.ex.some(x => x.exercicio_id === exId)) t.ex.push(PL.exNovo(exId)); } if (t.ex.length >= PL.LIM.exercicios) e.pick = null; break;
+      case 'ed-x-rm': t.ex.splice(xi, 1); PL.arrumaGrupos(t.ex); break;
+      case 'ed-x-sobe': PL.moveEx(t.ex, xi, -1); break;
+      case 'ed-x-desce': PL.moveEx(t.ex, xi, 1); break;
+      case 'ed-x-mais': e.aberto = e.aberto === t.ex[xi] ? null : t.ex[xi]; break;
+      case 'ed-x-junta': PL.juntaEx(t.ex, xi); break;
+      case 'ed-x-solta': PL.separaEx(t.ex, xi); break;
+      case 'ed-l-abre': t.ex[xi].series = PL.emLinhas(t.ex[xi]); break;
+      case 'ed-l-unico': e.aberto = t.ex[xi] = PL.alvoUnico(t.ex[xi]); break;
+      case 'ed-l-add': { const xs = t.ex[xi].series; xs.push(Object.assign({}, xs[xs.length - 1])); conta(t.ex[xi]); break; }
+      case 'ed-l-rm': t.ex[xi].series.splice(+b.dataset.si, 1); conta(t.ex[xi]); break;
       default: return a.indexOf('ed-') === 0;
     }
     app().render(true); return true;
   }
+  const conta = x => { x.series_alvo = x.series.filter(PL.conta).length; };      // aquecimento não entra na conta de séries
   // campos do editor: digitar atualiza o rascunho; sair do campo redesenha a avaliação
   function campo(ev) {
     const el = ev.target, k = el.dataset.ed, e = st(); if (!k || !e) return false;
     const d = e.d, t = d.treinos[+el.dataset.ti], x = t && t.ex[+el.dataset.xi], fim = ev.type === 'change';
     if (k === 'plano-nome') d.nome = el.value;
-    else if (k === 'nome' || k === 'foco') { t[k] = el.value; if (fim) app().render(true); }
-    else if (k === 'busca') { if (fim || e.busca === el.value) return true; e.busca = el.value; const pk = $('#ed-pk'); if (pk && e.pick != null) pk.innerHTML = listaPick(e.pick); }   // só ao digitar: redesenhar no blur engoliria o toque na lista
-    else if (k === 'grupo') { e.grupo = el.value; if (fim) app().render(true); }
-    else if (k === 'novo-nome') e.novo.nome = el.value;
-    else if (k === 'novo-equip') e.novo.equip = el.value;
-    else if (k === 'novo-principal') { e.novo.principal = el.value; e.novo.aux = e.novo.aux.filter(a => a !== el.value); if (fim) app().render(true); }
-    else if (k === 'novo-composto') e.novo.composto = el.checked;
-    else if (x) { const v = Math.round(+el.value); x[k] = isFinite(v) ? v : 0; if (fim) app().render(true); }
+    else if (k === 'nome' || k === 'foco') t[k] = el.value;
+    else if (k === 'observacao') { if (x) x.observacao = el.value; }
+    else if (k === 'linha') { const l = x && x.series && x.series[+el.dataset.si], c = el.dataset.c; if (!l) return true;
+      if (c === 'tipo_serie_id') { l[c] = el.value; l.rir_alvo = el.value === 'falha' ? 0 : el.value === 'aquecimento' ? null : l.rir_alvo; conta(x); if (fim) { const id = el.id; app().render(true); const n = document.getElementById(id); if (n) n.focus({preventScroll: true}); } return true; }
+      // Campo vazio é "sem alvo"; texto que não é número vira um valor impossível, e o treinador mostra o erro.
+      const v = el.value.trim() === '' ? null : c === 'carga_kg' ? g.CALC.leCarga(el.value, un(), l[c]) : g.CALC.leNumero(el.value); l[c] = el.value.trim() === '' ? null : v == null ? -1 : c === 'carga_kg' || c === 'distancia_m' ? v : Math.round(v);
+      if (c === 'repeticoes_min' && l.repeticoes_min != null && l.repeticoes_max == null && fim) { l.repeticoes_max = l.repeticoes_min; const o = document.getElementById(el.id.replace('_min', '_max')); if (o) o.value = l.repeticoes_max; } }
+    else if (x) { const v = Math.round(+el.value); x[k] = isFinite(v) ? v : 0; }
+    if (fim) reavalia();
     return true;
   }
-  function enviar(ev) {
-    const e = st(), n = e && e.novo; if (!n) return;
-    try { const id = PL.criaExercicio({nome: n.nome, tipo_equipamento_id: n.equip, eh_composto: n.composto, principal: n.principal, auxiliares: n.aux});
-      const t = e.d.treinos[e.pick]; if (t && t.ex.length < PL.LIM.exercicios) t.ex.push(PL.exNovo(id)); e.novo = null; e.busca = ''; app().render(true); app().toast('Exercício criado e adicionado ao treino.');
-    } catch (err) { app().toast(err.message); }
-  }
-  g.ED = {abrir, tela, acao, campo, enviar};
+  g.ED = {abrir, abreRascunho, comTreino, tela, acao, campo};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,0 +1,129 @@
+// Evolução num navegador de verdade, no modo demonstração: mapa do corpo, períodos, barras de treinos e gráfico do exercício.
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const {iniciar} = require('./servidor');
+
+let srv, nav;
+test.before(async () => { srv = await iniciar(); nav = await chromium.launch(); });
+test.after(async () => { await nav.close(); await srv.fechar(); });
+
+async function abre(w, h, tema) {
+  const ctx = await nav.newContext({viewport: {width: w, height: h}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo'}), pag = await ctx.newPage(), erros = [];
+  pag.on('pageerror', e => erros.push(e.message)); pag.on('console', m => { if (m.type() === 'error') erros.push(m.text()); });
+  await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== '127.0.0.1') return r.abort(); return u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); });
+  if (tema) await pag.addInitScript(t => localStorage.setItem('ps2:tema', t), JSON.stringify(tema));
+  await pag.clock.install({time: new Date('2026-12-30T10:00:00-03:00')});
+  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]');
+  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
+  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  return {ctx, pag, erros};
+}
+// De 5 de janeiro a 30 de dezembro: 6 treinos numa semana, 5 na outra. A carga do 1º exercício sobe com o mês.
+const semeia = pag => pag.evaluate(() => {
+  const N = window.N, T = window.T, U = N.U, ts = T.treinos(); let i = 0;
+  for (let s = '2026-01-05', k = 0; s <= '2026-12-28'; s = U.addDias(s, 7), k++) for (let j = 0; j < (k % 2 ? 5 : 6); j++) {
+    const d = U.addDias(s, j); if (d > '2026-12-30') break;
+    const tr = ts[i++ % ts.length], sid = U.uuid(), mes = +d.slice(5, 7);
+    N.grava('tb_sessao', {sessao_id: sid, treino_id: tr.treino_id, data_sessao: d, iniciada_em: d + 'T10:00:00Z', concluida_em: d + 'T11:00:00Z'});
+    T.prescricao(tr.treino_id).slice(0, 4).forEach((te, x) => { const se = U.uuid();
+      N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: x + 1});
+      for (let y = 1; y <= 3; y++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: se, ordem: y, tipo_serie_id: 'trabalho', carga_kg: 30 + 2.5 * mes, repeticoes: 11 - y, rir: 2, concluida_em: d + 'T10:30:00Z'}); });
+  }
+  window.__app.render(true);
+});
+const vai = async pag => { await pag.click('#tabs a[href="#evolucao"]'); await pag.waitForSelector('[data-ev="musculos"]'); };
+const txt = (pag, s) => pag.locator(s).textContent(), semVazar = pag => pag.evaluate(() => { const m = document.querySelector('#app'); return document.documentElement.scrollWidth <= innerWidth && m.scrollWidth <= m.clientWidth + 1; });
+
+test('sem treino: a tela abre, explica e o mapa fala que não há treino', async () => {
+  const {ctx, pag, erros} = await abre(360, 740); await vai(pag);
+  assert.match(await pag.getAttribute('.ev-mapa', 'aria-label'), /Sem treino: Peito, Costas/); assert.equal(await pag.locator('.ev-m:not(.ev-nada)').count(), 0);
+  assert.match(await txt(pag, '[data-ev="exercicio"]'), /Conclua os primeiros treinos/); assert.ok(await semVazar(pag));
+  for (const p of ['d30', 'm3', 'a1', 'tudo']) await pag.click(`[data-a="ev-per"][data-v="${p}"]`);
+  for (const p of ['a1', 'tudo']) await pag.click(`[data-a="ev-pert"][data-v="${p}"]`);
+  assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('mapa do corpo em 360 px: cor, texto e lista dizem a mesma coisa, por toque e por teclado', async () => {
+  const {ctx, pag, erros} = await abre(360, 740); await semeia(pag); await vai(pag);
+  const nivel = await pag.evaluate(() => Object.fromEntries(window.EV.musculos('sem').grupos.map(x => [x.id, x.nivel])));
+  for (const id of Object.keys(nivel)) { assert.ok(await pag.locator(`.ev-m[data-m="${id}"].ev-${nivel[id]}`).count() >= 1, id); assert.equal(await pag.locator(`[data-a="ev-mus"][data-v="${id}"] .ev-q.ev-${nivel[id]}`).count(), 1, id + ' na lista'); }
+  await pag.locator('.ev-m[data-m="costas"] path').nth(2).click();
+  assert.match(await txt(pag, '.ev-sel'), /^Costas: .*séries, /); assert.equal(await pag.locator('.ev-m.on').getAttribute('data-m'), 'costas');
+  assert.equal(await pag.getAttribute('[data-a="ev-mus"][data-v="costas"]', 'aria-expanded'), 'true'); assert.ok(await pag.locator('.ev-mus ul li').count() >= 1);
+  await pag.focus('[data-a="ev-mus"][data-v="peito"]'); await pag.keyboard.press('Enter');
+  assert.match(await txt(pag, '.ev-sel'), /^Peito: /); assert.equal(await pag.evaluate(() => document.activeElement.dataset.v), 'peito', 'o foco continua no botão');
+  await pag.click('[data-a="ev-per"][data-v="a1"]'); assert.match(await txt(pag, '.ev-sel'), /séries por semana/); assert.match(await txt(pag, '.ev-lista'), /% do total/);
+  assert.ok(await semVazar(pag)); assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('mais feitos levam ao gráfico do exercício', async () => {
+  const {ctx, pag, erros} = await abre(390, 844); await semeia(pag); await vai(pag); await pag.click('[data-a="ev-per"][data-v="a1"]');
+  assert.equal(await pag.locator('.ev-ex li').count(), 5); await pag.click('[data-a="ev-todos"]'); assert.ok(await pag.locator('.ev-ex li').count() > 5);
+  const alvo = pag.locator('.ev-ex button').nth(5), id = await alvo.getAttribute('data-v'); await alvo.click();
+  assert.equal(await pag.inputValue('#ev-ex'), id); assert.equal(await pag.getAttribute('[data-a="ev-pere"][data-v="a1"]', 'aria-pressed'), 'true', 'o gráfico abre no mesmo período');
+  assert.ok(await pag.evaluate(() => { const y = document.querySelector('[data-ev="exercicio"]').getBoundingClientRect().top; return y > -5 && y < innerHeight / 2; }), 'o gráfico fica à vista');
+  assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('treinos por semana: a barra de 5 é menor que a de 6, na proporção, e tocar mostra o número', async () => {
+  const {ctx, pag, erros} = await abre(360, 740); await semeia(pag); await vai(pag);
+  const bs = await pag.evaluate(() => Array.from(document.querySelectorAll('.ev-cols button')).map(b => ({n: +b.querySelector('b').textContent, h: b.querySelector('i').getBoundingClientRect().height})));
+  assert.equal(bs.length, 13); const cinco = bs.find(b => b.n === 5), seis = bs.find(b => b.n === 6); assert.ok(Math.abs(cinco.h / seis.h - 5 / 6) < 0.02, cinco.h + ' e ' + seis.h);
+  const y = await pag.evaluate(() => { const i = Array.from(document.querySelectorAll('.ev-cols button')).find(b => b.querySelector('b').textContent === '6').querySelector('i'); return Math.abs(document.querySelector('.ev-cols u').getBoundingClientRect().top - i.getBoundingClientRect().top); });
+  assert.ok(y <= 2, 'a linha da meta (6) encosta no topo da barra de 6');
+  await pag.locator('.ev-cols button').nth(11).click(); assert.match(await txt(pag, '[data-ev="treinos"] .ev-lido'), /[56] treinos Semana de 21\/12 · média de 5,\d treinos por semana/);
+  await pag.click('[data-a="ev-met"][data-v="volume"]'); await pag.click('[data-a="ev-pert"][data-v="a1"]');
+  assert.match(await txt(pag, '[data-ev="treinos"] h2'), /Volume por mês/); assert.equal(await pag.locator('.ev-cols button').count(), 12);
+  const v = await pag.evaluate(() => [window.EV.blocos('volume', 'a1').blocos[11].v, window.HT.mes('2026-12').atual.volume]); assert.equal(v[0], v[1]);
+  assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('gráfico do exercício: medida, período, leitura pelas setas e pelo toque', async () => {
+  const {ctx, pag, erros} = await abre(390, 844); await semeia(pag); await vai(pag); const lido = () => txt(pag, '.ev-g .ev-lido');
+  assert.match(await lido(), /^80 kg/); assert.equal(await pag.inputValue('#ev-metrica'), 'forca');                    // 60 kg × 10 em dezembro
+  await pag.selectOption('#ev-metrica', 'carga'); assert.match(await lido(), /^60 kg .*60 kg × 10/);
+  await pag.click('[data-a="ev-pere"][data-v="tudo"]'); await pag.focus('.ev-svg'); await pag.keyboard.press('Home'); assert.match(await lido(), /^32,5 kg \d\d\/01/);
+  await pag.keyboard.press('ArrowRight'); assert.match(await lido(), /^32,5 kg/); await pag.keyboard.press('End'); assert.match(await lido(), /^60 kg/);
+  const cx = await pag.locator('.ev-svg').boundingBox(); await pag.mouse.move(cx.x + cx.width * 0.14, cx.y + 60); assert.match(await lido(), /^32,5 kg/);
+  await pag.selectOption('#ev-metrica', 'volume'); assert.match(await lido(), /^1\.620 kg/);                             // 60 × (10 + 9 + 8)
+  assert.match(await txt(pag, '[data-ev="exercicio"] table >> nth=0'), /Volume/); assert.match(await txt(pag, '[data-ev="exercicio"]'), /Melhor no período: 1\.620 kg/);
+  assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('EV.abre leva de qualquer tela ao gráfico do exercício', async () => {
+  const {ctx, pag, erros} = await abre(390, 844); await semeia(pag); const id = await pag.evaluate(() => { const x = window.EV.maisFeitos('tudo')[3].id; window.EV.abre(x); return x; });
+  await pag.waitForSelector('#ev-ex'); assert.equal(await pag.inputValue('#ev-ex'), id); assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('nada vaza para os lados nem corta texto em 5 larguras, com a fonte de reserva mais larga', {timeout: 180000}, async () => {
+  for (const [w, h, tema] of [[320, 568], [360, 740, {cor: 'rosa', modo: 'escuro'}], [768, 1024], [1366, 768], [1920, 1080, {cor: 'grafite', modo: 'escuro'}]]) {
+    const {ctx, pag, erros} = await abre(w, h, tema); await semeia(pag); await pag.addStyleTag({content: 'body{font-family:"DejaVu Sans",sans-serif!important}'}); await vai(pag);
+    for (const [per, met, pert] of [['sem', 'treinos', 'm3'], ['m3', 'volume', 'a1'], ['tudo', 'reps', 'tudo'], ['a1', 'tempo', 'm3']]) {
+      await pag.click(`[data-a="ev-per"][data-v="${per}"]`); await pag.click(`[data-a="ev-met"][data-v="${met}"]`); await pag.click(`[data-a="ev-pert"][data-v="${pert}"]`);
+      assert.ok(await semVazar(pag), `${w}px ${per} ${met}`);
+      const fora = await pag.evaluate(() => { const c = document.querySelector('[data-ev="treinos"]').getBoundingClientRect(); return Array.from(document.querySelectorAll('.ev-cols b,.ev-cols span')).filter(e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return b.width && (b.left < c.left || b.right > c.right); }).map(e => e.textContent); });
+      assert.deepEqual(fora, [], `${w}px ${met}: rótulo fora do cartão`);
+    }
+    assert.ok(await pag.evaluate(() => Array.from(document.querySelectorAll('.ev-l,.ev-seg button')).every(b => b.getBoundingClientRect().height >= 44)), `${w}px: alvo de toque menor que 44`);
+    assert.deepEqual(erros, [], w + 'px'); await ctx.close();
+  }
+});
+
+test('treino com drops: resumo, Hoje, imagem, lista e relatório do Histórico mostram o mesmo total', async () => {
+  const {ctx, pag, erros} = await abre(390, 844);
+  const x = await pag.evaluate(() => {
+    const N = window.N, T = window.T, U = N.U, d = U.hoje(), tr = T.treinoDoDia(d) || T.treinos()[0], sid = U.uuid();
+    N.grava('tb_sessao', {sessao_id: sid, treino_id: tr.treino_id, data_sessao: d, iniciada_em: d + 'T10:00:00Z', concluida_em: d + 'T11:00:00Z'});
+    T.prescricao(tr.treino_id).slice(0, 2).forEach((te, i) => { const se = U.uuid(); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: i + 1});
+      ['aquecimento', 'trabalho', 'trabalho', 'drop', 'drop', 'falha'].forEach((t, k) => N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: se, ordem: k + 1, tipo_serie_id: t, carga_kg: 40, repeticoes: 10, concluida_em: d + 'T10:30:00Z'})); });
+    const im = window.IMG.dados(sid); return {sid, imagem: im.numeros[0], porEx: im.exercicios.map(e => e.series)};
+  });
+  assert.deepEqual(x.imagem, ['6', 'séries']); assert.deepEqual(x.porEx, [3, 3]);
+  const vai = async (h, sel) => { await pag.evaluate(v => { location.hash = v; }, h); await pag.waitForSelector(sel); };
+  await vai('#treino', '.trn-st'); assert.match(await pag.innerText('.trn-st .stat >> nth=0'), /^6\s+séries feitas$/i);
+  await vai('#hoje', 'p.foco'); assert.match(await pag.innerText('p.foco'), /Treino concluído: 6 séries/);
+  await vai('#historico', `li[data-sessao="${x.sid}"]`); assert.match(await pag.innerText(`li[data-sessao="${x.sid}"] small`), / 6 séries /);
+  await pag.click('[data-a=ht-aba][data-v=mes]'); await pag.waitForSelector('.ht-rel');
+  assert.match(await pag.innerText('.ht-rel'), /(^|\s)6\s+séries/i); assert.deepEqual(erros, []); await ctx.close();
+});

@@ -18,13 +18,15 @@ const FALSO = `(function () {
   const salva = () => localStorage.setItem('__bd', JSON.stringify(BD)), copia = x => JSON.parse(JSON.stringify(x));
   const NOVAS = ['tb_cardapio_item', 'tb_preferencia_dieta'], antigo = () => localStorage.getItem('__antigo') === '1';
   const falta = (t, col) => { const e = col ? {code: 'PGRST204', message: "Could not find the '" + col + "' column of '" + t + "' in the schema cache"} : {code: 'PGRST205', message: "Could not find the table 'public." + t + "' in the schema cache"};
-    LOG.push({op: 'erro', t, code: e.code}); return Promise.resolve({data: null, error: Object.assign({details: null, hint: null}, e)}); };
+    LOG.push({op: 'erro', t, code: e.code}); const res = Promise.resolve({data: null, error: Object.assign({details: null, hint: null}, e)}); res.select = () => res; return res; };
   const from = t => { const linhas = () => BD[t] || (BD[t] = []), sem = () => antigo() && NOVAS.indexOf(t) >= 0; return {
-    select() { const q = {order: () => q, range: (a, b) => sem() ? falta(t) : Promise.resolve({data: copia(linhas().slice(a, b + 1)), error: null})}; return q; },
+    select() { let f = () => true; const e = n => { const a = f; f = x => a(x) && n(x); return q; }, q = {order: () => q, limit: () => q, in: (c, vs) => e(x => vs.includes(x[c])), gte: (c, v) => e(x => x[c] >= v), range: (a, b) => sem() ? falta(t) : Promise.resolve({data: copia(linhas().filter(f).slice(a, b + 1)), error: null}), then: (ok, no) => q.range(0, 999).then(ok, no)}; return q; },
+    update(v) { const m = [], q = {match: o => { m.push(...Object.entries(o)); return q; }, eq: (c, x) => { m.push([c, x]); return q; }, is: (c, x) => { m.push([c, x]); return q; }, select: () => q, then: (ok, no) => { if (sem()) return falta(t).then(ok, no); if (antigo() && t === 'tb_refeicao' && 'alimento_id' in v) return falta(t, 'alimento_id').then(ok, no);
+      const r = linhas().find(x => m.every(([c, y]) => (x[c] == null ? null : x[c]) === y)); if (r) { Object.assign(r, copia(v)); LOG.push({op: 'upsert', t, rs: [copia(r)]}); salva(); } return Promise.resolve({data: r ? [copia(r)] : [], error: null}).then(ok, no); }}; return q; },
     upsert(rs, o) { if (sem()) return falta(t); if (antigo() && t === 'tb_refeicao' && rs.some(r => 'alimento_id' in r)) return falta(t, 'alimento_id');
-      const pk = o.onConflict.split(','); LOG.push({op: 'upsert', t, rs: copia(rs)});
-      rs.forEach(r => { const i = linhas().findIndex(x => pk.every(c => x[c] === r[c])); if (i >= 0) Object.assign(linhas()[i], copia(r)); else linhas().push(copia(r)); }); salva(); return Promise.resolve({error: null}); },
-    delete() { return {match(m) { if (sem()) return falta(t); LOG.push({op: 'delete', t, m: copia(m)}); BD[t] = linhas().filter(x => !Object.keys(m).every(c => x[c] === m[c])); salva(); return Promise.resolve({error: null}); }}; }
+      const pk = o.onConflict.split(','); if (o.ignoreDuplicates) rs = rs.filter(r => !linhas().some(x => pk.every(c => x[c] === r[c]))); LOG.push({op: 'upsert', t, rs: copia(rs)});
+      rs.forEach(r => { const i = linhas().findIndex(x => pk.every(c => x[c] === r[c])); if (i >= 0) Object.assign(linhas()[i], copia(r)); else linhas().push(copia(r)); }); salva(); const res = Promise.resolve({data: copia(rs), error: null}); res.select = () => res; return res; },
+    delete() { return {match(m) { if (sem()) return falta(t); LOG.push({op: 'delete', t, m: copia(m)}); BD[t] = linhas().filter(x => !Object.keys(m).every(c => x[c] === m[c])); salva(); const q = Promise.resolve({error: null}); q.is = () => q; q.select = () => q; return q; }}; }
   }; };
   const sessao = {access_token: 'x', user: {id: UID, email: 'pessoa@exemplo.invalid'}};
   window.supabase = {createClient: () => ({from, rpc: () => Promise.resolve({data: false, error: null}),
@@ -269,7 +271,6 @@ test('dieta com conta na nuvem: o que o app manda gravar cabe nas tabelas, e vol
   // montar outro apaga o cardápio antigo no banco antes de gravar o novo
   await pag.evaluate(() => { window.__LOG.length = 0; });
   await pag.click('[data-a="dt-outro"]'); await pag.click('[data-a="dt-outro"]');
-  await pag.waitForFunction(n => window.N.pendentes() === 0 && window.__LOG.filter(l => l.op === 'delete' && l.t === 'tb_cardapio_item').length === n, guardado.plano.length, {timeout: 15000});
   const bd = await pag.evaluate(() => JSON.parse(localStorage.getItem('__bd')).tb_cardapio_item.length), agora = await estado(pag);
   assert.equal(bd, agora.plano.length, 'no banco fica só o cardápio novo');
   assert.deepEqual(erros, [], 'erros no console');

@@ -70,6 +70,12 @@
     const canal = new MessageChannel(); canal.port1.onmessage = ev => { const v = ev.data && ev.data.versao || null; if (v !== est.versao) { est.versao = v; pinta(); } };
     c.postMessage({tipo: 'versao'}, [canal.port2]);
   }
+  // Antes de ler o guardado, espera as abas que ficaram na versão anterior recarregarem (o sw.js faz isso uma vez por versão). A versão anterior põe a marca de envio na hora, mas a série só até 0,9 s depois ou ao fechar a página:
+  // lido nesse meio, o envio levava a série ainda por fazer e ela sumia. Sem aba antiga a resposta vem na hora; sem resposta, o app abre assim mesmo.
+  function antigas() {
+    const c = nav.serviceWorker && nav.serviceWorker.controller; if (!c || !g.MessageChannel) return Promise.resolve();
+    return new Promise(ok => { const canal = new MessageChannel(), fim = () => { clearTimeout(t); canal.port1.close(); ok(); }, t = setTimeout(fim, 3000); canal.port1.onmessage = fim; c.postMessage({tipo: 'abri'}, [canal.port2]); });
+  }
   function registra() {
     // No computador de quem desenvolve o service worker fica desligado (não guardar arquivo velho); ?sw=1 liga para os testes.
     if (!('serviceWorker' in nav) || !(location.protocol === 'https:' || /[?&]sw=1\b/.test(location.search))) return;
@@ -159,5 +165,5 @@
   registra();
   // O Firefox pergunta à pessoa antes de proteger: lá só pelo botão. Nos outros o navegador decide sozinho, sem aviso.
   protege(!firefox || est.instalado);
-  g.PWA = {convite, cartao, ajusteTela, compartilhar, botaoCompartilhar, podeCompartilhar, get instalado() { return est.instalado; }, get onde() { return onde; }, _est: est};
+  g.PWA = {antigas, convite, cartao, ajusteTela, compartilhar, botaoCompartilhar, podeCompartilhar, get instalado() { return est.instalado; }, get onde() { return onde; }, _est: est};
 })(window);

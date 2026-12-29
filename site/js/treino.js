@@ -1,8 +1,9 @@
 // Tela de treino: um exercício aberto por vez, a série da vez com botões grandes e o descanso que começa sozinho.
-// Entra no app como o editor (ED): TR.tela(), TR.acao(nome, botão), TR.campo(ev), TR.enviar(ev).
+// As contas ficam em js/treino-regras.js (RT). Entra no app como o editor (ED): TR.tela(), TR.acao(nome, botão), TR.campo(ev), TR.enviar(ev).
+// TR.abreSessao(id) abre qualquer treino gravado: de outro dia, sem rotina, de plano antigo ou o segundo do dia.
 (function (g) {
   'use strict';
-  const N = g.N, T = g.T, U = N.U, {esc, num, kg, fmtData, hoje, toNum} = U, feita = T.feita;
+  const N = g.N, T = g.T, U = N.U, RT = g.RT, C = g.CALC, {esc, num, kg, fmtData, hoje, addDias} = U, feita = T.feita, LIM = RT.LIM;
   const A = () => g.__app, ui = () => A().E.ui, $ = (s, r) => (r || document).querySelector(s);
   const IC = {
     ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -11,251 +12,386 @@
   };
   const pref = (k, padrao) => { const p = (A() || {}).prefs || {}; return p[k] == null ? padrao : p[k]; };
   const calmo = () => { try { return g.TEMA ? !!g.TEMA.ler().calmo : matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };   // menos movimento: o dos Ajustes ou o do aparelho
-  const vibra = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+  const vibra = p => { try { if (navigator.vibrate && pref('vibracao', true)) navigator.vibrate(p); } catch (e) {} };
   const faixaReps = te => te.repeticoes_min === te.repeticoes_max ? String(te.repeticoes_min) : te.repeticoes_min + '–' + te.repeticoes_max;
   const sobraTxt = v => v === 4 ? '4+' : String(v);
-  const feitasDe = it => it.series.filter(feita).length;
-  const LIM = {cargaMax: 999, repsMax: 200, seriesMax: 10};
+  const nomeEx = id => RT.linhaEx(id).nome || 'Exercício';
+  const nomeSessao = s => s.nome || (N.por('tb_treino', s.treino_id) || {}).nome || 'Treino livre';
+  const pl = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
-  // ---------- onde estamos: dia e treino escolhidos ----------
+  // ---------- onde estamos: que treino está na tela ----------
+  // Vale o treino que a pessoa abriu; sem escolha, o que está em andamento (mesmo depois da meia-noite), o de hoje e, por fim, o do plano.
   function contexto() {
-    const u = ui(), d = u.dataTreino || hoje(), ts = T.treinos(), plan = T.treinoDoDia(d), tem = id => ts.some(t => t.treino_id === id);
-    const doDia = T.sessoesDoDia(d).filter(s => tem(s.treino_id));
-    let tid = u.treinoSel || (doDia.length ? doDia[doDia.length - 1].treino_id : plan && plan.treino_id) || null;
-    if (tid && !tem(tid)) tid = null;
-    return {d, ts, tid, plan};
+    const u = ui(), h = hoje(), ts = T.treinos(), tem = id => ts.some(t => t.treino_id === id);
+    let s = u.trSessao ? N.por('tb_sessao', u.trSessao) : null;
+    if (u.trDia !== h) { if (u.trDia && !RT.emCurso(s)) { u.trSessao = u.treinoSel = u.dataTreino = s = null; } u.trDia = h; }      // virou o dia: a escolha de ontem não vale mais
+    if (!s) u.trSessao = null;
+    const d = s ? s.data_sessao : u.dataTreino || h, plan = T.treinoDoDia(d), livre = !s && u.treinoSel === 'livre';
+    let tid = null;
+    if (!s && !livre) {
+      if (u.treinoSel && tem(u.treinoSel)) { tid = u.treinoSel; s = T.sessaoDe(tid, d); }
+      else {
+        const doDia = T.sessoesDoDia(d), abertas = doDia.filter(x => !x.concluida_em), fez = x => T.seriesDaSessao(x.sessao_id).some(feita);
+        const deOntem = () => d === h ? T.sessoesDoDia(addDias(h, -1)).filter(x => RT.emCurso(x) && fez(x)).pop() : null;
+        s = abertas.filter(fez).pop() || deOntem() || doDia.filter(x => x.concluida_em && x.treino_id).pop() || abertas.pop() || (plan ? null : doDia.pop()) || null;
+        if (!s && plan) tid = plan.treino_id;
+      }
+    }
+    if (s) tid = s.treino_id || null;
+    const dia = s ? s.data_sessao : d;
+    return {d: dia, ts, tid, s, livre: livre || (!!s && !s.treino_id), hj: dia === h || RT.emCurso(s)};
   }
-  const zera = u => { u.trAberto = null; u.trSerie = null; u.trRasc = {}; u.fim = false; u.confirma = null; u.trExtra = false; };
+  const chaveVirt = cx => cx.d + '|' + (cx.tid || 'livre');
+  function estrutura(cx) {
+    if (cx.s) return RT.monta(cx.s); if (!cx.tid && !cx.livre) return null;
+    const v = A().E.virt, k = chaveVirt(cx); return v[k] || (v[k] = RT.rascunho(cx.d, cx.tid));
+  }
+  function materializa(cx) {
+    const e = estrutura(cx); if (!e || !e.virtual) return e;
+    const r = RT.gravaRascunho(e); delete A().E.virt[chaveVirt(cx)]; if (A().E.tab === 'treino') ui().trSessao = r.sessao.sessao_id; return r;
+  }
+  const doTreino = (d, tid) => ({d, tid, s: T.sessaoDe(tid, d), livre: false});
+  const zera = u => { paraCrono(); Object.assign(u, {trAberto: null, trSerie: null, trRasc: {}, trTipo: null, fim: false, confirma: null, trHora: false, trDesfaz: null, trAtualiza: null}); };
   const rasc = sid => { const u = ui(); u.trRasc = u.trRasc || {}; return u.trRasc[sid] || (u.trRasc[sid] = {}); };
-  // Exercício aberto: o que a pessoa tocou ou, sem escolha, o primeiro com série por fazer.
+  // Exercício aberto: o que a pessoa tocou ou, sem escolha, o da série da vez.
   function abertoId(e) {
     const u = ui();
     if (u.trAberto === '') return null;
     if (u.trAberto && e.itens.some(it => it.se.sessao_exercicio_id === u.trAberto)) return u.trAberto;
     if (e.sessao.concluida_em) return null;
-    const p = e.itens.find(it => feitasDe(it) < it.series.length);
-    return p ? p.se.sessao_exercicio_id : null;
+    const r = RT.retoma(e); return r ? r.it.se.sessao_exercicio_id : null;
   }
-  // Série da vez dentro do exercício aberto: a que a pessoa tocou ou a primeira por fazer.
   function ativaId(it, e) {
     const u = ui();
     if (u.trSerie && it.series.some(x => x.serie_id === u.trSerie)) return u.trSerie;
     if (e.sessao.concluida_em) return null;
-    const p = it.series.find(x => !feita(x));
-    return p ? p.serie_id : null;
+    const p = RT.pendente(it); return p ? p.serie_id : null;
   }
-  // Valores previstos para a série: a carga do treinador (ou a que a pessoa já usou hoje) e as repetições que fazem sentido com ela.
-  function previsto(it, j, px) {
-    const te = it.te, x = it.series[j], mn = te.repeticoes_min, mx = te.repeticoes_max, antes = it.series.slice(0, j).filter(feita).pop();
-    const c = x.carga_kg != null ? +x.carga_kg : antes ? +antes.carga_kg : px.carga;
-    if (x.repeticoes > 0) return {c, r: x.repeticoes};
-    const u = px.ultima; if (!u) return {c, r: mx};
-    const uj = u.series[Math.min(j, u.series.length - 1)], ur = uj.repeticoes, cu = +uj.carga_kg || 0, menor = Math.min.apply(null, u.series.map(s => s.repeticoes));
-    let r;
-    if (c != null && c > cu) r = Math.max(mn, ur - 2);                 // carga subiu: menos repetições, sem sair da faixa
-    else if (c != null && c < cu) r = Math.round((mn + mx) / 2);       // carga desceu: meio da faixa
-    else if (px.tipo === 'subir') r = ur + 1;                          // sem carga para subir: uma repetição a mais
-    else r = Math.max(ur, Math.min(mx, menor + 1));                    // mesma carga: fechar pelo menos a menor série + 1
-    return {c, r: Math.max(1, Math.min(LIM.repsMax, r))};
+  const semCarga = (med, ex) => !med.c || med.id === 'corpo_lastro' || (ex.tipo_equipamento_id === 'peso_corporal' && med.id !== 'corpo_ajuda');
+  const estimativaMin = e => { const s = e.itens.reduce((n, it) => n + RT.conta(it).n * ((it.te.descanso_segundos || 90) + 40), 0); return Math.max(5, Math.round(s / 300) * 5); };
+  // Uma série por extenso: 22,5 kg × 10, 1:30 min, 400 m em 1:50 min.
+  function extenso(v, med, un) {
+    const c = v.c == null ? null : C.txtUn(v.c, un);
+    if (med.m) return (v.m == null ? '' : RT.distTxt(v.m)) + (med.c && c ? ' com ' + c : v.t ? ' em ' + RT.tempoUn(v.t) : '');
+    if (med.t) return RT.tempoUn(v.t) + (med.c && c ? ' com ' + c : '');
+    if (med.id === 'corpo_ajuda' && v.c > 0) return c + ' de ajuda × ' + v.r;
+    return !med.c || (med.id === 'corpo_lastro' && !(v.c > 0)) || c == null ? pl(v.r, 'repetição', 'repetições') : c + ' × ' + v.r;
   }
-  const passoDe = ex => { const eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id); return eq && +eq.incremento_kg > 0 ? +eq.incremento_kg : eq ? 1 : 2.5; };
-  const semCarga = ex => { const eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id); return !!eq && !(+eq.incremento_kg > 0); };   // peso do corpo
-  const estimativaMin = e => { const s = e.itens.reduce((n, it) => n + it.series.length * ((it.te.descanso_segundos || 90) + 40), 0); return Math.max(5, Math.round(s / 300) * 5); };
-  const minutosDe = s => s.iniciada_em ? Math.max(0, Math.round((Date.now() - Date.parse(s.iniciada_em)) / 60000)) : null;
 
   // ---------- pedaços da tela ----------
-  function escolha(cx, aberta) {
-    const {d, ts, tid} = cx, a = A();
+  function escolha(cx, e, aberta) {
+    const {d, ts, tid} = cx, a = A(), doDia = T.sessoesDoDia(d), atual = cx.s && cx.s.sessao_id;
     if (!aberta) return '';
     return `<div class="trn-esc"><label class="campo" for="tr-data"><span>Dia do treino</span><input id="tr-data" data-tr="data" type="date" value="${esc(d)}" max="${hoje()}"></label>
-      <div class="seg" role="group" aria-label="Treino">${ts.map(t => `<button type="button" class="t-${a.corDe(t)}" data-a="tr-sel" data-t="${esc(t.treino_id)}" aria-pressed="${t.treino_id === tid}">${esc(t.nome)}</button>`).join('')}</div></div>`;
+      ${ts.length ? `<div class="seg" role="group" aria-label="Treino">${ts.map(t => `<button type="button" class="t-${a.corDe(t)}" data-a="tr-sel" data-t="${esc(t.treino_id)}" aria-pressed="${t.treino_id === tid}">${esc(t.nome)}</button>`).join('')}</div>` : ''}
+      ${e && cx.livre ? `<label class="campo" for="tr-nome"><span>Nome deste treino</span><input id="tr-nome" data-tr="nome" type="text" maxlength="60" autocomplete="off" value="${esc(nomeSessao(e.sessao))}"></label>` : RT.pronto() ? '<button type="button" class="btn" data-a="tr-livre">Começar um treino livre</button>' : ''}
+      ${doDia.length > 1 || (doDia.length && !atual) ? `<div class="campo"><span>Treinos deste dia</span><div class="acoes">${doDia.map(s => `<button type="button" class="btn sm" data-a="tr-abre" data-s="${esc(s.sessao_id)}" aria-pressed="${s.sessao_id === atual}">${esc(nomeSessao(s))}${s.concluida_em ? ' · feito' : ''}</button>`).join('')}</div></div>` : ''}</div>`;
   }
-  function linha(it, j, px) {
-    const x = it.series[j], ok = feita(x), pv = ok ? null : previsto(it, j, px), c = ok ? +x.carga_kg : pv.c, r = ok ? x.repeticoes : pv.r;
-    return `<li><button type="button" class="sr-l${ok ? ' ok' : ''}" data-a="tr-serie" data-s="${esc(x.serie_id)}" aria-label="Série ${j + 1}, ${ok ? 'feita' : 'prevista'}: ${c != null ? kg(c) + ' kg, ' : ''}${r} repetições${ok && x.rir != null ? ', sobra ' + sobraTxt(x.rir) : ''}. Tocar para ${ok ? 'corrigir' : 'registrar'}"><span class="n">${j + 1}</span><span class="v">${c != null ? kg(c) + '×' : ''}${r}</span></button></li>`;
+  function linha(it, j, px, un) {
+    const x = it.series[j], ok = feita(x), med = px.med, v = ok ? RT.valores(x, med) : RT.previsto(it, j, px), rot = RT.rotuloSerie(it, j), tp = RT.aquec(x) ? 'Aquecimento' : RT.drop(x) ? 'Drop' : 'Série ' + rot;
+    const rec = ok && recordesDe(x).length > 0;
+    return `<li><button type="button" class="sr-l${ok ? ' ok' : ''}${RT.aquec(x) ? ' aq' : ''}" data-a="tr-serie" data-s="${esc(x.serie_id)}" aria-label="${tp}${x.tipo_serie_id === 'falha' ? ' até a falha' : ''}, ${ok ? 'feita' : 'prevista'}: ${esc(extenso(v, med, un))}${ok && x.rir != null ? ', sobra ' + sobraTxt(x.rir) : ''}${rec ? ', recorde' : ''}. Tocar para ${ok ? 'corrigir' : 'registrar'}"><span class="n">${rot}${x.tipo_serie_id === 'falha' ? 'F' : ''}</span><span class="v">${esc(RT.curto(v, med, un))}</span>${rec ? '<span class="rc" aria-hidden="true">★</span>' : ''}</button></li>`;
   }
-  function degraus(f, valor, passo, rot, max, nome) {
+  const recordesDe = x => g.CL && !RT.aquec(x) ? g.CL.recordesDaSerie(x.serie_id) : [];
+  function degraus(f, txt, passo, rot, max, nome, kgAtual) {
     return `<div class="stp" data-f="${f}" data-p="${passo}" data-max="${max}"><button type="button" class="stp-b" data-stp="-1" aria-label="Menos ${kg(passo)} ${nome}">−</button>
-      <label><input type="text" inputmode="${f === 'r' ? 'numeric' : 'decimal'}" autocomplete="off" enterkeyhint="done" data-tr="${f}" value="${valor == null ? '' : esc(kg(valor))}" placeholder="0" aria-label="${nome}"><span>${rot}</span></label>
+      <label><input type="text" inputmode="${f === 'r' ? 'numeric' : 'decimal'}" autocomplete="off" enterkeyhint="done" data-tr="${f}"${kgAtual == null ? '' : ` data-kg="${kgAtual}"`} value="${esc(txt)}" placeholder="0" aria-label="${nome}"><span>${rot}</span></label>
       <button type="button" class="stp-b" data-stp="1" aria-label="Mais ${kg(passo)} ${nome}">+</button></div>`;
   }
-  function painel(it, j, px, ex) {
-    const x = it.series[j], n = it.series.length, pv = previsto(it, j, px), rs = rasc(x.serie_id), ed = feita(x), u = ui();
-    const c = 'c' in rs ? rs.c : pv.c, r = 'r' in rs ? rs.r : pv.r, rir = 'rir' in rs ? rs.rir : x.rir, anima = u.trAnima === x.serie_id; if (anima) u.trAnima = null;
-    return `<li class="sr-p${anima ? ' entra' : ''}" data-s="${esc(x.serie_id)}"><p class="sr-rot"><b>Série ${j + 1}</b> de ${n}${ed ? ' · corrigindo' : ''}</p>
-      <div class="sr-n">${degraus('c', c, passoDe(ex), px.porLado ? 'kg por halter' : 'kg', LIM.cargaMax, 'kg de carga')}${degraus('r', r, 1, 'reps', LIM.repsMax, 'repetições')}</div>
-      <div class="sr-rir" role="group" aria-label="Repetições de sobra, opcional"><span>Sobra</span><div class="sr-rg">${[0, 1, 2, 3, 4].map(v => `<button type="button" data-a="tr-rir" data-v="${v}" aria-pressed="${rir === v}" aria-label="${v === 4 ? '4 ou mais' : v} de sobra">${sobraTxt(v)}</button>`).join('')}</div></div>
-      <div class="sr-ac"><button type="button" class="btn pri sr-ok" data-a="tr-feita">${IC.ok}${ed ? 'Salvar série' : 'Série feita'}</button>${ed ? '<button type="button" class="btn" data-a="tr-desmarca">Desmarcar</button>' : ''}</div></li>`;
+  const rotTempo = t => t != null && t >= 60 ? 'min' : 'segundos';
+  function campos(v, px, ex, un) {
+    const med = px.med, out = [], u = un === 'lb' ? 'libras' : 'kg', rotC = med.id === 'corpo_ajuda' ? un + ' de ajuda' : med.id === 'corpo_lastro' ? un + ' a mais' : px.porLado ? un + ' por halter' : un;
+    if (med.c) out.push(degraus('c', v.c == null ? '' : C.txt(v.c, un), RT.passoCarga(ex, RT.prefs()), rotC, un === 'lb' ? 2200 : LIM.cargaMax, u + (med.id === 'corpo_ajuda' ? ' de ajuda' : ' de carga'), v.c));
+    if (med.r) out.push(degraus('r', v.r == null ? '' : kg(v.r), 1, 'reps', LIM.repsMax, 'repetições'));
+    if (med.m) out.push(degraus('m', v.m == null ? '' : kg(v.m), med.c ? 5 : 100, 'metros', LIM.distMax, 'metros'));
+    if (med.t) out.push(degraus('t', RT.tempoTxt(v.t), med.m ? 10 : 5, rotTempo(v.t), LIM.tempoMax, 'segundos'));
+    return out.join('');
   }
-  function corpoEx(it, i, cx, e, px, aj, ex) {
-    const te = it.te, se = it.se, n = it.series.length, at = ativaId(it, e), conc = !!e.sessao.concluida_em, ult = px.ultima, ultimaSerie = it.series[n - 1];
-    const orig = te.treino_exercicio_id ? te.exercicio_id : se.exercicio_id, subs = [orig].concat(N.de('tb_exercicio_substituto', 'exercicio_id', orig).map(x => x.substituto_exercicio_id));
-    const nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício';
-    return `<div class="exr-c">${aj ? `<p class="exr-av"><span class="pill warn">${aj.tipo === 'pular' ? 'Pular hoje' : 'Reduzir'}</span> ${esc(aj.texto)}</p>` : ''}
-      <div class="coach ${px.tipo}"><b>${esc(px.titulo)}</b><span>${esc(px.texto)}</span>
-        ${ult ? `<span class="exr-u">Última vez, ${fmtData(ult.data)}: ${ult.series.map(x => kg(x.carga_kg) + '×' + x.repeticoes).join(' · ')}</span>` : ''}
-        ${px.aquecimento && px.aquecimento.length && !feitasDe(it) ? `<span class="exr-u">Aquecimento: ${px.aquecimento.map(w => kg(w[0]) + ' kg × ' + w[1]).join(' · ')}</span>` : ''}
-        ${ex.anotacao ? `<span class="exr-u">Sua anotação: ${esc(ex.anotacao)}</span>` : ''}</div>
-      <ol class="sr">${it.series.map((x, j) => x.serie_id === at ? painel(it, j, px, ex) : linha(it, j, px)).join('')}</ol>
-      <div class="acoes exr-ms">${n < LIM.seriesMax ? '<button type="button" class="btn sm" data-a="tr-mais-serie">+ série</button>' : ''}${n > 1 && !feita(ultimaSerie) ? '<button type="button" class="btn sm" data-a="tr-menos-serie">− série</button>' : ''}</div>
-      <details class="dica exr-mais"${ui().trMais === se.sessao_exercicio_id ? ' open' : ''}><summary>Trocar aparelho, execução e anotação</summary>
-        ${subs.length > 1 ? `<label class="troca" for="tr-tr-${i}">Aparelho ocupado ou incômodo? Troque por<select id="tr-tr-${i}" data-tr="trocar">${subs.map(id => `<option value="${esc(id)}"${id === se.exercicio_id ? ' selected' : ''}>${esc(nomeEx(id))}</option>`).join('')}</select></label>` : ''}
-        ${ex.dica_execucao ? `<p class="nota"><b>Execução e cuidados.</b> ${esc(ex.dica_execucao)}</p>` : ''}
-        <label class="troca" for="tr-an-${i}">Sua anotação: banco, pino, pegada<input id="tr-an-${i}" type="text" maxlength="300" autocomplete="off" data-tr="anot" data-ex="${esc(ex.exercicio_id)}" value="${esc(ex.anotacao || '')}" placeholder="Ex.: banco no 4, pino 7"></label>
-        ${!te.treino_exercicio_id && !conc ? '<div class="acoes"><button type="button" class="btn sm perigo" data-a="tr-extra-rm">Tirar deste treino</button></div>' : ''}</details></div>`;
+  // Uma linha com as anilhas de cada lado; tocar abre o desenho da barra.
+  function anilhas(c, ex) {
+    const eq = RT.equipDe(ex), r = c > 0 && C.usaAnilhas(eq) ? C.anilhas(c, eq, RT.prefs()) : null; if (!r) return '';
+    return `<details class="sr-an"${ui().trAnil ? ' open' : ''}><summary>${esc(r.exata ? r.texto : 'Não fecha com as suas anilhas')}</summary>${g.AJ.treino.montagem(c, eq)}</details>`;
+  }
+  function painel(it, j, px, ex, un) {
+    const x = it.series[j], med = px.med, v = Object.assign({}, RT.previsto(it, j, px)), rs = rasc(x.serie_id), ed = feita(x), u = ui(); ['c', 'r', 't', 'm'].forEach(k => { if (k in rs) v[k] = rs[k]; });
+    const rir = 'rir' in rs ? rs.rir : x.rir, anima = u.trAnima === x.serie_id; if (anima) u.trAnima = null;
+    const ct = RT.conta(it), rot = RT.rotuloSerie(it, j), nome = RT.aquec(x) ? 'Aquecimento' : RT.drop(x) ? 'Drop' : 'Série ' + rot, total = it.series.filter(y => !RT.aquec(y) && !RT.drop(y)).length, alvoTxt = (t => t ? ' · alvo ' + t : '')(RT.faixaTxt(RT.alvoDe(it, j, px))), escolhe = u.trTipo === x.serie_id, conta = cr && cr.sid === x.serie_id;
+    const tipos = escolhe ? `<div class="sr-tp" role="group" aria-label="Tipo da série">${RT.TIPOS.filter(t => RT.pronto() || t[0] === 'trabalho' || t[0] === 'aquecimento').map(t => `<button type="button" data-a="tr-tipo-v" data-v="${t[0]}" aria-pressed="${x.tipo_serie_id === t[0]}"><b>${t[1]}</b><small>${t[2]}</small></button>`).join('')}</div>` : '';
+    return `<li class="sr-p${anima ? ' entra' : ''}" data-s="${esc(x.serie_id)}" data-ex="${esc(ex.exercicio_id || '')}"><div class="sr-rot"><button type="button" class="sr-tb" data-a="tr-tipo" aria-expanded="${escolhe}" aria-label="${nome}. Tocar para mudar o tipo da série"><b>${nome}</b>${IC.seta}</button> <span>${RT.aquec(x) ? 'não conta volume' : RT.drop(x) ? 'sem descanso' : 'de ' + total + (x.tipo_serie_id === 'falha' ? ' · até a falha' : '')}${alvoTxt}${ed ? ' · corrigindo' : ''}</span></div>${tipos}
+      <div class="sr-n">${campos(v, px, ex, un)}</div><div class="sr-an-c">${med.c && med.id !== 'corpo_ajuda' ? anilhas(v.c, ex) : ''}</div>
+      ${med.r && !RT.aquec(x) && !RT.drop(x) && x.tipo_serie_id !== 'falha' ? `<div class="sr-rir" role="group" aria-label="Repetições de sobra, opcional"><span>Sobra</span><div class="sr-rg">${[0, 1, 2, 3, 4].map(k => `<button type="button" data-a="tr-rir" data-v="${k}" aria-pressed="${rir === k}" aria-label="${k === 4 ? '4 ou mais' : k} de sobra">${sobraTxt(k)}</button>`).join('')}</div></div>` : ''}
+      <div class="sr-ac">${med.t && !ed ? `<button type="button" class="btn" data-a="tr-crono">${conta ? 'Parar' : 'Cronômetro'}</button>` : ''}<button type="button" class="btn pri sr-ok" data-a="tr-feita">${IC.ok}${ed ? 'Salvar série' : 'Série feita'}</button>${ed ? '<button type="button" class="btn" data-a="tr-desmarca">Desmarcar</button>' : ''}</div></li>`;
+  }
+  function opcoes(it, i, e, px, ex, conc) {
+    const te = it.te, se = it.se, n = e.itens.length, orig = te.treino_exercicio_id ? te.exercicio_id : se.exercicio_id, fora = new Set(e.itens.map(y => y.se.exercicio_id)); fora.delete(se.exercicio_id);
+    const subs = [orig].concat(N.de('tb_exercicio_substituto', 'exercicio_id', orig).map(x => x.substituto_exercicio_id)).filter((x, k, xs) => xs.indexOf(x) === k && !fora.has(x)), novo = RT.pronto(), grupo = RT.grupoDe(e, it), comProx = i < n - 1 && !grupo.includes(e.itens[i + 1]);
+    return `<details class="dica exr-mais"${ui().trMais === se.sessao_exercicio_id ? ' open' : ''}><summary>Trocar, mover, medir e anotar</summary>
+        ${!conc && subs.length > 1 ? `<label class="troca" for="tr-tr-${i}">Aparelho ocupado ou incômodo? Troque por<select id="tr-tr-${i}" data-tr="trocar">${subs.map(id => `<option value="${esc(id)}"${id === se.exercicio_id ? ' selected' : ''}>${esc(nomeEx(id))}</option>`).join('')}</select></label>` : ''}
+        ${conc ? '' : `<div class="acoes"><button type="button" class="btn sm" data-a="tr-trocar">Trocar por qualquer outro</button>${novo && comProx ? `<button type="button" class="btn sm" data-a="tr-junta">Supersérie com ${esc(nomeEx(e.itens[i + 1].se.exercicio_id))}</button>` : ''}${grupo.length > 1 ? '<button type="button" class="btn sm" data-a="tr-separa">Separar da supersérie</button>' : ''}</div>`}
+        ${novo ? `<label class="troca" for="tr-md-${i}">Como este exercício é medido<select id="tr-md-${i}" data-tr="medida" data-ex="${esc(ex.exercicio_id)}">${Object.values(RT.MEDIDAS).map(k => `<option value="${k.id}"${k === px.med ? ' selected' : ''}>${k.nome}</option>`).join('')}</select></label>
+        <label class="troca" for="tr-nd-${i}">Nota só de hoje<input id="tr-nd-${i}" type="text" maxlength="300" autocomplete="off" data-tr="notadia" value="${esc(se.observacao || '')}" placeholder="Ex.: ombro cansado, pegada mais aberta"></label>` : ''}
+        <label class="troca" for="tr-an-${i}">Nota que fica: banco, pino, pegada<input id="tr-an-${i}" type="text" maxlength="300" autocomplete="off" data-tr="anot" data-ex="${esc(ex.exercicio_id)}" value="${esc(ex.anotacao || '')}" placeholder="Ex.: banco no 4, pino 7"></label>
+        <div class="acoes">${g.EX.botao(ex.exercicio_id, 'Execução, histórico e recordes')}${novo ? `<button type="button" class="btn sm" data-a="tr-prog" data-ex="${esc(ex.exercicio_id)}">${ex.progressao_desligada ? 'Voltar a sugerir a carga' : 'Parar de sugerir a carga'}</button>` : ''}</div>
+        <div class="acoes"><button type="button" class="btn sm" data-a="tr-sobe"${i ? '' : ' disabled'}>Subir</button><button type="button" class="btn sm" data-a="tr-desce"${i < n - 1 ? '' : ' disabled'}>Descer</button><button type="button" class="btn sm perigo" data-a="tr-extra-rm">Tirar deste treino</button></div></details>`;
+  }
+  // Exercício que entrou no lugar do da rotina: diz por quê e volta com um toque.
+  function doDia(it, cx, conc) {
+    const te = it.te, orig = te.treino_exercicio_id && te.exercicio_id !== it.se.exercicio_id ? te.exercicio_id : null; if (!orig || conc) return '';
+    const dor = T.ajustesDor(cx.tid, cx.d)[te.treino_exercicio_id], var1 = !dor && g.GE.trocaDoDia(te, it.se.exercicio_id, cx.d, {}); if (!dor && !var1) return '';
+    return `<p class="exr-av"><span class="pill">${dor ? 'No lugar de ' + esc(nomeEx(orig)) : 'Variação'}</span> ${dor ? 'Volta ao original sozinho quando a dor baixar de 5.' : 'Hoje entra no lugar de ' + esc(nomeEx(orig)) + '.'} <button type="button" class="lkb" data-a="tr-original">Usar ${esc(nomeEx(orig))}</button></p>`;
+  }
+  // O que muda no treino inteiro: semana do ciclo, prontidão e dor em mais de um exercício.
+  function avisosDia(cx, e, pr, aj, comecou) {
+    const s = e.sessao, m = e.dia || {}, c = m.ciclo, L = [], linha = (pill, tom, txt, bs) => L.push(`<p class="trn-pr"><span class="pill${tom}">${pill}</span><span>${esc(txt)}</span>${bs || ''}</p>`), bt = (a, t, at) => `<button type="button" class="lkb" data-a="${a}"${at || ''}>${t}</button>`;
+    if (m.deload) linha('Semana leve', ' warn', 'Metade das séries, mesma carga e ' + m.rir + ' de sobra.', !comecou && c && c.deload && cx.d === hoje() ? (c.linha.semanas_adiadas < T.R.adiaMax ? bt('ge-adia', 'Adiar') : '') + bt('ge-pula', 'Pular') : '');
+    else if (c && !comecou) linha('Semana ' + c.semana + ' de ' + c.total, '', 'Pare cada série com ' + m.rir + ' de sobra.');
+    if (s.prontidao_aplicada) linha('Carga segurada', ' warn', 'Só neste treino: mesma carga e 1 repetição a mais de sobra.', bt('tr-segura', 'Desfazer'));
+    else if (pr.nivel !== 'boa' && !comecou) linha('Prontidão ' + pr.nivel, ' warn', pr.conselho, pr.nivel === 'baixa' && cx.tid && RT.pronto() && !m.deload ? bt('tr-segura', 'Aplicar a este treino') : '');
+    const trocas = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).troca && !it.series.some(feita));
+    const parar = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).tipo === 'parar').length, todas = trocas.length > 1 ? bt('tr-trocas-dor', 'Trocar todos por outros que poupam') : '';
+    if (parar) linha('Dor forte', ' warn', (parar === 1 ? '1 exercício de hoje carrega' : parar + ' exercícios de hoje carregam') + ' a região: não faça. Procure um médico ou fisioterapeuta.', todas);
+    else if (trocas.length > 1) linha('Dor', ' warn', trocas.length + ' exercícios de hoje pegam na região dolorida.', todas);
+    return L.join('');
+  }
+  function corpoEx(it, i, cx, e, px, aj, ex, un) {
+    const te = it.te, se = it.se, n = it.series.length, at = ativaId(it, e), conc = !!e.sessao.concluida_em, ult = px.ultima, med = px.med, fez = it.series.some(feita), grupo = RT.grupoDe(e, it);
+    const recs = it.series.filter(feita).map(recordesDe).filter(r => r.length).pop(), comAq = it.series.some(RT.aquec), aq = px.aquecimento || [];
+    return `<div class="exr-c">${aj ? `<p class="exr-av"><span class="pill warn">${aj.tipo === 'parar' ? 'Dor forte' : aj.tipo === 'pular' ? 'Pular hoje' : 'Reduzir'}</span> ${esc(aj.texto)}${aj.troca && !conc ? ` <button type="button" class="lkb" data-a="tr-troca-dor" data-cat="${esc(aj.troca.catalogo_id)}">Trocar por ${esc(aj.troca.nome)}</button>` : ''}</p>` : ''}${doDia(it, cx, conc)}
+      ${grupo.length > 1 ? `<p class="exr-av"><span class="pill">Supersérie</span> Alterne com ${esc(grupo.filter(y => y !== it).map(y => nomeEx(y.se.exercicio_id)).join(' e '))}. O descanso vem no fim da volta.</p>` : ''}
+      <div class="coach ${px.tipo}"><b>${esc(px.titulo)}</b><span>${esc(px.texto)}</span></div>
+      <div class="exr-ref">${ult ? `<span class="exr-u">Última vez, ${fmtData(ult.data)}: ${esc(ult.series.map(x => RT.curto(RT.valores(x, med), med, un)).join(' · '))}</span>` : ''}${aq.length && px.mostraAq && !fez && !comAq ? `<span class="exr-u">Aquecimento: ${aq.map(w => C.txtUn(w.kg, un) + ' × ' + w.reps).join(' · ')}</span>` : ''}${te.observacao ? `<span class="exr-u">Nota da rotina: ${esc(te.observacao)}</span>` : ''}${ex.anotacao ? `<span class="exr-u">Sua anotação: ${esc(ex.anotacao)}</span>` : ''}${se.observacao ? `<span class="exr-u">Hoje: ${esc(se.observacao)}</span>` : ''}</div>
+      <ol class="sr">${it.series.map((x, j) => x.serie_id === at ? painel(it, j, px, ex, un) : linha(it, j, px, un)).join('')}</ol>
+      ${recs ? `<p class="sr-rec"><span class="pill good">Recorde</span> ${esc(recs[0].nome)}: ${esc(RT.naUnidade(recs[0].texto, RT.prefs()))}, antes ${esc(RT.naUnidade(recs[0].anterior, RT.prefs()))}</p>` : ''}
+      <div class="acoes exr-ms">${n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-mais-serie">+ série</button>' : ''}${n > 1 && !feita(it.series[n - 1]) ? '<button type="button" class="btn sm" data-a="tr-menos-serie">− série</button>' : ''}${!conc && RT.pronto() && med.c && med.r && n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-drop">+ drop</button>' : ''}${aq.length && !comAq && !fez ? '<button type="button" class="btn sm" data-a="tr-aquece">Incluir aquecimento</button>' : ''}</div>
+      ${opcoes(it, i, e, px, ex, conc)}</div>`;
   }
   function cartao(it, i, cx, e, aberto, ajustes) {
-    const se = it.se, te = it.te, id = se.sessao_exercicio_id, ex = N.por('tb_exercicio', se.exercicio_id) || {}, n = it.series.length, f = feitasDe(it), on = aberto === id;
-    const px = T.proxima(te, cx.d, se.exercicio_id), aj = te.treino_exercicio_id ? ajustes[te.treino_exercicio_id] : null;
-    const resumo = on ? n + ' × ' + faixaReps(te) + ' · descanso ' + U.seg2(te.descanso_segundos || 90) + ' · sobra ' + te.rir_alvo + (px.porLado ? ' · por halter' : '')
-      : f ? it.series.filter(feita).map(x => kg(x.carga_kg) + '×' + x.repeticoes).join(' · ') : n + ' × ' + faixaReps(te) + (px.carga != null ? ' · ' + kg(px.carga) + ' kg' : '');
-    const pts = n <= 6 ? `<span class="exr-pts" aria-hidden="true">${it.series.map(x => `<i${feita(x) ? ' class="ok"' : ''}></i>`).join('')}</span>` : `<span class="exr-ct" aria-hidden="true">${f}/${n}</span>`;
-    return `<section class="card exr${on ? ' aberto' : ''}${f === n ? ' feito' : ''}" data-se="${esc(id)}">
-      <button type="button" class="exr-cab" data-a="tr-abrir" aria-expanded="${on}" aria-label="${esc(ex.nome)}: ${f} de ${n} séries feitas"><span class="exr-n">${f === n ? IC.ok : i + 1}</span><span class="exr-t"><b>${esc(ex.nome)}</b><small>${esc(resumo)}</small></span>${aj && !on ? `<span class="pill warn">${aj.tipo === 'pular' ? 'Pular' : 'Reduzir'}</span>` : ''}${pts}<span class="exr-s">${IC.seta}</span></button>
-      ${on ? corpoEx(it, i, cx, e, px, aj, ex) : ''}</section>`;
+    const se = it.se, te = it.te, id = se.sessao_exercicio_id, ex = RT.linhaEx(se.exercicio_id), un = RT.prefs().unidade, {f, n} = RT.conta(it), on = aberto === id;
+    const px = RT.dica(it, cx.d, cx.tid), med = px.med, aj = te.treino_exercicio_id && te.exercicio_id === se.exercicio_id ? ajustes[te.treino_exercicio_id] : null, gr = RT.grupoDe(e, it), sup = gr.length > 1;
+    const alvo = med.r ? faixaReps(te) : med.m ? RT.distTxt(px.dist) : RT.tempoUn(px.tempo), fs = it.series.filter(x => feita(x) && !RT.aquec(x));
+    const resumo = (sup ? 'Supersérie · ' : '') + (on ? n + (alvo ? ' × ' + alvo : ' séries') + ' · descanso ' + U.seg2(te.descanso_segundos || 90) + (med.r ? ' · sobra ' + te.rir_alvo : '')
+      : f ? fs.map(x => RT.curto(RT.valores(x, med), med, un)).join(' · ') : n + (alvo ? ' × ' + alvo : ' séries') + (med.c && px.carga > 0 ? ' · ' + C.txtUn(px.carga, un) : ''));
+    const pts = n <= 6 ? `<span class="exr-pts" aria-hidden="true">${it.series.filter(x => !RT.aquec(x)).map(x => `<i${feita(x) ? ' class="ok"' : ''}></i>`).join('')}</span>` : `<span class="exr-ct" aria-hidden="true">${f}/${n}</span>`;
+    return `<section class="card exr${on ? ' aberto' : ''}${n && f === n ? ' feito' : ''}${sup ? ' sup' + (gr[gr.length - 1] === it ? ' sup-fim' : '') : ''}" data-se="${esc(id)}">
+      <button type="button" class="exr-cab" data-a="tr-abrir" aria-expanded="${on}" aria-label="${esc(ex.nome)}: ${f} de ${n} séries feitas${sup ? ', em supersérie' : ''}"><span class="exr-n">${n && f === n ? IC.ok : i + 1}</span><span class="exr-t"><b>${esc(ex.nome)}</b><small>${esc(resumo)}</small></span>${aj && !on ? `<span class="pill warn">${aj.tipo === 'parar' ? 'Não faça' : aj.tipo === 'pular' ? 'Pular' : 'Reduzir'}</span>` : ''}${pts}<span class="exr-s">${IC.seta}</span></button>
+      ${on ? corpoEx(it, i, cx, e, px, aj, ex, un) : ''}</section>`;
   }
-  function resumoFim(s, pl) {
-    const r = T.resumoSessao(s), dv = r.variacaoVolumePct;
+  const temHorario = () => RT.pronto();
+  function resumoFim(s, plano) {
+    const r = T.resumoSessao(s), dv = r.variacaoVolumePct, p = RT.prefs(), recs = g.CL.recordesDoTreino(s.sessao_id), vol = C.txtVolume(r.volume, p.unidade).split(' ');
     return `<section class="card trn-ok"><p class="trn-selo">Treino concluído</p>
-      <div class="stats trn-st"><div class="stat"><b>${r.series}</b><span>séries feitas</span></div><div class="stat"><b>${num(r.volume, 0)}</b><span>kg de volume${dv != null ? ' (' + (dv >= 0 ? '+' : '−') + num(Math.abs(dv), 0) + '%)' : ''}</span></div><div class="stat"><b>${r.cumprimento == null ? '–' : r.cumprimento + '%'}</b><span>séries na faixa</span></div>${r.minutos == null ? '' : `<div class="stat"><b>${r.minutos}</b><span>minutos</span></div>`}</div>
-      ${r.recordes.length ? `<div class="trn-rec"><span class="pill good">Recorde</span>${r.recordes.map(x => `<p><b>${esc(x.nome)}</b> ${kg(x.serie.carga_kg)} kg × ${x.serie.repeticoes}</p>`).join('')}</div>` : ''}
+      <div class="stats trn-st"><div class="stat"><b>${r.series}</b><span>${r.series === 1 ? 'série feita' : 'séries feitas'}</span></div><div class="stat"><b>${vol[0]}</b><span>${vol[1]} de volume${dv != null ? ' (' + (dv >= 0 ? '+' : '−') + num(Math.abs(dv), 0) + '%)' : ''}</span></div>${r.cumprimento == null ? '' : `<div class="stat"><b>${r.cumprimento}%</b><span>séries na faixa</span></div>`}${r.minutos == null ? '' : `<div class="stat"><b>${r.minutos}</b><span>${r.minutos === 1 ? 'minuto' : 'minutos'}</span></div>`}</div>
+      ${recs.length ? `<div class="trn-rec"><span class="pill good">${recs.length === 1 ? 'Recorde' : recs.length + ' recordes'}</span>${recs.map(x => `<p><b>${esc(nomeEx(x.exercicio_id))}</b> ${esc(x.nome)}: ${esc(RT.naUnidade(x.texto, p))}</p>`).join('')}</div>` : ''}
       ${s.esforco_percebido || s.observacao ? `<p class="nota">${s.esforco_percebido ? 'Esforço ' + s.esforco_percebido + ' de 10' : ''}${s.esforco_percebido && s.observacao ? ' · ' : ''}${esc(s.observacao || '')}</p>` : ''}
-      ${pl && pl.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(pl.orientacao_cardio)}</p>` : ''}
-      <div class="acoes"><button type="button" class="btn sm" data-a="tr-reabrir">Reabrir treino</button>${g.PWA ? g.PWA.botaoCompartilhar('Compartilhar', 'Treino ' + ((N.por('tb_treino', s.treino_id) || {}).nome || '') + ' concluído no Projeto Shape: ' + r.series + ' séries, ' + num(r.volume, 0) + ' kg de volume' + (r.minutos ? ', ' + r.minutos + ' min' : '') + '.' + (r.recordes.length ? ' Recorde: ' + r.recordes.map(x => x.nome + ' ' + kg(x.serie.carga_kg) + ' kg × ' + x.serie.repeticoes).join(', ') + '.' : ''), 'btn sm') : ''}</div></section>`;
+      ${plano && plano.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(plano.orientacao_cardio)}</p>` : ''}
+      ${g.BT ? g.BT.resumo(s.sessao_id) : ''}
+      <div class="acoes"><button type="button" class="btn sm" data-a="tr-reabrir">Reabrir treino</button>${temHorario() ? '<button type="button" class="btn sm" data-a="tr-hora">Corrigir horário</button>' : ''}${!s.treino_id && g.PT && g.PT.botaoSessao ? g.PT.botaoSessao(s.sessao_id) : ''}${g.IMG ? g.IMG.botao(s.sessao_id) : ''}</div></section>`;
   }
-  function formFim() {
-    const u = ui(), esf = u.trEsf || 7, regs = T.regioes();
+  // Só aparece logo depois de concluir e só se a rotina ficou diferente do que foi feito.
+  function cartaoRotina(s) {
+    const m = ui().trAtualiza === s.sessao_id ? RT.mudancas(s.sessao_id) : null; if (!m) return '';
+    const L = m.entram.map(n => 'Entra ' + n + '.').concat(m.saem.map(n => 'Sai ' + n + '.'), m.series.map(x => x.nome + ': de ' + x.de + ' para ' + pl(x.para, 'série', 'séries') + '.'), m.ordem ? ['A ordem dos exercícios muda para a de hoje.'] : []);
+    return `<section class="card trn-rot"><h2>Atualizar a rotina ${esc(nomeSessao(s))}?</h2><p class="nota">Você treinou diferente do planejado:</p><ul>${L.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <div class="acoes"><button type="button" class="btn pri" data-a="tr-rotina-sim">Atualizar rotina</button><button type="button" class="btn" data-a="tr-rotina-nao">Manter como está</button></div></section>`;
+  }
+  function formHora(s) {
+    const ini = s.iniciada_em ? new Date(s.iniciada_em) : null, min = RT.minutosDe(s);
+    return `<form class="card" data-form="tr-hora"><h2>Dia e horário</h2>
+      <div class="linha"><label class="campo" for="th-data"><span>Dia</span><input id="th-data" type="date" max="${hoje()}" value="${esc(s.data_sessao)}" required></label><label class="campo" for="th-ini"><span>Começou às</span><input id="th-ini" type="time" value="${ini ? U.pad(ini.getHours()) + ':' + U.pad(ini.getMinutes()) : ''}"></label></div>
+      <div class="linha">${s.concluida_em ? `<label class="campo" for="th-dur"><span>Duração, minutos</span><input id="th-dur" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${ini && min != null ? min : ''}"></label>` : ''}<label class="campo" for="th-pausa"><span>Pausa, minutos</span><input id="th-pausa" type="text" inputmode="numeric" maxlength="3" autocomplete="off" value="${s.pausa_segundos ? Math.round(s.pausa_segundos / 60) : ''}" placeholder="0"></label></div>
+      ${s.concluida_em ? '<p class="nota">A duração já é sem a pausa.</p>' : ''}<div class="acoes"><button class="btn pri" type="submit">Salvar horário</button><button type="button" class="btn" data-a="tr-hora">Cancelar</button></div></form>`;
+  }
+  function formFim(s) {
+    const u = ui(), esf = u.trEsf || s.esforco_percebido || 7, regs = T.regioes(), dor = id => (N.linhas('tb_registro_dor').find(x => x.regiao_corporal_id === id && x.momento_dor_id === 'pos_treino' && x.data_registro === s.data_sessao) || {}).intensidade || 0;
     return `<form class="card trn-fim" data-form="tr-fim"><h2>Como foi o treino?</h2>
       <div class="campo"><span id="tr-esf-r">Esforço: <output id="tr-esf-o">${esf}</output> de 10</span><div class="nota10" role="group" aria-labelledby="tr-esf-r">${Array.from({length: 10}, (_, k) => `<button type="button" data-a="tr-esf" data-v="${k + 1}" aria-pressed="${esf === k + 1}">${k + 1}</button>`).join('')}</div><small class="nota">1 é passeio, 10 é não sobrar nada.</small></div>
-      ${regs.map(r => `<label class="campo" for="f-d-${esc(r.regiao_corporal_id)}"><span>${esc(r.nome)}: dor <output id="f-d-${esc(r.regiao_corporal_id)}-o">0</output> de 10</span><input id="f-d-${esc(r.regiao_corporal_id)}" data-reg="${esc(r.regiao_corporal_id)}" type="range" min="0" max="10" step="1" value="0"></label>`).join('')}
-      <label class="campo" for="tr-nota"><span>Nota do treino (opcional)</span><textarea id="tr-nota" maxlength="600" placeholder="Algo que incomodou, aparelho trocado, como se sentiu"></textarea></label>
+      ${regs.map(r => { const v = dor(r.regiao_corporal_id); return `<label class="campo" for="f-d-${esc(r.regiao_corporal_id)}"><span>${esc(r.nome)}: dor <output id="f-d-${esc(r.regiao_corporal_id)}-o">${v}</output> de 10</span><input id="f-d-${esc(r.regiao_corporal_id)}" data-reg="${esc(r.regiao_corporal_id)}" type="range" min="0" max="10" step="1" value="${v}"></label>`; }).join('')}
+      <label class="campo" for="tr-nota"><span>Nota do treino (opcional)</span><textarea id="tr-nota" maxlength="600" placeholder="Algo que incomodou, aparelho trocado, como se sentiu">${esc(s.observacao || '')}</textarea></label>
       <div class="acoes"><button class="btn pri" type="submit">Salvar e concluir</button><button type="button" class="btn" data-a="tr-fim-nao">Voltar</button></div></form>`;
   }
-  function extra(e) {
-    const u = ui(), naSessao = new Set(e.itens.map(it => it.se.exercicio_id)), porGrupo = {};
-    if (!u.trExtra) return '<button type="button" class="btn trn-ex" data-a="tr-extra">+ Exercício fora do plano</button>';
-    N.linhas('tb_exercicio').filter(x => x.ativo !== false && !naSessao.has(x.exercicio_id)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).forEach(x => { const m = T.musculos(x.exercicio_id).find(q => +q.fator_volume === 1), gn = m ? (N.por('tb_grupo_muscular', m.grupo_muscular_id) || {}).nome : 'Outros'; (porGrupo[gn] = porGrupo[gn] || []).push(x); });
-    return `<section class="card"><label class="troca" for="tr-extra-ex">Fazer hoje um exercício que não está no plano<select id="tr-extra-ex">${Object.keys(porGrupo).sort((a, b) => a.localeCompare(b, 'pt-BR')).map(gn => `<optgroup label="${esc(gn)}">${porGrupo[gn].map(x => `<option value="${esc(x.exercicio_id)}">${esc(x.nome)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-      <div class="acoes"><button type="button" class="btn sm" data-a="tr-extra-add">Adicionar a este treino</button><button type="button" class="btn sm" data-a="tr-extra">Cancelar</button></div></section>`;
+  // Escolher exercício na Biblioteca, para somar ou para trocar.
+  function escolheExercicio(seid) {
+    const e = estrutura(contexto()), it = seid && e.itens.find(x => x.se.sessao_exercicio_id === seid);
+    g.EX.escolhe({titulo: it ? 'Trocar ' + nomeEx(it.se.exercicio_id) : 'Adicionar exercício', fora: e ? e.itens.map(x => x.se.exercicio_id) : [], aoEscolher: exId => { if (it) trocaPor(seid, exId); else soma(exId); }});
+  }
+  function soma(exId) {
+    const a = A(), u = ui(), m = materializa(contexto()); if (m.itens.length >= LIM.exercicios) return a.toast('Um treino cabe até ' + LIM.exercicios + ' exercícios.');
+    const novo = RT.somaExercicio(m.sessao.sessao_id, exId); Object.assign(u, {trAberto: novo, trSerie: null, fim: false}); a.render(true); rola(novo); a.toast(nomeEx(exId) + ' entrou no treino.');
+  }
+  function trocaPor(seid, exId) {
+    const a = A(), u = ui(); materializa(contexto()); const de = nomeEx(N.por('tb_sessao_exercicio', seid).exercicio_id), id = RT.troca(seid, exId);
+    T.seriesDe(id).forEach(x => delete (u.trRasc || {})[x.serie_id]); Object.assign(u, {trAberto: id, trSerie: null, trMais: null}); a.render(true); rola(id);
+    a.toast(id === seid ? 'Agora é ' + nomeEx(exId) + '.' : 'As séries feitas ficaram em ' + de + '. ' + nomeEx(exId) + ' entrou logo depois.');
   }
 
   // ---------- a tela ----------
   function tela() {
-    const a = A(), u = ui(), cx = contexto(), {d, ts, tid} = cx, hj = d === hoje(), quando = (hj ? 'Hoje' : 'Registrando') + ' · ' + U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d);
-    if (!ts.length) return `${a.faixa()}<div class="col"><section class="card"><h2>Sem plano</h2><p class="nota">Nenhum plano de treino vigente. Monte o seu em Plano.</p><div class="acoes"><a class="btn pri" href="#plano">Abrir o plano</a></div></section></div>`;
-    if (!tid) { telaAcesa(false);
-      return `${a.faixa()}<div class="col trn t-descanso"><header class="trn-topo"><h1 class="trn-nome">Descanso</h1><div class="trn-q"><p class="eyebrow">${quando}</p></div></header><p class="nota">O plano não tem treino neste dia. Para treinar mesmo assim, escolha o treino.</p>${escolha(cx, true)}</div>`; }
-    const tr = N.por('tb_treino', tid), e = a.estrutura(d, tid), s = e.sessao, conc = !!s.concluida_em, pl = T.plano(), pr = T.prontidao(d), aj = T.ajustesDor(tid, d);
-    const feitas = e.itens.reduce((n, it) => n + feitasDe(it), 0), total = e.itens.reduce((n, it) => n + it.series.length, 0), aberto = abertoId(e), min = minutosDe(s), andando = hj && !conc && feitas > 0;
-    u.trTela = {d, tid}; telaAcesa(andando);
-    if (andando && aberto && u.trVisto !== d + tid) setTimeout(() => rola(aberto), 0);   // voltou para a aba no meio do treino: já cai no exercício da vez
-    u.trVisto = d + tid;
-    const barra = `<div class="trn-fixo"><div class="trn-barra" role="group" aria-label="Exercícios do treino">${e.itens.map((it, i) => { const n = it.series.length, f = feitasDe(it), id = it.se.sessao_exercicio_id;
-      return `<button type="button" class="ani${f === n ? ' ok' : ''}${aberto === id ? ' at' : ''}" data-a="tr-ir" data-se="${esc(id)}" style="--f:${(n ? f / n : 0).toFixed(2)};--h:${Math.min(30, 10 + n * 4)}px" aria-label="${i + 1}. ${esc((N.por('tb_exercicio', it.se.exercicio_id) || {}).nome || 'Exercício')}: ${f} de ${n} séries"><i></i></button>`; }).join('')}</div>
+    const a = A(), u = ui(), cx = contexto(), {d, ts, tid, hj} = cx, quando = (d === hoje() ? 'Hoje' : hj ? 'Desde ontem' : 'Registrando') + ' · ' + U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d), e = estrutura(cx);
+    if (!e) { telaAcesa(false); u.trTela = null;
+      if (!ts.length) return `${a.faixa()}<div class="col"><section class="card"><h2>Sem plano</h2><p class="nota">Nenhum plano de treino vigente. Monte o seu em Plano${RT.pronto() ? ' ou comece um treino livre e escolha os exercícios na hora' : ''}.</p><div class="acoes"><a class="btn pri" href="#plano">Abrir o plano</a>${RT.pronto() ? '<button type="button" class="btn" data-a="tr-livre">Começar um treino livre</button>' : ''}</div></section></div>`;
+      return `${a.faixa()}<div class="col trn t-descanso"><header class="trn-topo"><h1 class="trn-nome">Descanso</h1><div class="trn-q"><p class="eyebrow">${quando}</p></div></header><p class="nota">O plano não tem treino neste dia. Para treinar mesmo assim, escolha o treino.</p>${escolha(cx, null, true)}</div>`; }
+    const tr = N.por('tb_treino', tid), s = e.sessao, conc = !!s.concluida_em, plano = tid ? T.plano() : null, pr = T.prontidao(d), aj = tid ? T.ajustesDor(tid, d) : {}, vazio = !e.itens.length;
+    const ct = e.itens.map(RT.conta), feitas = ct.reduce((n, x) => n + x.f, 0), total = ct.reduce((n, x) => n + x.n, 0), aberto = abertoId(e), min = RT.minutosDe(s, RT.termino(s)), comecou = e.itens.some(it => it.series.some(feita)), andando = hj && !conc && comecou, pausa = !conc && !!s.pausada_em;
+    u.trTela = {sid: s.sessao_id}; telaAcesa(andando && !pausa);
+    if (andando && aberto && u.trVisto !== s.sessao_id) setTimeout(() => rola(aberto), 0);   // voltou para a aba no meio do treino: já cai no exercício da vez
+    u.trVisto = s.sessao_id;
+    const barra = vazio ? '' : `<div class="trn-fixo"><div class="trn-barra" role="group" aria-label="Exercícios do treino">${e.itens.map((it, i) => { const {f, n} = ct[i], id = it.se.sessao_exercicio_id;
+      return `<button type="button" class="ani${n && f === n ? ' ok' : ''}${aberto === id ? ' at' : ''}" data-a="tr-ir" data-se="${esc(id)}" style="--f:${(n ? f / n : 0).toFixed(2)};--h:${Math.min(30, 10 + n * 4)}px" aria-label="${i + 1}. ${esc(nomeEx(it.se.exercicio_id))}: ${f} de ${n} séries"><i></i></button>`; }).join('')}</div>
       <p class="trn-ct" aria-label="${feitas} de ${total} séries feitas"><b>${feitas}</b><span>/${total}</span></p></div>`;
     let fim = '';
-    if (!conc) fim = u.fim ? formFim() : `<button type="button" class="btn${feitas === total ? ' pri' : ''} trn-conc" data-a="tr-concluir"${feitas ? '' : ' disabled'}>Concluir treino</button>${feitas && feitas < total ? `<p class="nota trn-falta">Faltam ${total - feitas} séries. Dá para concluir assim mesmo.</p>` : ''}`;
-    const orient = !conc && pl && (pl.aquecimento || pl.orientacao_cardio) ? `<details class="dica trn-or"><summary>Aquecimento e depois do treino</summary>${pl.aquecimento ? `<p class="nota">${esc(pl.aquecimento)}</p>` : ''}${pl.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(pl.orientacao_cardio)}</p>` : ''}</details>` : '';
-    const apagar = e.virtual ? '' : `<button type="button" class="btn sm perigo trn-del" data-a="tr-excluir">${u.confirma === s.sessao_id ? 'Toque de novo para excluir' : 'Excluir este treino'}</button>`;
+    if (!conc && !vazio) fim = u.fim ? formFim(s) : `<button type="button" class="btn${feitas === total ? ' pri' : ''} trn-conc" data-a="tr-concluir"${feitas ? '' : ' disabled'}>Concluir treino</button>${feitas && feitas < total ? `<p class="nota trn-falta">${total - feitas === 1 ? 'Falta 1 série' : 'Faltam ' + (total - feitas) + ' séries'}. Dá para concluir assim mesmo.</p>` : ''}`;
+    const orient = !conc && plano && (plano.aquecimento || plano.orientacao_cardio) ? `<details class="dica trn-or"><summary>Aquecimento e depois do treino</summary>${plano.aquecimento ? `<p class="nota">${esc(plano.aquecimento)}</p>` : ''}${plano.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(plano.orientacao_cardio)}</p>` : ''}</details>` : '';
+    const apagar = e.virtual ? '' : `${conc || !temHorario() ? '' : '<button type="button" class="btn sm trn-del" data-a="tr-hora">Corrigir dia e horário</button>'}<button type="button" class="btn sm perigo trn-del" data-a="tr-excluir">${u.confirma === s.sessao_id ? 'Toque de novo para excluir' : 'Excluir este treino'}</button>`;
+    const somar = conc ? '' : `<button type="button" class="btn${vazio ? ' pri' : ''} trn-ex" data-a="tr-extra">+ ${tid ? 'Exercício fora do plano' : 'Adicionar exercício'}</button>`;
     // Duas colunas em tela larga (a moldura junta as duas numa só no celular, na mesma ordem): exercícios de um lado, fechar o treino do outro.
-    return `${a.faixa()}<div class="col grade trn t-${a.corDe(tr)}"><div class="coluna"><header class="trn-topo"><h1 class="trn-nome">${esc(tr.nome)}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span> · ` : !conc && !feitas ? '~' + estimativaMin(e) + ' min · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
-      ${escolha(cx, u.trEscolha)}${barra}
-      ${conc ? resumoFim(s, pl) : pr.nivel !== 'boa' && !feitas ? `<p class="trn-pr"><span class="pill warn">Prontidão ${esc(pr.nivel)}</span>${esc(pr.conselho)}</p>` : ''}
+    return `${a.faixa()}<div class="col grade trn t-${a.corDe(tr)}"><div class="coluna"><header class="trn-topo"><h1 class="trn-nome">${esc(nomeSessao(s))}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span>${temHorario() && !pausa ? '<button type="button" class="lkb" data-a="tr-pausa">Pausar</button>' : ''} · ` : !conc && !comecou && !vazio ? '~' + estimativaMin(e) + ' min · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
+      ${escolha(cx, e, u.trEscolha)}${pausa ? '<div class="trn-pausa"><b>Treino em pausa</b><button type="button" class="btn pri" data-a="tr-pausa">Retomar</button></div>' : ''}${barra}${hj && !conc && g.BT ? g.BT.vivo() : ''}
+      ${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : avisosDia(cx, e, pr, aj, comecou)}${u.trHora && !e.virtual ? formHora(s) : ''}
+      ${u.trDesfaz ? `<div class="crp-des"><span>${esc(u.trDesfaz.nome)} saiu do treino</span><button type="button" class="lkb" data-a="tr-desfaz">Desfazer</button></div>` : ''}${vazio ? '<p class="nota">Treino livre: escolha o primeiro exercício. A carga da última vez já vem preenchida, e no fim ele fica guardado no Histórico.</p>' : ''}
       ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
-      <div class="coluna trn-lado">${conc ? '' : extra(e)}${fim}${orient}${apagar}</div></div>`;
+      <div class="coluna trn-lado">${somar}${fim}${orient}${apagar}</div></div>`;
   }
 
   // ---------- gravações ----------
   function acha(e, sid) { for (const it of e.itens) { const j = it.series.findIndex(x => x.serie_id === sid); if (j >= 0) return {it, j, x: it.series[j]}; } return null; }
-  const pendentes = e => e.itens.reduce((n, it) => n + it.series.length - feitasDe(it), 0);
   function rola(seid) {
     const el = seid ? $('.exr[data-se="' + seid + '"]') : $('.trn-fim, .trn-conc'); if (!el || !el.scrollIntoView) return;
     el.scrollIntoView({block: seid ? 'start' : 'center', behavior: calmo() ? 'auto' : 'smooth'});
   }
+  function falta(k, txt) { const el = $('.sr-p [data-tr=' + k + ']'); if (el) el.focus(); A().toast(txt); }
   function concluiSerie(sid) {
-    const a = A(), u = ui(), {d, tid} = contexto(), e = a.materializa(d, tid), q = acha(e, sid); if (!q) return;
-    const {it, j, x} = q, px = T.proxima(it.te, d, it.se.exercicio_id), pv = previsto(it, j, px), rs = rasc(sid), era = feita(x);
-    const c = 'c' in rs ? rs.c : pv.c, r = 'r' in rs ? rs.r : pv.r;
-    if (!(r > 0)) { const el = $('.sr-p [data-tr=r]'); if (el) el.focus(); return a.toast('Informe as repetições antes de marcar.'); }
+    const a = A(), u = ui(), cx = contexto(); if (cr && cr.sid === sid) paraCrono();
+    const e = materializa(cx), q = acha(e, sid); if (!q) return;
+    const {it, j, x} = q, ex = N.por('tb_exercicio', it.se.exercicio_id) || {}, px = RT.dica(it, cx.d, cx.tid), med = px.med, rs = rasc(sid), v = Object.assign({}, RT.previsto(it, j, px)), era = feita(x); ['c', 'r', 't', 'm'].forEach(k => { if (k in rs) v[k] = rs[k]; });
+    if (med.r && !(v.r > 0)) return falta('r', 'Informe as repetições antes de marcar.');
+    if (med.m && !(v.m > 0)) return falta('m', 'Informe a distância antes de marcar.');
+    if (med.t && !med.m && !(v.t > 0)) return falta('t', 'Informe o tempo antes de marcar.');
     // Primeira vez no exercício não há carga sugerida: gravar 0 kg sem querer estragaria a conta da próxima sessão.
-    if (c == null && !semCarga(N.por('tb_exercicio', it.se.exercicio_id) || {})) { const el = $('.sr-p [data-tr=c]'); if (el) el.focus(); return a.toast('Informe a carga antes de marcar. Sem peso, digite 0.'); }
-    N.grava('tb_serie', Object.assign({}, x, {carga_kg: Math.min(LIM.cargaMax, Math.max(0, c == null ? 0 : c)), repeticoes: Math.min(LIM.repsMax, Math.round(r)), rir: 'rir' in rs ? rs.rir : x.rir, concluida_em: x.concluida_em || U.agora()}));
-    if (!e.sessao.iniciada_em) N.grava('tb_sessao', Object.assign({}, e.sessao, {iniciada_em: U.agora()}));
-    delete u.trRasc[sid]; u.trSerie = null; vibra(15);
-    const e2 = a.estrutura(d, tid), it2 = e2.itens.find(y => y.se.sessao_exercicio_id === it.se.sessao_exercicio_id), falta = pendentes(e2), acabouEx = feitasDe(it2) === it2.series.length;
-    let alvo = null;
-    if (era) { a.render(true); return; }                                 // correção de série já feita: só salva
-    if (!falta) { u.trAberto = ''; if (!e2.sessao.concluida_em) u.fim = true; paraTimer(); a.render(true); rola(null); return a.toast('Todas as séries feitas. Conte como foi.'); }
-    if (acabouEx) { const i = e2.itens.indexOf(it2), prox = e2.itens.slice(i + 1).concat(e2.itens.slice(0, i)).find(y => feitasDe(y) < y.series.length); u.trAberto = prox.se.sessao_exercicio_id; alvo = prox; }
-    else { u.trAberto = it2.se.sessao_exercicio_id; alvo = it2; }
-    const jx = alvo.series.findIndex(y => !feita(y)), pxa = T.proxima(alvo.te, d, alvo.se.exercicio_id), pva = previsto(alvo, jx, pxa);
-    u.trAnima = alvo.series[jx].serie_id;
-    if (d === hoje() && !e2.sessao.concluida_em) iniciaTimer(it.te.descanso_segundos || 90, 'série ' + (jx + 1) + (pva.c != null ? ' · ' + kg(pva.c) + ' kg × ' + pva.r : '') + ' · ' + ((N.por('tb_exercicio', alvo.se.exercicio_id) || {}).nome || 'Exercício'));
+    if (med.c && v.c == null && !semCarga(med, ex)) return falta('c', med.id === 'corpo_ajuda' ? 'Informe o peso da ajuda antes de marcar. Sem ajuda, digite 0.' : 'Informe a carga antes de marcar. Sem peso, digite 0.');
+    const falhou = x.tipo_serie_id === 'falha' && med.r;
+    N.grava('tb_serie', RT.com(Object.assign({}, x, {carga_kg: med.c || med.r ? Math.min(LIM.cargaMax, Math.max(0, v.c || 0)) : null, repeticoes: med.r ? Math.min(LIM.repsMax, Math.round(v.r)) : null, rir: falhou ? 0 : 'rir' in rs ? rs.rir : x.rir, concluida_em: x.concluida_em || U.agora()}), {tempo_segundos: med.t && v.t > 0 ? Math.min(LIM.tempoMax, Math.round(v.t)) : null, distancia_m: med.m ? Math.min(LIM.distMax, Math.round(v.m * 10) / 10) : null}));
+    const s1 = RT.retomada(e.sessao); if (s1 !== e.sessao || (!s1.iniciada_em && cx.d === hoje())) N.grava('tb_sessao', Object.assign({}, s1, {iniciada_em: s1.iniciada_em || (cx.d === hoje() ? U.agora() : null)}));
+    delete u.trRasc[sid]; u.trSerie = null; u.trTipo = null; u.trDesfaz = null;
+    if (era) { vibra(15); a.render(true); return; }                      // correção de série já feita: só salva
+    const e2 = estrutura(contexto()), q2 = acha(e2, sid), nx = RT.seguinte(e2, q2.it, q2.x), rec = recordesDe(q2.x)[0], p = RT.prefs();
+    const viva = rec ? 'Recorde! ' + rec.nome + ': ' + RT.naUnidade(rec.texto, p) + ', antes ' + RT.naUnidade(rec.anterior, p) + '.' : ''; vibra(rec ? [20, 40, 20, 40, 60] : 15);
+    if (!nx) { u.trAberto = ''; if (!e2.sessao.concluida_em) u.fim = true; paraTimer(); a.render(true); rola(null); return a.toast((viva ? viva + ' ' : '') + 'Todas as séries feitas. Conte como foi.'); }
+    const alvo = nx.it, jx = alvo.series.indexOf(nx.x), pxa = RT.dica(alvo, cx.d, cx.tid), mudou = alvo !== q2.it, rot = RT.aquec(nx.x) ? 'aquecimento' : RT.drop(nx.x) ? 'drop' : 'série ' + RT.rotuloSerie(alvo, jx), txt = extenso(RT.previsto(alvo, jx, pxa), pxa.med, p.unidade);
+    u.trAberto = alvo.se.sessao_exercicio_id; u.trSerie = RT.pendente(alvo) === nx.x ? null : nx.x.serie_id; u.trAnima = nx.x.serie_id;
+    if (cx.hj && !e2.sessao.concluida_em && nx.descansa) iniciaTimer(RT.descansoDe(it, x), rot + (txt ? ' · ' + txt : '') + ' · ' + nomeEx(alvo.se.exercicio_id)); else paraTimer();
     a.render(true);
-    if (acabouEx) rola(u.trAberto); else { const p = $('.sr-p'); if (p && p.scrollIntoView) p.scrollIntoView({block: 'nearest', behavior: calmo() ? 'auto' : 'smooth'}); }
+    if (viva) a.toast(viva); else if (!nx.descansa) a.toast(mudou ? 'Sem descanso: ' + nomeEx(alvo.se.exercicio_id) + '.' : 'Sem descanso: tire carga e continue.');
+    if (mudou) rola(u.trAberto); else { const el = $('.sr-p'); if (el && el.scrollIntoView) el.scrollIntoView({block: 'nearest', behavior: calmo() ? 'auto' : 'smooth'}); }
   }
   function acao(nome, b) {
-    const a = A(), u = ui(), cx = contexto(), {d, tid} = cx, card = b && b.closest ? b.closest('.exr') : null, seid = card && card.dataset.se;
+    const a = A(), u = ui(), cx = contexto(), card = b && b.closest ? b.closest('.exr') : null, seid = card && card.dataset.se, p = b && b.closest ? b.closest('.sr-p') : null, sidP = p && p.dataset.s;
+    const fica = () => { u.trSerie = null; a.render(true); return true; };
     switch (nome) {
       case 'tr-escolha': u.trEscolha = !u.trEscolha; a.render(true); return true;
-      case 'tr-sel': u.treinoSel = b.dataset.t; zera(u); u.trEscolha = false; a.render(true); return true;
-      case 'tr-abrir': u.trAberto = abertoId(a.estrutura(d, tid)) === seid ? '' : seid; u.trSerie = null; a.render(true); return true;
-      case 'tr-ir': u.trAberto = b.dataset.se; u.trSerie = null; a.render(true); rola(b.dataset.se); return true;
-      case 'tr-serie': u.trSerie = u.trSerie === b.dataset.s ? null : b.dataset.s; u.trAnima = u.trSerie; a.render(true); return true;
-      case 'tr-rir': { const p = b.closest('[data-s]'), rs = rasc(p.dataset.s), v = +b.dataset.v, x = N.por('tb_serie', p.dataset.s) || {}, atual = 'rir' in rs ? rs.rir : x.rir; rs.rir = atual === v ? null : v;
+      case 'tr-sel': zera(u); u.treinoSel = b.dataset.t; u.dataTreino = cx.d === hoje() ? null : cx.d; u.trSessao = null; u.trEscolha = false; a.render(true); return true;
+      case 'tr-livre': zera(u); u.treinoSel = 'livre'; u.dataTreino = cx.d === hoje() ? null : cx.d; u.trSessao = null; u.trEscolha = false; a.render(true); a.main.scrollTop = 0; return true;
+      case 'tr-abre': abreSessao(b.dataset.s); return true;
+      case 'tr-abrir': u.trAberto = abertoId(estrutura(cx)) === seid ? '' : seid; u.trTipo = null; return fica();
+      case 'tr-ir': u.trAberto = b.dataset.se; fica(); rola(b.dataset.se); return true;
+      case 'tr-serie': u.trSerie = u.trSerie === b.dataset.s ? null : b.dataset.s; u.trAnima = u.trSerie; u.trTipo = null; a.render(true); return true;
+      case 'tr-tipo': u.trTipo = u.trTipo === sidP ? null : sidP; a.render(true); return true;
+      case 'tr-tipo-v': { materializa(cx); const x = N.por('tb_serie', sidP); if (x && x.tipo_serie_id !== b.dataset.v) N.grava('tb_serie', Object.assign({}, x, {tipo_serie_id: b.dataset.v, rir: b.dataset.v === 'trabalho' ? x.rir : b.dataset.v === 'falha' && feita(x) ? 0 : null})); u.trTipo = null; u.trSerie = sidP; a.render(true); return true; }
+      case 'tr-rir': { const rs = rasc(sidP), v = +b.dataset.v, x = N.por('tb_serie', sidP) || {}, atual = 'rir' in rs ? rs.rir : x.rir; rs.rir = atual === v ? null : v;
         p.querySelectorAll('[data-a=tr-rir]').forEach(el => el.setAttribute('aria-pressed', +el.dataset.v === rs.rir)); return true; }
-      case 'tr-feita': concluiSerie(b.closest('[data-s]').dataset.s); return true;
-      case 'tr-desmarca': { const sid = b.closest('[data-s]').dataset.s, x = N.por('tb_serie', sid); if (x) N.grava('tb_serie', Object.assign({}, x, {concluida_em: null})); delete rasc(sid).c; delete rasc(sid).r; u.trSerie = null; a.render(true); return true; }
-      case 'tr-mais-serie': case 'tr-menos-serie': { a.materializa(d, tid); const ss = T.seriesDe(seid), ult = ss[ss.length - 1];
-        if (nome === 'tr-mais-serie') { if (ss.length < LIM.seriesMax) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: seid, ordem: (ult ? ult.ordem : 0) + 1, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null}); }
-        else if (ss.length > 1 && !feita(ult)) N.apaga('tb_serie', ult);
-        a.render(true); return true; }
-      case 'tr-extra': u.trExtra = !u.trExtra; a.render(true); return true;
-      case 'tr-extra-add': { const exId = ($('#tr-extra-ex') || {}).value; if (!exId) return true; const m = a.materializa(d, tid), novo = U.uuid(), ord = Math.max(0, ...m.itens.map(it => it.se.ordem)) + 1;
-        N.grava('tb_sessao_exercicio', {sessao_exercicio_id: novo, sessao_id: m.sessao.sessao_id, exercicio_id: exId, treino_exercicio_id: null, ordem: ord});
-        for (let k = 1; k <= 3; k++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: novo, ordem: k, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null});
-        u.trExtra = false; u.trAberto = novo; u.trSerie = null; a.render(true); rola(novo); a.toast(((N.por('tb_exercicio', exId) || {}).nome || 'Exercício') + ' entrou no treino.'); return true; }
-      case 'tr-extra-rm': { const se = N.por('tb_sessao_exercicio', seid); if (se) { T.seriesDe(seid).forEach(x => N.apaga('tb_serie', x)); N.apaga('tb_sessao_exercicio', se); } u.trAberto = null; a.render(true); return true; }
-      case 'tr-concluir': u.fim = true; u.trAberto = ''; u.trSerie = null; a.render(true); rola(null); return true;   // fecha o exercício aberto: na tela fica uma ação principal só
+      case 'tr-crono': if (cr && cr.sid === sidP) paraCrono(); else iniciaCrono(sidP); a.render(true); return true;
+      case 'tr-feita': concluiSerie(sidP); return true;
+      case 'tr-desmarca': { const x = N.por('tb_serie', sidP); if (x) N.grava('tb_serie', Object.assign({}, x, {concluida_em: null})); delete (u.trRasc || {})[sidP]; return fica(); }
+      case 'tr-mais-serie': case 'tr-menos-serie': { materializa(cx); const ss = T.seriesDe(seid), ult = ss[ss.length - 1];
+        if (nome === 'tr-mais-serie') RT.insereSeries(seid, ss.length, [{}]); else if (ss.length > 1 && !feita(ult)) N.apaga('tb_serie', ult);
+        return fica(); }
+      // O drop entra logo depois da série da vez (ou da última feita) e vem sem descanso.
+      case 'tr-drop': { const e = materializa(cx), it = e.itens.find(y => y.se.sessao_exercicio_id === seid), at = ativaId(it, e), k = it.series.findIndex(x => x.serie_id === at); RT.insereSeries(seid, k < 0 ? it.series.length : k + 1, [{tipo_serie_id: 'drop'}]); a.render(true); return true; }
+      case 'tr-aquece': { const e = materializa(cx), it = e.itens.find(y => y.se.sessao_exercicio_id === seid); RT.insereSeries(seid, 0, (RT.dica(it, cx.d, cx.tid).aquecimento || []).map(w => ({tipo_serie_id: 'aquecimento', carga_kg: w.kg, repeticoes: w.reps}))); return fica(); }
+      case 'tr-extra': escolheExercicio(null); return true;
+      case 'tr-trocar': escolheExercicio(seid); return true;
+      case 'tr-troca-dor': trocaPor(seid, g.CAT.usar(b.dataset.cat)); return true;
+      case 'tr-trocas-dor': { const e = materializa(cx), aj = T.ajustesDor(cx.tid, cx.d); e.itens.forEach(it => { const x = aj[it.te.treino_exercicio_id]; if (x && x.troca && it.se.exercicio_id === it.te.exercicio_id && !it.series.some(feita)) RT.troca(it.se.sessao_exercicio_id, g.CAT.usar(x.troca.catalogo_id)); }); u.trAberto = null; fica(); a.toast('Trocas feitas só neste treino. A rotina continua igual.'); return true; }
+      case 'tr-original': { const it = estrutura(cx).itens.find(y => y.se.sessao_exercicio_id === seid); if (it) trocaPor(seid, it.te.exercicio_id); return true; }
+      // Dia ruim: segura a carga e pede 1 de sobra a mais só neste treino. O mesmo toque desfaz.
+      case 'tr-segura': { const s = materializa(b.dataset.t ? doTreino(hoje(), b.dataset.t) : cx).sessao, on = !s.prontidao_aplicada; N.grava('tb_sessao', Object.assign({}, s, {prontidao_aplicada: on})); a.render(true); a.toast(on ? 'Carga segurada só neste treino.' : 'Treino de volta ao normal.'); return true; }
+      case 'tr-prog': { const x = RT.poeNaConta(b.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {progressao_desligada: !x.progressao_desligada})); u.trMais = seid; a.render(true); return true; }
+      case 'tr-extra-rm': { materializa(cx); const v = RT.tiraExercicio(seid); if (v) u.trDesfaz = {v, nome: nomeEx(v.se.exercicio_id)}; u.trAberto = null; return fica(); }
+      case 'tr-desfaz': { const v = u.trDesfaz && u.trDesfaz.v; if (RT.devolveExercicio(v)) u.trAberto = v.se.sessao_exercicio_id; u.trDesfaz = null; return fica(); }
+      case 'tr-sobe': case 'tr-desce': materializa(cx); RT.move(seid, nome === 'tr-sobe' ? -1 : 1); u.trAberto = seid; u.trMais = seid; a.render(true); rola(seid); return true;
+      case 'tr-junta': { materializa(cx); if (RT.junta(seid)) a.toast('Supersérie montada: os exercícios se alternam e o descanso vem no fim da volta.'); u.trMais = null; u.trAberto = null; return fica(); }
+      case 'tr-separa': materializa(cx); RT.separa(seid); u.trMais = null; return fica();
+      case 'tr-pausa': { const s = materializa(cx).sessao; if (s.pausada_em) N.grava('tb_sessao', RT.retomada(s)); else { N.grava('tb_sessao', Object.assign({}, s, {pausada_em: U.agora()})); paraTimer(); paraCrono(); } a.render(true); return true; }
+      case 'tr-hora': u.trHora = !u.trHora; a.render(true); { const f = $('form[data-form="tr-hora"]'); if (f && f.scrollIntoView) f.scrollIntoView({block: 'center'}); } return true;
+      case 'tr-concluir': u.fim = true; u.trAberto = ''; u.trSerie = null; paraCrono(); a.render(true); rola(null); return true;   // fecha o exercício aberto: na tela fica uma ação principal só
       case 'tr-fim-nao': u.fim = false; u.trAberto = null; a.render(true); return true;
       case 'tr-esf': { u.trEsf = +b.dataset.v; b.parentNode.querySelectorAll('button').forEach(el => el.setAttribute('aria-pressed', el === b)); const o = $('#tr-esf-o'); if (o) o.textContent = u.trEsf; return true; }
-      case 'tr-reabrir': { const s = T.sessaoDe(tid, d); if (s) N.grava('tb_sessao', Object.assign({}, s, {concluida_em: null})); u.fim = false; a.render(true); return true; }
-      case 'tr-excluir': { const s = T.sessaoDe(tid, d); if (!s) return true; if (u.confirma !== s.sessao_id) { u.confirma = s.sessao_id; a.render(true); return true; }
-        T.exDaSessao(s.sessao_id).forEach(se => { T.seriesDe(se.sessao_exercicio_id).forEach(x => N.apaga('tb_serie', x)); N.apaga('tb_sessao_exercicio', se); }); N.apaga('tb_sessao', s); zera(u); paraTimer(); a.render(true); a.toast('Treino excluído.'); return true; }
+      case 'tr-reabrir': if (cx.s) { RT.reabre(cx.s); u.trSessao = cx.s.sessao_id; } u.fim = false; u.trHora = false; u.trAtualiza = null; a.render(true); return true;
+      case 'tr-rotina-sim': try { RT.atualizaRotina(u.trAtualiza); a.E.virt = {}; a.toast('Rotina atualizada.'); } catch (e) { a.toast(e.message); } u.trAtualiza = null; a.render(true); return true;
+      case 'tr-rotina-nao': u.trAtualiza = null; a.render(true); return true;
+      case 'tr-excluir': { const s = cx.s; if (!s) return true; if (u.confirma !== s.sessao_id) { u.confirma = s.sessao_id; a.render(true); return true; }
+        N.apagaArvore('tb_sessao', s); RT.tiraVariacoes(); zera(u); u.trSessao = null; if (!s.treino_id) u.treinoSel = null; paraTimer(); a.render(true); a.toast('Treino excluído.'); return true; }
       case 'tr-t-mais': if (tm) { tm.fim = Math.max(tm.fim, Date.now()) + 30000; tm.total = Math.max(tm.total, Math.ceil((tm.fim - Date.now()) / 1000)); tm.vib = false; guardaTimer(); agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); } return true;
       case 'tr-t-pular': paraTimer(); return true;
     }
     return false;
   }
   function campo(ev) {
-    const el = ev.target, k = el.dataset.tr, a = A(), u = ui();
-    if (k === 'c' || k === 'r') { const p = el.closest('[data-s]'); if (!p) return true; const v = toNum(el.value), rs = rasc(p.dataset.s);
-      rs[k] = v == null ? null : k === 'r' ? Math.max(0, Math.min(LIM.repsMax, Math.round(v))) : Math.max(0, Math.min(LIM.cargaMax, v));
-      if (ev.type === 'change') el.value = rs[k] == null ? '' : kg(rs[k]); return true; }
-    if (ev.type !== 'change') return true;
-    if (k === 'data') { const v = el.value || hoje(); u.dataTreino = v >= hoje() ? null : v; u.treinoSel = null; zera(u); a.render(true); return true; }
-    if (k === 'trocar') { const card = el.closest('.exr'), {d, tid} = contexto(); a.materializa(d, tid); const se = N.por('tb_sessao_exercicio', card.dataset.se); if (se) N.grava('tb_sessao_exercicio', Object.assign({}, se, {exercicio_id: el.value})); u.trMais = null; a.render(true); return true; }
-    if (k === 'anot') { const x = N.por('tb_exercicio', el.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {anotacao: el.value.trim().slice(0, 300) || null})); return true; }
+    const el = ev.target, k = el.dataset.tr, a = A(), u = ui(), fim = ev.type === 'change';
+    if (k === 'c' || k === 'r' || k === 't' || k === 'm') {
+      const p = el.closest('[data-s]'); if (!p) return true; const rs = rasc(p.dataset.s), un = RT.prefs().unidade, prende = (v, max, casas) => v == null ? null : Math.max(0, Math.min(max, Math.round(v * casas) / casas));
+      if (k === 't' && cr && cr.sid === p.dataset.s) paraCrono();
+      rs[k] = k === 'c' ? prende(C.leCarga(el.value, un, el.dataset.kg == null ? null : +el.dataset.kg), LIM.cargaMax, 100) : k === 't' ? prende(RT.leTempo(el.value), LIM.tempoMax, 1) : prende(C.leNumero(el.value), k === 'r' ? LIM.repsMax : LIM.distMax, k === 'r' ? 1 : 10);
+      if (k === 'c') { const c = $('.sr-an-c', p), ex = RT.linhaEx(p.dataset.ex); if (c && ex.exercicio_id && c.dataset.sem == null && RT.medida(ex.exercicio_id).id !== 'corpo_ajuda') c.innerHTML = anilhas(rs.c, ex); }
+      if (fim) { el.value = rs[k] == null ? '' : k === 'c' ? C.txt(rs.c, un) : k === 't' ? RT.tempoTxt(rs.t) : kg(rs[k]); if (k === 'c' && rs.c != null) el.dataset.kg = rs.c; const r = k === 't' && el.nextElementSibling; if (r) r.textContent = rotTempo(rs.t); }
+      return true; }
+    if (!fim) return true;
+    const seid = el.closest('.exr') && el.closest('.exr').dataset.se;
+    if (k === 'data') { const v = el.value || hoje(); zera(u); u.dataTreino = v >= hoje() ? null : v; u.treinoSel = null; u.trSessao = null; a.render(true); return true; }
+    if (k === 'nome') { const s = materializa(contexto()).sessao, v = el.value.trim().replace(/\s+/g, ' ').slice(0, 60); N.grava('tb_sessao', Object.assign({}, s, {nome: v || 'Treino livre'})); setTimeout(() => a.render(), 0); return true; }
+    if (k === 'trocar') { trocaPor(seid, el.value); return true; }
+    if (k === 'anot') { const x = RT.poeNaConta(el.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {anotacao: el.value.trim().slice(0, 300) || null})); return true; }
+    if (k === 'notadia') { materializa(contexto()); const x = N.por('tb_sessao_exercicio', seid); if (x) N.grava('tb_sessao_exercicio', RT.com(x, {observacao: el.value.trim().slice(0, 300) || null})); return true; }
+    if (k === 'medida') { const x = RT.poeNaConta(el.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {tipo_registro_id: el.value})); T.seriesDe(seid).forEach(y => delete (u.trRasc || {})[y.serie_id]); a.render(true); return true; }
     return true;
   }
   function enviar(ev) {
-    const f = ev.target, a = A(), u = ui(), {d, tid} = contexto();
+    const f = ev.target, a = A(), u = ui(), cx = contexto(), inteiro = id => { const t = (($('#' + id) || {}).value || '').trim(); return t === '' ? null : /^\d+$/.test(t) ? +t : NaN; };
+    if (f.dataset.form === 'tr-hora') {
+      const r = RT.horario(cx.s, {data: $('#th-data').value, inicio: ($('#th-ini').value || '').slice(0, 5), dur: inteiro('th-dur'), pausa: inteiro('th-pausa')}); if (r.erro) return a.toast(r.erro), true;
+      N.grava('tb_sessao', r.ok); u.trSessao = r.ok.sessao_id; u.trHora = false; a.render(true); a.toast('Horário corrigido.'); return true;
+    }
     if (f.dataset.form !== 'tr-fim') return false;
-    const e = a.materializa(d, tid);
-    N.grava('tb_sessao', Object.assign({}, e.sessao, {concluida_em: U.agora(), esforco_percebido: u.trEsf || 7, observacao: ($('#tr-nota').value || '').trim().slice(0, 600) || null}));
-    f.querySelectorAll('[data-reg]').forEach(el => a.registraDor(el.dataset.reg, 'pos_treino', d, +el.value));
-    u.fim = false; u.trAberto = null; u.trSerie = null; u.trEsf = null; paraTimer(); a.render(true); a.main.scrollTop = 0; vibra([30, 60, 30]); a.toast('Treino concluído.');
+    const e = materializa(cx), s = RT.retomada(e.sessao);
+    N.grava('tb_sessao', Object.assign({}, s, {concluida_em: new Date(RT.termino(s)).toISOString(), esforco_percebido: u.trEsf || s.esforco_percebido || 7, observacao: ($('#tr-nota').value || '').trim().slice(0, 600) || null}));
+    RT.esquece(s.sessao_id); RT.limpaVariacao(s.sessao_id);
+    f.querySelectorAll('[data-reg]').forEach(el => a.registraDor(el.dataset.reg, 'pos_treino', cx.d, +el.value));
+    paraCrono(); Object.assign(u, {fim: false, trAberto: null, trSerie: null, trEsf: null, trDesfaz: null, trHora: false, trSessao: s.sessao_id, trAtualiza: RT.mudancas(s.sessao_id) ? s.sessao_id : null});
+    paraTimer(); a.render(true); a.main.scrollTop = 0; vibra([30, 60, 30]); a.toast('Treino concluído.');
     return true;
   }
+  // Abre qualquer treino gravado, de qualquer tela.
+  function abreSessao(sid) {
+    const a = A(), u = ui(), s = N.por('tb_sessao', sid); if (!s) return false;
+    zera(u); Object.assign(u, {trSessao: sid, trDia: hoje(), treinoSel: null, dataTreino: null, trEscolha: false, trEsf: null, trVisto: null});
+    if (a.E.tab === 'treino') { a.render(true); a.main.scrollTop = 0; } else location.hash = 'treino'; return true;
+  }
+
+  // ---------- cronômetro da série: conta para cima e escreve no campo de tempo ----------
+  let cr = null;
+  function iniciaCrono(sid) { paraCrono(); paraTimer(); const it = acha(estrutura(contexto()), sid), cx = contexto(); cr = {sid, ini: Date.now(), alvo: it ? RT.previsto(it.it, it.j, RT.dica(it.it, cx.d, cx.tid)).t : null}; rasc(sid).t = 0; cr.id = setInterval(pintaCrono, 250); vibra(15); }
+  function pintaCrono() { if (!cr) return; const s = Math.floor((Date.now() - cr.ini) / 1000), inp = $('.sr-p[data-s="' + cr.sid + '"] [data-tr=t]'); rasc(cr.sid).t = s;
+    if (inp) { inp.value = RT.tempoTxt(s); inp.nextElementSibling.textContent = rotTempo(s); } if (cr.alvo && s >= cr.alvo && !cr.vib) { cr.vib = true; vibra([200, 100, 200]); } if (s >= LIM.tempoMax) paraCrono(); }
+  function paraCrono() { if (!cr) return; const c = cr; clearInterval(c.id); cr = null; if (A()) rasc(c.sid).t = Math.floor((Date.now() - c.ini) / 1000) || null; }
 
   // ---------- botões de mais e menos: um toque dá um passo, segurar repete ----------
   // O passo sai no clique (e não ao encostar o dedo) para que rolar a tela por cima do botão não mude o número.
   function degrau(stp, dir) {
     const inp = $('input', stp), p = +stp.dataset.p || 1, max = +stp.dataset.max || 999, min = +stp.dataset.min || 0;
-    let v = toNum(inp.value); if (v == null) v = toNum(inp.placeholder) || 0;
+    const tempo = stp.dataset.f === 't', le = tempo ? RT.leTempo : C.leNumero;
+    let v = le(inp.value); if (v == null) v = le(inp.placeholder) || 0;
     v = dir > 0 ? Math.floor(v / p + 1e-6) * p + p : Math.ceil(v / p - 1e-6) * p - p;
     v = Math.max(min, Math.min(max, Math.round(v * 100) / 100));
-    inp.value = kg(v); inp.dispatchEvent(new Event('input', {bubbles: true}));
+    inp.value = tempo ? RT.tempoTxt(v) : kg(v); if (tempo && inp.nextElementSibling) inp.nextElementSibling.textContent = rotTempo(v); inp.dispatchEvent(new Event('input', {bubbles: true}));
   }
   let rep = null, repetiu = false;
   const soltaRep = () => { if (rep) { clearTimeout(rep.t); clearInterval(rep.i); rep = null; } };
@@ -266,9 +402,10 @@
   document.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('.stp-b')) ev.preventDefault(); });
   document.addEventListener('focusin', ev => { const el = ev.target; if (el.matches && el.matches('.stp input') && el.select) setTimeout(() => { try { el.select(); } catch (e) {} }, 0); });
   document.addEventListener('keydown', ev => { const el = ev.target; if (ev.key !== 'Enter' || !el.matches || !el.matches('.sr-p .stp input')) return; ev.preventDefault(); el.blur(); concluiSerie(el.closest('[data-s]').dataset.s); });
-  document.addEventListener('toggle', ev => { const el = ev.target; if (el.classList && el.classList.contains('exr-mais')) { const c = el.closest('.exr'); ui().trMais = el.open && c ? c.dataset.se : null; } }, true);
+  document.addEventListener('toggle', ev => { const el = ev.target; if (el.classList && el.classList.contains('sr-an')) ui().trAnil = el.open; if (el.classList && el.classList.contains('exr-mais')) { const c = el.closest('.exr'); ui().trMais = el.open && c ? c.dataset.se : null; } }, true);
 
   // ---------- descanso: conta pelo horário de término, então sobrevive a tela bloqueada e a recarregar ----------
+  // Leva o dono junto: quem sai ou troca de conta não deixa a próxima série na tela de quem entra.
   const KT = 'ps2:descanso';
   let tm = null, tick = null, actx = null, bips = [];
   const guardaTimer = () => { try { if (tm) sessionStorage.setItem(KT, JSON.stringify(tm)); else sessionStorage.removeItem(KT); } catch (e) {} };
@@ -284,11 +421,12 @@
     el.innerHTML = `<i class="t-f"></i><b>0:00</b><span class="t-x">Descanso</span><button type="button" class="t-som" data-a="t-som" aria-label="Som do fim do descanso">${IC.som}</button><button type="button" data-a="tr-t-mais" aria-label="Mais 30 segundos">+30 s</button><button type="button" class="t-p" data-a="tr-t-pular">Pular</button><small class="t-n"></small>`;
     return el;
   }
-  function iniciaTimer(seg, prox) { tm = {fim: Date.now() + seg * 1000, total: seg, prox: prox || ''}; guardaTimer(); agendaBip(seg); pintaTimer(); if (!tick) tick = setInterval(pintaTimer, 250); }
+  function iniciaTimer(seg, prox) { tm = {fim: Date.now() + seg * 1000, total: seg, prox: prox || '', uid: N.uid}; guardaTimer(); agendaBip(seg); pintaTimer(); if (!tick) tick = setInterval(pintaTimer, 250); }
   function paraTimer() { tm = null; calaBip(); guardaTimer(); pintaTimer(); }
   function pintaTimer() {
+    if (tm && tm.uid !== N.uid) { tm = null; calaBip(); guardaTimer(); }
     const el = montaTimer(); if (!el) return;
-    if (!tm) { el.classList.remove('on', 'fim'); clearInterval(tick); tick = null; return; }
+    if (!tm) { el.classList.remove('on', 'fim'); $('.t-n', el).textContent = ''; clearInterval(tick); tick = null; return; }
     const ms = tm.fim - Date.now(), r = Math.ceil(ms / 1000);
     if (r <= -20) { tm = null; guardaTimer(); return pintaTimer(); }
     el.classList.add('on'); el.classList.toggle('fim', r <= 0);
@@ -299,7 +437,9 @@
     $('.t-som', el).setAttribute('aria-pressed', !!pref('som', true)); $('.t-p', el).textContent = r > 0 ? 'Pular' : 'Ok';
     if (r <= 0 && !tm.vib) { tm.vib = true; guardaTimer(); vibra([200, 100, 200]); }
   }
-  try { const t = JSON.parse(sessionStorage.getItem(KT) || 'null'); if (t && t.fim > Date.now() - 20000) { tm = t; tick = setInterval(pintaTimer, 250); pintaTimer(); } } catch (e) {}
+  // Ao abrir o app, depois de saber de quem é a conta.
+  function voltaTimer() { let t = null; try { t = JSON.parse(sessionStorage.getItem(KT) || 'null'); } catch (e) {} if (tm || !t) return; if (t.uid !== N.uid || !(t.fim > Date.now() - 20000)) return guardaTimer(); tm = t; tick = setInterval(pintaTimer, 250); pintaTimer(); }
+  N.ouvir(t => { if (t === 'auth') { paraCrono(); soltaRep(); pintaTimer(); telaAcesa(false); } });
 
   // ---------- tela acesa durante o treino (quando o aparelho deixa) ----------
   let trava = null;
@@ -309,10 +449,10 @@
       else if (trava) { const t = trava; trava = null; await t.release(); }
     } catch (e) { trava = null; }
   }
-  const emAndamento = () => { const a = A(); if (!a || a.E.tab !== 'treino' || !a.E.ui.trTela) return false; const {d, tid} = a.E.ui.trTela, s = d === hoje() && T.sessaoDe(tid, d); return !!s && !s.concluida_em && T.feitasDaSessao(s.sessao_id).length > 0; };
+  const emAndamento = () => { const a = A(); if (!a || a.E.tab !== 'treino' || !a.E.ui.trTela) return false; const s = N.por('tb_sessao', a.E.ui.trTela.sid); return !!s && !s.concluida_em && !s.pausada_em && (s.data_sessao === hoje() || RT.emCurso(s)) && T.seriesDaSessao(s.sessao_id).some(feita); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { telaAcesa(emAndamento()); pintaTimer(); } });
   addEventListener('hashchange', () => { if (location.hash.slice(1) !== 'treino') { const a = A(); if (a) a.E.ui.trVisto = null; } setTimeout(() => telaAcesa(emAndamento()), 0); });
-  setInterval(() => { const el = $('#tr-min'), a = A(); if (!el || !a || !a.E.ui.trTela) return; const s = T.sessaoDe(a.E.ui.trTela.tid, a.E.ui.trTela.d), m = s && minutosDe(s); if (m != null) el.textContent = m + ' min'; }, 20000);
+  setInterval(() => { const el = $('#tr-min'), a = A(); if (!el || !a || !a.E.ui.trTela) return; const s = N.por('tb_sessao', a.E.ui.trTela.sid), m = s && RT.minutosDe(s, RT.termino(s)); if (m != null) el.textContent = m + ' min'; }, 20000);
 
-  g.TR = {tela, acao, campo, enviar, previsto, timer: {iniciar: iniciaTimer, parar: paraTimer, estado: () => tm, som: () => { if (tm) agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); }}};
+  g.TR = {tela, acao, campo, enviar, abreSessao, previsto: RT.previsto, estrutura: (d, tid) => estrutura(doTreino(d, tid)), materializa: (d, tid) => materializa(doTreino(d, tid)), timer: {iniciar: iniciaTimer, parar: paraTimer, volta: voltaTimer, estado: () => tm, som: () => { if (tm) agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); }}};
 })(typeof window !== 'undefined' ? window : globalThis);

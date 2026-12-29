@@ -53,9 +53,9 @@ test('conta dona cria a conta de outra pessoa sem e-mail e sem sair da própria'
   const {chamadas, clientes} = await falso(pag), su = chamadas.filter(c => c.tipo === 'signUp');
   assert.equal((await rpcs(pag, 'fn_convidar')).length, 1, 'o e-mail é liberado antes do cadastro');
   assert.deepEqual(su.map(c => [c.email, c.password, c.principal]), [['ana@exemplo.invalid', 'treino123', false]], 'cadastro com a senha digitada, por um cliente à parte');
-  assert.equal(clientes.length, 2);
-  assert.equal(clientes[1].persistSession, false, 'o cliente do cadastro não guarda sessão no aparelho');
-  assert.ok(clientes[1].storageKey, 'o cliente do cadastro usa outra chave de armazenamento');
+  const cad = clientes.pop(); assert.equal(clientes.filter(c => c.persistSession).length, 1, 'só o cliente da conta aberta guarda sessão');
+  assert.equal(cad.persistSession, false, 'o cliente do cadastro não guarda sessão no aparelho');
+  assert.ok(cad.storageKey && clientes.every(c => c.storageKey !== cad.storageKey), 'o cliente do cadastro usa outra chave de armazenamento');
   assert.ok(chamadas.some(c => c.tipo === 'signOut' && !c.principal), 'a sessão provisória da conta nova é encerrada');
   assert.ok(!chamadas.some(c => c.tipo === 'signOut' && c.principal), 'a conta dona continua logada');
   assert.match(await linha.textContent(), /já entrou/);

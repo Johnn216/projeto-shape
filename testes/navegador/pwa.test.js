@@ -91,6 +91,28 @@ test('versão nova: quem acabou de abrir o app e ainda não tocou em nada recebe
   assert.equal(await t.pag.locator('#novo').isHidden(), true, 'sem faixa: já está na versão nova');
 });
 
+test('versão nova aberta em outra aba: a que ficou na anterior recarrega sem perder o que foi anotado, e só uma vez', async () => {
+  const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag); await t.pag.evaluate(() => { window.__mesmaPagina = true; });
+  t.estado.sw = ler('sw.js').replace(VERSAO, 'shape-209901030000'); await vai(t.pag, 'ajustes'); await t.pag.click('[data-pwa="buscar"]'); await t.pag.waitForSelector('#novo:not([hidden])');
+  await t.pag.waitForTimeout(500); assert.equal(await t.pag.evaluate(() => window.__mesmaPagina), true, 'sozinha, a aba espera a pessoa escolher a hora');
+  await t.ctx.setOffline(true); await vai(t.pag, 'corpo'); await t.pag.evaluate(() => { N.grava('tb_medicao', {medicao_id: N.U.uuid(), indicador_id: 'peso_kg', data_medicao: N.U.addDias(N.U.hoje(), -3), valor: 81.3, registrada_em: N.U.agora()}); });
+  const nova = await t.ctx.newPage(); await nova.goto(t.url); await nova.waitForFunction(() => window.PWA && window.PWA._est.versao === 'shape-209901030000');
+  await t.pag.waitForFunction(() => !window.__mesmaPagina && window.PWA && window.PWA._est.versao === 'shape-209901030000' && N.linhas('tb_medicao').some(r => r.valor === 81.3)); assert.equal(await t.pag.locator('#novo').isHidden(), true);
+  await t.pag.evaluate(() => { window.__mesmaPagina = true; }); await nova.evaluate(() => { window.__mesmaPagina = true; }); const outra = await t.ctx.newPage(); await outra.goto(t.url); await outra.waitForFunction(() => window.PWA && window.PWA._est.versao); await outra.waitForTimeout(500);
+  for (const p of [t.pag, nova]) assert.equal(await p.evaluate(() => window.__mesmaPagina), true, 'abas da mesma versão não recarregam'); assert.deepEqual(t.erros, []);
+});
+
+test('versão nova aberta em outra aba no meio do treino: ela só lê o guardado depois que a antiga saiu, e a antiga volta para o treino', async () => {
+  const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag); await vai(t.pag, 'treino');
+  await t.pag.evaluate(() => { const m = __app.materializa(N.U.hoje(), T.treinos()[0].treino_id), h = new Date().toISOString(); N.grava('tb_sessao', Object.assign({}, m.sessao, {iniciada_em: h})); N.grava('tb_serie', Object.assign({}, m.itens[0].series[0], {carga_kg: 20, repeticoes: 10, concluida_em: h})); });
+  t.estado.sw = ler('sw.js').replace(VERSAO, 'shape-209901040000'); await t.pag.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); }); await t.pag.waitForFunction(() => window.PWA._est.versao === 'shape-209901040000');
+  await t.pag.evaluate(() => { window.__mesmaPagina = true; addEventListener('pagehide', () => localStorage.setItem('teste:saiu', '1')); });
+  const nova = await t.ctx.newPage(); await nova.addInitScript(() => { const le = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { if (/^ps2:c:/.test(k) && window.__depois == null) window.__depois = le.call(this, 'teste:saiu') === '1'; return le.call(this, k); }; });
+  await nova.goto(t.url); await nova.waitForFunction(() => window.T && window.T.perfil()); assert.equal(await nova.evaluate(() => window.__depois), true, 'leu depois que a aba antiga guardou tudo');
+  await t.pag.waitForFunction(() => !window.__mesmaPagina && window.T && window.T.perfil()); assert.equal(await t.pag.evaluate(() => __app.E.tab), 'treino'); assert.equal(await t.pag.evaluate(() => location.search + location.hash), '?sw=1#treino');
+  assert.equal(await t.pag.evaluate(() => N.linhas('tb_serie').filter(x => x.concluida_em).length), 1); assert.deepEqual(t.erros, []);
+});
+
 test('instalar no Android e no computador: o botão aparece quando o navegador oferece e some depois de instalar', async () => {
   const t = await abre(); await cadastra(t.pag);
   assert.equal(await t.pag.locator('#pwa-convite').isHidden(), true, 'sem oferta do navegador não há convite na tela Hoje');

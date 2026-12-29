@@ -55,18 +55,18 @@ test('casca offline cobre as fontes e tudo que os CSS puxam; nada do app vem de 
 
 // ---------- service worker ----------
 function montaSW(host, rede) {
-  const base = 'https://' + host + '/', ouv = {}, armazens = new Map(), feito = {pulou: false, assumiu: false, pedidos: []};
+  const base = 'https://' + host + '/', ouv = {}, armazens = new Map(), feito = {pulou: false, assumiu: false, pedidos: []}, janelas = [];
   const chave = r => { const u = new URL(typeof r === 'string' ? r : r.url, base); return u.origin + u.pathname; };
   const busca = async r => { feito.pedidos.push(r); const resp = await rede(chave(r).slice(base.length - 1)); return Object.assign({ok: true, type: 'basic', redirected: false, clone() { return this; }}, resp); };
   const cache = nome => { if (!armazens.has(nome)) armazens.set(nome, new Map()); const m = armazens.get(nome);
     return {match: async r => m.get(chave(r)), put: async (r, resp) => { m.set(chave(r), resp); },
       addAll: async reqs => { const rs = await Promise.all(reqs.map(busca)); if (rs.some(x => !x.ok)) throw new Error('um arquivo falhou'); reqs.forEach((q, i) => m.set(chave(q), rs[i])); }}; };
-  const self = {location: new URL(base), addEventListener: (t, f) => { ouv[t] = f; }, skipWaiting: async () => { feito.pulou = true; }, clients: {claim: async () => { feito.assumiu = true; }}};
-  vm.runInNewContext(ler('sw.js'), {self, URL, Request: class { constructor(u, o) { this.url = new URL(u, base).href; Object.assign(this, o); } }, fetch: busca,
+  const self = {location: new URL(base), addEventListener: (t, f) => { ouv[t] = f; }, skipWaiting: async () => { feito.pulou = true; }, clients: {claim: async () => { feito.assumiu = true; }, matchAll: async () => janelas.slice()}};
+  vm.runInNewContext(ler('sw.js'), {self, URL, Response, Request: class { constructor(u, o) { this.url = new URL(u, base).href; Object.assign(this, o); } }, fetch: busca,
     caches: {open: async n => cache(n), keys: async () => Array.from(armazens.keys()), delete: async n => armazens.delete(n)}});
   const evento = async (tipo, extra) => { let p; await ouv[tipo](Object.assign({waitUntil: x => { p = x; }}, extra)); await p; };
   const pede = async (caminho, extra) => { let resp; ouv.fetch({request: Object.assign({url: new URL(caminho, base).href, method: 'GET', mode: 'no-cors'}, extra), respondWith: p => { resp = p; }}); return resp; };
-  return {base, ouv, armazens, feito, evento, pede, versao: /const VERSAO = '([^']+)'/.exec(ler('sw.js'))[1]};
+  return {base, janelas, ouv, armazens, feito, evento, pede, versao: /const VERSAO = '([^']+)'/.exec(ler('sw.js'))[1]};
 }
 const corpo = c => ({body: 'rede:' + c});
 
@@ -78,6 +78,27 @@ test('service worker: instala a casca inteira sem usar cópia velha do navegador
   assert.equal(sw.armazens.get(sw.versao).size, casca.length); assert.ok(sw.feito.pulou);
   await sw.evento('activate');
   assert.deepEqual(Array.from(sw.armazens.keys()).sort(), ['fotos-da-pessoa', sw.versao].sort()); assert.ok(sw.feito.assumiu);
+});
+
+test('service worker: a versão nova só recarrega abas da versão anterior, uma vez, e quando o app abre nela', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c)), foi = [], janela = (id, url) => ({id, url, navigate: async u => { foi.push(id + ' ' + u); }}); sw.armazens.set('shape-antiga', new Map());
+  sw.janelas.push(janela('velha', sw.base + '?origem=atalho#treino')); await sw.evento('install'); await sw.evento('activate'); assert.deepEqual(foi, [], 'sozinha, a aba antiga continua');
+  sw.janelas.push(janela('nova', sw.base)); await sw.evento('message', {data: {tipo: 'abri'}}); await sw.evento('message', {data: {tipo: 'abri'}});
+  assert.deepEqual(foi, ['velha ' + sw.base + '?origem=atalho&versao=' + sw.versao + '#treino']);
+  const primeira = montaSW('projeto-shape.netlify.app', async c => corpo(c)); primeira.janelas.push(janela('unica', primeira.base)); await primeira.evento('install'); await primeira.evento('activate'); await primeira.evento('message', {data: {tipo: 'abri'}});
+  assert.equal(foi.length, 1, 'na primeira instalação ninguém recarrega');
+});
+
+test('service worker: quem abriu na versão nova só recebe a resposta depois que a aba antiga recarregou, mesmo que ela não deixe', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c)), passos = []; sw.armazens.set('shape-antiga', new Map()); const pede = () => sw.evento('message', {data: {tipo: 'abri'}, ports: [{postMessage: () => passos.push('resposta')}]});
+  sw.janelas.push({id: 'velha', url: sw.base, navigate: () => new Promise(ok => setTimeout(() => { passos.push('recarregou'); ok(); }, 30))}, {id: 'presa', url: sw.base, navigate: async () => { throw new Error('não deixa'); }});
+  await sw.evento('install'); await sw.evento('activate'); await pede(); assert.deepEqual(passos, ['recarregou', 'resposta']); await pede(); assert.equal(passos.length, 3, 'sem aba antiga responde na hora');
+});
+
+test('service worker: duas janelas novas abrindo juntas esperam a mesma recarga da aba antiga (rodada 8)', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c)), passos = []; sw.armazens.set('shape-antiga', new Map()); const pede = n => sw.evento('message', {data: {tipo: 'abri'}, ports: [{postMessage: () => passos.push('resposta ' + n)}]});
+  sw.janelas.push({id: 'velha', url: sw.base, navigate: () => new Promise(ok => setTimeout(() => { passos.push('recarregou'); ok(); }, 30))});
+  await sw.evento('install'); await sw.evento('activate'); await Promise.all([pede(1), pede(2)]); assert.equal(passos[0], 'recarregou', 'nenhuma abre antes de a antiga recarregar'); assert.equal(passos.length, 3);
 });
 
 test('service worker: se um arquivo da casca falha, a versão nova não instala (a anterior continua valendo)', async () => {
@@ -122,7 +143,7 @@ function aparelho(guardado, o) {
     location: {hash: o.hash || '', search: ''},
     localStorage: {getItem: k => (k in guardado ? guardado[k] : null), setItem: (k, v) => { if (o.cheio) throw new Error('QuotaExceededError'); guardado[k] = String(v); }, removeItem: k => { delete guardado[k]; }},
     document: {visibilityState: 'visible', addEventListener: (t, f) => { docOuv[t] = f; }}, addEventListener: (t, f) => { ouv[t] = f; }};
-  const tabela = t => ({upsert: async linhas => { if (o.semRede) return {error: {message: 'Failed to fetch'}}; auth.envios.push({t, linhas}); return {error: null}; }, delete: () => ({match: async () => ({error: null})})});
+  const tabela = t => ({upsert: linhas => ({select: async () => { if (o.semRede) return {error: {message: 'Failed to fetch'}}; auth.envios.push({t, linhas}); return {data: linhas, error: null}; }}), select: () => { const q = {in: () => q, order: () => q, range: async () => o.semRede ? {error: {message: 'Failed to fetch'}} : {data: [], error: null}}; return q; }, delete: () => ({match: async () => ({error: null})})});
   g.supabase = {createClient: () => ({from: tabela, auth: {
     getSession: () => o.getSession ? o.getSession() : new Promise(ok => { auth.pendurado = ok; }),   // por padrão fica pendurado, como sem rede e com o token vencido
     onAuthStateChange: f => { auth.cb = f; }, signOut: async () => {}}})};

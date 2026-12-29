@@ -30,7 +30,8 @@ a,button,summary,label,select,input[type=checkbox],input[type=range]{touch-actio
 
 /* Semana (tela Hoje): os sete dias cabem em qualquer largura. O .dia do editor de plano tem largura mínima e folga lateral que aqui estouravam o cartão no celular. */
 .semana .dia{min-width:0;min-height:0;padding:8px 0 7px;font-size:12px}
-.semana .dia .mini{max-width:100%;overflow:hidden;text-overflow:clip;white-space:nowrap}
+.semana .dia .mini{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:389px){.semana{gap:2px}.semana .dia .mini{letter-spacing:0}}
 
 /* ---------- cabeçalho ---------- */
 header.topo{gap:6px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
@@ -90,9 +91,9 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
   .col.grade>.coluna{gap:16px}
   /* Telas de leitura em duas colunas: os cartões descem pela primeira e continuam na segunda, sem partir nenhum ao meio.
      Para outra aba entrar, acrescente o nome dela nas listas abaixo. O editor de plano (.editando) fica numa coluna só. */
-  #app:is([data-tela="hoje"],[data-tela="evolucao"],[data-tela="plano"]):not(.editando)>.col{display:block;max-width:1120px;columns:2;column-gap:18px}
-  #app:is([data-tela="hoje"],[data-tela="evolucao"],[data-tela="plano"]):not(.editando)>.col>*{break-inside:avoid;margin:0 0 16px}
-  #app:is([data-tela="hoje"],[data-tela="evolucao"],[data-tela="plano"]):not(.editando)>.col>a{display:block}
+  #app:is([data-tela="hoje"],[data-tela="plano"]):not(.editando)>.col{display:block;max-width:1120px;columns:2;column-gap:18px}
+  #app:is([data-tela="hoje"],[data-tela="plano"]):not(.editando)>.col>*{break-inside:avoid;margin:0 0 16px}
+  #app:is([data-tela="hoje"],[data-tela="plano"]):not(.editando)>.col>a{display:block}
   /* Hoje: à esquerda o que o treinador diz e a semana; à direita o registro do dia. */
   #app[data-tela="hoje"]>.col>.tiles{break-before:column}
   #app[data-tela="hoje"] .hero .in{max-width:1088px}
@@ -104,9 +105,9 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
 .aj-g{display:flex;flex-direction:column;gap:8px;min-width:0}
 .aj-g>.nota{font-size:13px}
 /* opções de tema, com uma miniatura da tela */
-.aj-modos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.aj-modos{display:grid;grid-template-columns:repeat(3,minmax(min-content,1fr));gap:8px}
 .aj-modo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:8px 8px 9px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);cursor:pointer;text-align:left;transition:border-color .15s,background-color .15s}
-.aj-modo b{font-size:15px;line-height:1.2;margin-top:7px;overflow-wrap:anywhere}
+.aj-modo b{font-size:15px;line-height:1.2;margin-top:7px;white-space:nowrap}
 .aj-modo[aria-checked=true]{border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink);background:var(--accent-soft)}
 .aj-mini{display:flex;width:100%;height:58px;border-radius:5px;overflow:hidden;border:1px solid var(--line)}
 .aj-tela{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px;padding:8px 8px 0;background:var(--m-bg)}

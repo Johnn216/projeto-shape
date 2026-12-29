@@ -7,11 +7,43 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 | Pasta | O que tem |
 | --- | --- |
 | `site/` | O app. É exatamente o que a Netlify publica. |
-| `site/js/` | `semente.js` dados iniciais e modelos de treino, `nucleo.js` dados e sincronização, `treinador.js` regras, `plano.js` e `editor.js` editor de treino, `alimentos.js` tabela de alimentos (gerada), `dieta.js` cardápio e porções, `dieta-tela.js` tela da dieta, `treino.js` tela de treino e descanso, `corpo.js` tela Corpo, `app.js` demais telas, `config.js` endereço e chave publicável do banco. |
+| `site/js/` | O código do app. Lista logo abaixo. |
 | `testes/` | Testes automáticos. `testes/navegador/` abre o app inteiro no Chromium. |
 | `banco/` | Migrações do Supabase (convites, contas e dieta), com os testes delas. Ver `banco/LEIA-ME.md`. |
 | `ferramentas/` | `gera_alimentos.py` gera `site/js/alimentos.js` a partir da TACO (`ferramentas/taco/taco4.csv`) e das medidas caseiras; as fontes estão no começo do arquivo. |
 | `.github/workflows/` | O que o GitHub roda em cada pull request. |
+
+O que tem em `site/js/` (uma linha por arquivo):
+
+- `tema.js`: cores e temas, aplicados antes de a tela aparecer
+- `semente.js`: dados iniciais e modelos de treino
+- `nucleo.js`: dados e sincronização
+- `treinador.js`: regras do treinador
+- `catalogo-itens.js`: os exercícios da biblioteca, só dados (a chave de cada um é para sempre)
+- `desenhos.js`: desenho animado de cada movimento, em SVG
+- `catalogo.js`: monta a biblioteca, busca, exercício próprio e ligação com a conta (só vai para a conta o que a pessoa usa)
+- `exercicio-tela.js`: lista de escolher exercício e página do exercício, usadas por todas as telas
+- `classificacao.js`: recordes, classe de cada exercício, treino contra o anterior e nível de força
+- `plano.js` e `editor.js`: editor de treino
+- `gerador.js`: programa por objetivo, ciclo de semanas, troca por dor, variedade e exercícios recusados
+- `programas.js`: programas prontos; `planos-tela.js`: planos guardados, programas e arquivo para enviar
+- `alimentos.js`: tabela de alimentos (gerada)
+- `dieta.js`: cardápio e porções
+- `dieta-tela.js`: tela da dieta
+- `calculos.js`: anilhas, aquecimento, quilos e libras
+- `ajustes.js`: peças dos Ajustes e preferências do treino
+- `treino-regras.js`: regras do treino em andamento (tipos de série, superséries, medidas, troca de exercício, atualizar a rotina), sem tela
+- `treino.js`: tela de treino, descanso e cronômetro da série
+- `corpo.js`: tela Corpo
+- `dados.js`: planilhas e importação do Strong e do Hevy
+- `historico.js`: lista de treinos, calendário e relatórios
+- `evolucao.js`: mapa do corpo, treinos por semana e gráfico de cada exercício
+- `pwa.js`: instalação, versão nova e uso sem internet
+- `imagem.js`: imagem do treino para compartilhar
+- `batimentos.js`: cinta cardíaca
+- `avisos.js`: notificações
+- `app.js`: demais telas
+- `config.js`: endereço e chave publicável do banco
 
 ## Como uma mudança chega ao site
 
@@ -34,6 +66,11 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 - Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
 - `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
+- `site/js/imagem.js` desenha o resumo do treino (Story e Post) para compartilhar. Peso, medidas, dor e notas não entram na imagem.
+- `site/js/batimentos.js` lê a cinta cardíaca por Bluetooth (Chrome e Edge, no Android e no PC). No iPhone o botão não aparece.
+- `site/js/avisos.js` liga as notificações (cartão "Avisos" dos Ajustes). O agendador do banco chama a função de borda `banco/funcoes/enviar-avisos`, que cifra e entrega; `site/sw.js` mostra e abre a tela certa. No iPhone só funciona com o app instalado.
+- Os avisos estão ligados no banco real desde 29/12/2026. Para refazer do zero ou trocar as chaves: com as tabelas no banco, rode `node ferramentas/gera-chaves-avisos.mjs`, guarde os segredos no Supabase, ponha a chave pública em `avisos` no `site/js/config.js` e publique a função com `verify_jwt` desligado. Sem a chave pública o cartão não aparece.
+- A cinta só aparece na conta quando o banco já tem a tabela dela (`N.tem`). No modo demonstração aparece sempre.
 - No computador de quem desenvolve o service worker fica desligado. Abra com `?sw=1` para ligar.
 
 ## Testes

@@ -1,6 +1,6 @@
 # Banco (Supabase)
 
-O banco do app fica num projeto Supabase. Esta pasta guarda as migrações (convites, contas e dieta) e os testes delas.
+O banco do app fica num projeto Supabase. Esta pasta guarda as migrações (convites, contas, dieta e treino) e os testes delas.
 As migrações 001 a 003 (tabelas, domínios e gatilho de cadastro) foram aplicadas antes de existir este repositório
 e ainda não estão aqui; o texto delas continua guardado no próprio banco, em `supabase_migrations.schema_migrations`.
 
@@ -16,14 +16,32 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `004_convites.sql` | `fn_sou_dono`, `fn_convites`, `fn_convidar`, `fn_desconvidar` e `privado.fn_dono_id` | aplicada em 28/12/2026 |
 | `005_senha_provisoria.sql` | `fn_redefinir_senha`: a conta dona define uma senha provisória para outra pessoa | aplicada em 28/12/2026 |
 | `006_dieta_por_alimento.sql` | Dieta por alimento: `tb_tipo_refeicao`, `tb_cardapio_item`, `tb_preferencia_dieta` e cinco colunas novas e opcionais em `tb_refeicao` | aplicada em 28/12/2026 |
+| `007_treino_completo.sql` | Treino sem rotina, pausa, superséries, tempo e distância, alvo por série, planos guardados, ciclo, preferências e importação desfazível | aplicada em 28/12/2026 |
+| `008_batimentos_e_avisos.sql` | Batimentos do treino e lembretes no aparelho | aplicada em 29/12/2026 |
+| `009_agendador_de_avisos.sql` | Agendador que chama a função de borda `enviar-avisos` | aplicada em 29/12/2026 |
 
-Todas as funções são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
+Os campos da 007 e da 008 estão explicados em `CONTRATO.md`.
+
+As funções de conta (004 e 005) são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
 dentro delas se quem chama é a conta dona.
 
 A 006 só acrescenta tabelas e colunas, e entrou no banco antes de a versão do app com a dieta nova chegar à `main`, que é a ordem certa
 para qualquer migração futura. Se um dia o app chegar antes do banco, nada quebra nem se perde: o resto sincroniza, e o que depende
 da tabela ou coluna nova fica guardado no aparelho, na fila, até o banco ser atualizado (`js/nucleo.js`, `ehEsquema`).
 Cada pessoa só lê e grava o próprio cardápio (RLS `dono`), e visitante sem login não tem acesso a nenhuma das tabelas novas.
+
+## Pacote 007 a 009
+
+As três entram juntas, nesta ordem, e o app que está no ar continua funcionando com elas aplicadas: nenhuma linha muda, coluna nova é opcional
+e as regras antigas só ficaram mais folgadas. Antes de aplicar, rode `testes/impressao.sql` no banco real e na réplica (depois da 006): linhas iguais
+querem dizer que a réplica dos testes é fiel ao banco real.
+
+A 009 não faz nada até existirem os segredos `avisos_url` e `avisos_segredo` no cofre do Supabase e a função de borda `enviar-avisos` publicada
+(`funcoes/enviar-avisos`, com os segredos dela). Tudo isso existe no banco real desde 29/12/2026. Trocar as chaves pede trocar juntos os segredos
+da função, o `avisos_segredo` do cofre e a chave pública em `site/js/config.js`; cada aparelho se registra de novo sozinho em até um dia de uso. Nenhum segredo entra neste repositório.
+
+Limite conhecido, anterior ao pacote: apagar direto uma conta que já tem plano é recusado pelo banco, por causa do vínculo entre exercício e treino.
+Apague antes os treinos feitos e os planos da conta.
 
 ## Testes
 
@@ -42,6 +60,9 @@ As telas de convite e de conta são testadas em `testes/navegador/convites.test.
 (`supabase-falso.js`), junto com o `npm run test:navegador`.
 
 ## Desfazer
+
+O pacote 007 a 009 se desfaz com `desfazer/007_a_009.sql`. Ele para sem mexer em nada se houver treino, série ou medida que o banco antigo não aceita,
+e pede confirmação antes de perder qualquer dado que só exista nas tabelas novas. Quase sempre basta voltar o app para a versão anterior.
 
 ```sql
 -- 006 (apaga os cardápios montados e as preferências; as refeições registradas ficam, sem o vínculo com o alimento)

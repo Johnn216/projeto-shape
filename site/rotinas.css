@@ -1,0 +1,39 @@
+/* Rotinas: alvo por série e supersérie no editor, planos guardados, programas prontos e prévia. Só variáveis do tema, nenhuma cor fixa. */
+.ed-ls{display:flex;flex-direction:column;gap:6px;min-width:0}
+.ed-l{display:grid;grid-template-columns:var(--cols) 36px;gap:4px;align-items:center}
+.ed-l input,.ed-l select{width:100%;min-width:0;height:44px;padding:0 3px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);color:var(--ink);font-size:16px;text-align:center;font-variant-numeric:tabular-nums}
+.ed-l select{padding-right:0}
+.ed-l .xb{width:36px;height:44px}.ed-l .xb:disabled{opacity:.3}
+.ed-lt span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:center;white-space:nowrap}
+.ed-l.aq input,.ed-l.aq select{color:var(--muted);border-style:dashed}
+.edx-g.ed-so{grid-template-columns:minmax(0,130px)}
+.edx.ss{margin-left:-14px;border-left:4px solid var(--accent);padding-left:10px}
+.edx.ss-j{padding-bottom:12px;margin-bottom:-12px}
+.edx-t .pill{align-self:flex-start;margin-bottom:2px}
+.edt{scroll-margin-top:12px}
+
+/* cabeçalho das telas de programas e prévia */
+.pt-topo{display:flex;align-items:center;gap:2px}
+.pt-topo h1{font:900 40px/.92 var(--display);text-transform:uppercase;letter-spacing:-.005em;min-width:0;overflow-wrap:anywhere}
+.pt-v{flex:none;width:44px;height:48px;margin-left:-12px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.pt-v svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.pt-fs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pt-l{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);min-width:0}.pt-l:first-child{border-top:0}
+.pt-a{flex:1;min-width:0;min-height:56px;padding:9px 0;display:flex;flex-direction:column;gap:2px;text-align:left;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.pt-a b{overflow-wrap:anywhere}
+.pt-pasta{margin-top:6px}
+.pt-t{display:flex;flex-direction:column;gap:2px}
+.pt-t td .nota{display:block}
+.pt-ss td:first-child{border-left:4px solid var(--accent);padding-left:8px}
+
+/* montar por objetivo, ciclo de semanas e variedade */
+.ge-c{border:0;padding:0;margin:0;min-width:0}.ge-c legend{padding:0 0 6px;font-size:14px;font-weight:600}
+.ge .dia{min-height:44px;padding:0 12px;justify-content:center;text-transform:none}
+.ge .dica .ge-c legend{color:var(--muted);font-weight:400}
+.ge-sem{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));gap:4px}
+.ge-sem li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:6px;background:var(--surface2);border:1px solid transparent;min-width:0}
+.ge-sem span{font-size:12px;color:var(--muted)}.ge-sem b{font-size:15px;font-variant-numeric:tabular-nums}
+.ge-sem .foi b{color:var(--muted);font-weight:400}.ge-sem .leve b{font-size:13px}.ge-sem .at{border-color:var(--accent)}
+.ge-rec{list-style:none;margin:0;padding:0}.ge-rec li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+/* Montar por objetivo é um cartão só: em tela larga fica numa coluna, com o título em cima. */
+@media (min-width:1360px){#app[data-tela="plano"]:not(.editando)>.col.ge{columns:auto;max-width:760px}}
