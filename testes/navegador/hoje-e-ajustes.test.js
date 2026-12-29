@@ -1,0 +1,48 @@
+// Achados M7 e L7 da auditoria: volume do cartão Hoje na unidade da conta e nome do tema numa linha só em tela estreita.
+'use strict';
+const test = require('node:test'), assert = require('node:assert/strict');
+const {chromium} = require('playwright');
+const {iniciar} = require('./servidor');
+
+let srv, nav;
+test.before(async () => { srv = await iniciar(); nav = await chromium.launch(); });
+test.after(async () => { await nav.close(); await srv.fechar(); });
+
+async function abre(largura) {
+  const ctx = await nav.newContext({viewport: {width: largura, height: 740}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce'}), pag = await ctx.newPage(), erros = [];
+  pag.on('pageerror', e => erros.push(e.message));
+  await ctx.route('**/*', r => { const u = new URL(r.request().url()); return u.hostname !== '127.0.0.1' ? r.abort() : u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); });
+  await pag.clock.install({time: new Date('2026-12-28T10:00:00-03:00')});
+  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]');
+  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
+  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  return {pag, fim: async () => { assert.deepEqual(erros, []); await ctx.close(); }};
+}
+// Treino de hoje concluído, com n séries de 100 kg × 10 no primeiro exercício.
+const conclui = (pag, n, kg) => pag.evaluate(([n, kg]) => {
+  const {N, T} = window, U = N.U, d = U.hoje(), t = T.treinoDoDia(d), sid = U.uuid(), seid = U.uuid(), te = T.prescricao(t.treino_id)[0];
+  N.grava('tb_sessao', {sessao_id: sid, treino_id: t.treino_id, data_sessao: d, iniciada_em: d + 'T12:00:00Z', concluida_em: d + 'T13:00:00Z'});
+  N.grava('tb_sessao_exercicio', {sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: 1});
+  for (let k = 1; k <= n; k++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: seid, ordem: k, tipo_serie_id: 'trabalho', carga_kg: kg, repeticoes: 10, rir: 2, concluida_em: d + 'T12:30:00Z'});
+  window.__app.render(true);
+}, [n, kg]);
+const foco = pag => pag.locator('.hero .foco').textContent();
+
+test('Hoje: volume do treino concluído sai na unidade da conta', async () => {
+  const {pag, fim} = await abre(390); await conclui(pag, 3, 100);
+  assert.equal((await foco(pag)).replace(/\u00a0/g, ' '), 'Treino concluído: 3 séries e 3.000 kg de volume.');
+  await pag.evaluate(() => { window.AJ.treino.definir({unidade: 'lb'}); window.__app.render(true); });
+  const t = (await foco(pag)).replace(/\u00a0/g, ' '); assert.match(t, /3 séries e 6\.61\d lb de volume/); assert.doesNotMatch(t, /kg/); await fim();
+});
+
+test('Hoje: treino sem carga não mostra volume zero', async () => {
+  const {pag, fim} = await abre(390); await conclui(pag, 1, 0); assert.equal(await foco(pag), 'Treino concluído: 1 série.'); await fim();
+});
+
+for (const fonte of [null, 'DejaVu Sans']) test('Ajustes em 360 px: o nome de cada tema cabe numa linha, com fonte ' + (fonte || 'do app'), async () => {
+  const {pag, fim} = await abre(360); if (fonte) await pag.addStyleTag({content: '*{font-family:"' + fonte + '",sans-serif!important}'});
+  await pag.evaluate(() => { location.hash = 'ajustes'; }); await pag.waitForSelector('.aj-modo');
+  const r = await pag.evaluate(() => Array.from(document.querySelectorAll('.aj-modo')).map(m => { const b = m.querySelector('b'), g = document.createRange(); g.selectNodeContents(b); const x = g.getBoundingClientRect(), c = m.getBoundingClientRect(); return {t: b.textContent, linhas: g.getClientRects().length, dentro: x.right <= c.right && c.right <= innerWidth}; }));
+  assert.equal(r.length, 3); r.forEach(x => { assert.equal(x.linhas, 1, x.t); assert.ok(x.dentro, x.t); });
+  assert.equal(await pag.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0); await fim();
+});
