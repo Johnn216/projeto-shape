@@ -236,31 +236,17 @@ test('atualização do app: guardado e fila da versão no ar continuam valendo',
 });
 
 // ---------- a mesma rotina começada nos dois aparelhos sem internet ----------
-// Aqui entram também as regras do treino, para juntar os dois de verdade e olhar o que ficou no banco.
-const comRegras = a => { for (const f of ['calculos', 'treinador', 'treino-regras']) vm.runInContext(ler('js/' + f + '.js'), a.g); a.N.ouvir(t => { if ((t === 'dados' || t === 'sinc') && a.N.estado.sinc === 'ok') a.g.RT.limpaJuntados(); }); return a; };
-const DIA = '2026-12-28';
-async function mesmaRotina() {
-  const B = banco(); base(B); delete B.tab.tb_sessao.s1; delete B.tab.tb_sessao_exercicio.x1; B.tab.tb_serie = {};
+// Dois registros do mesmo treino são aceitáveis; série perdida, não. Nada no app junta nem apaga registro por conta própria.
+const comTreino = a => { for (const f of ['calculos', 'treinador', 'treino-regras']) vm.runInContext(ler('js/' + f + '.js'), a.g); return a; };
+test('mesma rotina em dois aparelhos: ficam dois treinos, e a série feita depois num deles não some', {timeout: 15000}, async () => {
+  const DIA = '2026-12-28', B = banco(); base(B); delete B.tab.tb_sessao.s1; delete B.tab.tb_sessao_exercicio.x1; B.tab.tb_serie = {};
   B.poe('tb_plano', {plano_id: 'p1', nome: 'P', vigente_desde: '2026-12-01', vigente_ate: null}); B.poe('tb_treino', {treino_id: 't1', plano_id: 'p1', nome: 'Push', ordem: 1}); B.poe('tb_treino_exercicio', {treino_exercicio_id: 'te1', treino_id: 't1', exercicio_id: 'e1', ordem: 1, series_alvo: 3, repeticoes_min: 8, repeticoes_max: 12});
-  const a = comRegras(await aparelho(B)), b = comRegras(await aparelho(B)); a.rede.fora = b.rede.fora = true;
+  const a = comTreino(await aparelho(B)), b = comTreino(await aparelho(B)), feitas = () => B.linhas('tb_serie').filter(r => r.concluida_em).map(r => r.serie_id).sort(), faz = (x, id, m) => x.N.grava('tb_serie', Object.assign({}, x.N.por('tb_serie', id), {carga_kg: 40, repeticoes: 10, concluida_em: DIA + 'T10:' + m + ':00.000Z'})); a.rede.fora = b.rede.fora = true;
   [[a, 'a', 1], [b, 'b', 2]].forEach(([x, n, q]) => { x.N.grava('tb_sessao', {sessao_id: 's' + n, treino_id: 't1', data_sessao: DIA, iniciada_em: DIA + 'T10:0' + q + ':00.000Z', concluida_em: null, observacao: null}); x.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: 'x' + n, sessao_id: 's' + n, exercicio_id: 'e1', treino_exercicio_id: 'te1', ordem: 1});
-    [1, 2, 3].forEach(i => x.N.grava('tb_serie', {serie_id: n + i, sessao_exercicio_id: 'x' + n, ordem: i, tipo_serie_id: 'trabalho', carga_kg: i <= q ? 40 + q : null, repeticoes: i <= q ? 10 : null, concluida_em: i <= q ? DIA + 'T10:1' + i + ':0' + q + '.000Z' : null})); });
-  await a.volta(); await b.volta(); await a.calmo(); return {B, a, b};
-}
-const junta = x => { const s = x.N.por('tb_sessao', 'sa'), o = x.g.RT.repetido(s); assert.ok(o); return x.g.RT.juntaTreinos(s, o); };
-const assenta = async (...xs) => { for (let i = 0; i < 4; i++) for (const x of xs) { await x.calmo(); await x.g.RT.limpaJuntados(); await x.calmo(); } };
-const certo = (B, ...xs) => { assert.deepEqual(B.linhas('tb_sessao').map(s => s.sessao_id), ['sa']); assert.deepEqual(B.linhas('tb_serie').filter(r => r.concluida_em).map(r => r.serie_id).sort(), ['a1', 'b1', 'b2']);
-  assert.ok(B.linhas('tb_serie').every(r => r.sessao_exercicio_id === 'xa')); xs.forEach(x => { assert.equal(x.N.recusados().length, 0); assert.equal(x.N.pendentes(), 0); assert.deepEqual(copia(x.N.linhas('tb_sessao').map(s => s.sessao_id)), ['sa']); assert.equal(feitas(x), 3); }); };
-
-test('mesma rotina em dois aparelhos: juntar num deles deixa um treino só no banco e nos dois, com todas as séries', {timeout: 15000}, async () => {
-  const {B, a, b} = await mesmaRotina(); assert.equal(B.linhas('tb_sessao').length, 2); assert.equal(feitasNoBanco(B), 3); const minimo = {n: 9}, apaga = B.falha;
-  B.falha = () => { minimo.n = Math.min(minimo.n, feitasNoBanco(B)); return null; }; junta(a); await assenta(a, b); B.falha = apaga; certo(B, a, b); assert.equal(minimo.n, 3, 'em nenhum momento o banco ficou sem uma série');
-});
-test('mesma rotina: juntar sem internet, ou nos dois aparelhos ao mesmo tempo, chega no mesmo lugar', {timeout: 15000}, async () => {
-  const {B, a, b} = await mesmaRotina(); a.rede.fora = b.rede.fora = true; junta(a); junta(b); await a.volta(); await b.volta(); await assenta(a, b); certo(B, a, b);
-});
-test('mesma rotina: série marcada no treino que ia sair não se perde, e o app volta a oferecer', {timeout: 15000}, async () => {
-  const {B, a, b} = await mesmaRotina(); await b.calmo(); b.rede.fora = true; b.N.grava('tb_serie', Object.assign({}, b.N.por('tb_serie', 'b3'), {carga_kg: 50, repeticoes: 8, concluida_em: DIA + 'T10:20:00.000Z'}));
-  junta(a); await assenta(a); assert.equal(B.linhas('tb_sessao').length, 1); await b.volta(); await assenta(b, a);
-  assert.equal(feitasNoBanco(B), 4); assert.equal(b.N.recusados().length, 0); junta(a); await assenta(a, b); assert.equal(feitasNoBanco(B), 4); assert.deepEqual(B.linhas('tb_sessao').map(s => s.sessao_id), ['sa']);
+    [1, 2, 3].forEach(i => x.N.grava('tb_serie', {serie_id: n + i, sessao_exercicio_id: 'x' + n, ordem: i, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, concluida_em: null})); for (let i = 1; i <= q; i++) faz(x, n + i, '1' + i); });
+  await a.volta(); await b.volta(); await a.calmo(); await a.N.baixar(); await b.N.baixar(); await a.calmo(); await b.calmo(); assert.deepEqual(feitas(), ['a1', 'b1', 'b2']);
+  // B continua o treino que A começou, enquanto A está com dados velhos. Na versão que juntava, era aqui que as séries sumiam.
+  a.rede.fora = true; faz(b, 'a2', 21); faz(b, 'a3', 22); await b.calmo(); assert.equal(feitas().length, 5); const {RT} = a.g, s = a.N.por('tb_sessao', 'sa'), o = RT.repetido && RT.repetido(s); if (o) RT.juntaTreinos(s, o);
+  await a.volta(); for (let i = 0; i < 3; i++) for (const x of [a, b]) { await x.N.baixar(); await x.calmo(); if (x.g.RT.limpaJuntados) await x.g.RT.limpaJuntados(); }
+  assert.deepEqual(feitas(), ['a1', 'a2', 'a3', 'b1', 'b2']); assert.equal(B.linhas('tb_sessao').length, 2); for (const x of [a, b]) { assert.equal(x.N.linhas('tb_serie').filter(r => r.concluida_em).length, 5); assert.equal(x.N.recusados().length, 0); assert.ok(x.g.T.sessaoDe('t1', DIA)); }
 });

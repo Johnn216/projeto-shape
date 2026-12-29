@@ -159,23 +159,40 @@ test('tipo de série escolhido: o texto pequeno tem contraste de pelo menos 4,5 
     r.forEach((c, i) => { if (c < 4.5) ruins.push([modo, preto, cor, i, +c.toFixed(2)]); }); }
   assert.deepEqual(ruins, []); assert.deepEqual(erros, []);
 });
-
-// Dois aparelhos sem internet: a mesma rotina começada em cada um, com séries nos dois.
-const emDois = () => { const U = N.U, t = T.treinoDoDia(U.hoje()) || T.treinos()[0]; [['2026-12-28T09:00:00Z', 2], ['2026-12-28T09:30:00Z', 3]].forEach(([ini, q]) => { const e = RT.gravaRascunho(RT.rascunho(U.hoje(), t.treino_id)); N.grava('tb_sessao', Object.assign({}, e.sessao, {iniciada_em: ini}));
-  e.itens[0].series.slice(0, q).forEach((x, i) => N.grava('tb_serie', Object.assign({}, x, {carga_kg: 40 + q, repeticoes: 10, rir: 2, concluida_em: new Date(Date.parse(ini) + (i + 1) * 12e4).toISOString()}))); }); };
-const contagem = pag => pag.evaluate(() => [N.linhas('tb_sessao').length, N.linhas('tb_serie').filter(T.feita).length]);
-test('mesmo treino em dois registros: o app oferece, junta com um toque e guarda todas as séries', async () => {
-  const {pag, erros} = await abre({tela: {width: 320, height: 740}, antes: emDois}); await pag.waitForTimeout(300); assert.ok(await pag.evaluate(() => { const r = document.querySelector('.trn-dup').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2; }), 'a pergunta aparece sem rolar'); assert.match(await pag.textContent('.trn-dup'), /está em dois registros.*(2 séries e o outro.*3 séries|3 séries e o outro.*2 séries)/s); assert.deepEqual(await contagem(pag), [2, 5]);
-  assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= innerWidth && Array.from(document.querySelectorAll('.trn-dup button')).every(b => b.getBoundingClientRect().height >= 44)));
-  await pag.click('[data-a=tr-junta-dois]'); await pag.waitForSelector('.trn-dup', {state: 'detached'}); assert.deepEqual(await contagem(pag), [1, 5]); assert.match(await pag.textContent('.trn-ct'), /^5\//); assert.deepEqual(erros, []);
-});
-test('mesmo treino em dois registros: quem fez dois de propósito fica com os dois, e o app não pergunta de novo', async () => {
-  const {pag, erros} = await abre({antes: emDois}); await pag.click('[data-a=tr-separa-dois]'); await pag.waitForSelector('.trn-dup', {state: 'detached'}); assert.deepEqual(await contagem(pag), [2, 5]);
-  await pag.evaluate(() => { location.hash = 'hoje'; }); await pag.waitForSelector('.trn', {state: 'detached'}); await pag.evaluate(() => { location.hash = 'treino'; }); await pag.waitForSelector('.trn-nome'); assert.equal(await pag.locator('.trn-dup').count(), 0);
-  await pag.click('[data-a=tr-escolha]'); assert.equal(await pag.locator('[data-a=tr-abre]').count(), 2); assert.deepEqual(erros, []);
-});
 test('+ drop em cada série: a série normal seguinte volta à carga cheia, na tela e no que fica gravado', async () => {
   const {pag, erros} = await abre({antes: passado}), n = await pag.evaluate(() => T.prescricao(T.treinos()[0].treino_id)[0].series_alvo), feitas = () => pag.evaluate(() => { const s = N.linhas('tb_sessao').find(x => x.data_sessao === N.U.hoje()); return T.seriesDe(T.exDaSessao(s.sessao_id)[0].sessao_exercicio_id).filter(T.feita).map(x => [x.tipo_serie_id === 'drop', +x.carga_kg]); });
   for (let i = 0; i < n; i++) { if (i) await pag.click('[data-a=tr-drop]'); await feita(pag); if (i) await feita(pag); }
   const fs = await feitas(), cheia = fs[0][1]; assert.equal(fs.length, 2 * n - 1); assert.ok(cheia >= 60); fs.forEach(([drop, c], i) => assert.ok(drop ? c < cheia : c === cheia, 'série ' + (i + 1) + ': ' + JSON.stringify(fs))); assert.deepEqual(erros, []);
+});
+// Dois aparelhos sem internet: a mesma rotina começada em cada um. O app mostra os dois e não mexe em nenhum.
+test('mesmo treino em dois registros: os dois abrem, com as séries de cada um, e nada junta nem apaga', async () => {
+  const {pag, erros} = await abre({antes: () => { const U = N.U, t = T.treinoDoDia(U.hoje()) || T.treinos()[0]; [['2026-12-28T09:00:00Z', 2], ['2026-12-28T09:30:00Z', 3]].forEach(([ini, q]) => { const e = RT.gravaRascunho(RT.rascunho(U.hoje(), t.treino_id)); N.grava('tb_sessao', Object.assign({}, e.sessao, {iniciada_em: ini}));
+    e.itens[0].series.slice(0, q).forEach((x, i) => N.grava('tb_serie', Object.assign({}, x, {carga_kg: 40 + q, repeticoes: 10, rir: 2, concluida_em: new Date(Date.parse(ini) + (i + 1) * 12e4).toISOString()}))); }); }});
+  assert.doesNotMatch(await pag.textContent('#app'), /Juntar em um treino/); const vistos = [];
+  for (const i of [0, 1]) { await pag.click('[data-a=tr-escolha]'); assert.equal(await pag.locator('[data-a=tr-abre]').count(), 2); await pag.locator('[data-a=tr-abre]').nth(i).click(); await pag.waitForSelector('.trn-ct'); vistos.push((await pag.textContent('.trn-ct')).split('/')[0].trim()); }
+  assert.deepEqual(vistos.sort(), ['2', '3']); assert.deepEqual(await pag.evaluate(() => [N.linhas('tb_sessao').length, N.linhas('tb_serie').filter(T.feita).length]), [2, 5]); assert.deepEqual(erros, []);
+});
+
+// ---------- duas pessoas no mesmo aparelho ----------
+const naTela = pag => pag.evaluate(() => document.body.innerText + document.querySelector('#timer').textContent), marca123 = async pag => { await pag.fill('.sr-p [data-tr=c]', '123'); await pag.fill('.sr-p [data-tr=r]', '10'); await feita(pag); await pag.waitForSelector('#timer.on'); assert.match(await pag.textContent('#timer'), /123 kg/); };
+const outraConta = pag => pag.evaluate(() => { localStorage.setItem('falso:uid', 'conta-2'); });
+test('sair com o descanso correndo: a próxima série não fica no login nem aparece para a outra conta', async () => {
+  const nuvem = criar(), {pag, erros} = await abre({nuvem}); await marca123(pag); await pag.waitForFunction(() => !N.pendentes());
+  await pag.evaluate(() => N.sair()); await pag.waitForSelector('form[data-form=login]'); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.equal(await pag.evaluate(() => sessionStorage.getItem('ps2:descanso')), null);
+  await outraConta(pag); await pag.reload(); await pag.waitForSelector('form[data-form="inicio"]'); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.deepEqual(erros, []);
+});
+test('descanso guardado: volta para a mesma conta ao recarregar, e nunca para outra', async () => {
+  const nuvem = criar(), {pag, erros} = await abre({nuvem}); await marca123(pag); await pag.waitForFunction(() => !N.pendentes());
+  await pag.reload(); await pag.waitForSelector('#timer.on'); assert.match(await pag.textContent('#timer'), /123 kg/);
+  await outraConta(pag); await pag.reload(); await pag.waitForSelector('form[data-form="inicio"]'); await pag.waitForTimeout(400); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.equal(await pag.evaluate(() => sessionStorage.getItem('ps2:descanso')), null); assert.deepEqual(erros, []);
+});
+test('conta encerrada com a página do exercício aberta: ela fecha, e a anotação não vai para ninguém', async () => {
+  const nuvem = criar(), {pag, erros} = await abre({nuvem}); await marca123(pag); await pag.waitForFunction(() => !N.pendentes()); await mais(pag);
+  await pag.locator('.exr.aberto [data-x=abre]').first().click(); await pag.waitForSelector('.ex-pg[open]'); await pag.fill('.ex-pg [data-xf=anot]', 'segredo');
+  await pag.evaluate(() => N.sair()); await pag.waitForSelector('form[data-form=login]'); assert.equal(await pag.locator('dialog[open]').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.ok(!JSON.stringify(nuvem.tab).includes('segredo'));
+  await pag.waitForTimeout(200); assert.ok(await pag.locator('form[data-form=login]').isVisible()); assert.deepEqual(erros, []);
+});
+test('lembretes do treino no aparelho ficam separados por conta', async () => {
+  const nuvem = criar(), {pag} = await abre({nuvem}); await marca123(pag); const chaves = await pag.evaluate(() => { const s = N.linhas('tb_sessao')[0]; N.grava('tb_sessao', Object.assign({}, s, {concluida_em: N.U.agora()})); RT.reabre(N.por('tb_sessao', s.sessao_id)); return Object.keys(localStorage).filter(k => /reabertos|variacoes/.test(k)); });
+  assert.deepEqual(chaves, ['ps2:reabertos:conta-1']);
 });
