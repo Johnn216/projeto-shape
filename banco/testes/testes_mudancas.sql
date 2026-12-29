@@ -49,9 +49,9 @@ begin
   reset role; delete from privado.tb_mudanca where usuario_id = a; set local role authenticated;
   insert into public.tb_serie (serie_id, sessao_exercicio_id, ordem, tipo_serie_id) values (r1, se, 3, 'trabalho') on conflict (serie_id) do update set ordem = excluded.ordem;
   insert into public.tb_serie (serie_id, sessao_exercicio_id, ordem, tipo_serie_id) values (r1, se, 7, 'trabalho'), (r3, se, 4, 'trabalho') on conflict (serie_id) do nothing;
-  reset role; select count(distinct k) into n from privado.tb_mudanca x, unnest(x.chaves) k where x.usuario_id = a and x.tabela = 'tb_serie'; set local role authenticated;
+  reset role; select count(distinct k), count(*) into n, m from privado.tb_mudanca x, unnest(x.chaves) k where x.usuario_id = a and x.tabela = 'tb_serie'; set local role authenticated;
   j := public.fn_mudancas(c0, ep);
-  res := res || (case when n = 2 and json_array_length(j -> 'linhas' -> 'tb_serie') = 2 and (select max((l ->> 'ordem')::int) from json_array_elements(j -> 'linhas' -> 'tb_serie') l) = 4 then 'ok    ' else 'FALHA ' end || '06 gravar por cima e gravar só o que é novo');
+  res := res || (case when n = 2 and m = 2 and json_array_length(j -> 'linhas' -> 'tb_serie') = 2 and (select max((l ->> 'ordem')::int) from json_array_elements(j -> 'linhas' -> 'tb_serie') l) = 4 then 'ok    ' else 'FALHA ' end || '06 gravar por cima e gravar só o que é novo');
 
   -- 07 o que o banco faz sozinho: apagar em cascata e esvaziar vínculo
   insert into public.tb_plano (plano_id, nome, vigente_desde) values (p, 'Plano', '2026-12-01'); insert into public.tb_treino (treino_id, plano_id, nome, ordem) values (t, p, 'Treino A', 1);

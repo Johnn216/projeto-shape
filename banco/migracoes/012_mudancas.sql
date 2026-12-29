@@ -35,7 +35,7 @@ create function privado.fn_anota_mudanca() returns trigger
 language plpgsql security definer set search_path to '' as $$
 begin
   execute format('insert into privado.tb_mudanca (usuario_id, tx, tabela, chaves)
-    select x.usuario_id, pg_catalog.pg_current_xact_id()::text::bigint, %L, array_agg(%s) from %s x where exists (select 1 from auth.users u where u.id = x.usuario_id) group by x.usuario_id',
+    select x.usuario_id, pg_catalog.pg_current_xact_id()::text::bigint, %L, array_agg(distinct %s) from %s x where exists (select 1 from auth.users u where u.id = x.usuario_id) group by x.usuario_id',
     tg_table_name, tg_argv[0], case tg_op when 'INSERT' then 'novas' when 'DELETE' then 'velhas' else '(select * from novas union all select * from velhas)' end);
   return null;
 end $$;
