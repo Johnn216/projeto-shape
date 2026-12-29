@@ -60,7 +60,7 @@
     return Array.from(por.values()).sort((a, b) => a.ordem < b.ordem ? -1 : a.ordem > b.ordem ? 1 : 0);
   });
   // Peso do corpo de referência, um só para todo o histórico: emagrecer não pode parecer ganho nem perda na barra fixa.
-  const pesoRef = () => guarda('peso', () => { const m = T.medicoes('peso_kg').pop(), f = T.fase(); return m ? +m.valor : f && +f.peso_inicial_kg || 70; });
+  const pesoRef = () => guarda('peso', () => T.pesoRef());
   // Força da série num número só, comparável entre treinos do mesmo exercício.
   function forcaDe(x, tipo) {
     const c = +x.carga_kg || 0;

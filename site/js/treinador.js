@@ -84,7 +84,8 @@
   const contaAjuda = ex => registroDe(ex) === 'corpo_ajuda';   // a carga é o peso da ajuda: menos é melhor
   // Barra fixa e paralela: o que se levanta é o corpo mais o lastro. Mesmo peso de referência para todo o histórico, para emagrecer não virar queda.
   const registroDe = ex => ex.tipo_registro_id || ((g.CAT && g.CAT.doExercicio(ex.exercicio_id)) || {}).registro, ehCorpo = ex => g.CL ? g.CL.tipoDe(ex.exercicio_id) === 'corpo' : /^corpo_(reps|lastro)$/.test(registroDe(ex)) || ex.tipo_equipamento_id === 'peso_corporal';
-  const pesoRef = () => { const m = medicoes('peso_kg').pop(), f = fase(); return m ? +m.valor : f && +f.peso_inicial_kg || 70; };
+  // Sem a pesagem que parece erro de digitação. A classificação da força usa esta mesma conta.
+  const pesoRef = () => { const u = emOrdem('peso_kg').slice(-1)[0], m = u && pesosAte(u.data_medicao).slice(-1)[0], f = fase(); return m ? +m.valor : f && +f.peso_inicial_kg || 70; };
   // Alvo de cada série quando a rotina tem um por série (12, 10 e 8). Vazio = o alvo único do exercício vale para todas.
   const alvosDaRotina = te => te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')).filter(x => deTrabalho(x) && x.tipo_serie_id !== 'drop' && x.repeticoes_max != null) : [];
   const listaE = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : String(xs[0]);
@@ -338,6 +339,7 @@
   });
   // O gasto para não perder peso. Se a balança cai mais do que a anotação explica, falta comida no prato ou no registro: vale o que o app pediu nos mesmos dias, somado ao que o corpo perdeu. Assim quem anota só parte não recebe cada vez menos.
   // teto = o maior gasto aceito por esse caminho, em vezes o basal: quem come menos do que a meta e anota certo dá o mesmo sinal, e não pode receber cada vez mais.
+  // Limite conhecido: depois da meta de perda, essa pessoa vê calorias acima do que gasta: até 795 se come 80% do pedido, 1.100 com 70% e 1.520 com 60%. Se passar a comer tudo, o app se corrige em cerca de 30 a 50 dias.
   function gastoSeguro(gt, data, dado, teto) {
     const t = gastoFirme(gt); if (!t || gt.base !== 'adaptativo' || gt.preliminar || gt.kgDia == null) return t;
     const pediu = media(Array.from({length: gt.janela}, (_, i) => { const d = addDias(data, -1 - i), v = dado && dado(d); if (v != null) return v; const m = metaLinha('kcal', d); return m ? +m.valor : null; }).filter(x => x != null)); if (pediu == null) return t;
@@ -347,6 +349,11 @@
   function caindo(data, desde) {
     const J = Math.max(R.janelaPeso, Math.min(28, diasEntre(desde, data))), ms = pesosAte(data).filter(m => m.data_medicao > addDias(data, -J)); if (ms.length < R.minPesagensRitmo) return false;
     const r = reta(ms.map(m => [diasEntre(ms[0].data_medicao, m.data_medicao), +m.valor])); return -(r.b + R.folgaBalanca * r.ep) * 700 / +ms[ms.length - 1].valor > 0.1;
+  }
+  // Quanto a balança andou por dia nos últimos 28 dias, em kg (b), e o erro dessa conta (ep). null = poucas pesagens para saber.
+  function andou28(data) {
+    const ms = pesosAte(data).filter(m => m.data_medicao > addDias(data, -28)); if (ms.length < R.minPesagensRitmo) return null;
+    return reta(ms.map(m => [diasEntre(ms[0].data_medicao, m.data_medicao), +m.valor]));
   }
   function pesoBase(data) {
     const f = fase(), ms = pesosAte(data).map(m => ({data: m.data_medicao, peso: +m.valor}));
@@ -448,6 +455,8 @@
     const o = monta(passo(sug), motivo), dif = o.sugerida - atual, fora = p.atual - f.peso_meta_kg; if (p.baixa && dif < 0) return null;
     // A sugestão nunca vai contra a balança: só desce se o peso anda acima do que a fase quer, e só sobe se anda abaixo. Exceção: subir de uma meta abaixo do basal ou de um déficit que a própria balança mostra acima de 20%.
     if (sinal && gt.kgDia != null && !(dif > 0 && sinal < 0 && (atual < (tmb || 0) || -gt.kgDia * R.kcalPorKg > tdee * R.deficitMaxPct / 100)) && dif * (sinal * p.atual * meioRitmo(f) / 7 - gt.kgDia) <= 0) return null;
+    // Quem anota mais do que come parece gastar mais do que gasta. No ganho e na manutenção, a dieta só sobe se a balança dos últimos 28 dias também mostra menos do que a fase quer.
+    const a28 = dif > 0 && sinal >= 0 && andou28(data); if (a28 && a28.b + sinal * a28.ep > sinal * p.atual * meioRitmo(f) / 7) return null;
     // Desfazer o último ajuste pede uma diferença bem maior: senão a meta sobe e desce a cada duas semanas atrás da oscilação da balança.
     const penult = N.de('tb_meta', 'indicador_id', 'kcal').filter(m => m.vigente_desde < ml.vigente_desde).sort(cmp('vigente_desde')).pop(), vaiEVem = penult && ml.origem_meta_id === 'algoritmo' && (atual - penult.valor) * dif < 0 && (diasEntre(ml.vigente_desde, data) < R.diasDesfaz || Math.abs(metaPossivel(sug, tdee, tmb, sinal).kcal - atual) < R.minDesfaz);
     if (!sinal && (Math.abs(fora) < p.atual * R.folgaManter / 100 || fora * dif > 0)) return null;      // na manutenção manda o peso: perto da meta, ou já voltando para ela, fica como está
@@ -747,5 +756,5 @@
     return L.join('\n');
   }
   g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
-    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
+    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
 })(typeof window !== 'undefined' ? window : globalThis);
