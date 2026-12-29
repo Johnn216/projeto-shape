@@ -187,13 +187,13 @@
   // ---------- antes de começar um treino da rotina ----------
   const noRascunho = sid => { const v = app().E.virt; return Object.keys(v).find(q => v[q] && v[q].sessao.sessao_id === sid); };
   const idsDe = b => b.itens.map(it => it.se.sessao_exercicio_id);
-  const passosDe = o => passos(cfg.e, cfg.e.sessao.data_sessao, cfg.e.sessao.treino_id, Object.assign({cargas: cfg.cargas, rasc: app().E.ui.trRasc}, o)), plano = () => passosDe({ids: [].concat(...cfg.bl.filter((b, i) => cfg.sim[i]).map(idsDe))});
+  const passosDe = o => passos(cfg.v, cfg.e.sessao.data_sessao, cfg.e.sessao.treino_id, Object.assign({cargas: cfg.cargas, rasc: app().E.ui.trRasc}, o)), plano = () => passosDe({ids: [].concat(...cfg.bl.filter((b, i) => cfg.sim[i]).map(idsDe))});
   function resumoBloco(b) { return b.itens.map(it => { const p = passosDe({ids: [it.se.sessao_exercicio_id]}).passos.filter(x => x.grava); if (!p.length) return ''; const q = p[p.length - 1]; return `<b>${esc(nomeEx(it.se.exercicio_id))}</b><small>${p.length} × ${q.r ? pl(q.r, 'repetição', 'repetições') : curtoT(q.t) + (q.lado ? ' de cada lado' : '')} · descanso ${curtoT(it.te.descanso_segundos || RT.prefs().descanso_padrao_segundos)}</small>`; }).join(''); }
   // O corte de "tenho 30 minutos" (js/diacurto.js): guia só o que ficou para hoje. Quem grava o rascunho usa sempre o treino inteiro.
   const curto = e => g.DC ? g.DC.vale(e) : e;
   function preparo(sid) {
-    const k = noRascunho(sid), s = N.por('tb_sessao', sid), e = k ? app().E.virt[k] : s && RT.monta(s); if (!e) return; const b = blocos(curto(e)); if (!b.blocos.length) return; cfg = {e, bl: b.blocos, inteiro: b.inteiro, cargas: {}, sim: []};
-    const vez = RT.retoma(e), at = b.blocos.findIndex(q => q.itens.some(it => vez && it === vez.it)); cfg.sim = b.blocos.map((q, i) => b.inteiro || i === Math.max(0, at)); pintaPreparo();
+    const k = noRascunho(sid), s = N.por('tb_sessao', sid), e = k ? app().E.virt[k] : s && RT.monta(s); if (!e) return; const v = curto(e), b = blocos(v); if (!b.blocos.length) return; cfg = {e, v, bl: b.blocos, inteiro: b.inteiro, cargas: {}, sim: []};
+    const vez = RT.retoma(v), at = b.blocos.findIndex(q => q.itens.some(it => vez && it === vez.it)); cfg.sim = b.blocos.map((q, i) => b.inteiro || i === Math.max(0, at)); pintaPreparo();
   }
   function pintaPreparo() {
     const p = plano(), faltam = p.falta, reps = p.passos.some(x => x.r), varios = cfg.bl.length > 1, y = tela ? tela.scrollTop : 0;
