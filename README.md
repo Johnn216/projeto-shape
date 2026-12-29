@@ -15,6 +15,7 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 
 O que tem em `site/js/` (uma linha por arquivo):
 
+- `tema.js`: cores e temas, aplicados antes de a tela aparecer
 - `semente.js`: dados iniciais e modelos de treino
 - `nucleo.js`: dados e sincronização
 - `treinador.js`: regras do treinador

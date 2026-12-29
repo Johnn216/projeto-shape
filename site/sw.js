@@ -1,5 +1,5 @@
 // Casca offline do app. A versão muda a cada publicação; o banco nunca passa por aqui.
-const VERSAO = 'shape-202612282222';
+const VERSAO = 'shape-202612291502';
 // Um arquivo por linha: duas frentes que acrescentam arquivos ao mesmo tempo não brigam pela mesma linha.
 const CASCA = [
   './',
@@ -94,7 +94,7 @@ self.addEventListener('fetch', e => {
 // A página pergunta a versão (Ajustes > Aplicativo) por um canal de mensagem.
 self.addEventListener('message', e => {
   if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO});
-  if (e.data && e.data.tipo === 'abri') e.waitUntil(recarregaAntigas());
+  if (e.data && e.data.tipo === 'abri') e.waitUntil(recarregaAntigas().catch(() => {}).then(() => { if (e.ports && e.ports[0]) e.ports[0].postMessage({pronto: true}); }));      // quem abriu espera esta resposta antes de ler o guardado
 });
 
 // Aviso vindo do servidor. O navegador exige mostrar algo sempre, então conteúdo ilegível vira um aviso genérico.

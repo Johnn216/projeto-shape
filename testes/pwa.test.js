@@ -89,6 +89,12 @@ test('service worker: a versão nova só recarrega abas da versão anterior, uma
   assert.equal(foi.length, 1, 'na primeira instalação ninguém recarrega');
 });
 
+test('service worker: quem abriu na versão nova só recebe a resposta depois que a aba antiga recarregou, mesmo que ela não deixe', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c)), passos = []; sw.armazens.set('shape-antiga', new Map()); const pede = () => sw.evento('message', {data: {tipo: 'abri'}, ports: [{postMessage: () => passos.push('resposta')}]});
+  sw.janelas.push({id: 'velha', url: sw.base, navigate: () => new Promise(ok => setTimeout(() => { passos.push('recarregou'); ok(); }, 30))}, {id: 'presa', url: sw.base, navigate: async () => { throw new Error('não deixa'); }});
+  await sw.evento('install'); await sw.evento('activate'); await pede(); assert.deepEqual(passos, ['recarregou', 'resposta']); await pede(); assert.equal(passos.length, 3, 'sem aba antiga responde na hora');
+});
+
 test('service worker: se um arquivo da casca falha, a versão nova não instala (a anterior continua valendo)', async () => {
   const sw = montaSW('projeto-shape.netlify.app', async c => c === '/js/app.js' ? {ok: false} : corpo(c));
   await assert.rejects(sw.evento('install')); assert.equal(sw.feito.pulou, false);
