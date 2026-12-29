@@ -42,6 +42,9 @@ Entre aparelhos e abas:
 - Limite: fechar a fase ou a meta antiga e criar a nova são dois pedidos. Se a internet cai entre eles, o outro aparelho fica sem meta até o primeiro voltar a ter internet; nada se perde. Só uma função no banco que faça os dois de uma vez resolve.
 - Série ou exercício na mesma posição: o segundo vai para o próximo lugar livre.
 - Duas abas na mesma linha: vale a mudança mais nova, mesmo que a outra aba esteja no meio de um envio. Sair numa aba fecha as outras.
+- Trocar de conta no mesmo aparelho: o que estava esperando a internet para uma conta é descartado na troca, mesmo que a mesma pessoa volte logo depois. Quem escreve código que espera a rede no `nucleo.js` compara `vez` (conta as trocas), não só o `uid`.
+- Limite: série marcada e desmarcada com o primeiro pedido preso na internet volta a "feita" se a pessoa fecha o app e o pedido só chega ao banco depois da leitura do app reaberto. O comum é o navegador derrubar o pedido ao fechar, e aí dá certo.
+- Limite: importar e desfazer o mesmo arquivo em duas abas quase ao mesmo tempo pode deixar treinos sem a ligação com a importação. Treinos e séries ficam certos, mas "Desfazer" não alcança mais esses treinos.
 - Campos que o banco só aceita combinando (pausa e término, início e término, faixa de repetições): se a junção de dois aparelhos não combinar, o grupo todo vem de um lado só. Na sessão, do lado que concluiu.
 - `N.apaga('tb_serie', linha)` de uma série por fazer só apaga no banco se ela continuar por fazer. Se outro aparelho já a fez, ela volta na descida seguinte. Série que a pessoa viu feita sai como antes. Apagar o exercício ou o treino inteiro continua levando todas as séries.
 - Exercício ou check-in criado nos dois aparelhos: vira um só, campo vazio não apaga o preenchido e as notas ficam juntas. Se não couberem, a do aparelho que chegou depois vira recado.

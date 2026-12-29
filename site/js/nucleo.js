@@ -98,7 +98,8 @@
   };
 
   // ---------- estado ----------
-  let C = {}, P = {}, V = {}, memo = {}, sb = null, sess = null, uid = null, modo = 'local', cfgN = null;
+  // vez: conta as trocas de conta. Quem esperou a rede confere por ela, e não pela conta: a mesma pessoa pode ter saído e voltado, com outra no meio, e o que foi lido na espera pode ser da outra.
+  let vez = 0, C = {}, P = {}, V = {}, memo = {}, sb = null, sess = null, uid = null, modo = 'local', cfgN = null;
   let estado = {sinc: 'local', baixou: false, erro: null, rejeitados: 0};
   const ouvintes = [];
   const emite = (tipo, extra) => ouvintes.forEach(f => { try { f(tipo, extra); } catch (e) { console.error(e); } });
@@ -414,17 +415,17 @@
   async function enviar() {
     if (modo !== 'nuvem' || !sb || !sess) return;
     if (ocupado) return agenda(900);
-    ocupado = true;
+    ocupado = true; const v = vez;
     try {
       const l = g.navigator && g.navigator.locks;
       if (!l || !l.request) await envia();
-      else if (!(await l.request('ps2:envia:' + uid, {ifAvailable: true}, async k => { if (!k) return false; ocupado = true; await envia(); return true; })) && pendentes()) agenda(1500);
+      else if (!(await l.request('ps2:envia:' + uid, {ifAvailable: true}, async k => { if (!k) return false; if (v !== vez) return true; ocupado = true; await envia(); return true; })) && pendentes()) agenda(1500);
     } finally { ocupado = false; }
   }
   async function envia() {
-    const dono = uid; let denovo = 0, conferir = false, passou = false;
+    const v = vez; let denovo = 0, conferir = false, passou = false;
     const pede = async (q, t) => {
-      const r = await comPrazo(q, 30000), e = r.error; if (uid !== dono) throw {trocou: true}; junta();      // o que a outra aba mudou durante o pedido
+      const r = await comPrazo(q, 30000), e = r.error; if (v !== vez) throw {trocou: true}; junta();      // o que a outra aba mudou durante o pedido
       if (e && passageiro(e)) { denovo = ehRede(e) ? 6000 : 30000; throw e; }
       return r;
     };
@@ -565,10 +566,10 @@
         await emBlocos(novas, cria);
       }
       estado.erro = null; estado.sinc = 'ok';
-    } catch (e) { if (e && e.trocou) return; estado.sinc = 'offline'; estado.erro = e && e.message; if (!denovo) denovo = 30000; }
+    } catch (e) { if (v !== vez) return; estado.sinc = 'offline'; estado.erro = e && e.message; if (!denovo) denovo = 30000; }
     finally {
       ocupado = false;
-      if (uid === dono) {
+      if (v === vez) {
         const ps = presas(); estado.rejeitados = conta();
         if (passou) ps.filter(k => P[k].erro.cod === '23503').forEach(k => { P[k].prox = 0; sujaFila(k); denovo = denovo || 800; });      // o que faltava pode ter acabado de entrar
         if (!denovo && ps.length) denovo = Math.max(6e4, Math.min.apply(null, ps.map(k => P[k].prox)) - Date.now());
@@ -619,23 +620,25 @@
   }
 
   // ---------- descida ----------
-  async function pagina(t, ms) {
+  const TROCOU = {trocou: true, message: 'a conta mudou'};
+  async function pagina(t, ms, v) {
     const out = []; let a = 0;
     for (;;) {
       let q = sb.from(t).select('*'); pkDe(t).forEach(c => { q = q.order(c); });
-      const {data, error} = await comPrazo(q.range(a, a + 999), ms);
+      const {data, error} = await comPrazo(q.range(a, a + 999), ms); if (v !== vez) throw TROCOU;      // a página pode ter vindo com o login da outra conta
       if (error) throw error;
       out.push.apply(out, data); if (data.length < 1000) return out; a += 1000;
     }
   }
   // Uma leitura com erro ou sem resposta tenta mais duas vezes sozinha, sem refazer as outras. Devolve null se o banco ainda não tem a tabela.
   async function le(t) {
+    const v = vez;
     for (let i = 0; ; i++) {
-      try { return await pagina(t, [10000, 15000, 30000][i]); }
+      try { return await pagina(t, [10000, 15000, 30000][i], v); }
       catch (e) {
-        if (ehEsquema(e)) return null;
+        if (v !== vez) throw TROCOU; if (ehEsquema(e)) return null;
         if (i === 2 || (ehRede(e) && !/timeout/.test(e.message || ''))) { if (TAB[t] || ehRede(e)) throw e; return []; }      // lista fixa que não veio: fica a do aparelho
-        await new Promise(ok => setTimeout(ok, 400 * (i + 1)));
+        await new Promise(ok => setTimeout(ok, 400 * (i + 1))); if (v !== vez) throw TROCOU;
       }
     }
   }
@@ -648,15 +651,15 @@
     return d;
   }
   // Uma leitura que começou depois do pedido: a que está em curso pode ter lido o banco antes da mudança do outro aparelho. false = não deu, ou a conta mudou na espera.
-  async function baixarNova() { const dono = uid; if (descida) await descida; const ok = uid === dono && await baixar(); return ok && uid === dono; }
+  async function baixarNova() { const v = vez; if (descida) await descida; const ok = v === vez && await baixar(); return ok && v === vez; }
   async function desce() {
-    const dono = uid;
+    const v = vez;
     try {
       junta(); mexidas.clear(); levadas.clear();
       presas().forEach(k => { P[k].prox = 0; });      // abriu o app, voltou a rede ou tocou em sincronizar: tenta de novo tudo que foi recusado
       // tabela que o banco ainda não tem não derruba o resto: ela fica como está neste aparelho, e só volta a ser pedida de hora em hora
       const todas = DOM.concat(ORDEM), confere = !estado.baixou || Date.now() - ausentesEm > 36e5, res = await Promise.all(todas.map(t => !confere && ausentes.has(t) ? null : le(t)));
-      if (uid !== dono) return false;
+      if (v !== vez) return false;
       junta();
       const eram = ausentes.size; ausentes = new Set(todas.filter((t, i) => res[i] === null)); if (confere) ausentesEm = Date.now();
       ls.set(K_TEM, todas.filter(t => !ausentes.has(t)));
@@ -690,7 +693,7 @@
       guardaCache(); salvaPend(); emite('dados'); if (pendentes()) agenda(100);
       return true;
     } catch (e) {
-      if (uid !== dono) return false;
+      if (v !== vez) return false;
       estado.sinc = 'offline'; estado.erro = (e && e.message) || 'sem conexão'; emite('sinc');
       clearTimeout(tB); tB = setTimeout(baixar, [10000, 30000, 120000, 600000][Math.min(falhas++, 3)]);
       return false;
@@ -733,21 +736,21 @@
   const vigia = () => { clearTimeout(tV); if (modo === 'nuvem' && sess) tV = setTimeout(() => espia().then(vigia), Date.now() - mexeu < 6e5 ? 15000 : 60000); };
   async function espia() {
     if (modo !== 'nuvem' || !sess || !estado.baixou || descida || ocupado || (g.document && g.document.visibilityState === 'hidden') || (g.navigator && g.navigator.onLine === false)) return;
-    const dono = uid, desde = U.addDias(hoje(), -1), dif = []; vistaEm = Date.now();
+    const v = vez, desde = U.addDias(hoje(), -1), dif = []; vistaEm = Date.now();
     const compara = (t, daqui, la) => { const m = new Map(la.map(r => [chave(t, r), r])), naFila = k => !!P[t + SEP + k];
       la.forEach(r => { const k = chave(t, r), l = C[t][k]; if (!naFila(k) && (!l || !igual(l.concluida_em, r.concluida_em))) dif.push(k + (r.concluida_em || '')); });
       daqui.forEach(l => { const k = chave(t, l); if (!m.has(k) && !naFila(k)) dif.push('-' + k); }); };
     try {
-      const a = await comPrazo(sb.from('tb_sessao').select('sessao_id,concluida_em').gte('data_sessao', desde).limit(500), 8000); if (a.error || uid !== dono || descida) return;
+      const a = await comPrazo(sb.from('tb_sessao').select('sessao_id,concluida_em').gte('data_sessao', desde).limit(500), 8000); if (a.error || v !== vez || descida) return;
       compara('tb_sessao', a.data.length < 500 ? linhas('tb_sessao').filter(r => r.data_sessao >= desde) : [], a.data);
       const itens = [].concat(...a.data.filter(r => r.concluida_em == null).map(r => de('tb_sessao_exercicio', 'sessao_id', r.sessao_id).map(x => x.sessao_exercicio_id))).slice(0, 60);
       if (!dif.length && itens.length) {
-        const b = await comPrazo(sb.from('tb_serie').select('serie_id,concluida_em').in('sessao_exercicio_id', itens).limit(1000), 8000); if (b.error || uid !== dono || descida) return;
+        const b = await comPrazo(sb.from('tb_serie').select('serie_id,concluida_em').in('sessao_exercicio_id', itens).limit(1000), 8000); if (b.error || v !== vez || descida) return;
         if (b.data.length < 1000) compara('tb_serie', [].concat(...itens.map(i => de('tb_serie', 'sessao_exercicio_id', i))), b.data);
       }
     } catch (e) { return; }
     const d = dif.sort().join(); if (d && d !== diferenca) await baixar();      // a mesma diferença depois de baixar não se resolve baixando de novo
-    diferenca = d || null;
+    if (v === vez) diferenca = d || null;
   }
 
   // ---------- login ----------
@@ -772,7 +775,7 @@
   }
   // A sessão que o Supabase guarda neste aparelho, lida direto da chave padrão da biblioteca (sb-<projeto>-auth-token).
   const sessaoGuardada = cfg => { try { const s = ls.get('sb-' + new URL(cfg.url).hostname.split('.')[0] + '-auth-token'); return s && s.refresh_token && s.user && s.user.id ? s : null; } catch (e) { return null; } };
-  function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { guardaTudo(); clearTimeout(tC); tC = null; clearTimeout(tB); descida = null; ultima = 0; uid = novo; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; estado.erro = null; estado.rejeitados = conta(); } }
+  function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { guardaTudo(); vez++; diferenca = null; clearTimeout(tC); tC = null; clearTimeout(tB); descida = null; ultima = 0; uid = novo; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; estado.erro = null; estado.rejeitados = conta(); } }
   const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
   async function entrar(email, senha) { saiu = false; const {error} = await sb.auth.signInWithPassword({email, password: senha}); if (error) throw new Error(msgAuth(error)); }
   async function criarConta(email, senha) {
