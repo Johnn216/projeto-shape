@@ -47,3 +47,12 @@ test('4L2: com a força caindo, o resumo da semana não diz que ela sobe; quem s
   const [cs, cn] = conta(s => s < 10 ? 1 : 1 - 0.03 * (s - 10), 12); assert.ok(cs / cn <= 0.02, 'caindo: ' + cs + ' de ' + cn);
   const [ss, sn] = conta(s => 1 + 0.008 * s, 9); assert.ok(ss / sn > 0.8, 'subindo: ' + ss + ' de ' + sn);
 });
+test('5M4: quem falta a 20% dos treinos, com semana leve no ciclo, também é avisado do platô real', () => {
+  // Pessoas em que o aviso não saía em 30 semanas: com faltas e semana leve, sobravam 4 ou 5 treinos do exercício em 8 semanas.
+  const semAviso = []; for (const [ciclo, seeds] of [[4, [2, 4, 10, 13]], [5, [7, 9, 10, 12]], [6, [14, 16, 19]]]) for (const seed of seeds) { let achou = false; pessoa({ciclo, anota: false, falta: 0.2, seed: seed * 71 + ciclo, semanas: 30, forca: s => 1 + 0.008 * Math.min(s, 8)}, (d, s, n) => { if (s > 9 && avisados(d, n).length) achou = true; }); if (!achou) semAviso.push(ciclo + '/' + seed); }
+  assert.deepEqual(semAviso, []);
+});
+test('5M4: com faltas, quem progride 0,8% por semana continua quase sem aviso de platô', () => {
+  let com = 0, sem = 0; for (const ciclo of [0, 4, 5, 8]) for (const seed of [1, 2]) pessoa({ciclo, anota: seed === 1, falta: 0.2, seed: seed * 53 + ciclo, semanas: 26, forca: s => 1 + 0.008 * s}, (d, s, n) => { if (s < 9) return; sem++; if (avisados(d, n).length) com++; });
+  assert.ok(com / sem < 0.25, com + ' de ' + sem + ' semanas');
+});
