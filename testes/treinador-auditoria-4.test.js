@@ -34,7 +34,7 @@ test('4M1: uma pesagem fora da curva não liga a regra, e a oscilação não des
   conta(ELA, {kcal: 1450}); pesos(0, igual(48, 20)); pesa(dia(20), 44); assert.equal(T.meta('kcal', dia(20)), 1450, 'um dia só'); pesos(21, igual(48, 6)); assert.equal(T.meta('kcal', dia(26)), 1450);
   conta(ELA, {kcal: 1450, fase: {tipo_fase_id: 'manutencao', peso_meta_kg: 48}}); const min = T.pesoMinimo(); pesos(0, igual(min + 0.3, 10)); assert.equal(T.meta('kcal', dia(9)), 1450);
   pesos(10, igual(min - 0.6, 10)); const k = T.meta('kcal', dia(19)); assert.ok(k > 1450);
-  pesos(20, igual(min + 0.2, 10)); assert.ok(T.meta('kcal', dia(29)) >= k, 'pouco acima do mínimo ainda segura'); pesos(30, igual(min + 1.5, 10)); assert.equal(T.meta('kcal', dia(39)), 1450, 'recuperou o peso: volta a valer a gravada');
+  pesos(20, igual(min + 0.2, 10)); assert.ok(T.meta('kcal', dia(29)) >= k, 'pouco acima do mínimo ainda segura'); pesos(30, igual(min + 1.5, 10)); assert.ok(T.meta('kcal', dia(39)) > 1450, 'recuperou o peso: segue na manutenção, porque a gravada pediria déficit de novo'); assert.equal(T.peso(dia(39)).abaixo, null); assert.equal(regra(dia(39), /abaixo do saudável/).length, 0);
 });
 test('4M1: abaixo do saudável, o app avisa, indica um profissional e não chama a perda de ritmo certo', () => {
   conta(ELA, {kcal: 1450}); pesos(0, Array.from({length: 56}, (_, i) => 48 - i * 0.05)); const d = dia(55), min = T.pesoMinimo(); assert.ok(T.peso(d).atual < min);

@@ -135,7 +135,21 @@ test('meta batida sem toque: Hoje, Dieta, Corpo e Plano mostram manutenção, e 
   for (const [tela, re] of [['hoje', /Peso abaixo do saudável para a sua altura[^]*médico ou nutricionista/], ['dieta', null], ['corpo', /Abaixo do saudável[^]*As calorias já não pedem déficit/], ['plano', /Hoje valem [\d.]+ kcal, sem déficit/]]) {
     await pag.goto(srv.url + '#' + tela); await pag.waitForTimeout(300); const x = await pag.textContent('main'); if (tela !== 'corpo') assert.ok(x.includes(txt), tela + ' mostra ' + txt); if (re) assert.match(x, re, tela); assert.ok(await larga() <= 0, tela); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/baixo-' + tela + '.png', fullPage: true});
   }
-  await c('form[data-form=metas] [type=submit]'); assert.equal(await pag.evaluate(() => JSON.stringify(window.N.linhas('tb_meta'))), e.metas, 'nada mudou no formulário, nada grava'); await fim();
+  await c('form[data-form=metas] [type=submit]'); assert.equal(await pag.evaluate(() => JSON.stringify(window.N.linhas('tb_meta'))), e.metas, 'nada mudou no formulário, nada grava');
+  // 5L2 da rodada 5: digitar de novo o mesmo número é escolher ficar com ele
+  await pag.fill('#g-kcal', String(e.gravada)); await c('form[data-form=metas] [type=submit]'); assert.match(await pag.textContent('#toast'), /Metas salvas/);
+  assert.deepEqual(await pag.evaluate(() => { const T = window.T, h = window.N.U.hoje(), m = T.metaLinha('kcal', h); return [T.meta('kcal', h), m.origem_meta_id, m.vigente_desde === h]; }), [e.gravada, 'usuario', true]); assert.doesNotMatch(await pag.textContent('main'), /Hoje valem/);
+  const n = await pag.evaluate(() => window.N.linhas('tb_meta').length); await pag.fill('#g-kcal', String(e.gravada)); await c('form[data-form=metas] [type=submit]'); assert.match(await pag.textContent('#toast'), /Nada mudou/); assert.equal(await pag.evaluate(() => window.N.linhas('tb_meta').length), n); await fim();
+});
+
+test('ganho com a meta batida não fala em déficit; peso que voltou depois da meta não é comemorado, e manter vale para o peso de agora', async () => {
+  const {pag, c, larga, redesenha, fim} = await abre({tela: {width: 360, height: 740}});
+  const vive = (tipo, ini, meta, vs) => pag.evaluate(([tipo, ini, meta, vs]) => { const {N} = window, U = N.U, h = U.hoje(), n = vs.length; N.linhas('tb_medicao').slice().forEach(m => N.apaga('tb_medicao', m)); N.linhas('tb_meta').slice().forEach(l => N.grava('tb_meta', Object.assign({}, l, {vigente_desde: U.addDias(h, -n)})));
+    N.linhas('tb_fase').slice().forEach(l => N.grava('tb_fase', Object.assign({}, l, {tipo_fase_id: tipo, peso_inicial_kg: ini, peso_meta_kg: meta, data_inicio: U.addDias(h, -n)}))); vs.forEach((v, i) => N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: U.addDias(h, i + 1 - n), valor: Math.round(v * 10) / 10, origem_medicao_id: 'manual'})); }, [tipo, ini, meta, vs]);
+  const ve = async tela => { await pag.goto(srv.url + '#' + tela); await redesenha(); await pag.waitForTimeout(200); assert.ok(await larga() <= 0, tela); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/r5-' + tela + '-' + (ve.n = (ve.n || 0) + 1) + '.png', fullPage: true}); return pag.textContent('main'); };
+  await vive('bulking', 74, 78, Array.from({length: 40}, (_, i) => Math.min(78.3, 74 + i * 0.15))); let x = await ve('corpo'); assert.match(x, /Você chegou à meta\. A fase e as calorias só mudam quando você escolher/); assert.doesNotMatch(x, /déficit/);
+  await vive('cutting', 82, 76, Array.from({length: 100}, (_, i) => i < 45 ? 82 - i * 0.15 : Math.min(81, 75.4 + (i - 45) * 0.12))); x = await ve('hoje'); assert.match(x, /Peso 5(,0)? kg acima da meta que você atingiu/); assert.doesNotMatch(x, /Meta de peso atingida/); x = await ve('corpo'); assert.match(x, /Longe da meta/); assert.match(x, /voltou para 81(,0)? kg/);
+  await c('[data-a=cp-manter]'); await pag.waitForFunction(() => window.T.fase().tipo_fase_id === 'manutencao'); assert.equal(await pag.evaluate(() => +window.T.fase().peso_meta_kg), 81); await fim();
 });
 
 // Dois aparelhos na mesma conta. O celular ficou aberto com dados antigos; o computador criou outra meta.
@@ -197,4 +211,11 @@ test('3 da rodada 4: trocar de conta durante a conferência não leva a meta de 
     if (toque === 'manter') assert.equal(da('conta-1'), um); else { await cel.pag.evaluate(async () => { await window.N.sair(); await window.N.entrar('conta-1@exemplo.com', 'x'); }); nuvem.demora = null; await cel.pag.waitForFunction(() => window.N.uid === 'conta-1' && window.N.estado.baixou && !window.N.pendentes()); assert.equal(await cel.pag.evaluate(() => +window.T.fase().peso_meta_kg), 55, 'a meta fica com quem a digitou'); }
     await fim();
   }
+});
+test('rodada 5: Cancelar interrompe "Passar para manutenção" que ainda espera a conferência; o toque seguinte vale', async () => {
+  const {nuvem, cel, abertas, calmo, fim} = await doisAparelhos(), p = cel.pag; await p.goto(p.url().split('#')[0] + '#corpo'); await p.waitForSelector('[data-a=cp-manter]'); nuvem.demora = (op, a, ctx) => op === 'le' && ctx === cel.ctx ? 1500 : 0;
+  await p.evaluate(() => { const T = window.T, f = T.confereFase; T.confereFase = async () => { const r = await f(); window.conferiu = r; return r; }; });
+  await p.click('[data-a=cp-manter]'); await p.click('[data-a=cp-meta]'); await p.click('[data-a=cp-meta-nao]'); await aviso(p, /Cancelado: a sua meta continua 76 kg/); await p.waitForFunction(() => window.conferiu === 'igual'); await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(() => window.T.fase().tipo_fase_id), 'cutting'); assert.equal(await p.evaluate(() => window.N.pendentes()), 0); assert.deepEqual(abertas(), ['cutting 76']);
+  nuvem.demora = null; await p.click('[data-a=cp-manter]'); await aviso(p, /Manutenção valendo/); await calmo(p); assert.deepEqual(abertas(), ['manutencao 76']); await fim();
 });
