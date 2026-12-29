@@ -85,7 +85,7 @@
   function rascunho() {
     const p = T.plano(); if (!p) return {nome: 'Meu plano', treinos: []};
     const dias = N.de('tb_plano_dia', 'plano_id', p.plano_id);
-    return {nome: p.nome, treinos: T.treinos().map(t => ({ref: t.treino_id, nome: t.nome, foco: t.foco || '', dias: dias.filter(d => d.treino_id === t.treino_id).map(d => d.dia_semana).sort(),
+    return {nome: p.nome, cardio: p.orientacao_cardio || undefined, treinos: T.treinos().map(t => ({ref: t.treino_id, nome: t.nome, foco: t.foco || '', dias: dias.filter(d => d.treino_id === t.treino_id).map(d => d.dia_semana).sort(),
       ex: T.prescricao(t.treino_id).map(te => { const xs = alvosDe(te.treino_exercicio_id); return completa(Object.assign(linhaEx(te.exercicio_id, te.series_alvo, te.repeticoes_min, te.repeticoes_max, te.descanso_segundos, te.rir_alvo), {ref: te.treino_exercicio_id, grupo_superserie: te.grupo_superserie == null ? null : te.grupo_superserie, observacao: te.observacao || null, series: xs.length ? xs : null})); })}))};
   }
   function exNovo(exId) {
@@ -190,17 +190,17 @@
     d = Object.assign({}, d, {treinos: d.treinos.map(t => Object.assign({}, t, {ex: arrumaGrupos(t.ex.map(acerta))}))});
     const av = avalia(d); if (!av.valido) throw new Error(av.erros[0]);
     const h = hoje(), id = U.uuid, atual = T.plano(), tAtuais = atual ? T.treinos() : [], usado = tAtuais.some(t => N.de('tb_sessao', 'treino_id', t.treino_id).length);
-    const noLugar = atual && !usado && N.modo === 'local', mapaT = {}, mapaTE = {}, gid = o && 'guardado' in o ? o.guardado : atual ? atual.plano_guardado_id || null : null, elo = temGuardados() ? {plano_guardado_id: gid} : {}; let planoId;
+    const noLugar = atual && !usado && N.modo === 'local', mapaT = {}, mapaTE = {}, gid = o && 'guardado' in o ? o.guardado : atual ? atual.plano_guardado_id || null : null, elo = temGuardados() ? {plano_guardado_id: gid} : {}, cardio = cardioDe(d) || (atual ? atual.orientacao_cardio : S.PLANO.orientacao_cardio); let planoId;
     if (noLugar) {                                // nunca usado e sem conta: troca o conteúdo no lugar
       planoId = atual.plano_id;
       tAtuais.forEach(t => T.prescricao(t.treino_id).forEach(te => N.apagaArvore('tb_treino_exercicio', te)));
       N.de('tb_plano_dia', 'plano_id', planoId).slice().forEach(x => N.apaga('tb_plano_dia', x));
       tAtuais.forEach(t => N.apaga('tb_treino', t));
-      N.grava('tb_plano', Object.assign({}, atual, {nome: d.nome.trim()}, elo));
+      N.grava('tb_plano', Object.assign({}, atual, {nome: d.nome.trim(), orientacao_cardio: cardio}, elo));
     } else {                                      // a versão atual fecha e a nova vale de hoje em diante. Na conta é sempre assim: outro aparelho, sem internet, pode ter treinado nela
       if (atual) N.grava('tb_plano', Object.assign({}, atual, {vigente_ate: atual.vigente_desde >= h ? atual.vigente_desde : addDias(h, -1)}));
       planoId = id();
-      N.grava('tb_plano', Object.assign({plano_id: planoId, nome: d.nome.trim(), vigente_desde: h, vigente_ate: null, aquecimento: atual ? atual.aquecimento : S.PLANO.aquecimento, orientacao_cardio: atual ? atual.orientacao_cardio : S.PLANO.orientacao_cardio}, elo));
+      N.grava('tb_plano', Object.assign({plano_id: planoId, nome: d.nome.trim(), vigente_desde: h, vigente_ate: null, aquecimento: atual ? atual.aquecimento : S.PLANO.aquecimento, orientacao_cardio: cardio}, elo));
       if (atual) N.de('tb_plano_orientacao', 'plano_id', atual.plano_id).forEach(o => N.grava('tb_plano_orientacao', Object.assign({}, o, {plano_orientacao_id: id(), plano_id: planoId})));
     }
     d.treinos.forEach((t, i) => { const tid = id(); if (t.ref) mapaT[t.ref] = tid;
@@ -274,9 +274,11 @@
     if (e.series && e.series.length) o.series = e.series.map(x => { const r = {tipo_serie_id: x.tipo_serie_id || 'trabalho'}; CAMPOS_S.forEach(c => { if (x[c] != null) r[c] = +x[c]; }); return r; });
     return o;
   }
-  const emForma = c => ({nome: String(c.nome || '').trim(), treinos: c.treinos.map(t => ({nome: String(t.nome || '').trim(), foco: String(t.foco || '').trim(), dias: (t.dias || []).slice().sort(), ex: t.ex.map(e => enxuga(e, e))}))});
+  // cardio é a orientação do plano para fora da musculação; só aparece quando existe.
+  const cardioDe = c => String((c && c.cardio) || '').trim().slice(0, 400);
+  const emForma = c => Object.assign({nome: String(c.nome || '').trim()}, cardioDe(c) ? {cardio: cardioDe(c)} : {}, {treinos: c.treinos.map(t => ({nome: String(t.nome || '').trim(), foco: String(t.foco || '').trim(), dias: (t.dias || []).slice().sort(), ex: t.ex.map(e => enxuga(e, e))}))});
   function empacota(d) {
-    return emForma({nome: d.nome, treinos: d.treinos.map(t => Object.assign({}, t, {ex: arrumaGrupos(t.ex.map(acerta)).map(e => {
+    return emForma({nome: d.nome, cardio: d.cardio, treinos: d.treinos.map(t => Object.assign({}, t, {ex: arrumaGrupos(t.ex.map(acerta)).map(e => {
       const x = N.por('tb_exercicio', e.exercicio_id) || {}, item = g.CAT.doExercicio(e.exercicio_id);
       return Object.assign({}, e, {catalogo_id: item ? item.id : null, nome: x.nome || (item && item.nome) || 'Exercício', proprio: item ? null : {equipamento: x.tipo_equipamento_id, composto: x.eh_composto, registro: x.tipo_registro_id, musculos: T.musculos(e.exercicio_id).map(m => [m.grupo_muscular_id, +m.fator_volume]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))}}); })}))});
   }
@@ -295,28 +297,28 @@
         id = CAT.criar({nome: e.nome, tipo_equipamento_id: eq, eh_composto: !!p.composto, principal: ms[0][0], auxiliares: ms.slice(1).map(m => m[0]), tipo_registro_id: p.registro || null}); }
       if (id && !meu) novos.push(id); return id;
     };
-    const d = {nome: c.nome, treinos: c.treinos.map(t => ({ref: null, nome: t.nome, foco: t.foco || '', dias: (t.dias || []).slice(), ex: arrumaGrupos(t.ex.map(e => { const id = acha(e); if (!id) return null; const o = linhaEx(id, e.series_alvo, e.repeticoes_min, e.repeticoes_max, e.descanso_segundos, e.rir_alvo);
+    const d = {nome: c.nome, cardio: cardioDe(c) || undefined, treinos: c.treinos.map(t => ({ref: null, nome: t.nome, foco: t.foco || '', dias: (t.dias || []).slice(), ex: arrumaGrupos(t.ex.map(e => { const id = acha(e); if (!id) return null; const o = linhaEx(id, e.series_alvo, e.repeticoes_min, e.repeticoes_max, e.descanso_segundos, e.rir_alvo);
       o.grupo_superserie = e.grupo_superserie == null ? null : e.grupo_superserie; o.observacao = e.observacao || null; o.series = e.series && e.series.length && temAlvos() ? e.series.map(linhaSerie) : null; return o; }).filter((e, i, xs) => e && xs.findIndex(y => y && y.exercicio_id === e.exercicio_id) === i))}))};
     return {d, novos};
   }
 
   // ---------- programas prontos (programas.js e os modelos da semente) ----------
   let progs = null;
-  // Uma linha de programa: "chave-do-catalogo 3x8-12 90 2" (séries x repetições, descanso, sobra); "3x40s" é tempo, "3x20m" é distância e "+" no começo junta com o de cima em supersérie.
+  // Uma linha de programa: "chave-do-catalogo 3x8-12 90 2 | nota" (séries x repetições, descanso, sobra); "3x40s" e "1x20min" são tempo, "3x20m" é distância e "+" no começo junta com o de cima em supersérie.
   function lePrograma(l) {
-    const m = /^(\+?)(\S+) (\d+)x(\d+)(?:-(\d+))?(s|m)? (\d+)(?: (\d))?$/.exec(l), item = m && g.CAT.por(m[2]); if (!item) throw new Error('Programa com linha inválida: ' + l);
-    const n = +m[3], o = {catalogo_id: item.id, nome: item.nome, series_alvo: n, repeticoes_min: m[6] ? 8 : +m[4], repeticoes_max: m[6] ? 12 : +(m[5] || m[4]), descanso_segundos: +m[7], rir_alvo: m[8] == null ? 2 : +m[8], junto: !!m[1]};
-    if (m[6]) o.series = Array.from({length: n}, () => ({tipo_serie_id: 'trabalho', [m[6] === 's' ? 'tempo_segundos' : 'distancia_m']: +m[4]})); return o;
+    const m = /^(\+?)(\S+) (\d+)x(\d+)(?:-(\d+))?(s|min|m)? (\d+)(?: (\d))?(?: \| (.+))?$/.exec(l), item = m && g.CAT.por(m[2]); if (!item) throw new Error('Programa com linha inválida: ' + l);
+    const n = +m[3], o = {catalogo_id: item.id, nome: item.nome, series_alvo: n, repeticoes_min: m[6] ? 8 : +m[4], repeticoes_max: m[6] ? 12 : +(m[5] || m[4]), descanso_segundos: +m[7], rir_alvo: m[8] == null ? 2 : +m[8], junto: !!m[1], observacao: m[9] || null};
+    if (m[6]) o.series = Array.from({length: n}, () => ({tipo_serie_id: 'trabalho', [m[6] === 'm' ? 'distancia_m' : 'tempo_segundos']: m[4] * (m[6] === 'min' ? 60 : 1)})); return o;
   }
   // Quantos treinos, dias por semana e minutos do treino mais longo.
   const resumo = c => ({treinos: c.treinos.length, dias: soma(c.treinos.map(t => (t.dias || []).length)), minutos: Math.max.apply(null, [0].concat(c.treinos.map(t => minutosDe(t.ex))))});
   function programas() {
     if (progs) return progs;
-    const daSemente = {ppl6: ['avancado', 'academia'], supinf4: ['intermediario', 'academia'], corpo3: ['iniciante', 'academia'], abcde5: ['intermediario', 'academia']};
-    const velhos = S.MODELOS.map(m => ({id: m.id, nome: m.nome, nivel: (daSemente[m.id] || ['intermediario'])[0], equip: (daSemente[m.id] || [0, 'academia'])[1], descricao: m.descricao, treinos: m.treinos.map(t => ({nome: t.nome, foco: t.foco || '', dias: t.dias, ex: t.ex.map(e => { const it = g.CAT.porNome(e[0]); return {catalogo_id: it && it.id, nome: e[0], series_alvo: e[1], repeticoes_min: e[2], repeticoes_max: e[3], descanso_segundos: e[4], rir_alvo: e[5]}; })}))}));
-    const novos = (g.PROGRAMAS || []).map(p => ({id: p.id, nome: p.nome, nivel: p.nivel, equip: p.equip, descricao: p.descricao, treinos: p.treinos.map(t => { let gr = 0; const ex = t.ex.map(lePrograma);
+    const velhos = S.MODELOS.map(m => Object.assign({id: m.id, nome: m.nome, descricao: m.descricao}, g.PRG.DA_SEMENTE[m.id], {treinos: m.treinos.map(t => ({nome: t.nome, foco: t.foco || '', dias: t.dias, ex: t.ex.map(e => { const it = g.CAT.porNome(e[0]); return {catalogo_id: it && it.id, nome: e[0], series_alvo: e[1], repeticoes_min: e[2], repeticoes_max: e[3], descanso_segundos: e[4], rir_alvo: e[5]}; })}))}));
+    const novos = (g.PROGRAMAS || []).map(p => Object.assign({}, p, {treinos: p.treinos.map(t => { let gr = 0; const ex = t.ex.map(lePrograma);
       ex.forEach((e, i) => { if (e.junto && i) { if (ex[i - 1].grupo_superserie == null) ex[i - 1].grupo_superserie = ++gr; e.grupo_superserie = ex[i - 1].grupo_superserie; } delete e.junto; }); return {nome: t.nome, foco: t.foco || '', dias: t.dias, ex}; })}));
-    progs = novos.concat(velhos).map(p => { const c = emForma(p); return Object.assign({id: p.id, nome: p.nome, nivel: p.nivel, equip: p.equip, descricao: p.descricao, conteudo: c}, resumo(c)); });
+    progs = novos.concat(velhos).map(p => { const f = g.PRG.ficha(p, Array.from(new Set([].concat.apply([], p.treinos.map(t => t.ex.map(e => g.CAT.por(e.catalogo_id).equip)))))), c = emForma({nome: p.nome, treinos: p.treinos, cardio: f.cardio});
+      return Object.assign({id: p.id, nome: p.nome, nivel: p.nivel, equip: p.equip, descricao: p.descricao, conteudo: c}, f, resumo(c)); });
     return progs;
   }
   const programa = id => programas().find(p => p.id === id) || null;
