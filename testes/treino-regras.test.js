@@ -11,6 +11,7 @@ const abre = e => RT.monta(N.por('tb_sessao', e.sessao.sessao_id));
 let relogio = 0;
 const faz = (x, v) => N.grava('tb_serie', Object.assign({}, x, {carga_kg: 20, repeticoes: 10}, v, {concluida_em: new Date(Date.now() - 36e5 + ++relogio * 1000).toISOString()}));
 const ids = e => e.itens.map(it => it.se.sessao_exercicio_id), exs = e => e.itens.map(it => it.se.exercicio_id);
+const AJ_lb = on => { if (on) globalThis.AJ = {treino: {ler: () => g.CALC.normaliza({unidade: 'lb'})}}; else delete globalThis.AJ; };
 const ordens = e => e.itens.map(it => it.se.ordem);
 const exercicio = (nome, equip, extra) => { const id = U.uuid(); N.grava('tb_exercicio', Object.assign({exercicio_id: id, nome, tipo_equipamento_id: equip, eh_composto: false, ativo: true}, extra)); return id; };
 
@@ -102,6 +103,29 @@ test('tempo: 5 segundos a mais que a menor série; com carga, sobe o peso depois
   const c = monta('tempo_carga', [[20, {tempo_segundos: 60}], [20, {tempo_segundos: 70}]]); assert.deepEqual([c.tipo, c.carga, c.tempo], ['subir', 22, 30]);
   const m = monta('distancia_carga', [[30, {distancia_m: 40}], [30, {distancia_m: 45}]]); assert.deepEqual([m.tipo, m.carga, m.dist], ['subir', 32, 20]);
   const k = monta('distancia_tempo', [[null, {distancia_m: 400, tempo_segundos: 110}]]); assert.deepEqual([k.dist, k.tempo], [400, 110]);
+});
+test('com ajuda: abaixo da faixa duas vezes seguidas aumenta a ajuda; uma vez só, ou em dia ruim e semana leve, não', () => {
+  const caso = (dias, dia) => { const t = nova(), ex = exercicio('Barra na máquina', 'maquina', {tipo_registro_id: 'corpo_ajuda'}), mn = 8;
+    dias.forEach(([aj, reps, extra], k) => { const s = sessao(g, U.addDias(U.hoje(), -7 * (dias.length - k)), {treino_id: t.treino_id, exercicio_id: ex, treino_exercicio_id: null}, [[aj, reps], [aj, reps], [aj, reps]]); if (extra) { const x = N.linhas('tb_sessao').slice().sort((a, b) => a.data_sessao < b.data_sessao ? -1 : 1).pop(); N.grava('tb_sessao', Object.assign({}, x, extra)); } });
+    const e = comeca(null), id = RT.somaExercicio(e.sessao.sessao_id, ex), it = abre(e).itens[0]; it.te = Object.assign({}, it.te, {repeticoes_min: mn, repeticoes_max: 12}); if (dia) it.dia = dia; const px = RT.dica(it, U.hoje(), null); return {px, v: RT.previsto(it, 0, px), id}; };
+  const passo = +RT.equipDe({tipo_equipamento_id: 'maquina'}).incremento_kg, duas = caso([[30, 6], [30, 6]]);
+  assert.deepEqual([duas.px.tipo, duas.px.titulo, duas.px.carga, duas.v.c], ['reduzir', 'Mais ajuda', 30 + passo, 30 + passo]); assert.equal(duas.v.r, 10, 'com mais ajuda, meio da faixa'); assert.match(duas.px.texto, /Duas sessões seguidas abaixo de 8/);
+  assert.equal(caso([[25, 6], [30, 6]]).px.carga, 30 + passo, 'já tinha aumentado e ainda não bastou'); assert.equal(caso([[30, 6], [30, 6]], {segura: true}).px.tipo, 'reduzir', 'dia ruim não segura quem precisa de mais ajuda');
+  for (const [d, txt] of [[[[30, 6]], 'uma vez só'], [[[30, 10], [30, 6]], 'a anterior foi boa'], [[[35, 6], [30, 6]], 'tentou com menos ajuda'], [[[30, 6], [30, 9]], 'a última foi boa'], [[[30, 6], [30, 6, {eh_deload: true}]], 'semana leve não conta'], [[[30, 6], [30, 6, {prontidao_aplicada: true}]], 'dia ruim não conta']]) assert.deepEqual([caso(d).px.tipo, caso(d).px.carga], ['manter', 30], txt);
+});
+test('sobe a carga a cada série: cada uma vem com a sua, e mudar uma no meio leva a diferença para as seguintes', () => {
+  const t = nova(), e = comeca(t.treino_id), it = e.itens[0], med = RT.MEDIDAS.carga_reps, ult = [50, 60, 70, 80].map(c => ({carga_kg: c, repeticoes: 12})); while (it.series.length < 5) it.series.push(Object.assign({}, it.series[0], {serie_id: U.uuid(), ordem: it.series.length + 1}));
+  it.te = Object.assign({}, it.te, {repeticoes_min: 8, repeticoes_max: 12}); const px = {med, alvos: [], passo: 2.5, tipo: 'subir', carga: 72.5, cargas: [52.5, 62.5, 72.5, 82.5], ultima: {series: ult}}, cs = () => it.series.map((_, j) => RT.previsto(it, j, px).c), feitaCom = (j, c) => Object.assign(it.series[j], {carga_kg: c, repeticoes: 10, concluida_em: U.agora()});
+  assert.deepEqual(cs(), [52.5, 62.5, 72.5, 82.5, 82.5], 'série a mais repete a última'); feitaCom(0, 52.5); assert.deepEqual(cs(), [52.5, 62.5, 72.5, 82.5, 82.5], 'aceitar não achata a subida');
+  feitaCom(1, 57.5); assert.deepEqual(cs(), [52.5, 57.5, 67.5, 77.5, 77.5], 'fez com 5 kg a menos: as próximas acompanham'); feitaCom(2, 20); assert.deepEqual(cs().slice(3), [30, 30]);
+  it.series.splice(0, 0, {serie_id: U.uuid(), ordem: 0, tipo_serie_id: 'aquecimento', carga_kg: 30, repeticoes: 8, concluida_em: U.agora()}); assert.equal(RT.previsto(it, 4, px).c, 30, 'aquecimento não desloca a posição');
+});
+test('em libras, manter é manter: o valor preenchido é a carga exata da última vez', () => {
+  for (const [eq, lb] of [['maquina', 75], ['maquina', 15], ['halter', 52.5], ['halter', 12], ['barra', 137.5], ['polia', 42.5]]) {
+    const t = nova(), te = T.prescricao(t.treino_id)[0]; AJ_lb(true); N.grava('tb_exercicio', Object.assign({}, N.por('tb_exercicio', te.exercicio_id), {tipo_equipamento_id: eq})); const c = g.CALC.paraKg(lb, 'lb');
+    sessao(g, U.addDias(U.hoje(), -7), te, Array.from({length: te.series_alvo}, () => [c, te.repeticoes_min])); const e = comeca(t.treino_id), it = e.itens[0], px = RT.dica(it, U.hoje(), t.treino_id);
+    try { assert.equal(px.tipo, 'manter'); it.series.forEach((_, j) => assert.equal(RT.previsto(it, j, px).c, c, eq + ' ' + lb + ' lb')); } finally { AJ_lb(false); }
+  }
 });
 test('com ajuda: evoluir é tirar ajuda, e o peso da ajuda não vira volume', () => {
   const t = nova(), ex = exercicio('Barra na máquina', 'maquina', {tipo_registro_id: 'corpo_ajuda'}); sessao(g, U.addDias(U.hoje(), -7), {treino_id: t.treino_id, exercicio_id: ex, treino_exercicio_id: null}, [[30, 12], [30, 12], [30, 12]]);
