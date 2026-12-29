@@ -32,10 +32,63 @@
   }
   const salvaPrefs = p => N.grava('tb_preferencia_dieta', {usuario_id: N.uid, refeicoes_dia: p.refeicoes_dia, alimentos_excluidos: p.alimentos_excluidos, variacao: p.variacao % 1000, atualizado_em: U.agora()});
   function monta(p) {
-    const r = D.gerar({kcal: metas(hoje()).kcal, proteina: metas(hoje()).proteina, refeicoes: p.refeicoes_dia, excluidos: p.alimentos_excluidos, variacao: p.variacao});
+    let r = D.gerar({kcal: metas(hoje()).kcal, proteina: metas(hoje()).proteina, refeicoes: p.refeicoes_dia, excluidos: p.alimentos_excluidos, variacao: p.variacao});
     if (!r.itens.length) return app().toast(r.avisos[0] || 'Não deu para montar o cardápio.');
+    const pi = Math.min(piso(), metas(hoje()).kcal); if (r.total.kcal < pi) { const x = D.ajustar(r.itens, metas(hoje()), pi); if (x.total.kcal > r.total.kcal) r = Object.assign({}, r, {itens: x.itens, total: x.total, ok: x.ok}); }
     salvaPrefs(p); salvaPlano(r.itens); const u = ui(); u.prefs = false; u.rasc = null; u.conf = null; u.troca = null; u.editar = false;
     app().render(true); app().toast(r.ok ? 'Cardápio montado para a sua meta.' : r.avisos[0]);
+  }
+
+
+  // ---------- ajuste num toque: a meta nova e as porções que a cumprem ----------
+  const piso = () => T.pisoKcal(hoje()) || 0;
+  // O cardápio com as porções para "kcal" (sem número, a meta de hoje): {de, r, mud}. A conta compara muitas combinações, então fica guardada até algo mudar.
+  let conta = {k: null, v: null};
+  function porcoes(kcal) {
+    const pl = plano(); if (!pl.length) return null; const alvo = {kcal: kcal || metas(hoje()).kcal, proteina: metas(hoje()).proteina}; if (!temMeta(alvo)) return null;
+    const pi = piso(), k = JSON.stringify([alvo, pi, pl.map(i => [i.cardapio_item_id, i.alimento_id, i.medida_id, i.quantidade])]);
+    if (conta.k !== k) { const r = D.ajustar(pl, alvo, pi); conta = {k, v: {de: pl, r, mud: D.mudancas(pl, r.itens)}}; } return conta.v;
+  }
+  const poePorcoes = x => x.r.itens.forEach((it, i) => { if (+it.quantidade !== +x.de[i].quantidade) N.grava('tb_cardapio_item', Object.assign({}, x.de[i], {quantidade: it.quantidade})); });
+  const maiuscula = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const listaMud = mud => `<ul class="dt-mud">${mud.slice(0, 6).map(x => `<li>${esc(maiuscula(x.texto))}</li>`).join('')}${mud.length > 6 ? `<li>E mais ${mud.length - 6} ${mud.length === 7 ? 'mudança pequena' : 'mudanças pequenas'}</li>` : ''}</ul>`;
+  const notaPorcoes = x => !x.mud.length ? '<p class="nota">O cardápio de hoje já serve para essa meta.</p>' : listaMud(x.mud) + (x.r.ok ? '' : `<p class="nota">Com estes alimentos o cardápio chega a ${num(x.r.total.kcal, 0)} kcal. Para fechar a meta, use Montar outro.</p>`);
+  // Para o aviso do treinador, nas outras telas: a mesma mudança dita em comida.
+  function emComida(ac) { const x = ac && ac.tipo === 'meta' && ac.indicador === 'kcal' ? porcoes(ac.valor) : null; return x && x.mud.length ? '<p class="nota">No seu cardápio:</p>' + listaMud(x.mud) : ''; }
+  // Um toque: grava a meta e as porções juntas. false = não há cardápio, e quem chamou cuida só da meta.
+  function aplicaMeta(ac) {
+    const x = ac && ac.tipo === 'meta' && ac.indicador === 'kcal' ? porcoes(ac.valor) : null; if (!x) return false;
+    const h = hoje(), m = N.de('tb_meta', 'indicador_id', 'kcal').find(y => y.vigente_desde === h), nova = {meta_id: m ? m.meta_id : U.uuid(), indicador_id: 'kcal', valor: ac.valor, vigente_desde: h, origem_meta_id: 'algoritmo', motivo: ac.motivo ? String(ac.motivo).slice(0, 400) : null, criado_em: m ? m.criado_em : U.agora()};
+    ui().fiz = {antes: m ? Object.assign({}, m) : null, id: nova.meta_id, valor: ac.valor, itens: x.de.map(i => Object.assign({}, i)), depois: x.r.itens.map(i => +i.quantidade)};
+    N.grava('tb_meta', nova); poePorcoes(x); app().toast('Meta de ' + num(ac.valor, 0) + ' kcal' + (x.mud.length ? ' e porções ajustadas.' : '. O cardápio já serve.')); return true;
+  }
+  // Só desfaz o que ainda está como o toque deixou: o que a pessoa mudou depois fica.
+  function desfazMeta(f) {
+    const m = N.por('tb_meta', f.id); if (m && +m.valor === +f.valor) { if (f.antes) N.grava('tb_meta', f.antes); else N.apaga('tb_meta', m); }
+    f.itens.forEach((it, i) => { const x = N.por('tb_cardapio_item', it.cardapio_item_id); if (x && x.alimento_id === it.alimento_id && x.medida_id === it.medida_id && +x.quantidade === f.depois[i]) N.grava('tb_cardapio_item', Object.assign({}, x, {quantidade: it.quantidade})); });
+  }
+  const sugestao = () => { const h = hoje(), c = U.segundaDe(h); return N.por('tb_alerta_dispensado', N.uid, 'ajuste_calorias', c) ? null : T.ajusteCalorias(h); };
+  function cartaoAjuste() {
+    const f = ui().fiz; if (f) return `<section class="card dt-aj"><h2>Meta de ${num(f.valor, 0)} kcal</h2><p class="nota">A meta e o cardápio já mudaram.</p><div class="acoes"><button type="button" class="btn sm" data-a="dt-meta-ok">Certo</button><button type="button" class="btn sm" data-a="dt-meta-volta">Desfazer</button></div></section>`;
+    const a = sugestao(), x = a && porcoes(a.sugerida); if (!x) return '';
+    return `<section class="card dt-aj"><h2>${a.sugerida < a.atual ? 'Um pouco menos de comida' : 'Um pouco mais de comida'}</h2><p>De ${num(a.atual, 0)} para ${num(a.sugerida, 0)} kcal por dia.</p>${notaPorcoes(x)}
+      <details class="dica"><summary>Por que mudar</summary><p class="nota">${esc(a.motivo)}</p></details><div class="acoes"><button type="button" class="btn pri" data-a="dt-meta" data-v="${a.sugerida}">${x.mud.length ? 'Mudar meta e porções' : 'Mudar a meta'}</button><button type="button" class="btn" data-a="dispensar" data-r="ajuste_calorias" data-c="${U.segundaDe(hoje())}">Agora não</button></div></section>`;
+  }
+
+  // ---------- repetir: a mesma refeição, ou o dia inteiro, de uma vez anterior ----------
+  const diaDe = (dd, d) => d === hoje() && dd === U.addDias(d, -1) ? 'ontem' : U.DIAS[U.diaSemana(dd)];
+  // A última vez que a pessoa registrou esta refeição, até 7 dias antes de d.
+  function ultimaVez(tipo, d) { for (let i = 1; i <= 7; i++) { const dd = U.addDias(d, -i), rs = comidos(dd).filter(r => r.tipo_refeicao_id === tipo); if (rs.length) return {d: dd, rs}; } return null; }
+  const igualAoPlano = (rs, its) => rs.length === its.length && rs.every(r => its.some(it => it.alimento_id === r.alimento_id && it.medida_id === r.medida_id && +it.quantidade === +r.quantidade));
+  const nomes = rs => rs.map(r => { const a = r.alimento_id && D.alimento(r.alimento_id); return a ? D.porcao(a, r.medida_id, +r.quantidade) + ' de ' + a.n.toLowerCase() : r.descricao; }).join(', ');
+  function botaoIgual(tipo, d, its) { const v = ultimaVez(tipo, d); if (!v || igualAoPlano(v.rs, its)) return ''; const s = soma(v.rs);
+    return `<button type="button" class="dt-igual" data-a="dt-igual" data-tipo="${tipo}" data-d="${v.d}"><b>Igual a ${diaDe(v.d, d)}</b><span>${esc(nomes(v.rs))}</span><small>${detalhe(s)}</small></button>`; }
+  function repete(rs, d) { const ids = []; rs.forEach((r, i) => { const id = U.uuid(); ids.push(id); N.grava('tb_refeicao', Object.assign({}, r, {refeicao_id: id, data_refeicao: d, registrada_em: carimbo(i)})); }); return ids; }
+  const quantas = rs => new Set(rs.map(r => r.tipo_refeicao_id || '')).size;
+  function cartaoDia(d) {
+    const c = ui().copia; if (c && c.d === d && c.ids.some(id => N.por('tb_refeicao', id))) return `<p class="dt-dia"><span class="nota">Dia de ${c.de} repetido.</span><button type="button" class="dt-tr" data-a="dt-dia-volta">Desfazer</button></p>`;
+    const de = U.addDias(d, -1), rs = comidos(de); if (comidos(d).length || quantas(rs) < 2) return ''; const s = soma(rs);
+    return `<button type="button" class="dt-igual" data-a="dt-dia-igual" data-d="${de}"><b>Repetir o dia de ${diaDe(de, d)}</b><small>${quantas(rs)} refeições · ${detalhe(s)}</small></button>`;
   }
 
   // ---------- pedaços de tela ----------
@@ -102,7 +155,7 @@
     else if (feito) acoes = `<button type="button" class="btn sm" data-a="dt-ajuste" data-tipo="${tipo}">Ajustar</button><button type="button" class="btn sm" data-a="dt-desfazer" data-tipo="${tipo}">${u.conf === 'desf:' + tipo ? 'Toque de novo para apagar' : 'Desfazer'}</button>`;
     else acoes = (itens.length ? `<button type="button" class="btn${vez ? ' pri' : ''}" data-a="dt-comi" data-tipo="${tipo}">Comi isso</button>` : '') + `<button type="button" class="btn${itens.length ? '' : vez ? ' pri' : ''}" data-a="dt-pick" data-tipo="${tipo}">${itens.length ? 'Comi outra coisa' : 'Registrar o que comi'}</button>`;
     return `<section class="card dt-ref${feito ? ' feito' : vez ? ' vez' : ''}" data-tipo="${tipo}"><div class="dt-cab"><i class="dt-anel" aria-hidden="true"></i><div class="dt-tit"><h2>${esc(NOME[tipo])}</h2>${s.kcal ? `<span class="nota">${detalhe(s)}</span>` : ''}</div>${feito ? '<span class="pill good">Feito</span>' : ''}</div>
-      ${corpo ? `<div class="dt-lista">${corpo}</div>` : edit ? '<p class="nota">Sem nada nesta refeição.</p>' : ''}${pk ? picker() : `<div class="acoes">${acoes}</div>`}</section>`;
+      ${corpo ? `<div class="dt-lista">${corpo}</div>` : edit ? '<p class="nota">Sem nada nesta refeição.</p>' : ''}${pk ? picker() : `<div class="acoes">${acoes}</div>${edit || feito ? '' : botaoIgual(tipo, d, itens)}`}</section>`;
   }
 
   function formPrefs(m, primeiro) {
@@ -122,7 +175,7 @@
     if (u.prefs) return formPrefs(m, false);
     return `<section class="card"><div class="cab"><h2>Meu cardápio</h2><span class="pill ${ok ? 'good' : 'warn'}">${ok ? 'Fecha a meta' : 'Fora da meta'}</span></div>
       <p class="nota">O cardápio soma ${num(t.kcal, 0)} kcal e ${num(t.p, 0)} g de proteína. Sua meta é ${num(m.kcal, 0)} kcal e ${num(m.proteina, 0)} g.</p>
-      ${ok || !temMeta(m) ? '' : `<div class="coach reduzir"><b>Porções fora da meta</b><span>A meta mudou ou você trocou alimentos. Eu recalculo as quantidades e mantenho os alimentos.</span></div><div class="acoes"><button type="button" class="btn sm" data-a="dt-ajustar">Ajustar porções</button></div>`}
+      ${ok || !temMeta(m) ? '' : `<div class="coach reduzir"><b>Porções fora da meta</b><span>A meta mudou ou você trocou alimentos. Eu recalculo as quantidades e mantenho os alimentos.</span></div>${(x => x ? notaPorcoes(x) : '')(porcoes())}<div class="acoes"><button type="button" class="btn sm" data-a="dt-ajustar">Ajustar porções</button></div>`}
       <div class="acoes"><button type="button" class="btn sm" data-a="dt-editar" aria-pressed="${u.editar}">${u.editar ? 'Concluir edição' : 'Editar cardápio'}</button><button type="button" class="btn sm" data-a="dt-outro">${u.conf === 'outro' ? 'Toque de novo para trocar tudo' : 'Montar outro'}</button><button type="button" class="btn sm" data-a="dt-prefs">Preferências</button></div></section>`;
   }
 
@@ -132,13 +185,15 @@
     const porTipo = {}; rs.forEach(r => { const k = NOME[r.tipo_refeicao_id] ? r.tipo_refeicao_id : ''; (porTipo[k] = porTipo[k] || []).push(r); });
     const tipos = D.TIPOS.map(t => t.id).filter(t => pl.some(it => it.tipo_refeicao_id === t) || porTipo[t] || (!pl.length && D.tiposPara(p.refeicoes_dia).indexOf(t) >= 0) || (u.pick && u.pick.tipo === t));
     const vez = u.editar ? null : tipos.find(t => !porTipo[t]);
+    const lc = g.COMPRAS.tela(pl); if (lc) return lc;
     const falta = Math.max(0, m.proteina - nut.prot), pend = pl.length && tipos.some(t => !porTipo[t] && pl.some(it => it.tipo_refeicao_id === t));
     const fechar = d === h && nut.n && falta > 10 && !pend && !u.editar ? D.fecharProteina(falta, excluidos()) : [];
     const outros = porTipo[''] || [];
     // Em tela larga a grade vira duas colunas (layout.css): refeições à esquerda, resumo do cardápio e registro avulso à direita.
     return `<div class="col grade dt"><div class="navdia"><button type="button" class="btn sm" data-a="dieta-dia" data-n="-1" aria-label="Dia anterior">‹</button><b>${d === h ? 'Hoje' : U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d)}</b><button type="button" class="btn sm" data-a="dieta-dia" data-n="1" aria-label="Próximo dia"${d >= h ? ' disabled' : ''}>›</button></div>
-      <div class="dt-res">${resumo(d, nut, m)}</div>
+      <div class="dt-res">${resumo(d, nut, m)}${u.editar ? '' : cartaoDia(d)}${pl.length && !u.editar ? g.COMPRAS.atalhos() : ''}</div>
       <div class="coluna">${u.editar ? '<p class="faixa dt-aviso">Editando o cardápio: mude quantidades, tire ou adicione alimentos. Nada aqui conta como comido.</p>' : ''}
+      ${d === h && !u.editar && !u.prefs ? cartaoAjuste() : ''}
       ${!pl.length && !u.prefs ? formPrefs(m, true) : ''}
       ${tipos.map(t => cartaoRefeicao(t, d, pl.filter(it => it.tipo_refeicao_id === t), porTipo[t] || [], t === vez)).join('')}</div>
       <div class="coluna dt-lado">${outros.length ? `<section class="card"><h2>Outros registros</h2><div class="dt-lista">${outros.map(r => linhaComida(r, true)).join('')}</div></section>` : ''}
@@ -162,9 +217,16 @@
   function acao(nome, b) {
     const u = ui(), d = dia(), ds = b.dataset, conf = u.conf; u.conf = null;
     if (ds.tipo && !NOME[ds.tipo]) return true;
+    if (nome.indexOf('dt-lc-') === 0) { g.COMPRAS.acao(nome.slice(6), b, plano()); return true; }
     switch (nome) {
       case 'dt-comi': { const its = plano().filter(it => it.tipo_refeicao_id === ds.tipo); if (!its.length) return true;
         its.forEach((it, i) => registra(ds.tipo, D.alimento(it.alimento_id), it.medida_id, +it.quantidade, d, i)); u.troca = null; app().render(true); app().toast(frase(ds.tipo, 'registrado', 'registrada')); return true; }
+      case 'dt-igual': { const rs = comidos(ds.d).filter(r => r.tipo_refeicao_id === ds.tipo); if (!rs.length || comidos(d).some(r => r.tipo_refeicao_id === ds.tipo)) return true; repete(rs, d); u.troca = null; app().render(true); app().toast(frase(ds.tipo, 'registrado', 'registrada')); return true; }
+      case 'dt-dia-igual': { const rs = comidos(ds.d); if (!rs.length || comidos(d).length) return true; u.copia = {d, de: diaDe(ds.d, d), ids: repete(rs, d)}; app().render(true); app().toast('Dia repetido.'); return true; }
+      case 'dt-dia-volta': { const c = u.copia; u.copia = null; if (c) c.ids.forEach(id => { const r = N.por('tb_refeicao', id); if (r) N.apaga('tb_refeicao', r); }); app().render(true); app().toast('Registros apagados.'); return true; }
+      case 'dt-meta': { const a = sugestao(); if (a && a.sugerida === +ds.v) aplicaMeta({tipo: 'meta', indicador: 'kcal', valor: a.sugerida, motivo: a.motivo}); app().render(true); return true; }
+      case 'dt-meta-ok': u.fiz = null; app().render(true); return true;
+      case 'dt-meta-volta': { const f = u.fiz; u.fiz = null; if (f) desfazMeta(f); app().render(true); app().toast('Meta e porções de antes.'); return true; }
       case 'dt-desfazer': { if (conf !== 'desf:' + ds.tipo) { u.conf = 'desf:' + ds.tipo; app().render(true); return true; }
         T.refeicoes(d).filter(r => r.tipo_refeicao_id === ds.tipo).forEach(r => N.apaga('tb_refeicao', r)); app().render(true); app().toast(frase(ds.tipo, 'desfeito', 'desfeita')); return true; }
       case 'dt-pick': u.pick = {tipo: ds.tipo, plano: !!ds.plano}; u.busca = ''; u.grupo = ''; u.troca = null; app().render(true); { const i = $('#dt-busca'); if (i) { i.focus(); if (i.scrollIntoView) i.scrollIntoView({block: 'center'}); } } return true;
@@ -189,7 +251,7 @@
         u.troca = null; u.rasc = null; app().render(true); app().toast('Anotado. Não entra mais no seu cardápio.'); return true; }
       case 'dt-editar': u.editar = !u.editar; u.pick = null; u.troca = null; u.prefs = false; app().render(true); if (!u.editar) app().toast('Cardápio salvo.'); return true;
       case 'dt-outro': { if (conf !== 'outro') { u.conf = 'outro'; app().render(true); return true; } const p = prefs(); monta(Object.assign({}, p, {variacao: (+p.variacao || 0) + 1})); return true; }
-      case 'dt-ajustar': { const pl = plano(), r = D.ajustar(pl, metas(hoje())); r.itens.forEach((it, i) => { if (+it.quantidade !== +pl[i].quantidade) N.grava('tb_cardapio_item', Object.assign({}, pl[i], {quantidade: it.quantidade})); });
+      case 'dt-ajustar': { const x = porcoes(); if (!x) return true; const r = x.r; poePorcoes(x);
         app().render(true); app().toast(r.ok ? 'Porções ajustadas para a meta.' : r.mudou ? 'Cheguei o mais perto que deu com esses alimentos. Montar outro resolve.' : 'Com esses alimentos não dá para chegar mais perto. Montar outro resolve.'); return true; }
       case 'dt-prefs': u.prefs = !u.prefs; u.rasc = null; u.editar = false; u.pick = null; app().render(true); return true;
       case 'dt-nref': { const p = prefs(); u.rasc = u.rasc || {refeicoes_dia: p.refeicoes_dia, ex: new Set(p.alimentos_excluidos)}; u.rasc.refeicoes_dia = +ds.n; app().render(true); return true; }
@@ -224,5 +286,5 @@
     return {tipo: t, nome: NOME[t], itens: its, texto: its.map(it => { const a = D.alimento(it.alimento_id); return D.porcao(a, it.medida_id, +it.quantidade) + ' de ' + a.n.toLowerCase(); }).join(', ')};
   }
 
-  g.DT = {tela, acao, campo, enviar, proxima};
+  g.DT = {tela, acao, campo, enviar, proxima, emComida, aplicaMeta};
 })(typeof window !== 'undefined' ? window : globalThis);

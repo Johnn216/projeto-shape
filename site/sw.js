@@ -35,6 +35,7 @@ const CASCA = [
   'js/planos-tela.js',
   'js/alimentos.js',
   'js/dieta.js',
+  'js/compras.js',
   'js/dieta-tela.js',
   'js/calculos.js',
   'js/ajustes.js',
