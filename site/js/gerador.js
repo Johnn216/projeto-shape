@@ -189,7 +189,7 @@
     treinos.forEach(t => { t.ex.sort((a, b) => peso(a) - peso(b)); const a = t.ex.find(e => e.x.composto), b = FAIXA[r.objetivo].p && t.ex.find(e => e.p[2] >= 150); if (FAIXA[r.objetivo].p && a && a !== b) { const pa = a.p, pb = b && b.p; a.p = presc(a.x, true); if (b) b.p = presc(b.x, false); if (tempo(t.ex) > r.minutos_treino) { a.p = pa; if (b) b.p = pb; } } });      // o pesado do dia é o primeiro composto
     const cheios = treinos.filter(t => t.ex.length).map(t => ({nome: t.nome, foco: t.foco, dias: [t.dia], ex: t.ex.map(e => { const a = e.p; return {catalogo_id: e.x.id, series_alvo: e.n, repeticoes_min: a[0], repeticoes_max: a[1], descanso_segundos: a[2], rir_alvo: a[3], grupo_superserie: null, observacao: null, series: null}; })}));
     const baixos = ORDEM.filter(gm => gr[gm] && gr[gm].v < gr[gm].min);
-    return {nome: (OBJ[r.objetivo] + ', ' + r.dias_semana + (r.dias_semana === 1 ? ' dia' : ' dias')).slice(0, 60), treinos: cheios, baixos, dor: dor.map(d => d.id), forte: dor.some(ehForte)};
+    return {nome: (OBJ[r.objetivo] + ', ' + r.dias_semana + (r.dias_semana === 1 ? ' dia' : ' dias')).slice(0, 60), cardio: g.PRG ? g.PRG.PADRAO[r.objetivo === 'resistencia' ? 'condicionamento' : r.objetivo].cardio : undefined, treinos: cheios, baixos, dor: dor.map(d => d.id), forte: dor.some(ehForte)};
   }
   function avisoDe(r, m) {
     const dores = m.dor.map(id => ((N.por('tb_regiao_corporal', id) || {}).nome || id).toLowerCase());

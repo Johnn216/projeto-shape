@@ -107,5 +107,7 @@
     d.addEventListener('click', ev => { const el = ev.target.closest('[data-pt]'); if (el && !el.disabled) try { acao(el); } catch (e) { toast(e.message); } });
     d.addEventListener('change', campo);
   }
-  g.PT = {cartao, treinos, tela, botaoSessao, envia, recebe};
+  // Abre a prévia de um programa de qualquer tela. volta: 'programas' ou 'fecha' (padrão).
+  function abre(id, volta) { const x = PL.programa(id), A = app(); if (!x) return; ui().pt = {tela: 'previa', origem: 'programa', id, conteudo: x.conteudo, volta: volta || 'fecha', f: ui().ptF || {}}; if (A.E.tab !== 'plano') location.hash = 'plano'; else pinta(true); }
+  g.PT = {cartao, treinos, tela, botaoSessao, envia, recebe, abre};
 })(typeof window !== 'undefined' ? window : globalThis);
