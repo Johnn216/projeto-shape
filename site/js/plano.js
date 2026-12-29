@@ -1,5 +1,5 @@
 // Plano: rascunho, avaliação do treinador, gravação, planos guardados, programas prontos e arquivo para enviar.
-// Plano nunca usado é trocado no lugar; plano com sessão vira versão nova.
+// Na conta, mudar o plano sempre fecha a versão em uso e abre outra; na demonstração, plano nunca usado é trocado no lugar.
 (function (g) {
   'use strict';
   const N = g.N, T = g.T, U = N.U, S = g.SEMENTE, {addDias, hoje, soma, num} = U;
@@ -190,14 +190,14 @@
     d = Object.assign({}, d, {treinos: d.treinos.map(t => Object.assign({}, t, {ex: arrumaGrupos(t.ex.map(acerta))}))});
     const av = avalia(d); if (!av.valido) throw new Error(av.erros[0]);
     const h = hoje(), id = U.uuid, atual = T.plano(), tAtuais = atual ? T.treinos() : [], usado = tAtuais.some(t => N.de('tb_sessao', 'treino_id', t.treino_id).length);
-    const mapaT = {}, mapaTE = {}, gid = o && 'guardado' in o ? o.guardado : atual ? atual.plano_guardado_id || null : null, elo = temGuardados() ? {plano_guardado_id: gid} : {}; let planoId;
-    if (atual && !usado) {                        // nunca usado: troca o conteúdo no lugar
+    const noLugar = atual && !usado && N.modo === 'local', mapaT = {}, mapaTE = {}, gid = o && 'guardado' in o ? o.guardado : atual ? atual.plano_guardado_id || null : null, elo = temGuardados() ? {plano_guardado_id: gid} : {}; let planoId;
+    if (noLugar) {                                // nunca usado e sem conta: troca o conteúdo no lugar
       planoId = atual.plano_id;
       tAtuais.forEach(t => T.prescricao(t.treino_id).forEach(te => N.apagaArvore('tb_treino_exercicio', te)));
       N.de('tb_plano_dia', 'plano_id', planoId).slice().forEach(x => N.apaga('tb_plano_dia', x));
       tAtuais.forEach(t => N.apaga('tb_treino', t));
       N.grava('tb_plano', Object.assign({}, atual, {nome: d.nome.trim()}, elo));
-    } else {                                      // já tem sessão: a versão atual fecha e a nova vale de hoje em diante
+    } else {                                      // a versão atual fecha e a nova vale de hoje em diante. Na conta é sempre assim: outro aparelho, sem internet, pode ter treinado nela
       if (atual) N.grava('tb_plano', Object.assign({}, atual, {vigente_ate: atual.vigente_desde >= h ? atual.vigente_desde : addDias(h, -1)}));
       planoId = id();
       N.grava('tb_plano', Object.assign({plano_id: planoId, nome: d.nome.trim(), vigente_desde: h, vigente_ate: null, aquecimento: atual ? atual.aquecimento : S.PLANO.aquecimento, orientacao_cardio: atual ? atual.orientacao_cardio : S.PLANO.orientacao_cardio}, elo));
@@ -211,19 +211,57 @@
           temAlvos() ? {grupo_superserie: e.grupo_superserie == null ? null : e.grupo_superserie, observacao: (e.observacao || '').trim() || null} : {}));
         if (e.series && temAlvos()) e.series.forEach((x, k) => N.grava('tb_treino_serie', Object.assign({treino_serie_id: id(), treino_exercicio_id: teid, ordem: k + 1}, linhaSerie(x)))); }); });
     let movidas = 0;                              // sessões de hoje em diante acompanham a versão nova
-    if (usado) N.linhas('tb_sessao').filter(s => s.data_sessao >= h && mapaT[s.treino_id]).forEach(s => { movidas++; N.grava('tb_sessao', Object.assign({}, s, {treino_id: mapaT[s.treino_id]}));
+    if (!noLugar) N.linhas('tb_sessao').filter(s => s.data_sessao >= h && mapaT[s.treino_id]).forEach(s => { movidas++; N.grava('tb_sessao', Object.assign({}, s, {treino_id: mapaT[s.treino_id]}));
       T.exDaSessao(s.sessao_id).forEach(se => { if (se.treino_exercicio_id) N.grava('tb_sessao_exercicio', Object.assign({}, se, {treino_exercicio_id: mapaTE[se.treino_exercicio_id] || null})); }); });
     const ml = T.metaLinha('treinos_semana', h);  // a meta de treinos por semana acompanha o plano
     if (av.dias && (!ml || +ml.valor !== av.dias)) N.grava('tb_meta', {meta_id: ml && ml.vigente_desde === h ? ml.meta_id : id(), indicador_id: 'treinos_semana', valor: av.dias, vigente_desde: h, origem_meta_id: 'usuario', motivo: 'O plano passou a ter ' + av.dias + (av.dias === 1 ? ' dia' : ' dias') + ' de treino.'});
     const gu = gid && temGuardados() && N.por('tb_plano_guardado', gid); if (gu) guardar(d, {id: gid});      // o guardado em uso é o próprio plano em uso: anda junto
     return {planoId, versaoNova: !(atual && !usado), movidas, dias: av.dias};
   }
-  // versões fechadas que nunca tiveram sessão não guardam história: saem
+  // Versões fechadas que nunca tiveram sessão não guardam história: saem. Na conta esperam um prazo, porque um aparelho sem internet
+  // pode ter um treino feito nelas; ficam só as mais novas. Se mesmo assim o treino chegar depois, religa() acha outra rotina para ele.
+  const VAZIAS = {dias: 30, max: 6}, idade = p => p.vigente_desde + (p.criado_em || '~');      // linha que ainda não voltou do banco é a mais nova
   function limparVazios() {
     if (N.pendentes()) return 0; let n = 0;
-    N.linhas('tb_plano').filter(p => p.vigente_ate).forEach(p => { if (N.de('tb_treino', 'plano_id', p.plano_id).some(t => N.de('tb_sessao', 'treino_id', t.treino_id).length)) return; if (N.apagaArvore('tb_plano', p)) n++; });
+    const vazias = N.linhas('tb_plano').filter(p => p.vigente_ate && !N.de('tb_treino', 'plano_id', p.plano_id).some(t => N.de('tb_sessao', 'treino_id', t.treino_id).length)).sort((a, b) => idade(a) < idade(b) ? 1 : -1);
+    const limite = addDias(hoje(), -VAZIAS.dias), local = N.modo === 'local';
+    vazias.forEach((p, i) => { if ((local || i >= VAZIAS.max || p.vigente_ate < limite) && N.apagaArvore('tb_plano', p)) n++; });
     return n;
   }
+
+  // ---------- dois aparelhos na mesma conta ----------
+  // Rotina do plano em uso com pelo menos metade dos exercícios do treino feito; entre iguais, a de mesmo nome.
+  function rotinaDe(sid, nome) {
+    const exs = T.exDaSessao(sid).map(e => e.exercicio_id), sem = g.CAT.sem; let melhor = null, pts = 0;
+    T.treinos().forEach(t => { if (nome && sem(t.nome) !== sem(nome)) return; const meus = new Set(T.prescricao(t.treino_id).map(e => e.exercicio_id)), n = exs.filter(x => meus.has(x)).length; if (n * 2 >= exs.length && n > pts) { melhor = t; pts = n; } });
+    return melhor;
+  }
+  // Grava só o vínculo: o resto da sessão pode estar mudando em outro aparelho agora.
+  function ligaSessao(s, tid) {
+    N.grava('tb_sessao', Object.assign({sessao_id: s.sessao_id, treino_id: tid}, tid || s.nome ? {} : {nome: 'Treino livre'}));
+    T.exDaSessao(s.sessao_id).forEach(se => ligaExercicio(se, tid));
+  }
+  function ligaExercicio(se, tid) {
+    const te = tid && T.prescricao(tid).find(x => x.exercicio_id === se.exercicio_id), id = te ? te.treino_exercicio_id : null;
+    if ((se.treino_exercicio_id || null) !== id) N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se.sessao_exercicio_id, treino_exercicio_id: id});
+  }
+  // O banco recusou porque a rotina deste treino foi apagada em outro aparelho: o treino passa para a rotina equivalente ou vira treino livre.
+  function soltaPresas() {
+    N.recusados().forEach(r => {
+      if (r.tabela === 'tb_sessao') { const s = N.por('tb_sessao', r.chave); if (!s || !s.treino_id || N.por('tb_treino', s.treino_id)) return; const t = rotinaDe(s.sessao_id); if (t || temAlvos()) ligaSessao(s, t ? t.treino_id : null); }
+      else if (r.tabela === 'tb_sessao_exercicio') { const se = N.por('tb_sessao_exercicio', r.chave), s = se && N.por('tb_sessao', se.sessao_id); if (s && se.treino_exercicio_id && !N.por('tb_treino_exercicio', se.treino_exercicio_id)) ligaExercicio(se, s.treino_id); }
+    });
+  }
+  // Depois de baixar: dois planos abertos viram um (vale o último), e o treino feito de hoje em diante na versão que fechou passa para a que vale.
+  function religa() {
+    const abertos = N.linhas('tb_plano').filter(p => !p.vigente_ate).sort((a, b) => idade(a) < idade(b) ? 1 : -1), p = abertos.shift(); if (!p) return;
+    abertos.forEach(x => N.grava('tb_plano', {plano_id: x.plano_id, vigente_ate: x.vigente_desde >= hoje() ? x.vigente_desde : addDias(hoje(), -1)}));
+    N.linhas('tb_sessao').filter(s => s.treino_id && s.data_sessao >= p.vigente_desde).forEach(s => {
+      const velho = N.por('tb_treino', s.treino_id); if (!velho || velho.plano_id === p.plano_id) return;
+      const t = rotinaDe(s.sessao_id, velho.nome); if (t && !T.sessaoDe(t.treino_id, s.data_sessao)) ligaSessao(s, t.treino_id); });
+    soltaPresas();
+  }
+  N.ouvir(tipo => { if (tipo === 'dados') religa(); else if (tipo === 'sinc' && N.modo === 'nuvem' && N.estado.rejeitados) soltaPresas(); });
 
   // ---------- formato que sai da conta: plano guardado, programa pronto e arquivo ----------
   // {nome, treinos: [{nome, foco, dias, ex: [{exercicio_id, catalogo_id, nome, proprio, series_alvo, ...}]}]}. "proprio" descreve o exercício criado
