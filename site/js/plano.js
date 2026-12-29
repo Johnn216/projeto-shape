@@ -230,7 +230,7 @@
   }
 
   // ---------- dois aparelhos na mesma conta ----------
-  // Rotina do plano em uso com pelo menos metade dos exercícios do treino feito; entre iguais, a de mesmo nome.
+  // Rotina do plano em uso com pelo menos metade dos exercícios do treino feito. Com "nome", só serve a de mesmo nome.
   function rotinaDe(sid, nome) {
     const exs = T.exDaSessao(sid).map(e => e.exercicio_id), sem = g.CAT.sem; let melhor = null, pts = 0;
     T.treinos().forEach(t => { if (nome && sem(t.nome) !== sem(nome)) return; const meus = new Set(T.prescricao(t.treino_id).map(e => e.exercicio_id)), n = exs.filter(x => meus.has(x)).length; if (n * 2 >= exs.length && n > pts) { melhor = t; pts = n; } });
@@ -252,16 +252,16 @@
       else if (r.tabela === 'tb_sessao_exercicio') { const se = N.por('tb_sessao_exercicio', r.chave), s = se && N.por('tb_sessao', se.sessao_id); if (s && se.treino_exercicio_id && !N.por('tb_treino_exercicio', se.treino_exercicio_id)) ligaExercicio(se, s.treino_id); }
     });
   }
-  // Depois de baixar: dois planos abertos viram um (vale o último), e o treino feito de hoje em diante na versão que fechou passa para a que vale.
+  // Depois de baixar: o treino feito em outro aparelho numa versão que fechou, desde o dia em que a de agora começou, passa para ela.
+  // Roda a cada 'dados', que também sai quando outra aba grava: sem nada para religar, não grava nada. Plano aberto em dobro o núcleo já resolveu.
   function religa() {
-    const abertos = N.linhas('tb_plano').filter(p => !p.vigente_ate).sort((a, b) => idade(a) < idade(b) ? 1 : -1), p = abertos.shift(); if (!p) return;
-    abertos.forEach(x => N.grava('tb_plano', {plano_id: x.plano_id, vigente_ate: x.vigente_desde >= hoje() ? x.vigente_desde : addDias(hoje(), -1)}));
+    const p = T.plano(); if (!p) return;
     N.linhas('tb_sessao').filter(s => s.treino_id && s.data_sessao >= p.vigente_desde).forEach(s => {
       const velho = N.por('tb_treino', s.treino_id); if (!velho || velho.plano_id === p.plano_id) return;
       const t = rotinaDe(s.sessao_id, velho.nome); if (t && !T.sessaoDe(t.treino_id, s.data_sessao)) ligaSessao(s, t.treino_id); });
     soltaPresas();
   }
-  N.ouvir(tipo => { if (tipo === 'dados') religa(); else if (tipo === 'sinc' && N.modo === 'nuvem' && N.estado.rejeitados) soltaPresas(); });
+  N.ouvir(tipo => { if (tipo === 'dados') religa(); else if (tipo === 'sinc' && N.modo === 'nuvem') soltaPresas(); });
 
   // ---------- formato que sai da conta: plano guardado, programa pronto e arquivo ----------
   // {nome, treinos: [{nome, foco, dias, ex: [{exercicio_id, catalogo_id, nome, proprio, series_alvo, ...}]}]}. "proprio" descreve o exercício criado

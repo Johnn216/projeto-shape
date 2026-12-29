@@ -52,7 +52,7 @@ async function aparelho() {
     from: t => ({
       upsert: async rs => a.rede ? insere(N, t, copia(rs)) : fora,
       delete: () => ({match: async o => a.rede ? remove(t, copia(o)) : fora}),
-      select: () => { const q = {order: () => q, range: async (i, f) => a.rede ? {data: copia(linhasB(t).slice(i, f + 1)), error: null} : fora}; return q; }
+      select: () => { const q = {order: () => q, in: async (c, vs) => a.rede ? {data: copia(linhasB(t).filter(r => vs.includes(r[c]))), error: null} : fora, range: async (i, f) => a.rede ? {data: copia(linhasB(t).slice(i, f + 1)), error: null} : fora}; return q; }
     })})};
   N.ouvir(tipo => { if (tipo === 'dados') g.PL.limparVazios(); });      // o que o app.js faz a cada descida
   await N.iniciar({url: 'https://x.exemplo.invalid', chave: 'k'});
