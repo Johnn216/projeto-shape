@@ -10,7 +10,7 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 | `site/js/` | O código do app. Lista logo abaixo. |
 | `testes/` | Testes automáticos. `testes/navegador/` abre o app inteiro no Chromium. |
 | `banco/` | Migrações do Supabase (convites, contas e dieta), com os testes delas. Ver `banco/LEIA-ME.md`. |
-| `ferramentas/` | `gera_alimentos.py` gera `site/js/alimentos.js` a partir da TACO (`ferramentas/taco/taco4.csv`) e das medidas caseiras; as fontes estão no começo do arquivo. |
+| `ferramentas/` | `gera_alimentos.py` gera `site/js/alimentos.js` a partir da TACO (`ferramentas/taco/taco4.csv`) e das medidas caseiras; as fontes estão no começo do arquivo. `gera_corpo.py` gera `site/js/corpo-desenho.js` a partir do pacote `muscle-map`. |
 | `.github/workflows/` | O que o GitHub roda em cada pull request. |
 
 O que tem em `site/js/` (uma linha por arquivo):
@@ -23,6 +23,8 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `desenhos.js`: desenho animado de cada movimento, em SVG
 - `catalogo.js`: monta a biblioteca, busca, exercício próprio e ligação com a conta (só vai para a conta o que a pessoa usa)
 - `exercicio-tela.js`: lista de escolher exercício e página do exercício, usadas por todas as telas
+- `corpo-desenho.js`: contorno do corpo e das 31 partes dos músculos, só dados (gerado; licença CC BY-SA 4.0, com crédito nos Ajustes)
+- `corpo-mapa.js`: que partes cada exercício trabalha e o desenho do corpo em todas as telas (`MC`)
 - `classificacao.js`: recordes, classe de cada exercício, treino contra o anterior e nível de força
 - `plano.js` e `editor.js`: editor de treino
 - `gerador.js`: programa por objetivo, ciclo de semanas, troca por dor, variedade e exercícios recusados

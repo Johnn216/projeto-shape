@@ -3,7 +3,7 @@
 // Os totais saem dos mesmos treinos do Histórico (HT.feitos) e as séries de cada exercício são as da Classificação (CL.sessoes): os números batem entre as telas.
 (function (g) {
   'use strict';
-  const N = g.N, T = g.T, CL = g.CL, U = N.U, {esc, num, kg, addDias, diasEntre, hoje, segundaDe, soma} = U;
+  const N = g.N, T = g.T, CL = g.CL, MC = g.MC, U = N.U, {esc, num, kg, addDias, diasEntre, hoje, segundaDe, soma} = U;
   const A = () => g.__app, $ = s => document.querySelector(s), cmp = c => (a, b) => a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0;
   const pl = (n, um, varios) => num(n, n % 1 ? 1 : 0) + ' ' + (n === 1 ? um : varios), q = v => num(v, Math.round(v * 10) % 10 ? 1 : 0);
   const maxDe = xs => xs.reduce((a, b) => b > a ? b : a, 0), nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício';
@@ -51,7 +51,9 @@
     const grupos = T.volume(seg).map(v => { const o = m[v.id] || {n: 0, exs: {}}, media = Math.round(o.n / semanas * 10) / 10;
       return {id: v.id, nome: v.nome, feito: o.n, media, pct: total ? o.n / total * 100 : 0, min: v.min, max: v.max, planejado: v.planejado, antes: (antes[v.id] || {n: 0}).n,
         nivel: !o.n ? 'nada' : media < v.min ? 'abaixo' : media > v.max ? 'acima' : 'faixa', exs: Object.keys(o.exs).map(id => ({id, nome: nomeEx(id), series: o.exs[id]})).sort((a, b) => b.series - a.series || (a.nome < b.nome ? -1 : 1))}; });
-    return {per, de: ini, ate: h, treinos: ts.length, semanas, grupos};
+    const porEx = {}; ts.forEach(t => t.exs.forEach(e => { porEx[e.se.exercicio_id] = (porEx[e.se.exercicio_id] || 0) + T.contaSeries(e.series); }));
+    const partes = MC.conta(Object.keys(porEx).map(id => ({ref: id, series: porEx[id]})));   // divisão só para mostrar: o total do grupo é o de cima
+    return {per, de: ini, ate: h, treinos: ts.length, semanas, grupos, partes};
   }
   function maisFeitos(per, h) {
     h = h || hoje(); const de = inicio(per, h), por = {};
@@ -60,31 +62,31 @@
   }
 
   // ---------- mapa do corpo ----------
-  // Desenho do projeto. Só o lado direito é desenhado (centro em x = 100); o esquerdo é o espelho.
-  const SILHUETA = 'M100 50L110 54L111 69C116 76 131 78 142 83C154 88 159 99 160 114C161 128 165 138 168 152C172 168 176 184 178 201C182 208 185 216 183 225C181 232 174 231 171 225C168 217 167 211 165 205C159 189 153 175 149 158C147 149 145 141 143 131C141 146 137 160 133 174C131 186 133 198 137 212C142 232 143 252 140 274C138 294 134 312 132 328C131 338 136 350 136 364C136 382 127 400 124 416C124 424 131 429 133 435L111 436C109 428 110 420 109 412C107 392 105 374 106 356C107 344 107 334 106 322C105 300 104 276 101 247L100 245Z';
-  const FRENTE = {
-    ombros: ['M134 83C146 84 156 91 158 105C159 112 158 119 156 124C151 115 145 107 137 101C131 96 127 91 125 86C128 83 131 83 134 83Z'],
-    peito: ['M101.5 93C109 88 119 87 124 89C130 97 138 103 142 112C143 122 138 130 128 133C118 136 108 134 101.5 128Z'],
-    biceps: ['M146 120C151 118 156 124 159 131C162 141 165 150 165 158C161 162 155 160 152 155C148 145 145 133 146 120Z'],
-    abdomen: ['M101.5 134C107 137 113 138 118 138C119 143 119 148 118.500 153L101.500 153Z', 'M101.5 156L118.5 156C119 161 118.500 166 118 171L101.500 171Z', 'M101.500 174L118 174C118 179 118 184 117.500 189L101.500 189Z', 'M101.500 192L117.500 192C117 204 111 218 101.500 230Z',
-      'M122 138C130 137 136 134 140 130C138 146 134 160 130 173C128 186 130 198 133 208C128 212 123 217 118 222C120 212 121 200 121 190C121 172 123 154 122 138Z'],
-    quadriceps: ['M135 215C140 233 141 254 138 274C136 294 133 308 130 321C125 318 122 306 121 292C119 268 123 240 135 215Z', 'M130 219C120 240 116 266 118 292C119 304 122 314 124 323C118 328 111 324 109 316C107 294 105 272 103 250C109 245 120 234 130 219Z'],
-    panturrilhas: ['M131 341C135 352 135 366 131 380C129 388 127 394 125 399C123 380 125 360 131 341Z', 'M109 345C107 360 108 377 111 393C115 378 115 360 109 345Z']
-  };
-  const COSTAS = {
-    costas: ['M101.500 62L108 66C112 76 123 81 131 84C121 91 114 99 110 111C107 122 105 131 101.500 139Z', 'M114 107C117 98 126 90 134 87C138 96 141 106 143 118C134 111 124 107 114 107Z', 'M112 111C122 110 133 114 142 123C141 141 136 158 131 173C121 168 110 157 102.500 146C107 138 110 125 112 111Z', 'M101.500 150C109 161 120 171 130 177C129 188 130 196 131 202C120 199 110 201 101.500 207Z'],
-    ombros: ['M137 84C149 85 157 94 159 108C159 115 158 121 156 125C150 120 147 114 145 106C143 98 141 90 137 84Z'],
-    triceps: ['M147 119C153 121 158 127 160 134C163 144 165 152 166 160C161 161 156 157 153 150C149 140 146 130 147 119Z'],
-    gluteos: ['M101.500 211C112 203 126 204 133 208C139 220 141 234 139 246C128 256 112 255 101.500 245Z'],
-    posterior: ['M138 252C140 268 138 288 134 306C132 314 131 320 130 326C125 320 123 308 122 296C121 280 122 266 124 257C130 257 135 255 138 252Z', 'M120.500 257C118 270 118 290 120 306C121 314 122 320 122 327C116 331 110 327 109 319C107 297 105 274 103 251C108 255 114 257 120.500 257Z'],
-    panturrilhas: ['M124 339C132 341 136 354 135 366C134 378 130 388 127 395C123 384 121 372 121 358C121 350 122 344 124 339Z', 'M120.500 339C117 350 118 372 122 390C116 391 111 385 110 377C108 362 108 350 110 341C113 338 117 337 120.500 339Z']
-  };
+  // O desenho é do corpo-mapa.js (MC). Aqui só sai a cor: a do grupo, e nenhuma na parte do grupo que ficou sem treino.
+  const RISCAS = '<defs><pattern id="ev-riscas" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="ev-r1" width="14" height="14"/><rect class="ev-r2" width="5" height="14"/></pattern></defs>';
+  const EXTRAS = Object.keys(MC.PARTES).filter(p => !MC.PARTES[p].grupo);   // trapézio, lombar, antebraço...: fora dos 10 grupos, sem mínimo nem máximo
   function mapa(o, sel) {
     const por = {}; o.grupos.forEach(x => { por[x.id] = x; });
-    const lados = ps => { const d = ps.map(p => `<path d="${p}"/>`).join(''); return d + `<g transform="matrix(-1 0 0 1 200 0)">${d}</g>`; };
-    const vista = (ms, x, rot) => `<g transform="translate(${x} 0)"><g class="ev-corpo">${lados([SILHUETA])}<ellipse cx="100" cy="33" rx="17" ry="22"/></g>${Object.keys(ms).map(id => { const v = por[id]; return v ? `<g class="ev-m ev-${v.nivel}${sel === id ? ' on' : ''}" data-m="${esc(id)}"${v.nivel === 'acima' ? ' fill="url(#ev-riscas)"' : ''}><title>${esc(v.nome)}: ${esc(resumoDe(o, v))}</title>${lados(ms[id])}</g>` : ''; }).join('')}<text x="100" y="456" text-anchor="middle">${rot}</text></g>`;
+    const parte = p => { const v = por[MC.PARTES[p].grupo], n = o.partes[p] || 0; if (!v) return {classe: 'ev-m ev-' + (n ? 'extra' : 'nada'), titulo: MC.nomeParte(p) + ': ' + (n ? 'treinado' : 'sem treino')};
+      const nivel = n ? v.nivel : 'nada'; return {classe: 'ev-m ev-' + nivel, pinta: nivel === 'acima' ? 'url(#ev-riscas)' : '', titulo: MC.nomeParte(p) + (n ? '. ' + v.nome + ': ' + resumoDe(o, v) : ': sem treino')}; };
     const tx = ['acima', 'faixa', 'abaixo', 'nada'].map(n => { const xs = o.grupos.filter(v => v.nivel === n).map(v => v.nome); return xs.length ? NIVEL[n] + ': ' + xs.join(', ') : ''; }).filter(Boolean).join('. ');
-    return `<svg class="ev-mapa" viewBox="0 0 380 462" role="img" aria-label="Mapa do corpo, frente e costas. ${esc(tx)}."><defs><pattern id="ev-riscas" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="ev-r1" width="6" height="6"/><rect class="ev-r2" width="2.4" height="6"/></pattern></defs>${vista(FRENTE, -8, 'Frente')}${vista(COSTAS, 188, 'Costas')}</svg>`;
+    return MC.mapa({classe: 'ev-mapa', rotulo: 'Mapa do corpo, frente e costas. ' + tx + '.', sel, parte, defs: RISCAS});
+  }
+  // Partes sem treino em músculo que foi treinado: o buraco que o total do grupo esconde. Grupo inteiro sem treino entra com o nome dele.
+  const faltou = o => !o.treinos ? [] : o.grupos.reduce((l, v) => { const ps = MC.DO_GRUPO[v.id] || [], sem = ps.filter(p => !o.partes[p]); return l.concat(!v.feito ? [{m: v.id, nome: v.nome}] : sem.map(p => ({m: v.id, nome: MC.nomeParte(p).split(',')[0]}))); }, []);
+
+  // ---------- descanso: há quantos dias cada músculo foi o principal de um exercício ----------
+  const PAUSA = [['p1', 'Hoje ou ontem', 1], ['p2', '2 a 3 dias', 3], ['p3', '4 a 7 dias', 7], ['nada', 'Mais de 7 dias', Infinity]], pausaDe = d => PAUSA.find(x => d <= x[2]);
+  function descanso(h) {
+    h = h || hoje(); const partes = {}, onde = {}, vistos = {};
+    feitos().filter(t => t.data <= h).forEach(t => t.exs.forEach(e => { if (!T.contaSeries(e.series)) return; const id = e.se.exercicio_id, ps = vistos[id] || (vistos[id] = MC.doExercicio(id)); Object.keys(ps).forEach(p => { if (ps[p].papel === 'principal') { partes[p] = t.data; onde[p] = t.s; } }); }));
+    const dias = p => partes[p] ? diasEntre(partes[p], h) : Infinity, um = (id, nome, ps) => { const u = ps.reduce((a, p) => partes[p] && (!a || partes[p] >= partes[a]) ? p : a, null); return {id, nome, dias: u ? dias(u) : Infinity, data: u ? partes[u] : null, sessao: u ? onde[u] : null}; };
+    return {ate: h, dias, partes, grupos: N.linhas('tb_grupo_muscular').slice().sort(cmp('ordem')).map(m => um(m.grupo_muscular_id, m.nome, MC.DO_GRUPO[m.grupo_muscular_id] || [])).concat(EXTRAS.filter(p => partes[p]).map(p => um(p, MC.PARTES[p].nome, [p])))};
+  }
+  const haDias = d => d === Infinity ? 'sem treino direto' : d === 0 ? 'hoje' : d === 1 ? 'ontem' : 'há ' + d + ' dias';
+  function mapaDescanso(o, sel) {
+    const parte = p => ({classe: 'ev-m ev-' + pausaDe(o.dias(p))[0], titulo: MC.nomeParte(p) + ': ' + haDias(o.dias(p))});
+    return MC.mapa({classe: 'ev-mapa', sel, parte, rotulo: 'Mapa do descanso, frente e costas. ' + o.grupos.map(x => x.nome + ': ' + haDias(x.dias)).join(', ') + '.'});
   }
   const resumoDe = (o, v) => !v.feito ? 'sem treino' : (o.per === 'sem' ? pl(v.feito, 'série', 'séries') : q(v.media) + ' séries por semana') + ', ' + NIVEL[v.nivel].toLowerCase();
 
@@ -161,29 +163,52 @@
     const aponta = ev => { const s = ev.target.closest && ev.target.closest('.ev-svg'); if (!s) return; const r = s.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 340, ps = JSON.parse(s.dataset.p); let k = 0; ps.forEach((p, i) => { if (Math.abs(p[0] - x) < Math.abs(ps[k][0] - x)) k = i; }); if (String(k) !== s.dataset.i) le(s, k); };
     document.addEventListener('pointermove', aponta); document.addEventListener('pointerdown', aponta);
     document.addEventListener('keydown', ev => { const s = ev.target.closest && ev.target.closest('.ev-svg'), n = {ArrowLeft: -1, ArrowRight: 1}[ev.key]; if (!s) return; if (n) { ev.preventDefault(); le(s, +s.dataset.i + n); } else if (ev.key === 'Home' || ev.key === 'End') { ev.preventDefault(); le(s, ev.key === 'Home' ? 0 : 1e9); } });
-    document.addEventListener('click', ev => { const m = ev.target.closest && ev.target.closest('.ev-m'); if (m) { escolheMusculo(m.dataset.m); A().render(true); } });
+    document.addEventListener('click', ev => { const m = ev.target.closest && ev.target.closest('.ev-mapa') && MC.noToque(ev); if (m) { escolheMusculo(m.m, 'mapa'); A().render(true); } });
   }
 
   // ---------- estado da tela ----------
-  const est = () => { const u = A().E.ui; return u.ev || (u.ev = {per: 'sem', mus: null, todosEx: false, met: 'treinos', perT: 'm3', bloco: null, ex: null, metEx: null, perE: 'm3'}); };
-  const escolheMusculo = id => { const u = est(); u.mus = u.mus === id ? null : id; };
+  const est = () => { const u = A().E.ui; return u.ev || (u.ev = {ver: 'series', per: 'sem', mus: null, musDe: null, todosEx: false, met: 'treinos', perT: 'm3', bloco: null, ex: null, metEx: null, perE: 'm3'}); };
+  const escolheMusculo = (id, de) => { const u = est(), fecha = u.mus === id && u.musDe === de; u.mus = fecha ? null : id; u.musDe = fecha ? null : de; };
   const seg = (acao, ops, atual, rotulo) => `<div class="seg ev-seg" role="group" aria-label="${rotulo}">${ops.map(o => `<button type="button" data-a="${acao}" data-v="${o[0]}" aria-pressed="${o[0] === atual}">${o[1]}</button>`).join('')}</div>`;
   const pers = ks => ks.map(k => [k, PERIODOS[k]]);
 
   // ---------- cartões ----------
+  const legenda = xs => `<p class="ev-leg">${xs.map(x => `<span><i class="ev-q ev-${x[0]}"></i>${x[1]}</span>`).join('')}</p>`;
+  const verEx = id => `<div class="acoes"><button type="button" class="btn sm" data-x="explora" data-m="${esc(id)}">Ver exercícios</button></div>`;
+  // O músculo aberto: o recorte dele, quanto cada parte recebeu e de onde vieram as séries. O mesmo embaixo do mapa e dentro da lista.
+  function detalheMus(o, id) {
+    const v = o.grupos.find(x => x.id === id), ps = v ? MC.DO_GRUPO[id] : [id], mx = maxDe(ps.map(p => o.partes[p] || 0)) || 1, cores = {}; ps.forEach(p => { const n = o.partes[p]; if (n) cores[p] = n > mx / 2 ? 'var(--accent)' : 'var(--mc-ajuda)'; });
+    const nome = v ? v.nome : MC.PARTES[id].nome, n = o.partes[id] || 0, frase = v ? resumoDe(o, v) : n ? 'cerca de ' + pl(Math.round(n * 2) / 2, 'série', 'séries') + ' no período, sem mínimo nem máximo definidos' : 'sem treino direto no período';
+    return `<div class="ev-dc">${MC.recorte(id, cores)}<div class="ev-dp"><p class="ev-sel"><b>${esc(nome)}</b>: ${esc(frase)}.</p>${v ? `<ul class="ev-ps" aria-label="Divisão entre as partes">${ps.map(p => { const k = o.partes[p] || 0; return `<li><span>${esc(MC.PARTES[p].nome)}</span><span class="num">${k ? q(Math.round(k * 2) / 2 || 0.5) : 'nada'}</span><i style="width:${(k / mx * 100).toFixed(0)}%"></i></li>`; }).join('')}</ul>` : ''}</div></div>
+      ${v ? (v.exs.length ? `<p class="rot">De onde vieram</p><ul class="ev-de">${v.exs.map(x => `<li><span>${esc(x.nome)}</span><span class="num">${q(x.series)}</span></li>`).join('')}</ul>` : `<p class="nota">Nenhum exercício deste grupo no período.</p>`) : ''}${verEx(id)}`;
+  }
+  const verSeg = u => seg('ev-ver', [['series', 'Séries'], ['descanso', 'Descanso']], u.ver, 'O que o mapa mostra');
+  function cartaoDescanso(h) {
+    const u = est(), o = descanso(h), sel = o.grupos.find(x => x.id === u.mus) || (u.mus ? {id: u.mus, nome: MC.PARTES[u.mus] ? MC.PARTES[u.mus].nome : u.mus, dias: Infinity} : null);
+    const nomeS = s => (s && ((N.por('tb_treino', s.treino_id) || {}).nome || s.nome)) || '', quando = x => x.data ? U.DIAS3[U.diaSemana(x.data)] + ', ' + dataTxt(x.data, comAno(x.data, h)) + (nomeS(x.sessao) ? ' · ' + nomeS(x.sessao) : '') : 'Nenhum exercício com ele de principal';
+    const det = x => { const ps = MC.DO_GRUPO[x.id] || [], cores = {}; (ps.length ? ps : [x.id]).forEach(p => { const c = {p1: 'var(--accent)', p2: 'var(--mc-medio)', p3: 'var(--mc-leve)'}[pausaDe(o.dias(p))[0]]; if (c) cores[p] = c; });
+      return `<div class="ev-dc">${MC.recorte(x.id, cores)}<div class="ev-dp"><p class="ev-sel"><b>${esc(x.nome)}</b>: ${haDias(x.dias)}.</p><ul class="ev-ps" aria-label="Partes">${ps.map(p => `<li><span>${esc(MC.PARTES[p].nome)}</span><span class="num">${haDias(o.dias(p))}</span></li>`).join('')}</ul></div></div>${verEx(x.id)}`; };
+    const xs = o.grupos.slice().sort((a, b) => a.dias === b.dias ? 0 : b.dias - a.dias);
+    return `<section class="card" data-ev="musculos"><div class="cab"><h2>Músculos treinados</h2></div>${verSeg(u)}
+      ${mapaDescanso(o, u.mus)}${legenda(PAUSA)}<div class="ev-det" aria-live="polite">${sel && u.musDe === 'mapa' ? det(sel) : '<p class="ev-sel">Quanto mais forte a cor, mais recente o treino. Toque num músculo para ver as partes.</p>'}</div>
+      <div class="ev-lista">${xs.map(x => { const on = u.mus === x.id && u.musDe === 'lista'; return `<div class="ev-mus"><button type="button" class="ev-l" data-a="ev-mus" data-v="${esc(x.id)}" aria-expanded="${on}"><span class="ev-t"><i class="ev-q ev-${pausaDe(x.dias)[0]}"></i><b>${esc(x.nome)}</b><span class="num">${haDias(x.dias)}</span></span><small>${esc(quando(x))}</small></button>${on ? `<div class="ev-ab">${det(x)}</div>` : ''}</div>`; }).join('')}</div>
+      <p class="nota">Conta o último treino em que o músculo foi o principal do exercício. Os que estão parados há mais tempo vêm primeiro.</p></section>`;
+  }
   function cartaoMusculos(h) {
-    const u = est(), o = musculos(u.per, h), sem = u.per === 'sem', escala = maxDe(o.grupos.map(v => Math.max(v.max, v.media, sem ? v.planejado : 0))) || 1, sel = o.grupos.find(v => v.id === u.mus), pc = v => (v / escala * 100).toFixed(1);
-    const linha = v => { const on = v.id === u.mus, lim = v.nivel === 'acima' ? 'Acima do máximo de ' + v.max : v.nivel === 'faixa' ? 'Na faixa de ' + v.min + ' a ' + v.max : v.nivel === 'abaixo' ? 'Abaixo do mínimo de ' + v.min : 'Sem treino';
+    const u = est(); if (u.ver === 'descanso') return cartaoDescanso(h);
+    const o = musculos(u.per, h), sem = u.per === 'sem', escala = maxDe(o.grupos.map(v => Math.max(v.max, v.media, sem ? v.planejado : 0))) || 1, pc = v => (v / escala * 100).toFixed(1), falta = faltou(o), extras = EXTRAS.some(p => o.partes[p]);
+    const linha = v => { const on = v.id === u.mus && u.musDe === 'lista', lim = v.nivel === 'acima' ? 'Acima do máximo de ' + v.max : v.nivel === 'faixa' ? 'Na faixa de ' + v.min + ' a ' + v.max : v.nivel === 'abaixo' ? 'Abaixo do mínimo de ' + v.min : 'Sem treino';
       const det = [lim].concat(sem ? [v.planejado ? 'plano ' + q(v.planejado) : '', 'passada ' + q(v.antes)] : v.feito ? [pl(v.feito, 'série', 'séries'), num(v.pct, 0) + '% do total'] : []).filter(Boolean).join(' · ');
       return `<div class="ev-mus"><button type="button" class="ev-l" data-a="ev-mus" data-v="${esc(v.id)}" aria-expanded="${on}"><span class="ev-t"><i class="ev-q ev-${v.nivel}"></i><b>${esc(v.nome)}</b><span class="num">${sem ? pl(v.feito, 'série', 'séries') : q(v.media) + ' <small>por semana</small>'}</span></span>
         <span class="faixaV"><span class="zona" style="left:${pc(v.min)}%;width:${pc(v.max - v.min)}%"></span><i class="ev-${v.nivel}" style="width:${Math.min(100, pc(v.media))}%"></i></span><small>${det}</small></button>
-        ${on ? (v.exs.length ? `<ul>${v.exs.map(x => `<li><span>${esc(x.nome)}</span><span class="num">${q(x.series)}</span></li>`).join('')}</ul>` : `<p class="nota">Nenhum exercício deste grupo no período.</p>`) : ''}</div>`; };
+        ${on ? `<div class="ev-ab">${detalheMus(o, v.id)}</div>` : ''}</div>`; };
     const quando = sem ? 'Semana de ' + U.fmtData(segundaDe(h)) : dataTxt(o.de || h, comAno(o.de || h, h)) + ' a ' + dataTxt(h, comAno(o.de || h, h));
-    return `<section class="card" data-ev="musculos"><div class="cab"><h2>Músculos treinados</h2><span class="nota">${o.treinos || sem ? quando : ''}</span></div>${seg('ev-per', pers(['sem', 'd30', 'm3', 'a1', 'tudo']), u.per, 'Período dos músculos')}
-      ${mapa(o, u.mus)}<p class="ev-sel" aria-live="polite">${sel ? `<b>${esc(sel.nome)}</b>: ${esc(resumoDe(o, sel))}.` : 'Toque num músculo para ver de onde vieram as séries.'}</p>
-      <p class="ev-leg">${Object.keys(NIVEL).map(k => `<span><i class="ev-q ev-${k}"></i>${NIVEL[k]}</span>`).join('')}</p>
+    return `<section class="card" data-ev="musculos"><div class="cab"><h2>Músculos treinados</h2><span class="nota">${o.treinos || sem ? quando : ''}</span></div>${verSeg(u)}${seg('ev-per', pers(['sem', 'd30', 'm3', 'a1', 'tudo']), u.per, 'Período dos músculos')}
+      ${mapa(o, u.mus)}${legenda(Object.keys(NIVEL).map(k => [k, NIVEL[k]]).concat(extras ? [['extra', 'Treinado, sem faixa']] : []))}
+      <div class="ev-det" aria-live="polite">${u.mus && u.musDe === 'mapa' ? detalheMus(o, u.mus) : '<p class="ev-sel">Toque num músculo para ver as partes e de onde vieram as séries.</p>'}</div>
+      ${falta.length ? `<div class="ev-falta"><p class="rot">${sem ? 'Falta nesta semana' : 'Sem treino no período'}</p><div class="ev-fs">${falta.map(x => `<button type="button" data-a="ev-falta" data-v="${esc(x.m)}">${esc(x.nome)}</button>`).join('')}</div></div>` : ''}
       <div class="ev-lista">${o.grupos.map(linha).join('')}</div>
-      <p class="nota">Faixa cinza: mínimo e máximo de séries por semana. Série em músculo auxiliar conta meia, e série com drops conta uma.${sem ? '' : ' A cor vem da média por semana no período.'}</p>${maisFeitosHtml(h)}</section>`;
+      <p class="nota">Faixa cinza: mínimo e máximo de séries por semana. Série em músculo auxiliar conta meia, e série com drops conta uma.${sem ? '' : ' A cor vem da média por semana no período.'} A divisão entre as partes é aproximada, pelo tipo de exercício.</p>${maisFeitosHtml(h)}</section>`;
   }
   function maisFeitosHtml(h) {
     const u = est(), xs = maisFeitos(u.per, h), n = u.todosEx ? xs.length : 5; if (!xs.length) return '';
@@ -245,7 +270,9 @@
     const u = est(), v = b.dataset.v;
     switch (nome) {
       case 'ev-per': u.per = v; u.todosEx = false; return desenha(b);
-      case 'ev-mus': escolheMusculo(v); return desenha(b);
+      case 'ev-mus': escolheMusculo(v, 'lista'); return desenha(b);
+      case 'ev-falta': u.mus = v; u.musDe = 'mapa'; desenha(b); { const p = $('.ev-det'); if (p) p.scrollIntoView({block: 'nearest'}); } return true;
+      case 'ev-ver': u.ver = v; u.mus = u.musDe = null; return desenha(b);
       case 'ev-todos': u.todosEx = !u.todosEx; return desenha(b);
       case 'ev-met': u.met = v; return desenha(b);
       case 'ev-pert': u.perT = v; u.bloco = null; return desenha(b);
@@ -259,5 +286,5 @@
   // Abre a Evolução já no gráfico do exercício, de qualquer tela.
   function abre(exId) { est().ex = exId; location.hash = 'evolucao'; setTimeout(mostraGrafico, 60); }
 
-  g.EV = {tela, acao, campo, abre, grafico, inicio, musculos, maisFeitos, blocos, metricasDe, pontos, METRICAS, NIVEL, FRENTE, COSTAS};
+  g.EV = {tela, acao, campo, abre, grafico, inicio, musculos, maisFeitos, blocos, metricasDe, pontos, METRICAS, NIVEL, descanso, faltou};
 })(typeof window !== 'undefined' ? window : globalThis);

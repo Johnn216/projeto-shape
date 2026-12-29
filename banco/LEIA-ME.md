@@ -62,6 +62,13 @@ O GitHub roda isso sozinho em todo pull request que mexe em `banco/` (`.github/w
 As telas de convite e de conta são testadas em `testes/navegador/convites.test.js`, com um Supabase de mentira
 (`supabase-falso.js`), junto com o `npm run test:navegador`.
 
+O caminho completo com duas contas (convite, treino, dieta, recados, encerrar) roda sempre com um banco de mentira. Para repetir contra o Postgres
+que o `rodar_local.sh` deixou pronto:
+
+```sh
+BANCO="postgresql://usuario@host:porta/banco" node --test testes/navegador/aluno.test.js
+```
+
 ## Desfazer
 
 O pacote 007 a 009 se desfaz com `desfazer/007_a_009.sql`. Ele para sem mexer em nada se houver treino, série ou medida que o banco antigo não aceita,
