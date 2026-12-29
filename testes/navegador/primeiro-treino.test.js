@@ -24,6 +24,19 @@ test('na conta: o que o caminho grava chega ao servidor sem recusa, e outro apar
   await a.ctx.close(); await b.ctx.close(); await s2.fechar();
 });
 
+for (const modo of ['pula', 'programa']) test(`conta nova aberta em dois aparelhos: o que o outro terminou não se perde (10D3 e 10D4, ${modo})`, async () => {
+  const nuvem = criar(), s2 = await iniciar(nuvem.troca), liga = async () => { const ctx = await nav.newContext({viewport: {width: 390, height: 844}, locale: 'pt-BR'}), pag = await ctx.newPage(); await nuvem.liga(ctx, 'nova'); await pag.goto(s2.url); await pag.waitForSelector(PRIMEIRO); return {ctx, pag}; };
+  const a = await liga(), b = await liga(), abertos = () => nuvem.tab.tb_plano.filter(p => !p.vigente_ate);
+  if (modo === 'programa') { await responde(a.pag, 'forca', 'intermediario', 'academia'); await a.pag.click('.in-um [data-a="in-escolhe"]'); await a.pag.waitForSelector('#i-peso'); }
+  await responde(b.pag, 'hipertrofia', 'iniciante', 'academia'); await b.pag.click('.in-um [data-a="in-escolhe"]'); await numeros(b.pag); await titulo(b.pag, 'Tudo pronto'); await b.pag.waitForFunction(() => !N.pendentes()); const doB = abertos()[0].nome, peso = nuvem.tab.tb_fase[0].peso_inicial_kg;
+  if (modo === 'pula') { await a.pag.click('[data-a="in-pula"]'); await a.pag.click('[data-a="in-depois"]'); await a.pag.waitForFunction(() => T.perfil() && !__app.E.ui.ini); }
+  else { await a.pag.fill('#i-peso', '91'); await a.pag.fill('#i-altura', '190'); await a.pag.fill('#i-nasc', '1990-01-01'); await a.pag.click('form[data-form="inicio"] [type=submit]'); await titulo(a.pag, 'Tudo pronto'); }
+  assert.match(await a.pag.locator('#toast').innerText(), modo === 'pula' ? /outro aparelho/ : /já tinha os números/); await a.pag.waitForFunction(() => !N.pendentes()); assert.equal(await a.pag.evaluate(() => N.recusados().length), 0);
+  assert.equal(abertos().length, 1); assert.equal(nuvem.tab.tb_fase.length, 1); assert.equal(nuvem.tab.tb_fase[0].peso_inicial_kg, peso);
+  if (modo === 'pula') assert.equal(abertos()[0].nome, doB); else { assert.notEqual(abertos()[0].nome, doB); assert.ok((nuvem.tab.tb_plano_guardado || []).some(p => p.nome === doB), 'o plano do outro aparelho foi para os guardados'); }
+  await a.ctx.close(); await b.ctx.close(); await s2.fechar();
+});
+
 for (const [w, h] of [[360, 640], [390, 844], [820, 1180], [1440, 900]]) test(`pessoa nova chega ao treino em ${w} px`, async () => {
   const {ctx, pag, erros} = await abre(w, h); assert.ok(await pag.locator('#tabs').isHidden());
   await responde(pag, 'hipertrofia', 'iniciante', 'academia');

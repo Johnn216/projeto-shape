@@ -162,12 +162,17 @@
   function naAba(aba) { const A = app(); A.E.tab = aba; g.location.hash = aba; pinta(); }      // a aba já trocada: a mudança do endereço não redesenha de novo
   function fecha(aba) { ui().ini = null; naAba(aba); }
   // Fim do caminho. x: os números (ou null). Quem é novo ganha a conta agora; os outros só trocam de plano.
-  function conclui(x) {
+  function conclui(x, conferido) {
     const e = st(), de = e.destino || {}, A = app(), r = e.r, c = de.tipo === 'programa' ? semana(PL.programa(de.id)) : null, respondeu = e.respondeu;
     const velho = anos(x ? x.data_nascimento : (T.perfil() || {}).data_nascimento) >= IDOSO;
     if (velho && !e.ciente && (de.tipo === 'medida' || (c && PL.programa(de.id).objetivo !== 'longevidade'))) { e.x = x; return vai('idade'); }
     if (de.tipo === 'numeros') { poeNumeros(x); A.toast('Números salvos.' + (velho ? ' Depois dos 60, converse com um médico antes de treinar.' : '')); return fecha('hoje'); }
-    if (novo()) cria(x, c, respondeu ? r.dias.length : 0); else if (c) PL.usaConteudo(c);
+    if (novo() && !conferido && N.modo === 'nuvem') return confere(x);
+    if (novo()) cria(x, c, respondeu ? r.dias.length : 0);
+    else {
+      if (x && !T.fase()) poeNumeros(x); else if (x) A.toast('Esta conta já tinha os números preenchidos, e eles ficaram. Para mudar, abra Corpo.'); else if (conferido) A.toast(c ? 'Esta conta já tinha um plano, feito em outro aparelho. Ele está em Planos guardados.' : 'Esta conta já foi montada em outro aparelho, e nada mudou nela.');
+      if (c) PL.usaConteudo(c);
+    }
     if (respondeu) guardaRespostas(r);
     A.E.virt = {}; ui().treinoSel = null;
     if (c) { e.passo = 'pronto'; e.trilha = []; return naAba('plano'); }
@@ -177,6 +182,13 @@
       return g.ED.abreRascunho(encaixa({nome: m.nome, treinos: m.treinos}, r.dias), {aviso: [g.GE.avisoDe(q, m), o && g.PRG.PADRAO[o.id].cuidado].filter(Boolean).join(' ')}); }
     if (de.tipo === 'zero') return zero(respondeu ? r : null);
     naAba('hoje');
+  }
+  // A conta pode ter sido montada em outro aparelho enquanto esta tela estava aberta: lê de novo antes de criar, sem prender quem está sem internet.
+  // Se já existir, vale a regra de quem já usa: o plano de lá vai para os guardados e só troca se a pessoa escolheu um aqui.
+  function confere(x) {
+    const e = st(), u = ui(), dono = N.uid; if (e.indo) return; e.indo = true;
+    const lento = setTimeout(() => { if (ui() === u) app().toast('Conferindo sua conta…'); }, 700);
+    Promise.race([N.baixarNova(), new Promise(ok => setTimeout(ok, 4000))]).catch(() => {}).then(() => { clearTimeout(lento); e.indo = false; if (N.uid === dono && ui() === u && u.ini === e) conclui(x, true); }).catch(er => app().toast(er.message));
   }
   const LETRAS = 'ABCDEFG';
   function zero(r) { const ds = r ? r.dias.slice().sort((a, b) => SEM.indexOf(a) - SEM.indexOf(b)) : [null]; g.ED.abreRascunho({nome: 'Meu plano', treinos: ds.map((w, i) => ({nome: 'Treino ' + LETRAS[i], foco: '', dias: w == null ? [] : [w], ex: []}))}, {aviso: 'Em cada treino, toque em Adicionar exercício e confira os dias. No fim da tela, salve o plano.'}); }
