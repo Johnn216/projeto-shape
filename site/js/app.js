@@ -17,7 +17,7 @@
     const m = T.medicao(ind, data), i = N.por('tb_indicador', ind);
     if (valor == null) { if (m) N.apaga('tb_medicao', m); return true; }
     if (i && (valor < i.valor_minimo || valor > i.valor_maximo)) { toast(i.nome + ' fora da faixa: de ' + num(i.valor_minimo, 0) + ' a ' + num(i.valor_maximo, 0) + ' ' + i.unidade + '.'); return false; }
-    N.grava('tb_medicao', {medicao_id: m ? m.medicao_id : U.uuid(), indicador_id: ind, data_medicao: data, valor, registrada_em: m ? m.registrada_em : U.agora()}); if (ind === 'peso_kg') T.viraFase(hoje()); return true;
+    N.grava('tb_medicao', {medicao_id: m ? m.medicao_id : U.uuid(), indicador_id: ind, data_medicao: data, valor, registrada_em: m ? m.registrada_em : U.agora()}); return true;
   }
   function defineMeta(ind, valor, origem, motivo) {
     const d = hoje(), m = N.de('tb_meta', 'indicador_id', ind).find(x => x.vigente_desde === d);
@@ -29,7 +29,7 @@
   }
   // ---------- aviso do treinador (Hoje e Evolução) ----------
   const cartaoAlerta = a => `<section class="card alerta ${a.grav}"><div class="cab"><span class="pill ${GRAV[a.grav][0]}">${GRAV[a.grav][1]}</span></div><h3>${esc(a.titulo)}</h3><p class="nota">${esc(a.texto)}</p><div class="acoes">` +
-    (a.acao ? `<button type="button" class="btn sm pri" data-a="aplicar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${esc(a.acao.rotulo || 'Aplicar')}</button>` : '') + `<button type="button" class="btn sm" data-a="dispensar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${a.grav === 'vitoria' ? 'Ok' : 'Dispensar'}</button></div></section>`;
+    (a.acao ? `<button type="button" class="btn sm pri" data-a="aplicar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${esc(a.acao.rotulo || 'Aplicar')}</button>${a.acao.outra ? `<button type="button" class="btn sm" data-a="aplicar" data-o="1" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${esc(a.acao.outra.rotulo)}</button>` : ''}` : '') + `<button type="button" class="btn sm" data-a="dispensar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${a.acao && a.acao.outra ? 'Depois' : a.grav === 'vitoria' ? 'Ok' : 'Dispensar'}</button></div></section>`;
 
   // ---------- telas de entrada ----------
   function vLogin() {
@@ -215,7 +215,7 @@
     switch (nome) {
       case 't-som': prefs.som = !prefs.som; salvaPrefs(); window.TR.timer.som(); if (E.tab === 'ajustes') render(true); return;   // som do fim do descanso: vale para a barra do cronômetro e para a tela de Ajustes
       case 'dieta-dia': { const d = addDias(E.ui.dataDieta || hoje(), +b.dataset.n); E.ui.dataDieta = d >= hoje() ? null : d; return render(true); }
-      case 'aplicar': { const a = T.alertas(hoje()).find(x => x.regra === b.dataset.r && x.chave === b.dataset.c); if (a && a.acao && a.acao.tipo === 'meta') { defineMeta(a.acao.indicador, a.acao.valor, 'algoritmo', a.acao.motivo); toast('Meta atualizada para ' + num(a.acao.valor, 0) + '.'); } else if (a && a.acao && a.acao.tipo === 'nova_meta') { E.ui.cpMeta = ''; ir('corpo'); render(true); const el = $('#cp-meta'); if (el) { el.scrollIntoView({block: 'center'}); el.focus({preventScroll: true}); } return; } else if (a && a.acao) window.GE.aplica(a.acao); return render(true); }
+      case 'aplicar': { const a = T.alertas(hoje()).find(x => x.regra === b.dataset.r && x.chave === b.dataset.c), ac = a && a.acao && b.dataset.o ? a.acao.outra : a && a.acao; if (ac && ac.tipo === 'manter') return void window.CP.manter(b); if (ac && ac.tipo === 'meta') { defineMeta(ac.indicador, ac.valor, 'algoritmo', ac.motivo); toast('Meta atualizada para ' + num(ac.valor, 0) + '.'); } else if (ac && ac.tipo === 'nova_meta') { E.ui.cpMeta = ''; ir('corpo'); render(true); const el = $('#cp-meta'); if (el) { el.scrollIntoView({block: 'center'}); el.focus({preventScroll: true}); } return; } else if (ac) window.GE.aplica(ac); return render(true); }
       case 'dispensar': N.grava('tb_alerta_dispensado', {usuario_id: N.uid, regra_treinador_id: b.dataset.r, chave_contexto: b.dataset.c, dispensado_em: U.agora()}); return render(true);
       case 'desconvidar': return void N.rpc('fn_desconvidar', {p_email: b.dataset.email}).then(() => { E.ui.conv = null; render(true); }, e => toast(e.message));
       case 'cv-liberar': { const em = (($('#cv-email') || {}).value || '').trim(); if (!em) return toast('Digite o e-mail da pessoa.'); return void N.rpc('fn_convidar', {p_email: em}).then(() => { toast('E-mail liberado: ' + em.toLowerCase() + ' já pode criar a conta.'); E.ui.conv = null; render(true); }, e => toast(e.message)); }
@@ -285,7 +285,7 @@
   // ---------- início ----------
   // Cada conta guarda o próprio tema neste aparelho (quem divide o computador não herda a cor do outro).
   const contaDoTema = () => { if (window.TEMA) window.TEMA.conta(N.modo === 'nuvem' && N.logado ? N.uid : null); };
-  N.ouvir(tipo => { if (tipo === 'dados') { T.viraFase(hoje()); if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; document.querySelectorAll('dialog[open]').forEach(x => x.close()); contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); else if (N.estado.rejeitados !== E.rej) render(); pintaNuvem(); } });
+  N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; document.querySelectorAll('dialog[open]').forEach(x => x.close()); contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); else if (N.estado.rejeitados !== E.rej) render(); pintaNuvem(); } });
   (async function () {
     const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }
