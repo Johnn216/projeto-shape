@@ -135,7 +135,7 @@
   function substitutos(ref, n) {
     const f = ficha(ref); if (!f) return []; const max = n || 6, saida = [], tem = new Set([f.ref]);
     if (f.item) tem.add('cat:' + f.item.id);
-    const poe = r => { const x = ficha(r); if (!x || saida.length >= max || tem.has(x.ref) || (x.item && tem.has('cat:' + x.item.id))) return; tem.add(x.ref); if (x.item) tem.add('cat:' + x.item.id); saida.push(x); };
+    const poe = r => { const x = ficha(r); if (!x || saida.length >= max || (g.GE && g.GE.recusado(x.item ? x.item.id : x.id)) || tem.has(x.ref) || (x.item && tem.has('cat:' + x.item.id))) return; tem.add(x.ref); if (x.item) tem.add('cat:' + x.item.id); saida.push(x); };
     if (f.id) N.de('tb_exercicio_substituto', 'exercicio_id', f.id).forEach(s => poe(s.substituto_exercicio_id));
     const aux = new Set(f.musculos.filter(m => m[1] < 1).map(m => m[0])), conta = {};
     ITENS.filter(x => x.principal === f.principal).map(x => ({x, n: (f.item && x.familia === f.item.familia ? 4 : 0) + (x.composto === f.composto ? 3 : 0) + x.musculos.filter(m => aux.has(m[0])).length + (x.equip !== f.equip ? 1 : 0) - (SEM_CARGA.test(x.equip) && !SEM_CARGA.test(f.equip) ? 2 : 0) - (PARADO.test(x.registro) !== PARADO.test((f.item || {}).registro) ? 3 : 0) + (naConta(x.id) ? 1 : 0)}))

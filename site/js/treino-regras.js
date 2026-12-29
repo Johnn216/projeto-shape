@@ -87,20 +87,32 @@
   const sessoesDe = (exId, antes, serve) => T.historico(exId, antes).map(h => ({data: h.data, series: h.series.filter(x => !drop(x) && serve(x))})).filter(h => h.series.length);
   function alvosDe(te) { return te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')) : []; }
   function dica(it, d, tid) {
-    const exId = it.se.exercicio_id, ex = N.por('tb_exercicio', exId) || {}, med = medida(exId), eq = equipDe(ex), p = prefs(), te = it.te, base = {med, alvos: alvosDe(te), passo: eq ? +eq.incremento_kg : 2.5, porLado: !!(eq && eq.carga_por_lado)};
+    const exId = it.se.exercicio_id, ex = N.por('tb_exercicio', exId) || {}, med = medida(exId), eq = equipDe(ex), p = prefs(), te = it.te0 || it.te, dia = it.dia || {}, outro = te.treino_exercicio_id && te.exercicio_id !== exId,
+      base = {med, alvos: outro ? alvosDe(te).map(a => Object.assign({}, a, {carga_kg: null})) : alvosDe(te), passo: eq ? +eq.incremento_kg : 2.5, porLado: !!(eq && eq.carga_por_lado)};
     let px;
     if (med.r && med.id !== 'corpo_ajuda') {
-      px = T.proxima(te, d, exId);
+      px = T.proxima(te, d, exId, dia);
       const ref = px.ultima ? mediana(px.ultima.series.map(x => +x.carga_kg || 0)) : null, c0 = px.carga;
       if (g.CALC && c0 != null) px.carga = g.CALC.sugerida(c0, eq, p, ref);
+      if (g.CALC && px.cargas) px.cargas = px.cargas.map((c, k) => g.CALC.sugerida(c, eq, p, +px.ultima.series[k].carga_kg || 0));
       px.texto = naUnidade(px.texto, p, c0, px.carga);
-      if (!med.c || (med.id === 'corpo_lastro' && !(px.carga > 0))) { px.carga = 0; px.texto = px.tipo === 'primeira' ? 'Faça até ' + te.repeticoes_max + ' repetições, com ' + te.rir_alvo + ' de sobra.' : px.texto.replace(/Mantenha 0 kg e (.)/, (_, l) => l.toUpperCase()); px.titulo = px.titulo.replace('Mesma carga, mais', 'Mais').replace('Mesma carga', 'Feche a faixa'); }
+      if (!med.c || (med.id === 'corpo_lastro' && !(px.carga > 0))) { px.carga = 0; px.texto = px.tipo === 'primeira' ? 'Faça até ' + te.repeticoes_max + ' repetições, com ' + px.sobra + ' de sobra.' : px.texto.replace(/Mantenha 0 kg e (.)/, (_, l) => l.toUpperCase()); px.titulo = px.titulo.replace('Mesma carga, mais', 'Mais').replace('Mesma carga', 'Feche a faixa'); }
       px.aquecimento = g.CALC && med.id === 'carga_reps' && px.carga > 0 ? g.CALC.aquecimento(px.carga, eq, p) : [];
       px.mostraAq = !!(ex.eh_composto && te.ordem === 1);
-    } else px = med.r ? ajuda(te, d, exId, base) : med.t && !med.m ? porTempo(d, exId, med, base) : porDistancia(d, exId, med, base);
+    } else px = comoHoje(ex, d, dia, med, med.r ? ajuda(it.te, d, exId, base) : med.t && !med.m ? porTempo(d, exId, med, base) : porDistancia(d, exId, med, base));
     // "Última vez" segue o ajuste da pessoa: em qualquer treino ou só nesta rotina.
     if (g.CALC && p.ultima_vez === 'rotina' && tid) { const u = g.CALC.ultimaVez(exId, tid, d, 'rotina'); if (u) { const s = u.series.filter(x => !drop(x) && (med.r ? x.repeticoes > 0 : true)); if (s.length) px.ultima = {data: u.data, series: s}; } }
     return Object.assign(px, base);
+  }
+  // Ajuda, tempo e distância: semana leve, dia ruim, volta de pausa e progressão desligada repetem os números da última vez.
+  function comoHoje(ex, d, dia, med, px) {
+    const u = px.ultima; if (!u) return ex.progressao_desligada ? Object.assign(px, {tipo: 'manual', titulo: 'Sem sugestão', texto: 'A progressão automática está desligada neste exercício: os números são seus.'}) : px;
+    const pausa = T.retorno(ex.exercicio_id, d), off = ex.progressao_desligada; if (!off && !pausa && !dia.deload && !dia.segura) return px;
+    const corte = !off && pausa ? 1 - pausa.pct / 100 : 1, menor = f => Math.min.apply(null, u.series.map(f)), o = {tipo: off ? 'manual' : 'manter', menos: false, folga: off ? 0 : 1, carga: med.c ? mediana(u.series.map(x => +x.carga_kg || 0)) : null};
+    if (med.t) o.tempo = med.m ? u.series[0].tempo_segundos || null : Math.max(5, arred(menor(segDe) * corte, 5)); if (med.m) o.dist = Math.max(5, arred(menor(x => +x.distancia_m) * corte, 5));
+    return Object.assign(px, o, off ? {titulo: 'Última vez', texto: 'A progressão automática está desligada neste exercício. Os números são os da última vez.'}
+      : pausa ? {titulo: 'De volta', texto: pausa.dias + ' dias sem este exercício. Comece ' + (med.r ? 'com a mesma ajuda e pare antes do limite.' : 'com ' + pausa.pct + '% a menos e suba nos próximos treinos.')}
+      : dia.deload ? {titulo: 'Semana leve', texto: 'Metade das séries, sem buscar mais do que na última vez.'} : {titulo: 'Segure hoje', texto: 'Repita a última vez, sem forçar. A progressão volta no próximo treino.'});
   }
   // Barra fixa e paralela na máquina que ajuda: evoluir é precisar de menos ajuda.
   function ajuda(te, d, exId, b) {
@@ -139,12 +151,15 @@
     if (c == null && (aq || drop(x)) && alvo && alvo.carga_kg != null) c = +alvo.carga_kg;
     if (c == null && aq) c = px.carga > 0 ? arred(px.carga * 0.5, px.passo > 0 ? px.passo : 1) : px.carga;
     if (c == null && drop(x)) { const de = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga; c = de > 0 ? Math.max(0, px.passo > 0 ? Math.min(de - px.passo, arred(de * 0.8, px.passo)) : arred(de * 0.8, 1)) : de; }
+    const k = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)).length, u = px.ultima, uj = u && u.series[Math.min(k, u.series.length - 1)], manual = px.tipo === 'manual' && !!u;
+    // Progressão desligada: cada série repete a dela, a não ser que hoje a pessoa já esteja usando outra carga.
+    if (c == null && manual && uj.carga_kg != null && (!antes || antes.carga_kg == null || +antes.carga_kg === (+(u.series[Math.min(k - 1, u.series.length - 1)] || {}).carga_kg || 0))) c = +uj.carga_kg;
+    if (c == null && px.cargas) c = px.cargas[Math.min(k, px.cargas.length - 1)];
     if (c == null) c = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga == null && alvo && alvo.carga_kg != null ? +alvo.carga_kg : px.carga;
-    const k = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)).length, u = px.ultima, uj = u && u.series[Math.min(k, u.series.length - 1)];
     if (!med.r) {
       if (med.c) o.c = c;
-      if (med.m) o.m = x.distancia_m != null ? +x.distancia_m : !med.c && antes ? +antes.distancia_m : px.dist != null ? (uj && med.c && px.tipo === 'manter' ? Math.max(+uj.distancia_m || 0, px.dist) : px.dist) : null;
-      if (med.t) o.t = segDe(x) > 0 ? segDe(x) : med.m ? px.tempo : aq ? Math.min(20, px.tempo) : uj && px.tipo === 'manter' ? Math.max(segDe(uj), px.tempo) : px.tempo;
+      if (med.m) o.m = x.distancia_m != null ? +x.distancia_m : !med.c && antes ? +antes.distancia_m : px.dist != null ? (uj && manual ? +uj.distancia_m || px.dist : uj && med.c && px.tipo === 'manter' && !px.folga ? Math.max(+uj.distancia_m || 0, px.dist) : px.dist) : null;
+      if (med.t) o.t = segDe(x) > 0 ? segDe(x) : med.m ? px.tempo : aq ? Math.min(20, px.tempo) : uj && manual ? segDe(uj) : uj && px.tipo === 'manter' && !px.folga ? Math.max(segDe(uj), px.tempo) : px.tempo;
       return o;
     }
     if (x.repeticoes > 0) return {c, r: x.repeticoes};
@@ -153,9 +168,12 @@
     if (!u) return {c, r: mx};
     const ur = uj.repeticoes, cu = +uj.carga_kg || 0, menor = Math.min.apply(null, u.series.map(s => s.repeticoes)), dif = c == null ? 0 : (c - cu) * (med.id === 'corpo_ajuda' ? -1 : 1);
     let r;
-    if (dif > 0) r = Math.max(mn, ur - 2);                             // ficou mais pesado: menos repetições, sem sair da faixa
+    if (manual) r = ur;
+    else if (dif > 0) r = Math.max(mn, ur - 2);                             // ficou mais pesado: menos repetições, sem sair da faixa
     else if (dif < 0) r = Math.round((mn + mx) / 2);                   // ficou mais leve: meio da faixa
+    else if (px.folga) r = Math.min(ur, Math.max(mn, ur - px.folga));  // semana leve, dia ruim ou começo de ciclo: parar antes
     else if (px.tipo === 'subir') r = ur + 1;                          // sem carga para subir: uma repetição a mais
+    else if (alvo && alvo.repeticoes_max) r = Math.max(ur, Math.min(mx, ur + 1));   // alvo por série: cada uma persegue o dela
     else r = Math.max(ur, Math.min(mx, menor + 1));                    // mesma carga: fechar pelo menos a menor série + 1
     return {c, r: Math.max(1, Math.min(LIM.repsMax, r))};
   }
@@ -214,12 +232,26 @@
 
   // ---------- sessão: enquanto nada foi marcado ela é só um rascunho em memória, com os ids já definidos ----------
   const PADRAO_TE = n => ({series_alvo: n, repeticoes_min: 8, repeticoes_max: 12, descanso_segundos: prefs().descanso_padrao_segundos, rir_alvo: 2, ordem: 99, treino_exercicio_id: null});
-  const monta = s => ({virtual: false, sessao: s, itens: T.exDaSessao(s.sessao_id).map(se => { const series = T.seriesDe(se.sessao_exercicio_id); return {se, series, te: (se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id)) || PADRAO_TE(series.length)}; })});
+  // "te" é o da rotina com a sobra que vale hoje (semana do ciclo, dia ruim, semana leve); "te0" é o original.
+  const comSobra = (te, dia) => { const r = T.sobraDe(te, dia); return r === te.rir_alvo ? te : Object.assign({}, te, {rir_alvo: r}); };
+  const monta = s => { const dia = T.modo(s.data_sessao, s); return {virtual: false, sessao: s, dia, itens: T.exDaSessao(s.sessao_id).map(se => { const series = T.seriesDe(se.sessao_exercicio_id), te0 = (se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id)) || PADRAO_TE(series.length); return {se, series, te0, dia, te: comSobra(te0, dia)}; })}; };
+  // Semana leve: metade das séries, arredondando para cima; aquecimento fica, drop sai.
+  const metade = n => Math.ceil(n / 2);
+  function alvosLeves(as) { let q = metade(as.filter(a => !aquec(a) && !drop(a)).length); return as.filter(a => aquec(a) || (!drop(a) && q-- > 0)); }
   function rascunho(d, tid) {
     const sid = U.uuid(), s = {sessao_id: sid, treino_id: tid || null, data_sessao: d, iniciada_em: null, concluida_em: null, esforco_percebido: null, observacao: null}; if (!tid) s.nome = 'Treino livre';
-    return {virtual: true, sessao: s, itens: tid ? T.prescricao(tid).map(te => { const seid = U.uuid(), alvos = alvosDe(te);
-      return {te, se: com({sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: te.ordem}, {grupo_superserie: te.grupo_superserie}),
-        series: alvos.length ? alvos.map((a, i) => serieNova(seid, i + 1, {tipo_serie_id: a.tipo_serie_id})) : Array.from({length: te.series_alvo}, (_, i) => serieNova(seid, i + 1))}; }) : []};
+    const dia = T.modo(d), aj = tid && g.GE ? T.ajustesDor(tid, d) : {}; if (dia.deload) s.eh_deload = true;
+    return {virtual: true, sessao: s, dia, itens: tid ? T.prescricao(tid).map(te => { const seid = U.uuid(), todos = alvosDe(te), alvos = dia.deload ? alvosLeves(todos) : todos, sub = g.GE ? g.GE.noLugar(te, d, aj) : null;
+      return {te0: te, dia, te: comSobra(te, dia), se: com({sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: sub ? sub.exercicio_id : te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: te.ordem}, {grupo_superserie: te.grupo_superserie}),
+        series: alvos.length ? alvos.map((a, i) => serieNova(seid, i + 1, {tipo_serie_id: a.tipo_serie_id})) : Array.from({length: dia.deload ? metade(te.series_alvo) : te.series_alvo}, (_, i) => serieNova(seid, i + 1))}; }) : []};
+  }
+  // Liga ou desliga a semana leve num treino que já existe: só mexe em série por fazer.
+  function poeDeload(sid, leve) {
+    const s = N.por('tb_sessao', sid); if (!s || s.concluida_em || !!s.eh_deload === !!leve) return; N.grava('tb_sessao', Object.assign({}, s, {eh_deload: !!leve}));
+    T.exDaSessao(sid).forEach(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); if (!te) return;
+      const quer = leve ? metade(te.series_alvo) : te.series_alvo, normais = () => T.seriesDe(se.sessao_exercicio_id).filter(x => !aquec(x) && !drop(x));
+      for (let xs = normais(); xs.length > quer && !feita(xs[xs.length - 1]); xs = normais()) tiraSerie(xs[xs.length - 1].serie_id);
+      const n = quer - normais().length; if (n > 0) insereSeries(se.sessao_exercicio_id, T.seriesDe(se.sessao_exercicio_id).length, Array.from({length: n}, () => ({}))); });
   }
   function gravaRascunho(e) { N.grava('tb_sessao', Object.assign({criado_em: U.agora()}, e.sessao)); e.itens.forEach(it => { N.grava('tb_sessao_exercicio', it.se); it.series.forEach(x => N.grava('tb_serie', x)); }); return monta(N.por('tb_sessao', e.sessao.sessao_id)); }
 
@@ -293,7 +325,7 @@
   // Compara o treino feito com a rotina: null se nada mudou ou se a rotina não é mais do plano; senão {entram, saem, series, ordem}.
   function mudancas(sid) {
     const s = N.por('tb_sessao', sid); if (!s || !s.treino_id || !T.treinos().some(t => t.treino_id === s.treino_id)) return null;
-    const nome = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício', rot = T.prescricao(s.treino_id), hj = feitoComo(sid); if (!hj.length) return null;
+    const nome = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício', rot = T.prescricao(s.treino_id), hj = semTrocaDoDia(s, feitoComo(sid)); if (!hj.length || s.eh_deload) return null;
     const nR = te => { const a = alvosDe(te); return a.length ? deRotina(a) : te.series_alvo; }, idsR = rot.map(x => x.exercicio_id), idsH = hj.map(x => x.exercicio_id);
     const entram = hj.filter(x => !idsR.includes(x.exercicio_id)).map(x => nome(x.exercicio_id)), saem = rot.filter(x => !idsH.includes(x.exercicio_id)).map(x => nome(x.exercicio_id));
     const series = hj.map(x => { const te = rot.find(y => y.exercicio_id === x.exercicio_id); return te && nR(te) !== x.n ? {nome: nome(x.exercicio_id), de: nR(te), para: x.n} : null; }).filter(Boolean);
@@ -307,10 +339,18 @@
       if (ant) { ant.n += n; if (ant.te === se.treino_exercicio_id && se.treino_exercicio_id) ant.exercicio_id = se.exercicio_id; } else out.push({exercicio_id: se.exercicio_id, te: se.treino_exercicio_id, n}); });
     return out.filter(x => x.n > 0);
   }
+  // O que mudou só por causa da dor ou da variedade não é mudança de rotina: volta a ser o exercício do plano, com as séries dele.
+  function semTrocaDoDia(s, hj) {
+    if (!g.GE || !s.treino_id) return hj; const aj = T.ajustesDor(s.treino_id, s.data_sessao), rot = T.prescricao(s.treino_id), n = te => { const a = alvosDe(te); return a.length ? deRotina(a) : te.series_alvo; };
+    const out = hj.map(x => { const te = x.te && rot.find(y => y.treino_exercicio_id === x.te); if (!te) return x;
+      if (aj[te.treino_exercicio_id]) return Object.assign({}, x, {exercicio_id: te.exercicio_id, n: n(te)}); return x.exercicio_id !== te.exercicio_id && g.GE.trocaDoDia(te, x.exercicio_id, s.data_sessao, aj) ? Object.assign({}, x, {exercicio_id: te.exercicio_id}) : x; });
+    rot.forEach((te, i) => { if (aj[te.treino_exercicio_id] && !out.some(x => x.exercicio_id === te.exercicio_id)) { const k = out.findIndex(x => rot.findIndex(y => y.exercicio_id === x.exercicio_id) > i); out.splice(k < 0 ? out.length : k, 0, {exercicio_id: te.exercicio_id, te: te.treino_exercicio_id, n: n(te)}); } });
+    return out;
+  }
   function atualizaRotina(sid) {
     const s = N.por('tb_sessao', sid), d = g.PL.rascunho(), i = d.treinos.findIndex(t => t.ref === s.treino_id); if (i < 0) throw new Error('Essa rotina não está mais no plano.');
     const guardados = {}; d.treinos.forEach(t => t.ex.forEach(e => { if (e.ref) guardados[e.ref] = {te: N.por('tb_treino_exercicio', e.ref), alvos: alvosDe({treino_exercicio_id: e.ref})}; }));
-    const t = d.treinos[i], hj = feitoComo(sid);
+    const t = d.treinos[i], hj = semTrocaDoDia(s, feitoComo(sid));
     t.ex = hj.map(x => { const b = t.ex.find(e => e.exercicio_id === x.exercicio_id) || t.ex.find(e => e.ref && e.ref === x.te); const base = b || g.PL.exNovo(x.exercicio_id), n = Math.min(10, x.n); return g.PL.comSeries ? g.PL.comSeries(base, n, x.exercicio_id) : Object.assign({}, base, {exercicio_id: x.exercicio_id, series_alvo: n}); });
     const planejado = d.treinos.map(y => y.ex.map(e => e.ref)), r = g.PL.salvar(d), ts = T.treinos();
     // O que a gravação do plano não leva sozinha (supersérie, nota da rotina e alvo por série) vai junto, para nada se perder.
@@ -323,5 +363,5 @@
   }
 
   g.RT = {LIM, MEDIDAS, TIPOS, pronto, com, medida, segDe, equipDe, passoCarga, tempoTxt, tempoUn, leTempo, distTxt, aquec, drop, conta, pendente, pendentes, rotuloSerie, grupoDe, seguinte, retoma, descansoDe, naUnidade, dica, previsto, curto, valores,
-    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo};
+    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo};
 })(typeof window !== 'undefined' ? window : globalThis);

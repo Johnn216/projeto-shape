@@ -68,7 +68,7 @@
     const rec = N.linhas('tb_recado').slice().sort(cmp('criado_em')).pop();
     return `<section class="hero t-${corDe(tm)}"><div class="in"><p class="eyebrow">${U.DIAS[U.diaSemana(d)]}, ${fmtData(d)} · semana ${sem}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/${(Math.max(3, nome.length) * 0.72).toFixed(2)}))">${esc(nome)}</h1>${cta}</div><div class="anilha"></div></section>${faixa()}
     <div class="col">
-    <section class="card"><div class="cab"><h2>Prontidão</h2><span class="pill ${pr.nivel === 'boa' ? 'good' : 'warn'}">${pr.nivel}</span></div><p>${esc(pr.conselho)}</p>${pr.motivos.length ? `<p class="nota">Pesou hoje: ${esc(pr.motivos.join(', '))}.</p>` : ''}</section>
+    <section class="card"><div class="cab"><h2>Prontidão</h2><span class="pill ${pr.nivel === 'boa' ? 'good' : 'warn'}">${pr.nivel}</span></div><p>${esc(pr.conselho)}</p>${pr.motivos.length ? `<p class="nota">Pesou hoje: ${esc(pr.motivos.join(', '))}.</p>` : ''}${window.GE.botaoProntidao(d, pr)}</section>
     ${al.slice(0, 3).map(cartaoAlerta).join('')}${al.length > 3 ? `<a class="lk" href="#evolucao">Ver os ${al.length} avisos do treinador</a>` : ''}
     ${rec ? `<section class="card recado"><p class="eyebrow">Recado do treinador · ${esc(fmtData(String(rec.criado_em).slice(0, 10)))}</p><p class="txt">${esc(rec.texto)}</p></section>` : ''}
     <section class="card"><div class="cab"><h2>Semana</h2><span class="nota">aderência ${ad.nota} de 100</span></div><div class="semana">${strip}</div><p class="nota">${tre.size} de ${T.meta('treinos_semana', d) || 6} treinos · cardio ${T.cardioMin(seg, addDias(seg, 6))} de ${mc} min</p><div class="fechar"><p class="eyebrow">Para fechar a semana</p>${T.fecharSemana(d).frases.map(f => `<p>${esc(f)}</p>`).join('')}</div>${window.HT.atalho()}</section>
@@ -93,6 +93,7 @@
     N.rpc('fn_sou_dono').then(d => d ? N.rpc('fn_convites').then(l => { E.ui.conv = {dono: true, lista: l || []}; }) : void (E.ui.conv = {dono: false, lista: []})).catch(() => { E.ui.conv = {erro: true}; }).then(() => { if (E.tab === 'ajustes') render(); });
   }
   function vPlano() {
+    if (E.ui.ge) return window.GE.tela();
     if (E.ui.pt) return window.PT.tela();
     if (E.ui.ed) return window.ED.tela();
     const h = hoje(), pl = T.plano(), f = T.fase(), ul = xs => `<ul>${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -102,7 +103,7 @@
     const metasI = ['kcal', 'proteina_g', 'passos', 'cardio_min_semana', 'treinos_semana', 'sono_h', 'agua_l'].map(id => { const i = N.por('tb_indicador', id) || {}, ml = T.metaLinha(id, h), o = ml && N.por('tb_origem_meta', ml.origem_meta_id);
       return `<label class="campo" for="g-${id}"><span>${esc(i.nome)}, ${esc(i.unidade)}</span><input id="g-${id}" data-ind="${id}" type="number" inputmode="decimal" step="any" min="0" value="${ml ? esc(ml.valor) : ''}"><small class="nota">${ml ? 'desde ' + fmtData(ml.vigente_desde) + ' · ' + esc(o ? o.nome.toLowerCase() : '') : 'sem meta'}</small></label>`; }).join('');
     const hist = N.linhas('tb_meta').filter(m => m.indicador_id === 'kcal').sort(cmp('vigente_desde')).reverse().slice(0, 5);
-    return `${faixa()}<div class="col">${window.PT.cartao()}${f ? `<section class="card recado"><p class="eyebrow">Fase atual · ${esc((N.por('tb_tipo_fase', f.tipo_fase_id) || {}).nome || '')} · desde ${fmtData(f.data_inicio)}</p><div class="val"><span class="big" style="white-space:nowrap;font-size:min(56px,13vw)">${num(f.peso_inicial_kg, 0)} → ${num(f.peso_meta_kg, 0)}</span><span class="un">kg</span></div><p>Ritmo alvo de ${num(f.ritmo_min_pct_semana, 1)} a ${num(f.ritmo_max_pct_semana, 1)}% do peso por semana. Fora dessa faixa por duas semanas, o treinador propõe um ajuste de calorias.</p></section>` : ''}
+    return `${faixa()}<div class="col">${window.PT.cartao()}${window.GE.cartao()}${f ? `<section class="card recado"><p class="eyebrow">Fase atual · ${esc((N.por('tb_tipo_fase', f.tipo_fase_id) || {}).nome || '')} · desde ${fmtData(f.data_inicio)}</p><div class="val"><span class="big" style="white-space:nowrap;font-size:min(56px,13vw)">${num(f.peso_inicial_kg, 0)} → ${num(f.peso_meta_kg, 0)}</span><span class="un">kg</span></div><p>Ritmo alvo de ${num(f.ritmo_min_pct_semana, 1)} a ${num(f.ritmo_max_pct_semana, 1)}% do peso por semana. Fora dessa faixa por duas semanas, o treinador propõe um ajuste de calorias.</p></section>` : ''}
       <section class="card pl"><h3>Semana</h3><div class="rolagem"><table class="tab"><tbody>${semT}</tbody></table></div><p class="nota">${esc(pl && pl.aquecimento || '')}</p></section>${tr}
       <section class="card pl"><h3>Cardio</h3><p>${esc(pl && pl.orientacao_cardio || '')}</p></section>
       ${N.linhas('tb_categoria_orientacao').map(c => { const xs = ori(c.categoria_orientacao_id); return xs.length ? `<section class="card pl"><h3>${esc(c.nome)}</h3>${ul(xs)}</section>` : ''; }).join('')}
@@ -160,6 +161,7 @@
   async function comErro(fn, onde) { try { await fn(); } catch (e) { E.ui.msgLogin = e.message; const m = $('#l-msg'); if (m) m.textContent = e.message; else toast(e.message); } }
   function acao(nome, b) {
     if (nome.indexOf('ed-') === 0 && window.ED.acao(nome, b)) return;
+    if (nome.indexOf('ge-') === 0 && window.GE.acao(nome, b)) return;
     if (nome.indexOf('dt-') === 0 && window.DT.acao(nome, b)) return;
     if (nome.indexOf('tr-') === 0 && window.TR.acao(nome, b)) return;
     if (nome.indexOf('cp-') === 0 && window.CP.acao(nome, b)) return;
@@ -168,7 +170,7 @@
     switch (nome) {
       case 't-som': prefs.som = !prefs.som; salvaPrefs(); window.TR.timer.som(); if (E.tab === 'ajustes') render(true); return;   // som do fim do descanso: vale para a barra do cronômetro e para a tela de Ajustes
       case 'dieta-dia': { const d = addDias(E.ui.dataDieta || hoje(), +b.dataset.n); E.ui.dataDieta = d >= hoje() ? null : d; return render(true); }
-      case 'aplicar': { const a = T.alertas(hoje()).find(x => x.regra === b.dataset.r && x.chave === b.dataset.c); if (a && a.acao && a.acao.tipo === 'meta') { defineMeta(a.acao.indicador, a.acao.valor, 'algoritmo', a.acao.motivo); toast('Meta atualizada para ' + num(a.acao.valor, 0) + '.'); } return render(true); }
+      case 'aplicar': { const a = T.alertas(hoje()).find(x => x.regra === b.dataset.r && x.chave === b.dataset.c); if (a && a.acao && a.acao.tipo === 'meta') { defineMeta(a.acao.indicador, a.acao.valor, 'algoritmo', a.acao.motivo); toast('Meta atualizada para ' + num(a.acao.valor, 0) + '.'); } else if (a && a.acao) window.GE.aplica(a.acao); return render(true); }
       case 'dispensar': N.grava('tb_alerta_dispensado', {usuario_id: N.uid, regra_treinador_id: b.dataset.r, chave_contexto: b.dataset.c, dispensado_em: U.agora()}); return render(true);
       case 'desconvidar': return void N.rpc('fn_desconvidar', {p_email: b.dataset.email}).then(() => { E.ui.conv = null; render(true); }, e => toast(e.message));
       case 'cv-liberar': { const em = (($('#cv-email') || {}).value || '').trim(); if (!em) return toast('Digite o e-mail da pessoa.'); return void N.rpc('fn_convidar', {p_email: em}).then(() => { toast('E-mail liberado: ' + em.toLowerCase() + ' já pode criar a conta.'); E.ui.conv = null; render(true); }, e => toast(e.message)); }

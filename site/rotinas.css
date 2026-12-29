@@ -25,3 +25,13 @@
 .pt-t{display:flex;flex-direction:column;gap:2px}
 .pt-t td .nota{display:block}
 .pt-ss td:first-child{border-left:4px solid var(--accent);padding-left:8px}
+
+/* montar por objetivo, ciclo de semanas e variedade */
+.ge-c{border:0;padding:0;margin:0;min-width:0}.ge-c legend{padding:0 0 6px;font-size:14px;font-weight:600}
+.ge .dia{min-height:44px;padding:0 12px;justify-content:center;text-transform:none}
+.ge .dica .ge-c legend{color:var(--muted);font-weight:400}
+.ge-sem{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));gap:4px}
+.ge-sem li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:6px;background:var(--surface2);border:1px solid transparent;min-width:0}
+.ge-sem span{font-size:12px;color:var(--muted)}.ge-sem b{font-size:15px;font-variant-numeric:tabular-nums}
+.ge-sem .foi b{color:var(--muted);font-weight:400}.ge-sem .leve b{font-size:13px}.ge-sem .at{border-color:var(--accent)}
+.ge-rec{list-style:none;margin:0;padding:0}.ge-rec li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
