@@ -22,7 +22,7 @@ const rotina = pag => pag.evaluate(() => { const t = T.treinoDoDia(N.U.hoje()); 
 
 test('alvo por série, nota e supersérie do plano aparecem no treino e ficam na série gravada', async () => {
   const {ctx, pag, erros} = await abre();
-  assert.match(await pag.textContent('.exr.aberto .coach'), /Nota da rotina: Descer em <b>3<\/b> segundos/); assert.match(await pag.textContent('.exr.aberto'), /Supersérie/);
+  assert.match(await pag.textContent('.exr.aberto .exr-ref'), /Nota da rotina: Descer em <b>3<\/b> segundos/); assert.match(await pag.textContent('.exr.aberto'), /Supersérie/);
   for (const r of [12, 10, 8]) { assert.match(await pag.textContent('.sr-p .sr-rot'), new RegExp('alvo ' + r + ' reps')); assert.equal(await pag.inputValue('.sr-p [data-tr=r]'), String(r));
     await pag.fill('.sr-p [data-tr=c]', '40'); await pag.click('[data-a=tr-feita]'); await pag.fill('.sr-p [data-tr=c]', '20'); await pag.click('[data-a=tr-feita]'); }
   const reps = await pag.evaluate(() => { const s = T.sessoesDoDia(N.U.hoje())[0], se = T.exDaSessao(s.sessao_id)[0]; return T.seriesDe(se.sessao_exercicio_id).map(x => [+x.carga_kg, x.repeticoes]); });
