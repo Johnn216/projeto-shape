@@ -95,6 +95,12 @@ test('service worker: quem abriu na versão nova só recebe a resposta depois qu
   await sw.evento('install'); await sw.evento('activate'); await pede(); assert.deepEqual(passos, ['recarregou', 'resposta']); await pede(); assert.equal(passos.length, 3, 'sem aba antiga responde na hora');
 });
 
+test('service worker: duas janelas novas abrindo juntas esperam a mesma recarga da aba antiga (rodada 8)', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c)), passos = []; sw.armazens.set('shape-antiga', new Map()); const pede = n => sw.evento('message', {data: {tipo: 'abri'}, ports: [{postMessage: () => passos.push('resposta ' + n)}]});
+  sw.janelas.push({id: 'velha', url: sw.base, navigate: () => new Promise(ok => setTimeout(() => { passos.push('recarregou'); ok(); }, 30))});
+  await sw.evento('install'); await sw.evento('activate'); await Promise.all([pede(1), pede(2)]); assert.equal(passos[0], 'recarregou', 'nenhuma abre antes de a antiga recarregar'); assert.equal(passos.length, 3);
+});
+
 test('service worker: se um arquivo da casca falha, a versão nova não instala (a anterior continua valendo)', async () => {
   const sw = montaSW('projeto-shape.netlify.app', async c => c === '/js/app.js' ? {ok: false} : corpo(c));
   await assert.rejects(sw.evento('install')); assert.equal(sw.feito.pulou, false);

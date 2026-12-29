@@ -69,7 +69,8 @@ self.addEventListener('activate', e => { e.waitUntil((async () => {
 })()); });
 // Duas versões do app abertas juntas gravam por cima uma da outra no mesmo guardado, e registro feito sem internet se perdia. Uma aba antiga continua como está enquanto for a única;
 // quando o app abre na versão nova, as que já estavam abertas antes dela recarregam. O que foi anotado nelas já está guardado.
-async function recarregaAntigas() {
+let emCurso = null; const recarregaAntigas = () => emCurso || (emCurso = recarrega().finally(() => { emCurso = null; }));      // duas janelas novas abrindo juntas esperam a mesma recarga
+async function recarrega() {
   const c = await caches.open(VERSAO), r = await c.match(ANTIGAS), ids = r ? await r.json() : []; if (!ids.length) return;
   await c.put(ANTIGAS, new Response('[]')); const abertas = await self.clients.matchAll({type: 'window'});
   await Promise.all(abertas.filter(j => ids.includes(j.id)).map(j => { const u = new URL(j.url); u.searchParams.set('versao', VERSAO); return j.navigate(u.href).catch(() => {}); }));      // com o mesmo endereço e um # a página não recarregaria
