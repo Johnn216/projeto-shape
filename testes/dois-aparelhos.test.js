@@ -47,8 +47,15 @@ function banco() {
   B.chama = async (rede, op, t, x) => {
     await espera(1); if (rede.fora) return {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0}; if (B.antes) await B.antes(op, t, rede, x);
     if (rede.corta) { rede.corta = false; return {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0}; }      // o pedido não chegou ao banco
-    const f = B.falha && B.falha(op, t); if (f) return f; const r = ops[op](t, x); if (B.depois) await B.depois(op, t, rede, x); const ms = B.atraso && B.atraso(op, t, rede, x); if (ms) await espera(ms);
+    const f = B.falha && B.falha(op, t); if (f) return f; const r = B.contas ? daConta(rede.conta(), op, t, x) : ops[op](t, x); if (B.depois) await B.depois(op, t, rede, x); const ms = B.atraso && B.atraso(op, t, rede, x); if (ms) await espera(ms);
     return rede.fora || (B.perde && B.perde(op, t, rede, x)) ? {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0} : r;
+  };
+  // Com B.contas, cada pedido vale pela conta aberta na hora em que ele chega, como nas regras do banco de verdade: só lê e só muda o que é dela.
+  const daConta = (conta, op, t, x) => {
+    const dela = r => !r.usuario_id || r.usuario_id === conta;
+    if (op === 'le') { const r = ops.le(t, x); r.data = r.data.filter(dela); return r; }
+    if (op === 'muda' || op === 'apaga') { const onde = op === 'muda' ? x.onde : Object.entries(x), alvo = Object.values(tab(t)).find(r => onde.every(([c, v]) => bate(r[c], v))); return alvo && !dela(alvo) ? {data: [], error: null, status: 200} : ops[op](t, x); }
+    return x.every(dela) ? ops[op](t, x) : erro('42501', 'linha de outra conta em ' + t, 403);
   };
   B.erro = erro; B.linhas = t => Object.values(tab(t)); B.poe = (t, r) => { tab(t)[ch(t, r)] = Object.assign({usuario_id: UID}, r); };
   return B;
@@ -67,6 +74,8 @@ async function aparelho(B, o) {
   g.supabase = {createClient: () => ({from: de, auth: {getSession: async () => ({data: {session: JSON.parse(guardado[K_LOGIN] || 'null')}}), onAuthStateChange: f => cb.push(f),
     signOut: async () => { await espera(1); if (rede.fora || B.semSaida) return {error: {message: 'Failed to fetch', status: 0}}; delete guardado[K_LOGIN]; cb.forEach(f => f('SIGNED_OUT', null)); return {error: null}; }}})};
   const ap = {g, guardado, rede, ouv, eventos: []}; abas.push(ap);
+  rede.conta = () => { const l = JSON.parse(guardado[K_LOGIN] || 'null'); return l && l.user.id; };
+  ap.entra = id => { const l = id && {access_token: 'a', refresh_token: 'r', expires_at: 1, user: {id, email: 'pessoa@exemplo.invalid'}}; if (l) guardado[K_LOGIN] = JSON.stringify(l); else delete guardado[K_LOGIN]; cb.forEach(f => f(l ? 'SIGNED_IN' : 'SIGNED_OUT', l)); };      // null = sai da conta
   vm.createContext(g); vm.runInContext(ler('js/semente.js'), g); vm.runInContext(NUCLEO, g); const N = ap.N = g.N; B.pk = t => N.TAB[t] || [Object.keys(g.SEMENTE.DOMINIOS[t][0])[0]];
   N.ouvir(t => ap.eventos.push(t)); await N.iniciar(CFG); if (!o.semBaixar) await N.baixar();
   ap.volta = async () => { rede.fora = false; await ap.calmo(); };
@@ -538,4 +547,51 @@ test('baixarNova: com uma descida em curso, faz outra que começa depois do pedi
   const B = cenario(), a = await aparelho(B); B.atraso = op => op === 'le' ? 60 : 0; const velha = a.N.baixar(); await espera(20); B.poe('tb_medicao', {medicao_id: 'm2', indicador_id: 'peso_kg', data_medicao: '2026-12-27', valor: 81});
   assert.equal(a.N.baixar(), velha, 'sem o pedido, espera a que está em curso'); const nova = a.N.baixarNova(); await velha; assert.equal(a.N.por('tb_medicao', 'm2'), null); assert.equal(await nova, true); assert.ok(a.N.por('tb_medicao', 'm2'));
   B.atraso = null; a.rede.fora = true; assert.equal(await a.N.baixarNova(), false);
+});
+
+// ---------- rodada 5: sair, entrar em outra conta e voltar no mesmo aparelho, com a internet lenta ----------
+const OUTRA = '22222222-2222-4222-8222-222222222222';
+function duasContas() {
+  const B = cenario(); B.contas = true; B.tab.tb_perfil[OUTRA] = {usuario_id: OUTRA, altura_cm: 160, atualizado_em: '2026-12-01T00:00:00+00:00'};
+  B.poe('tb_treino', {treino_id: 't1', nome: 'Treino A', ordem: 1}); B.poe('tb_treino_exercicio', {treino_exercicio_id: 'te1', treino_id: 't1', exercicio_id: 'e1', ordem: 1});
+  B.poe('tb_medicao', {medicao_id: 'm9', indicador_id: 'peso_kg', data_medicao: '2026-12-20', valor: 61.5, registrada_em: '2026-12-20T08:00:00+00:00', usuario_id: OUTRA}); B.poe('tb_exercicio', {exercicio_id: 'e9', nome: 'Remada da outra', usuario_id: OUTRA});
+  return B;
+}
+const alheias = a => Array.from(a.N.ORDEM).flatMap(t => a.N.linhas(t).filter(r => r.usuario_id && r.usuario_id !== a.N.uid).map(r => t));
+const vigiaContas = a => { const viu = new Set(); a.N.ouvir(() => { if (a.N.uid) alheias(a).forEach(t => viu.add(t)); }); return viu; };
+
+test('rodada 5, falha 1: a conta que volta não recebe o que foi lido com o login da outra, e o treino da fila continua ligado à rotina', {timeout: 15000}, async () => {
+  const B = duasContas(), a = await aparelho(B, {pressa: 50}), viu = vigiaContas(a);      // com pressa 50, o prazo de 10 s da leitura acaba em 200 ms
+  B.falha = op => op === 'le' ? null : B.erro('57014');
+  a.N.grava('tb_sessao', {sessao_id: 's2', treino_id: 't1', data_sessao: '2026-12-29'}); a.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: 'x2', sessao_id: 's2', exercicio_id: 'e1', treino_exercicio_id: 'te1', ordem: 1}); a.N.grava('tb_serie', {serie_id: 'n1', sessao_exercicio_id: 'x2', ordem: 1, carga_kg: 40, concluida_em: '2026-12-29T10:00:00+00:00'});
+  B.atraso = op => op === 'le' ? 1000 : 0; const velha = a.N.baixar(); await espera(100); a.entra(null); a.entra(OUTRA);
+  B.atraso = (op, t) => op === 'le' && t === 'tb_serie' ? 150 : 0; await espera(170); a.entra(UID);      // a segunda tentativa leu com o login da outra, e a última resposta chega já com a primeira de volta
+  assert.equal(await velha, false, 'a descida de antes da troca desiste'); assert.deepEqual([...viu], []); assert.deepEqual(alheias(a), []);
+  B.atraso = B.falha = null; await a.calmo(); assert.deepEqual([...viu], []); assert.equal(a.N.por('tb_medicao', 'm1').valor, 80); assert.equal(a.N.por('tb_medicao', 'm9'), null);
+  assert.equal(B.tab.tb_sessao_exercicio.x2.treino_exercicio_id, 'te1'); assert.ok(B.tab.tb_serie.n1); assert.equal(B.tab.tb_medicao.m9.valor, 61.5);
+});
+
+test('rodada 5: trocar de conta e voltar em cada ponto de espera do envio e da descida não perde nem mistura nada', {timeout: 60000}, async () => {
+  const falhas = [];
+  for (const quando of ['antes', 'depois', 'perde']) for (const mexe of [false, true]) for (let ponto = 1 + (mexe ? 2 : 0); ponto <= 90; ponto += process.env.TUDO ? 1 : 4) {
+    const B = duasContas(), a = await aparelho(B), viu = vigiaContas(a); let n = 0, trocou = false;
+    const troca = async rede => {
+      if (trocou || ++n < ponto) return; trocou = true; a.entra(null); a.entra(OUTRA); a.N.grava('tb_medicao', {medicao_id: 'o1', indicador_id: 'peso_kg', data_medicao: '2026-12-29', valor: 62, registrada_em: '2026-12-29T08:00:00+00:00'}); a.N.baixar(); await espera(2); a.entra(UID); a.N.baixar();
+      if (mexe) { marca(a, 'r2', 55); a.N.grava('tb_exercicio', Object.assign({}, a.N.por('tb_exercicio', 'e1'), {anotacao: 'banco no 5'})); }
+      if (quando === 'perde') rede.perdeu = true;
+    };
+    if (quando === 'antes') B.antes = (op, t, rede) => troca(rede); else B.depois = (op, t, rede) => troca(rede);
+    B.perde = (op, t, rede) => { const p = rede.perdeu; rede.perdeu = false; return p; };
+    marca(a, 'r2', 40); a.N.apaga('tb_serie', a.N.por('tb_serie', 'r3')); a.N.grava('tb_exercicio', Object.assign({}, a.N.por('tb_exercicio', 'e1'), {anotacao: 'banco no 4'}));
+    a.N.grava('tb_sessao', {sessao_id: 's2', treino_id: 't1', data_sessao: '2026-12-29'}); a.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: 'x2', sessao_id: 's2', exercicio_id: 'e1', treino_exercicio_id: 'te1', ordem: 1}); a.N.grava('tb_serie', {serie_id: 'n1', sessao_exercicio_id: 'x2', ordem: 1, carga_kg: 40});
+    await Promise.all([a.N.enviar(), a.N.baixar()]); await a.calmo(); if (!trocou) { a.fecha(); break; }
+    a.entra(null); a.entra(OUTRA); await a.calmo(); const daOutra = a.N.linhas('tb_medicao').map(r => r.medicao_id).sort().join(); a.entra(null); a.entra(UID); await a.calmo();
+    const s = B.tab.tb_serie, e = [];
+    if (viu.size) e.push('misturou ' + [...viu]); if (daOutra !== 'm9,o1') e.push('outra conta: ' + daOutra);
+    if (!s.r2.concluida_em || s.r2.carga_kg !== (mexe ? 55 : 40)) e.push('r2 ' + s.r2.carga_kg); if (s.r3) e.push('r3 voltou'); if (!s.n1) e.push('n1 sumiu');
+    if (B.tab.tb_exercicio.e1.anotacao !== (mexe ? 'banco no 5' : 'banco no 4')) e.push('nota ' + B.tab.tb_exercicio.e1.anotacao); if ((B.tab.tb_sessao_exercicio.x2 || {}).treino_exercicio_id !== 'te1') e.push('vínculo');
+    ['tb_serie', 'tb_sessao', 'tb_sessao_exercicio', 'tb_exercicio', 'tb_medicao'].forEach(t => { const la = B.linhas(t).filter(r => r.usuario_id === UID).length, ca = a.N.linhas(t).length; if (la !== ca) e.push(t + ' banco ' + la + ' tela ' + ca); });
+    if (e.length) falhas.push([quando, mexe ? 'mexe' : '', ponto, e.join('; ')].join(' ')); a.fecha();
+  }
+  assert.deepEqual(falhas, []);
 });
