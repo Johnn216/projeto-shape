@@ -101,3 +101,10 @@ test('variedade: abrir as rotinas não põe exercício na conta', async () => {
   await pag.evaluate(() => { const {N} = window, U = N.U; N.grava('tb_preferencia_programa', {variedade: 'toda_semana'}); for (const d of [0, 7]) window.T.treinos().forEach(t => window.TR.estrutura(U.addDias(U.hoje(), d), t.treino_id)); });
   await aba('treino'); await redesenha(); assert.doesNotMatch(await pag.textContent('#app'), /undefined/); assert.equal(await total(), antes); await fim();
 });
+
+test('variedade: começar o treino e excluir não deixa exercício na conta', async () => {
+  const {pag, aba, redesenha, fim} = await abre(), total = () => pag.evaluate(() => window.N.linhas('tb_exercicio').length), antes = await total();
+  await pag.evaluate(() => { const {N} = window; N.grava('tb_preferencia_programa', {variedade: 'toda_semana'}); });
+  const r = await pag.evaluate(() => { const U = window.N.U, h = U.hoje(); for (const d of [0, 7]) for (const t of window.T.treinos()) { const m = window.RT.rascunho(U.addDias(h, d), t.treino_id); if (m.itens.some(i => !window.N.por('tb_exercicio', i.se.exercicio_id))) return window.RT.gravaRascunho(m).sessao.sessao_id; } return null; });
+  assert.ok(r); assert.ok(await total() > antes); assert.equal(await pag.evaluate(id => window.HT.excluir(id), r), true); assert.equal(await total(), antes); await aba('treino'); await redesenha(); await fim();
+});

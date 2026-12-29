@@ -331,7 +331,7 @@
       case 'tr-rotina-sim': try { RT.atualizaRotina(u.trAtualiza); a.E.virt = {}; a.toast('Rotina atualizada.'); } catch (e) { a.toast(e.message); } u.trAtualiza = null; a.render(true); return true;
       case 'tr-rotina-nao': u.trAtualiza = null; a.render(true); return true;
       case 'tr-excluir': { const s = cx.s; if (!s) return true; if (u.confirma !== s.sessao_id) { u.confirma = s.sessao_id; a.render(true); return true; }
-        N.apagaArvore('tb_sessao', s); zera(u); u.trSessao = null; if (!s.treino_id) u.treinoSel = null; paraTimer(); a.render(true); a.toast('Treino excluído.'); return true; }
+        N.apagaArvore('tb_sessao', s); RT.tiraVariacoes(); zera(u); u.trSessao = null; if (!s.treino_id) u.treinoSel = null; paraTimer(); a.render(true); a.toast('Treino excluído.'); return true; }
       case 'tr-t-mais': if (tm) { tm.fim = Math.max(tm.fim, Date.now()) + 30000; tm.total = Math.max(tm.total, Math.ceil((tm.fim - Date.now()) / 1000)); tm.vib = false; guardaTimer(); agendaBip((tm.fim - Date.now()) / 1000); pintaTimer(); } return true;
       case 'tr-t-pular': paraTimer(); return true;
     }
