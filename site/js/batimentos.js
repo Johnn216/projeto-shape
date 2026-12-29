@@ -85,6 +85,7 @@
     if (sid && !sessaoViva()) { const s = N.por('tb_sessao', sid); if (s) descarrega(); buf = null; sid = null; }
     N.linhas(TAB).filter(r => !N.por('tb_sessao', r.sessao_id)).forEach(r => N.apaga(TAB, r));      // treino excluído leva os batimentos junto
   });
+  N.antesDeSair(async () => descarrega());      // o aviso 'auth' chega com a conta já fechada: aí não há mais onde gravar
   g.addEventListener('pagehide', descarrega); d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden') descarrega(); });
   g.BT = {vivo, resumo, le, _est: est};
 })(window);
