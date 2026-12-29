@@ -24,6 +24,7 @@ const passado = todos => { const U = N.U; T.treinos().slice(0, todos ? 9 : 1).fo
   T.prescricao(tr.treino_id).forEach((te, i) => { const seid = U.uuid(); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: i + 1}); for (let k = 1; k <= te.series_alvo; k++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: seid, ordem: k, tipo_serie_id: 'trabalho', carga_kg: 60, repeticoes: te.repeticoes_max, rir: 2, concluida_em: d + 'T10:30:00Z'}); }); }); };
 const aviso = (pag, re) => pag.waitForFunction(r => new RegExp(r, 'i').test(document.querySelector('#toast').textContent), re.source);
 const feita = pag => pag.click('[data-a=tr-feita]'), aberto = pag => pag.textContent('.exr.aberto .exr-t b'), mais = async pag => { if (!await pag.locator('.exr.aberto .exr-mais[open]').count()) await pag.click('.exr.aberto .exr-mais summary'); };
+const painel = async (pag, k) => { const b = pag.locator(`.exr.aberto [data-a=tr-painel][data-v=${k}]`); if (await b.getAttribute('aria-expanded') !== 'true') await b.click(); };   // trocar ou anotar
 const soma = async (pag, txt) => { await pag.click('[data-a=tr-extra]'); await pag.waitForSelector('.ex-pg .ex-p'); if (txt) { await pag.locator('.ex-pg input').first().fill(txt); await pag.clock.runFor(600).catch(() => {}); } const b = pag.locator('.ex-pg .ex-p').first(); await b.waitFor(); await b.click(); await aviso(pag, /entrou no treino/); await pag.waitForSelector('.ex-pg', {state: 'hidden'}); };
 // Na última série o formulário do fim abre sozinho.
 const conclui = async pag => { if (!await pag.locator('form[data-form="tr-fim"]').count()) await pag.click('[data-a=tr-concluir]'); await pag.click('form[data-form="tr-fim"] button[type=submit]'); await pag.waitForSelector('.trn-ok'); };
@@ -86,14 +87,14 @@ test('recorde: o aviso diz qual caiu, a série fica marcada e some se for corrig
 });
 
 test('trocar por qualquer exercício, tirar e desfazer, e mudar a ordem: série feita não se perde', async () => {
-  const {pag, erros} = await abre({antes: passado}), nomes = await pag.locator('.exr-t b').allTextContents(); await feita(pag); await mais(pag); await pag.click('[data-a=tr-trocar]'); await pag.waitForSelector('.ex-pg .ex-p'); await pag.locator('.ex-pg input').first().fill('crucifixo'); await pag.clock.runFor(600); await pag.locator('.ex-pg .ex-p').first().click(); await pag.waitForSelector('.ex-pg', {state: 'hidden'});
+  const {pag, erros} = await abre({antes: passado}), nomes = await pag.locator('.exr-t b').allTextContents(); await feita(pag); await painel(pag, 'trocar'); await pag.click('[data-a=tr-trocar]'); await pag.waitForSelector('.ex-pg .ex-p'); await pag.locator('.ex-pg input').first().fill('crucifixo'); await pag.clock.runFor(600); await pag.locator('.ex-pg .ex-p').first().click(); await pag.waitForSelector('.ex-pg', {state: 'hidden'});
   let t = await hoje(pag); assert.equal(t.itens[0].nome, nomes[0]); assert.equal(t.itens[0].series.filter(s => s.concluida_em).length, 1); assert.match(t.itens[1].nome, /crucifixo/i); assert.equal(t.itens[1].series.length, 3, 'as séries que faltavam');
   await pag.locator('.exr-cab').first().click(); await mais(pag); await pag.click('.exr.aberto [data-a=tr-extra-rm]'); assert.equal((await hoje(pag)).itens.some(i => i.nome === nomes[0]), false); await pag.click('[data-a=tr-desfaz]'); t = await hoje(pag); assert.equal(t.itens[0].nome, nomes[0]); assert.equal(t.itens[0].series.filter(s => s.concluida_em).length, 1);
   if (await aberto(pag) !== nomes[0]) await pag.locator('.exr-cab').first().click(); await mais(pag); await pag.click('.exr.aberto [data-a=tr-desce]'); t = await hoje(pag); assert.equal(t.itens[1].nome, nomes[0]); assert.deepEqual(t.itens.map(i => i.e.ordem), t.itens.map((_, i) => i + 1)); assert.deepEqual(erros, []);
 });
 
 test('notas: a do dia fica no treino, a do exercício volta na próxima vez, e as duas saem escapadas', async () => {
-  const {pag, erros} = await abre({antes: passado}); await feita(pag); await mais(pag); await pag.fill('.exr.aberto [data-tr=notadia]', '<b>ombro</b> cansado'); await pag.press('.exr.aberto [data-tr=notadia]', 'Tab'); await mais(pag); await pag.fill('.exr.aberto [data-tr=anot]', 'banco no 4'); await pag.press('.exr.aberto [data-tr=anot]', 'Tab');
+  const {pag, erros} = await abre({antes: passado}); await feita(pag); await painel(pag, 'anotar'); await pag.fill('.exr.aberto [data-tr=notadia]', '<b>ombro</b> cansado'); await pag.press('.exr.aberto [data-tr=notadia]', 'Tab'); await mais(pag); await pag.fill('.exr.aberto [data-tr=anot]', 'banco no 4'); await pag.press('.exr.aberto [data-tr=anot]', 'Tab');
   const t = await hoje(pag); assert.equal(t.itens[0].e.observacao, '<b>ombro</b> cansado'); assert.equal(await pag.evaluate(id => N.por('tb_exercicio', id).anotacao, t.itens[0].e.exercicio_id), 'banco no 4');
   await pag.click('[data-a=tr-concluir]'); await pag.fill('form[data-form="tr-fim"] textarea, form[data-form="tr-fim"] input[type=text]', 'treino bom'); await pag.click('form[data-form="tr-fim"] button[type=submit]'); await pag.waitForSelector('.trn-ok'); assert.equal((await hoje(pag)).s.observacao, 'treino bom'); assert.equal(await pag.locator('#app b:text-is("ombro")').count(), 0); assert.deepEqual(erros, []);
 });
@@ -138,7 +139,7 @@ test('virar a meia-noite treinando: o treino continua o mesmo', async () => {
 for (const w of [320, 360]) test(`em ${w} px nada vaza e todo controle novo tem 44 px de toque`, async () => {
   // As anilhas do topo (tr-ir) dividem a largura da barra; o mesmo toque existe inteiro no cabeçalho de cada exercício.
   const {pag, erros} = await abre({tela: {width: w, height: 740}, antes: passado}); const confere = async onde => { await new Promise(r => setTimeout(r, 450)); const r = await pag.evaluate(() => { const vis = e => e.offsetParent !== null; return {larg: document.documentElement.scrollWidth - innerWidth, pequenos: Array.from(document.querySelectorAll('.trn button, .trn select, .trn input:not([type=hidden])')).filter(vis).map(e => { const alvo = e.tagName === 'INPUT' && e.closest('label') ? e.closest('label') : e, b = alvo.getBoundingClientRect(); return [e.dataset.a || e.dataset.tr || e.id, Math.round(b.width), Math.round(b.height)]; }).filter(x => (x[1] < 44 && x[0] !== 'tr-ir') || x[2] < 44)}; }); assert.ok(r.larg <= 0, onde + ' vaza ' + r.larg); assert.deepEqual(r.pequenos, [], onde); };
-  await pag.click('[data-a=tr-tipo]'); await mais(pag); await confere('tipos e opções'); await pag.click('[data-a=tr-tipo]'); await pag.click('[data-a=tr-junta]'); await feita(pag); await confere('supersérie'); await pag.click('[data-a=tr-pausa]'); await confere('pausa'); await pag.click('.trn-pausa [data-a=tr-pausa]'); await pag.click('[data-a=tr-hora]'); await confere('horário'); await pag.click('form [data-a=tr-hora]'); await conclui(pag); await confere('fim'); await pag.click('[data-a=tr-escolha]'); await confere('trocar'); assert.deepEqual(erros, []);
+  await pag.click('[data-a=tr-tipo]'); await mais(pag); await confere('tipos e opções'); for (const k of ['trocar', 'anotar']) { await painel(pag, k); await confere(k); } await pag.click('[data-a=tr-tipo]'); await pag.click('[data-a=tr-junta]'); await feita(pag); await confere('supersérie'); await pag.click('[data-a=tr-pausa]'); await confere('pausa'); await pag.click('.trn-pausa [data-a=tr-pausa]'); await pag.click('[data-a=tr-hora]'); await confere('horário'); await pag.click('form [data-a=tr-hora]'); await conclui(pag); await confere('fim'); await pag.click('[data-a=tr-escolha]'); await confere('trocar'); assert.deepEqual(erros, []);
 });
 
 test('celular baixo (360 × 740): "Série feita" da primeira série aparece inteira sem rolar, em qualquer treino, com e sem histórico', async () => {
@@ -148,7 +149,7 @@ test('celular baixo (360 × 740): "Série feita" da primeira série aparece inte
     for (let i = 0; i < 3; i++) { await pag.evaluate(k => { Object.assign(__app.E.ui, {treinoSel: T.treinos()[k].treino_id, trDia: N.U.hoje(), trAberto: null}); __app.render(true); __app.main.scrollTop = 0; }, i); await pag.waitForSelector('.sr-ok');
       const [ok, abas, nome, menor] = await pag.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect(); return [b('.sr-ok').bottom, b('#tabs').top, document.querySelector('.trn-nome').textContent, Math.min(...Array.from(document.querySelectorAll('.sr-p button')).map(x => x.getBoundingClientRect().height))]; });
       assert.ok(ok <= abas, nome + (antes ? ' com' : ' sem') + ' histórico: ' + ok + ' passa de ' + abas); assert.ok(menor >= 44, 'toque de ' + menor); }
-    if (antes) assert.match(await pag.textContent('.exr.aberto .exr-ref'), /Última vez/); assert.deepEqual(erros, []); await ctx.close(); abertos.pop(); }
+    if (antes) assert.match(await pag.textContent('.exr.aberto .sr-cab'), /Última \d/); assert.deepEqual(erros, []); await ctx.close(); abertos.pop(); }
 });
 
 test('tipo de série escolhido: o texto pequeno tem contraste de pelo menos 4,5 em todas as cores, no claro e no escuro', async () => {
@@ -195,4 +196,41 @@ test('conta encerrada com a página do exercício aberta: ela fecha, e a anotaç
 test('lembretes do treino no aparelho ficam separados por conta', async () => {
   const nuvem = criar(), {pag} = await abre({nuvem}); await marca123(pag); const chaves = await pag.evaluate(() => { const s = N.linhas('tb_sessao')[0]; N.grava('tb_sessao', Object.assign({}, s, {concluida_em: N.U.agora()})); RT.reabre(N.por('tb_sessao', s.sessao_id)); return Object.keys(localStorage).filter(k => /reabertos|variacoes/.test(k)); });
   assert.deepEqual(chaves, ['ps2:reabertos:conta-1']);
+});
+
+// ---------- séries em tabela: o que foi feito e o que falta à vista ----------
+const linhas = pag => pag.locator('.exr.aberto .sr > li').evaluateAll(l => l.map(e => e.classList.contains('sr-p') ? 'agora' : e.classList.contains('ok') && e.querySelector('.sr-ck').getAttribute('aria-pressed') !== 'false' ? 'feita' : 'falta'));
+test('séries em tabela: feita, a da vez e as que faltam; o ✓ da linha marca com os números dela e desmarca sem perder', async () => {
+  const {pag, erros} = await abre({antes: passado}); assert.deepEqual(await linhas(pag), ['agora', 'falta', 'falta', 'falta']); assert.match(await pag.textContent('.exr.aberto .exr-ct'), /0 de 4/);
+  await feita(pag); assert.deepEqual(await linhas(pag), ['feita', 'agora', 'falta', 'falta']); assert.equal(await pag.locator('#timer.on').count(), 1);
+  const ultima = pag.locator('.exr.aberto .sr-i').last(), prevista = await ultima.locator('.v').textContent(); await ultima.locator('.sr-ck').click();
+  assert.deepEqual(await linhas(pag), ['feita', 'agora', 'falta', 'feita'], 'fora de ordem também vale'); let s = (await hoje(pag)).itens[0].series; assert.equal(s[3].carga_kg + '×' + s[3].repeticoes, prevista); assert.equal(await pag.textContent('.trn-ct b'), '2');
+  await ultima.locator('.sr-ck').click(); assert.deepEqual(await linhas(pag), ['feita', 'agora', 'falta', 'falta']); s = (await hoje(pag)).itens[0].series; assert.equal(s[3].concluida_em, null); assert.equal(s[3].carga_kg + '×' + s[3].repeticoes, prevista, 'os números ficam');
+  // Número digitado numa série e não marcado: a linha mostra o digitado, e o ✓ grava o que está na linha.
+  await pag.fill('.sr-p [data-tr=c]', '55'); await pag.locator('.exr.aberto .sr-l').last().click(); const segunda = pag.locator('.exr.aberto .sr-i').nth(1); assert.match(await segunda.locator('.v').textContent(), /^55×/); await segunda.locator('.sr-ck').click(); assert.equal((await hoje(pag)).itens[0].series[1].carga_kg, 55);
+  assert.deepEqual(erros, []);
+});
+test('✓ numa série sem carga conhecida: abre a linha e pede a carga; treino concluído não desmarca pelo ✓', async () => {
+  const {pag, erros} = await abre(); await pag.locator('.exr.aberto .sr-i .sr-ck').last().click(); await aviso(pag, /Informe a carga/); assert.equal((await linhas(pag)).pop(), 'agora'); assert.equal(await pag.evaluate(() => document.activeElement.dataset.tr), 'c');
+  await pag.fill('.sr-p [data-tr=c]', '40'); await feita(pag); assert.equal((await linhas(pag)).pop(), 'feita'); await conclui(pag); await pag.locator('.exr-cab').first().click();
+  assert.equal(await pag.locator('.exr.aberto [data-a=tr-marca]').count(), 0); assert.equal(await pag.locator('.exr.aberto .sr-i.ok span.sr-ck').count(), 1); assert.deepEqual(erros, []);
+});
+for (const [w, h] of [[390, 844], [360, 740]]) test(`em ${w} × ${h}, com o descanso correndo, a tabela inteira do exercício fica à vista`, async () => {
+  const {pag, erros} = await abre({tela: {width: w, height: h}, antes: passado}); for (let i = 1; i < 4; i++) { await feita(pag); await pag.waitForSelector('#timer.on'); await new Promise(r => setTimeout(r, 120));
+    const [topo, fim, barra, timer] = await pag.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect(); return [b('.exr.aberto .sr-t').top, b('.exr.aberto .sr-t').bottom, b('.trn-fixo').bottom, b('#timer').top]; }); assert.ok(topo >= barra - 1 && fim <= timer + 1, `série ${i + 1}: ${topo} a ${fim}, entre ${barra} e ${timer}`); }
+  assert.deepEqual(erros, []);
+});
+test('linha feita: "última vez" e número com contraste de pelo menos 4,5 em todas as cores', async () => {
+  const {pag, erros} = await abre({antes: passado}); await feita(pag); const ruins = [], cores = await pag.evaluate(() => window.TEMA.CORES.map(c => c.id));
+  for (const [modo, preto] of [['claro', false], ['escuro', false], ['escuro', true]]) for (const cor of cores) { await pag.evaluate(([m, p, c]) => TEMA.definir({modo: m, preto: p, cor: c}), [modo, preto, cor]); await new Promise(r => setTimeout(r, 30));
+    const r = await pag.evaluate(() => { const x = document.createElement('canvas').getContext('2d', {willReadFrequently: true}), pinta = cs => { x.clearRect(0, 0, 1, 1); cs.forEach(k => { x.fillStyle = k; x.fillRect(0, 0, 1, 1); }); return Array.from(x.getImageData(0, 0, 1, 1).data).slice(0, 3); }, lum = v => { const [a, b, c] = v.map(n => { n /= 255; return n <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4; }); return .2126 * a + .7152 * b + .0722 * c; };
+      return Array.from(document.querySelectorAll('.sr-i .v, .sr-i .u, .sr-i .n')).map(e => { const fundos = []; for (let n = e; n; n = n.parentElement) fundos.unshift(getComputedStyle(n).backgroundColor); const f = lum(pinta(fundos)), t = lum(pinta(fundos.concat(getComputedStyle(e).color))); return [e.className, (Math.max(f, t) + .05) / (Math.min(f, t) + .05)]; }); });
+    r.forEach(([k, c]) => { if (c < 4.5) ruins.push([modo, preto, cor, k, +c.toFixed(2)]); }); }
+  assert.deepEqual(ruins, []); assert.deepEqual(erros, []);
+});
+test('desenho do corpo: fechado antes do treino, fora do caminho durante e aberto no resumo', async () => {
+  const {pag, erros} = await abre({antes: passado}); await pag.evaluate(() => { window.MC = {cartaoTreino: id => '<p class="teste-corpo">treino ' + id + '</p>', cartaoSessao: id => '<p class="teste-corpo">sessao ' + id + '</p>'}; __app.render(true); });
+  assert.equal(await pag.locator('.trn-mus').count(), 1); assert.equal(await pag.isVisible('.teste-corpo'), false); await pag.click('.trn-mus summary'); assert.match(await pag.textContent('.teste-corpo'), /^treino /);
+  await feita(pag); assert.equal(await pag.locator('.trn-mus').count(), 0); await conclui(pag); assert.equal(await pag.isVisible('.trn-ok .teste-corpo'), true); assert.equal(await pag.textContent('.trn-ok .teste-corpo'), 'sessao ' + (await hoje(pag)).s.sessao_id);
+  await pag.evaluate(() => { delete window.MC; __app.render(true); }); assert.equal(await pag.locator('.trn-mus').count(), 0); assert.deepEqual(erros, []);
 });
