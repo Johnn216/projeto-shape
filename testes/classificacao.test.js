@@ -103,16 +103,20 @@ test('classe: sobe, segura, para e cai', () => {
   assert.equal(sobe.classe, 'avancando');
   assert.equal(Math.round(sobe.variacaoPct * 10) / 10, 3.9);                 // 1 por semana x 4 sobre a mediana de 103,5
   assert.equal(c([100, 100, 100, 100, 100, 100, 100, 100]).classe, 'parado');
-  assert.equal(c([107, 106, 105, 104, 103, 102, 101, 100]).classe, 'caindo');
+  assert.equal(c([107, 106, 105, 104, 103, 102, 101, 100]).classe, 'parado', 'a tendência sozinha não diz que caiu: quem diz é a conta única do Treinador');
+  const q = CL.classifica(pontos([107, 106, 105, 104, 103, 102, 101, 100], 7), HOJE, 1, -8.4);
+  assert.deepEqual([q.classe, q.quedaPct], ['caindo', -8.4]);
   assert.equal(c([100, 100.4, 100.8, 101.2, 101.6, 102]).classe, 'estavel');  // 1,6% em 4 semanas: anda, mas devagar
 });
 
 test('classe: a porcentagem mostrada é do período que o texto diz; quem subiu e parou há mais de 4 semanas não aparece avançando', () => {
   const {CL, exercicio, treino, U} = cenario(), dia = d => U.addDias(HOJE, d);
-  const poe = (nome, vs, passo) => { const ex = exercicio(nome, 'barra'); vs.forEach((v, i) => treino(dia(-(vs.length - 1 - i) * passo), [[ex, [[v, 5]]]])); return CL.classe(ex, HOJE); };
+  const poe = (nome, vs, passo, campos) => { const ex = exercicio(nome, 'barra'); vs.forEach((v, i) => treino(dia(-(vs.length - 1 - i) * passo), [[ex, [[v, 5, campos]]]])); return CL.classe(ex, HOJE); };
   const sobe = poe('Sobe sempre', [100, 101, 102, 103, 104, 105, 106, 107], 7);
   assert.deepEqual([sobe.classe, sobe.texto], ['avancando', '+7,0% em 7 semanas.']);                       // 100 → 107, de ponta a ponta
-  assert.equal(poe('Cai sempre', [107, 106, 105, 104, 103, 102, 101, 100], 7).texto, '-6,5% em 7 semanas.');
+  const cai = poe('Cai sempre', [114, 112, 110, 107, 104, 100, 96, 92], 7, {rir: 1});                               // melhor das 2 últimas semanas: 96. As quatro anteriores: 110, 107, 104 e 100; vale a segunda maior queda, 96 contra 107
+  assert.deepEqual([cai.classe, cai.texto], ['caindo', '-10,3% nas últimas 2 semanas, contra as 4 anteriores.']);
+  assert.equal(poe('Oscila para baixo', [103, 104, 103, 102, 103], 7).texto, 'Oscilando, sem mudança clara em 4 semanas.', 'número negativo só aparece com a queda provada');
   assert.equal(poe('Pouco tempo', [100, 102, 104, 106], 7).texto, '+6,0% em 3 semanas.');
   // caso da auditoria: sobe por 4 semanas e repete a carga nas seguintes (duas vezes por semana, a última subida há 31 dias)
   const ex = exercicio('Subiu e parou', 'barra'); [[-55, 100], [-52, 101], [-48, 102.5], [-45, 104], [-41, 105], [-38, 107], [-34, 108.5], [-31, 110], [-27, 110], [-24, 110], [-20, 110], [-17, 110], [-13, 110], [-10, 110], [-6, 110], [-3, 110]].forEach(([d, v]) => treino(dia(d), [[ex, [[v, 5]]]]));

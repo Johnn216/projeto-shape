@@ -5,7 +5,7 @@
   // ---------- parâmetros das regras (um lugar só) ----------
   const R = {
     kcalPorKg: 7700, janelaPeso: 14, janelaGasto: 28, folgaBalanca: 1.5, folgaDieta: 0.05, chegada: {pesagens: 3, dias: 21}, minPesagensRitmo: 6, minDiasDieta: 10, diasPreliminar: 21, diasEntreAjustes: 14, passoKcal: 200, minAjuste: 150, minDesfaz: 300, folgaManter: 1, saiuManter: 3, deficitMaxPct: 20,
-    quedaForcaPct: 5, quedaForcaExercicios: 3, semanasParaDeload: 6, dorAlta: 5, dorForte: 7, sonoBaixo: 6.5, proteinaMinPct: 85, cardioMinPct: 60,
+    quedaForcaPct: 5, quedaJuntosPct: 6, quedaSozinhoPct: 8, quedaForcaExercicios: 3, semanasParaDeload: 6, dorAlta: 5, dorForte: 7, sonoBaixo: 6.5, proteinaMinPct: 85, cardioMinPct: 60,
     ritmoFase: {cutting: [0.5, 1.0], manutencao: [0, 0.25], bulking: [0.25, 0.5]}, protCutting: 2.0, protBase: 1.8,
     bemEstarBaixo: 2, cinturaAltura: 0.5, diasComparaMedida: 21, diasEntreMedidas: 14, fracaoMagraMax: 0.35, perdaMinComposicao: 3, diasPausaDieta: 84, kcalFadiga: 150,
     // dias sem fazer o exercício → % de carga a menos na volta. A força perdida cresce com o tempo parado e volta rápido (Bosquet 2013; Halonen 2024); os cortes são do Shape.
@@ -169,35 +169,56 @@
   }
   const encerraCiclo = data => { const c = cicloAberto(); if (c) fecha(c, addDias(data, -1)); };
 
-  // Tendência de força por exercício: o que a pessoa conseguiria nos últimos 14 dias contra os 28 anteriores, na barra fixa com o corpo; recordes da semana. O platô é do CL.classe.
-  // O que uma sessão mostra: a melhor série, com a sobra somada (a anotada ou, sem ela, a que a semana pedia).
-  function capacidade(h, ex, corpo) {
+  // ---------- CONTA ÚNICA DE FORÇA ----------
+  // Todo lugar do app que diz que a força caiu (alerta, classe da Evolução, veredito da semana, treino contra o anterior) sai daqui: capacidades, entreTreinos, variacao e quedas. Um teste barra conta nova.
+  // capacidades: uma linha por treino, com a melhor série e a sobra somada (a anotada ou, sem ela, a que a semana pedia). c é a força num número só: com o corpo na barra fixa, sem a ajuda na assistida, segundos ou metros quando não há repetições.
+  function capacidades(exId, data, desde) {
+    const ex = N.por('tb_exercicio', exId) || {exercicio_id: exId}, tipo = g.CL ? g.CL.tipoDe(exId) : ehCorpo(ex) ? 'corpo' : contaAjuda(ex) ? 'assistido' : 'carga', limite = data ? addDias(data, 1) : null;
+    const ref = tipo === 'corpo' || tipo === 'assistido' ? pesoRef() : 0, h = tipo === 'tempo' || tipo === 'distancia' ? historico(exId, limite) : comReps(exId, limite);
+    return h.filter(x => !desde || x.data > desde).map(x => { const c = tipo === 'tempo' || tipo === 'distancia' ? semReps(x, tipo) : capacidade(x, ex, tipo === 'assistido' ? k => Math.max(1, ref - k) : k => ref + k); return c && c.c > 0 ? Object.assign({data: x.data, sessao_id: x.sessao_id, leve: x.deload}, c) : null; })
+      .filter((x, i, xs) => x && !xs.some((y, j) => y && y.sessao_id === x.sessao_id && (y.c > x.c || (y.c === x.c && j < i))));      // o exercício duas vezes no mesmo treino vale um ponto só
+  }
+  // Tempo e distância não têm sobra: vale o que foi feito.
+  function semReps(h, tipo) {
+    const ss = h.series.map(x => { const carga = +x.carga_kg || 0, feito = tipo === 'tempo' ? +x.tempo_segundos || x.repeticoes || 0 : (+x.distancia_m || 0) * (carga || 1); return {serie: x, carga: tipo === 'tempo' ? carga : 0, total: feito, reps: feito, anotada: true, naFaixa: true, aberta: false, c: feito, feito}; });
+    return ss.length ? ss.reduce((a, x) => x.c > a.c ? x : a) : null;
+  }
+  function capacidade(h, ex, peso) {
     const xs = h.series.filter(x => x.tipo_serie_id !== 'drop'); if (!xs.length) return null; const m = modo(h.data, N.por('tb_sessao', h.sessao_id));
     const se = N.de('tb_sessao_exercicio', 'sessao_id', h.sessao_id).find(x => x.exercicio_id === ex.exercicio_id), te = se && se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id), pedida = sobraDe(te || {rir_alvo: 2}, m);
-    const ss = xs.map(x => { const sobra = x.rir != null ? +x.rir : pedida, carga = corpo + (+x.carga_kg || 0), total = x.repeticoes + sobra; return {carga, total, reps: x.repeticoes, anotada: x.rir != null, naFaixa: !te || !(x.repeticoes < te.repeticoes_min), c: carga * (1 + total / 30), aberta: sobra >= R.sobraAberta}; });
+    const ss = xs.map(x => { const sobra = x.rir != null ? +x.rir : pedida, carga = peso(+x.carga_kg || 0), total = x.repeticoes + sobra; return {serie: x, carga, total, reps: x.repeticoes, anotada: x.rir != null, naFaixa: !te || !(x.repeticoes < te.repeticoes_min), c: carga * (1 + total / 30), feito: carga * (1 + x.repeticoes / 30), aberta: sobra >= R.sobraAberta}; });
     return ss.reduce((a, x) => x.c > a.c ? x : a);
   }
-  // Variação em %. Subir basta aparecer. Cair precisa de prova: duas sessões recentes perto do limite (sem a sobra anotada, basta uma delas), a última sem folga, abaixo de uma série antiga que tinha carga igual ou maior e repetições iguais ou maiores.
-  // Sem a sobra anotada, a queda tem de aparecer também nas repetições feitas: parar no número que o app pediu não é fraqueza. Assim nem a sobra que o ciclo pede, nem a semana leve, nem a carga que o próprio app tirou passam por queda.
-  function variacaoForca(pes, leves, data) {
+  // De um treino para outro, em %. Sem a sobra anotada nos dois, a queda tem de aparecer também no que foi feito: parar no número que o app pediu não é fraqueza.
+  const entreTreinos = (a, x) => { const q = x.c / a.c; return (q >= 1 || (x.anotada && a.anotada) ? q : Math.min(1, Math.max(q, x.feito / a.feito))) * 100 - 100; };
+  // Variação em %. Subir basta aparecer. Cair precisa de prova: duas sessões recentes perto do limite (sem a sobra anotada basta uma, se a outra não foi com folga), a última sem folga, abaixo de uma série antiga que tinha carga igual ou maior e repetições iguais ou maiores.
+  // firme: a última também precisa estar perto do limite. Sem a sobra anotada, a queda tem de aparecer também nas repetições feitas (entreTreinos). Assim nem a sobra que o ciclo pede, nem a semana leve, nem a carga que o próprio app tirou passam por queda.
+  function variacao(caps, data, firme) {
+    const pes = caps.filter(x => !x.leve && x.data <= data && x.data > addDias(data, -49)), leves = caps.filter(x => x.leve && x.data <= data).map(x => x.data);      // semana leve não é queda
     const corte = addDias(data, -14), larga = leves.some(d => d > corte) ? addDias(data, -21) : corte, novas = pes.filter(x => x.data > corte), rec = pes.filter(x => x.data > larga), ant = pes.filter(x => x.data <= larga && x.data > addDias(larga, -28));
     if (!novas.length || !ant.length) return null; const topo = xs => Math.max.apply(null, xs.map(x => x.c)), mr = topo(rec), ma = topo(ant); if (mr >= ma) return (mr - ma) / ma * 100;
     // Dentro da faixa, "4 ou mais" e a carga menor sem sobra anotada dizem só "pelo menos isto": a pessoa parou no combinado, não no limite.
     const pesada = Math.max.apply(null, ant.map(x => x.carga)), sobrou = x => x.naFaixa && x.aberta, prova = x => !sobrou(x) && !(x.naFaixa && !x.anotada && x.carga < pesada - 0.01);
-    if (rec.length < 2 || rec.filter(prova).length < (rec.every(x => x.anotada) ? 2 : 1) || sobrou(rec[rec.length - 1])) return null;
-    const feito = x => x.carga * (1 + x.reps / 30), quedaDe = (x, a) => { const q = x.c / a.c, f = feito(x) / feito(a); return (x.anotada && a.anotada ? q : Math.max(q, f)) * 100 - 100; };
-    // Contra cada sessão antiga vale a melhor das recentes; das quedas, a segunda maior, para um dia fora da curva não decidir sozinho.
-    const quedas = ant.map(a => rec.some(x => x.carga > a.carga + 0.01 || x.total > a.total) ? null : Math.max.apply(null, rec.map(x => quedaDe(x, a)))).filter(v => v != null && v < 0).sort((a, b) => a - b);
-    return quedas.length ? quedas[quedas.length > 2 ? 1 : 0] : null;
+    if (rec.length < 2 || rec.filter(prova).length < (rec.every(x => x.anotada) || rec.some(sobrou) ? 2 : 1) || (firme ? !prova(rec[rec.length - 1]) : sobrou(rec[rec.length - 1]))) return null;
+    // Contra cada sessão antiga vale a melhor das recentes. Um dia fora da curva não decide sozinho: com três ou mais antigas, a queda tem de aparecer contra duas; com três quedas ou mais, vale a segunda maior.
+    const quedas = ant.map(a => rec.some(x => x.carga > a.carga + 0.01 || x.total > a.total) ? null : Math.max.apply(null, rec.map(x => entreTreinos(a, x)))).filter(v => v != null && v < 0).sort((a, b) => a - b);
+    return quedas.length && !(quedas.length === 1 && ant.length > 2) ? quedas[quedas.length > 2 ? 1 : 0] : null;
   }
+  // Quais exercícios caíram, e quanto: {id: variação}. Três ou mais juntos, vistos em 3 dias de treino: 5% cada um e pelo menos um com 6%. Um ou dois sozinhos, ou todos dos mesmos dois dias, podem ser só dias ruins: aí são 8%, com prova firme. Tempo e distância oscilam mais: o triplo.
+  function quedas(data) {
+    const v = N.linhas('tb_exercicio').map(ex => { const caps = capacidades(ex.exercicio_id, data, addDias(data, -49)), t = g.CL ? g.CL.tipoDe(ex.exercicio_id) : '', f = t === 'tempo' || t === 'distancia' ? 3 : 1, x = variacao(caps, data);
+      return {id: ex.exercicio_id, v: x, grau: -x / f, firme: x != null && variacao(caps, data, true) != null, dias: caps.filter(c => !c.leve && c.data > addDias(data, -14)).map(c => c.data)}; }).filter(x => x.v != null && x.grau >= R.quedaForcaPct);
+    const juntos = v.length >= R.quedaForcaExercicios && v.some(x => x.grau >= R.quedaJuntosPct) && new Set([].concat.apply([], v.map(x => x.dias))).size >= 3, out = {};
+    v.filter(x => juntos || (x.firme && x.grau >= R.quedaSozinhoPct)).forEach(x => { out[x.id] = x.v; }); return out;
+  }
+  // Força por exercício, com a variação dos últimos 14 dias contra os 28 anteriores e o recorde da semana. O platô é do CL.classe.
   function forca(data) {
     const out = [];
     N.linhas('tb_exercicio').forEach(ex => {
       const h = contaAjuda(ex) ? [] : comReps(ex.exercicio_id, addDias(data, 1)); if (!h.length) return;
-      const corpo = ehCorpo(ex) ? pesoRef() : 0, b = h.map(x => ({data: x.data, e: e1rm(melhor(x.series)), s: melhor(x.series), deload: x.deload}));
-      const pes = h.filter(x => !x.deload && x.data > addDias(data, -49)).map(x => Object.assign({data: x.data}, capacidade(x, ex, corpo))).filter(x => x.c > 0), leves = h.filter(x => x.deload).map(x => x.data);      // semana leve não é queda
+      const b = h.map(x => ({data: x.data, e: e1rm(melhor(x.series)), s: melhor(x.series), deload: x.deload}));
       const ult = b[b.length - 1], antes = b.slice(0, -1), recorde = antes.length > 0 && ult.data > addDias(data, -7) && ult.e > Math.max.apply(null, antes.map(x => x.e)) + 0.01;
-      out.push({id: ex.exercicio_id, nome: ex.nome, sessoes: b.length, atual: ult.e, melhorSerie: ult.s, ultimaData: ult.data, variacaoPct: variacaoForca(pes, leves, data), recorde, pontos: b});
+      out.push({id: ex.exercicio_id, nome: ex.nome, sessoes: b.length, atual: ult.e, melhorSerie: ult.s, ultimaData: ult.data, variacaoPct: variacao(capacidades(ex.exercicio_id, data, addDias(data, -49)), data), recorde, pontos: b});
     });
     return out.sort((a, b) => b.sessoes - a.sessoes);
   }
@@ -491,7 +512,7 @@
   function veredito(seg, data) {
     const fimS = addDias(seg, 6), f = fase(), algum = N.linhas('tb_sessao').some(s => s.data_sessao <= fimS && feitasDaSessao(s.sessao_id).length); if (!algum || (data && fimS >= data)) return null;
     const mt = meta('treinos_semana', fimS) || meta('treinos_semana', data) || 0, tr = diasTreinados(seg, fimS).size, cs = g.CL ? g.CL.classes(fimS).filter(c => ['avancando', 'estavel', 'parado', 'caindo'].includes(c.classe)) : [], n = k => cs.filter(c => c.classe === k).length;
-    const sobe = n('avancando'), cai = n('caindo'), forcaN = !cs.length ? null : cai > sobe ? -1 : sobe > cai && sobe * 3 >= cs.length ? 1 : 0, p = peso(fimS), sabeP = !!(p && f && p.ritmoPct != null), pesoN = !sabeP ? null : p.status === 'ok' ? 1 : p.status === 'comeco' || (p.status === 'lento' && p.segue) ? 0 : -1;
+    const sobe = n('avancando'), cai = n('caindo'), forcaN = !cs.length ? null : cai > sobe && cai >= Math.min(R.quedaForcaExercicios, cs.length) ? -1 : sobe > cai && sobe * 3 >= cs.length ? 1 : 0, p = peso(fimS), sabeP = !!(p && f && p.ritmoPct != null), pesoN = !sabeP ? null : p.status === 'ok' ? 1 : p.status === 'comeco' || (p.status === 'lento' && p.segue) ? 0 : -1;
     const partes = [mt ? tr + ' de ' + mt + ' treinos' : tr + (tr === 1 ? ' treino' : ' treinos'), forcaN == null ? null : forcaN > 0 ? 'força subindo em ' + sobe + ' de ' + cs.length + ' exercícios' : forcaN < 0 ? 'força caindo em ' + cai + ' de ' + cs.length + ' exercícios' : 'força estável',
       !sabeP ? null : p.status === 'ok' ? 'peso no ritmo da fase' : p.status === 'rapido' ? 'peso mudando rápido demais' : p.status === 'comeco' ? 'peso ainda no começo da fase' : p.segue ? 'peso andando devagar, com a dieta em dia' : 'peso mais devagar que o plano'].filter(Boolean), falta = [forcaN == null ? 'da força (poucos treinos registrados)' : null, !sabeP ? 'do peso (poucas pesagens)' : null].filter(Boolean), frase = listaE(partes);
     const treinoN = !mt ? 0 : tr >= mt ? 1 : tr >= mt - 1 ? 0 : -1, nota = treinoN + (forcaN || 0) + (pesoN || 0), cego = forcaN == null && pesoN == null, leve = semanaLeve(seg);
@@ -513,11 +534,11 @@
       add('ritmo_lento', seg, 'info', contra ? (sinal > 0 ? 'Peso caindo no ganho de massa' : 'Peso subindo no emagrecimento') : 'Peso quase parado', 'Ritmo de ' + num(Math.abs(p.ritmoPct), 2) + '% por semana' + (contra ? ', ao contrário da fase. ' : ', e a sua meta de calorias pede perto de ' + num(p.piso, 2) + '%. ')
         + (fugiu ? 'Você comeu em média ' + num(d.gt.ingestao, 0) + ' kcal, ' + (sinal > 0 ? 'abaixo' : 'acima') + ' da meta de ' + num(d.kcal, 0) + '.' : sinal > 0 ? 'Confira se você está comendo tudo o que o plano pede.' : 'Confira se todas as refeições estão entrando no registro.'));
     }
-    const fo = forca(data), quedas = fo.filter(x => x.variacaoPct != null && x.variacaoPct <= -R.quedaForcaPct);
-    if (quedas.length >= R.quedaForcaExercicios) add('queda_forca', seg, 'atencao', 'Força caindo em ' + quedas.length + ' exercícios', quedas.slice(0, 3).map(x => x.nome + ' ' + num(x.variacaoPct, 0) + '%').join(' · ') + '. ' + (sinal < 0 ? 'No emagrecimento isso pede mais sono ou um déficit menor.' : 'Confira o sono, a comida e se os treinos estão completos.'));
-    const sem = semanasSeguidas(data), ci = ciclo(data), emCiclo = !!ci && !ci.acabou, caiu = quedas.length >= R.quedaForcaExercicios + 1 && ![seg, ant, addDias(ant, -7)].some(semanaLeve);      // acabou de sair de uma: outra não resolve
+    const cairam = quedas(data), fo = forca(data), queda = fo.filter(x => cairam[x.id] != null);
+    if (queda.length >= R.quedaForcaExercicios) add('queda_forca', seg, 'atencao', 'Força caindo em ' + queda.length + ' exercícios', queda.slice(0, 3).map(x => x.nome + ' ' + num(x.variacaoPct, 0) + '%').join(' · ') + '. ' + (sinal < 0 ? 'No emagrecimento isso pede mais sono ou um déficit menor.' : 'Confira o sono, a comida e se os treinos estão completos.'));
+    const sem = semanasSeguidas(data), ci = ciclo(data), emCiclo = !!ci && !ci.acabou, caiu = queda.length >= R.quedaForcaExercicios + 1 && ![seg, ant, addDias(ant, -7)].some(semanaLeve);      // acabou de sair de uma: outra não resolve
     if (emCiclo && ci.deload) add('ciclo_treino', 'leve:' + ci.linha.ciclo_id + ':' + ci.leve, 'info', 'Semana leve do ciclo', 'Mesmas cargas, metade das séries e ' + R.sobraDeload + ' repetições de sobra. Se não for a hora, adie ou pule na tela de treino.');
-    else if ((!emCiclo && sem >= R.semanasParaDeload) || caiu) add('deload', seg, 'info', 'Hora de uma semana de deload', (sem >= R.semanasParaDeload ? sem + ' semanas seguidas de treino. ' : 'A força caiu em ' + quedas.length + ' exercícios. ') + 'Nesta semana: mesmas cargas, metade das séries, ' + R.sobraDeload + ' repetições de sobra.', temCiclo() ? {tipo: 'deload'} : null);
+    else if ((!emCiclo && sem >= R.semanasParaDeload) || caiu) add('deload', seg, 'info', 'Hora de uma semana de deload', (sem >= R.semanasParaDeload ? sem + ' semanas seguidas de treino. ' : 'A força caiu em ' + queda.length + ' exercícios. ') + 'Nesta semana: mesmas cargas, metade das séries, ' + R.sobraDeload + ' repetições de sobra.', temCiclo() ? {tipo: 'deload'} : null);
     if (ci && ci.acabou && !ci.linha.data_fim) add('ciclo_treino', 'fim:' + ci.linha.ciclo_id, 'info', 'Ciclo de ' + ci.total + ' semanas fechado', 'Outro igual começa com mais sobra e aperta a cada semana.', {tipo: 'ciclo', semanas: ci.linha.semanas});
     const ve = veredito(ant, data); if (ve) add('veredito_semana', ant, 'info', ve.titulo, ve.texto);
     const ultT = Array.from(diasTreinados(addDias(data, -400), addDias(data, -1))).sort().pop(), parado = ultT ? diasEntre(ultT, data) : 0;
@@ -597,5 +618,5 @@
     return L.join('\n');
   }
   g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
-    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, viraFase, previaMeta, novaMeta, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
+    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, viraFase, previaMeta, novaMeta, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
 })(typeof window !== 'undefined' ? window : globalThis);
