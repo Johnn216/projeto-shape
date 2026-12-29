@@ -277,3 +277,39 @@ test('juntar com notas que não cabem avisa e não muda nada', () => {
   const {A, B} = dois(), foto = () => JSON.stringify(['tb_sessao', 'tb_sessao_exercicio', 'tb_serie'].map(x => N.linhas(x))); [A, B].forEach((s, i) => N.grava('tb_sessao', Object.assign({}, s, {observacao: String(i).repeat(400)})));
   const f = foto(); assert.match(RT.juntaTreinos(N.por('tb_sessao', A.sessao_id), N.por('tb_sessao', B.sessao_id)).erro, /600/); assert.equal(foto(), f);
 });
+
+// ---------- que série serve de referência para a próxima ----------
+// Marca as séries na ordem em que estão, aceitando o que o app sugere; "p" diz quem ganha um drop logo depois.
+const aceita = (e, i, d, dropa, primeira) => { const se = e.itens[i].se.sessao_exercicio_id; let n = 0;
+  for (;;) { const it = abre(e).itens[i], j = it.series.findIndex(x => !x.concluida_em); if (j < 0) return it.series; const x = it.series[j], v = RT.previsto(it, j, RT.dica(it, d, e.sessao.treino_id)), nn = it.series.slice(0, j + 1).filter(y => !RT.drop(y) && !RT.aquec(y)).length;
+    N.grava('tb_serie', Object.assign({}, x, {carga_kg: v.c == null ? primeira : v.c, repeticoes: v.r, rir: 2, concluida_em: d + 'T10:' + String(10 + n++).padStart(2, '0') + ':00.000Z'})); if (!RT.drop(x) && !RT.aquec(x) && dropa(nn)) RT.insereSeries(se, j + 1, [{tipo_serie_id: 'drop'}]); } };
+const cargas = (ss, f) => ss.filter(f).map(x => +x.carga_kg), normal = x => !RT.drop(x) && !RT.aquec(x);
+const noDia = (tid, d) => RT.gravaRascunho(RT.rascunho(d, tid));
+test('drop no meio: a série normal seguinte volta à carga da normal, e o próximo treino não herda a do drop', () => {
+  for (const dropa of [() => true, n => n === 2, n => n === 1]) {
+    const t = nova(), te = T.prescricao(t.treino_id)[0], d = k => U.addDias(U.hoje(), k); sessao(g, d(-14), te, Array.from({length: te.series_alvo}, () => [20, te.repeticoes_min, 2]));
+    const ss = aceita(noDia(t.treino_id, d(-7)), 0, d(-7), dropa), n = cargas(ss, normal); assert.equal(n.length, te.series_alvo); assert.deepEqual(n, n.map(() => 20)); assert.ok(cargas(ss, RT.drop).every(c => c < 20) && ss.some(RT.drop));
+    const it = noDia(t.treino_id, d(0)).itens[0], px = RT.dica(it, d(0), t.treino_id); it.series.forEach((_, j) => assert.ok(RT.previsto(it, j, px).c >= 20, 'próximo treino'));
+  }
+});
+test('drop no meio: vale também na primeira vez, com carga por série, com a progressão desligada e depois de a pessoa mudar a carga', () => {
+  let t = nova(), e = comeca(t.treino_id); assert.deepEqual(new Set(cargas(aceita(e, 0, U.hoje(), () => true, 30), normal)), new Set([30]), 'primeira vez');
+  const com4 = f => { t = nova(); const te0 = T.prescricao(t.treino_id)[0]; N.grava('tb_treino_exercicio', Object.assign({}, te0, {series_alvo: 4})); const te = N.por('tb_treino_exercicio', te0.treino_exercicio_id); if (f) f(te); sessao(g, U.addDias(U.hoje(), -7), te, [[50, te.repeticoes_min, 2], [60, te.repeticoes_min, 2], [70, te.repeticoes_min, 2], [80, te.repeticoes_min, 2]]); return comeca(t.treino_id); };
+  assert.deepEqual(cargas(aceita(com4(), 0, U.hoje(), () => true), normal), [50, 60, 70, 80], 'escada');
+  assert.deepEqual(cargas(aceita(com4(te => N.grava('tb_exercicio', Object.assign({}, N.por('tb_exercicio', te.exercicio_id), {progressao_desligada: true}))), 0, U.hoje(), () => true), normal), [50, 60, 70, 80], 'progressão desligada');
+  e = com4(); const id = ids(e)[0]; faz(T.seriesDe(id)[0], {carga_kg: 55}); RT.insereSeries(id, 1, [{tipo_serie_id: 'drop'}]); faz(T.seriesDe(id)[1], {carga_kg: 40});
+  const it = abre(e).itens[0], px = RT.dica(it, U.hoje(), t.treino_id); assert.deepEqual([2, 3, 4].map(j => RT.previsto(it, j, px).c), [65, 75, 85], 'a diferença vem da normal, não do drop');
+});
+test('aquecimento não é referência; falha é; e cada drop desce a partir da série logo antes dele', () => {
+  const t = nova(), te = T.prescricao(t.treino_id)[0], n = te.series_alvo; sessao(g, U.addDias(U.hoje(), -7), te, Array.from({length: n}, () => [40, te.repeticoes_min, 2]));
+  const e = comeca(t.treino_id), id = ids(e)[0], ve = () => { const it = abre(e).itens[0], px = RT.dica(it, U.hoje(), t.treino_id); return it.series.map((_, j) => RT.previsto(it, j, px).c); };
+  RT.insereSeries(id, 0, [{tipo_serie_id: 'aquecimento'}]); faz(T.seriesDe(id)[0], {carga_kg: 15}); assert.ok(ve().slice(1).every(c => c === 40), 'aquecimento');
+  faz(T.seriesDe(id)[1], {carga_kg: 44, tipo_serie_id: 'falha'}); assert.equal(ve()[2], 44, 'falha');
+  RT.insereSeries(id, 2, [{tipo_serie_id: 'drop'}, {tipo_serie_id: 'drop'}]); faz(T.seriesDe(id)[2], {carga_kg: 30}); let v = ve(); assert.ok(v[3] < 30, 'segundo drop desce do primeiro'); assert.equal(v[4], 44);
+  RT.insereSeries(id, 5, [{tipo_serie_id: 'drop'}]); v = ve(); assert.ok(v[5] < 44 && v[5] > 30, 'drop de uma série por fazer: desce da carga dela, não do último drop');
+});
+test('barra com ajuda: drop aumenta a ajuda, e a série seguinte volta à de antes', () => {
+  const t = nova(), te0 = T.prescricao(t.treino_id)[0], ex = exercicio('Barra na máquina de ajuda', 'maquina', {tipo_registro_id: 'corpo_ajuda'}); N.grava('tb_treino_exercicio', Object.assign({}, te0, {exercicio_id: ex})); const te = N.por('tb_treino_exercicio', te0.treino_exercicio_id);
+  sessao(g, U.addDias(U.hoje(), -7), te, Array.from({length: te.series_alvo}, () => [20, te.repeticoes_min, 2])); const ss = aceita(comeca(t.treino_id), 0, U.hoje(), () => true);
+  assert.ok(cargas(ss, normal).every(c => c === 20)); assert.ok(cargas(ss, RT.drop).every(c => c > 20));
+});

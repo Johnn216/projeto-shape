@@ -174,7 +174,7 @@
       : f ? fs.map(x => RT.curto(RT.valores(x, med), med, un)).join(' · ') : n + (alvo ? ' × ' + alvo : ' séries') + (med.c && px.carga > 0 ? ' · ' + C.txtUn(px.carga, un) : ''));
     const pts = n <= 6 ? `<span class="exr-pts" aria-hidden="true">${it.series.filter(x => !RT.aquec(x)).map(x => `<i${feita(x) ? ' class="ok"' : ''}></i>`).join('')}</span>` : `<span class="exr-ct" aria-hidden="true">${f}/${n}</span>`;
     return `<section class="card exr${on ? ' aberto' : ''}${n && f === n ? ' feito' : ''}${sup ? ' sup' + (gr[gr.length - 1] === it ? ' sup-fim' : '') : ''}" data-se="${esc(id)}">
-      <button type="button" class="exr-cab" data-a="tr-abrir" aria-expanded="${on}" aria-label="${esc(ex.nome)}: ${f} de ${n} séries feitas${sup ? ', em supersérie' : ''}"><span class="exr-n">${n && f === n ? IC.ok : i + 1}</span><span class="exr-t"><b>${esc(ex.nome)}</b><small>${esc(resumo)}</small></span>${aj && !on ? `<span class="pill warn">${aj.tipo === 'pular' ? 'Pular' : 'Reduzir'}</span>` : ''}${pts}<span class="exr-s">${IC.seta}</span></button>
+      <button type="button" class="exr-cab" data-a="tr-abrir" aria-expanded="${on}" aria-label="${esc(ex.nome)}: ${f} de ${n} séries feitas${sup ? ', em supersérie' : ''}"><span class="exr-n">${n && f === n ? IC.ok : i + 1}</span><span class="exr-t"><b>${esc(ex.nome)}</b><small>${esc(resumo)}</small></span>${aj && !on ? `<span class="pill warn">${aj.tipo === 'parar' ? 'Não faça' : aj.tipo === 'pular' ? 'Pular' : 'Reduzir'}</span>` : ''}${pts}<span class="exr-s">${IC.seta}</span></button>
       ${on ? corpoEx(it, i, cx, e, px, aj, ex, un) : ''}</section>`;
   }
   const temHorario = () => RT.pronto();
