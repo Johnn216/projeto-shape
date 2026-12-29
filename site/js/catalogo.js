@@ -8,8 +8,8 @@
   const slug = s => sem(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   // ---------- nomes ----------
-  // Músculos que a pessoa procura e que não são um dos 10 grupos de volume.
-  const ALVOS = {trapezio: 'Trapézio', lombar: 'Lombar', antebraco: 'Antebraço', manguito: 'Manguito rotador', adutores: 'Adutores', tibial: 'Tibial anterior'};
+  // O que a pessoa procura e não é um dos 10 grupos de volume: outros músculos, fôlego e equilíbrio.
+  const ALVOS = {trapezio: 'Trapézio', lombar: 'Lombar', antebraco: 'Antebraço', manguito: 'Manguito rotador', adutores: 'Adutores', tibial: 'Tibial anterior', folego: 'Fôlego', equilibrio: 'Equilíbrio'};
   // Equipamentos que a conta pode ainda não ter no banco: [nome, o que entra no lugar, o que entra quando não há carga].
   const EXTRA = {kettlebell: ['Kettlebell', 'halter'], elastico: ['Elástico', 'peso_corporal'], anilha: ['Anilha', 'maquina'], suspensao: ['Fita de suspensão', 'peso_corporal'], outro: ['Outro equipamento', 'maquina', 'peso_corporal']};
   // Outras palavras que levam ao grupo na busca.
@@ -121,10 +121,10 @@
   const rotulo = f => [nomeMusculo(f.principal), f.equipNome].filter(Boolean).join(' · ');
 
   // ---------- busca: a mesma no editor, no treino e onde mais precisar ----------
-  // o: {q, musculo (grupo ou alvo), equip, fora (Set de exercicio_id)}. Primeiro o que a pessoa já tem, depois a biblioteca.
+  // o: {q, musculo (grupo ou alvo), parte (parte do músculo, em corpo-mapa.js), equip, fora (Set de exercicio_id)}. Primeiro o que a pessoa já tem, depois a biblioteca.
   function busca(o) {
     const q = sem(o.q), termos = q.split(/\s+/).filter(Boolean), fora = o.fora || new Set();
-    const serve = (f, texto) => (!o.musculo || f.principal === o.musculo || (f.item && f.item.alvo === o.musculo) || f.musculos.some(m => m[1] === 1 && m[0] === o.musculo)) && (!o.equip || f.equip === o.equip) && termos.every(t => texto.includes(t));
+    const serve = (f, texto) => (!o.musculo || f.principal === o.musculo || (f.item && f.item.alvo === o.musculo) || f.musculos.some(m => m[1] === 1 && m[0] === o.musculo)) && (!o.parte || g.MC.trabalha(f, o.parte)) && (!o.equip || f.equip === o.equip) && termos.every(t => texto.includes(t));
     const nota = f => { const n = sem(f.nome); return !q ? 0 : n === q ? 0 : n.startsWith(q) || (f.item && termos.length > 1 && sem(f.item.apelidos).includes(q)) ? 1 : termos.every(t => (' ' + n).includes(' ' + t)) ? 2 : termos.every(t => n.includes(t)) ? 3 : 4; };
     const pronto = fs => fs.map(f => ({f, n: nota(f)})).sort((a, b) => a.n - b.n || a.f.nome.localeCompare(b.f.nome, 'pt-BR')).map(x => x.f);
     const texto = f => sem(f.nome + ' ' + f.equipNome + ' ' + nomeMusculo(f.principal) + ' ' + f.musculos.filter(m => m[1] === 1).map(m => m[0] + ' ' + (PALAVRAS[m[0]] || '')).join(' ')) + ' ' + (f.item ? f.item.busca : '');
