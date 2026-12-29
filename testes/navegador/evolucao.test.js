@@ -109,3 +109,21 @@ test('nada vaza para os lados nem corta texto em 5 larguras, com a fonte de rese
     assert.deepEqual(erros, [], w + 'px'); await ctx.close();
   }
 });
+
+test('treino com drops: resumo, Hoje, imagem, lista e relatório do Histórico mostram o mesmo total', async () => {
+  const {ctx, pag, erros} = await abre(390, 844);
+  const x = await pag.evaluate(() => {
+    const N = window.N, T = window.T, U = N.U, d = U.hoje(), tr = T.treinoDoDia(d) || T.treinos()[0], sid = U.uuid();
+    N.grava('tb_sessao', {sessao_id: sid, treino_id: tr.treino_id, data_sessao: d, iniciada_em: d + 'T10:00:00Z', concluida_em: d + 'T11:00:00Z'});
+    T.prescricao(tr.treino_id).slice(0, 2).forEach((te, i) => { const se = U.uuid(); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: i + 1});
+      ['aquecimento', 'trabalho', 'trabalho', 'drop', 'drop', 'falha'].forEach((t, k) => N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: se, ordem: k + 1, tipo_serie_id: t, carga_kg: 40, repeticoes: 10, concluida_em: d + 'T10:30:00Z'})); });
+    const im = window.IMG.dados(sid); return {sid, imagem: im.numeros[0], porEx: im.exercicios.map(e => e.series)};
+  });
+  assert.deepEqual(x.imagem, ['6', 'séries']); assert.deepEqual(x.porEx, [3, 3]);
+  const vai = async (h, sel) => { await pag.evaluate(v => { location.hash = v; }, h); await pag.waitForSelector(sel); };
+  await vai('#treino', '.trn-st'); assert.match(await pag.innerText('.trn-st .stat >> nth=0'), /^6\s+séries feitas$/i);
+  await vai('#hoje', 'p.foco'); assert.match(await pag.innerText('p.foco'), /Treino concluído: 6 séries/);
+  await vai('#historico', `li[data-sessao="${x.sid}"]`); assert.match(await pag.innerText(`li[data-sessao="${x.sid}"] small`), / 6 séries /);
+  await pag.click('[data-a=ht-aba][data-v=mes]'); await pag.waitForSelector('.ht-rel');
+  assert.match(await pag.innerText('.ht-rel'), /(^|\s)6\s+séries/i); assert.deepEqual(erros, []); await ctx.close();
+});
