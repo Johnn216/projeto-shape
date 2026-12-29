@@ -127,6 +127,17 @@ test('meta de peso atingida: a tela Hoje oferece manter ou nova meta, e nada mud
   }
 });
 
+test('meta batida sem toque: Hoje, Dieta, Corpo e Plano mostram manutenção, e salvar o Plano não grava nada', async () => {
+  const {pag, c, larga, redesenha, fim} = await abre({tela: {width: 360, height: 740}});
+  await pag.evaluate(() => { const {N} = window, U = N.U, h = U.hoje(); N.grava('tb_perfil', Object.assign({}, N.linhas('tb_perfil')[0], {altura_cm: 205})); for (let i = 20; i >= 0; i--) N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: U.addDias(h, -i), valor: 75.7, origem_medicao_id: 'manual'});
+    [['tb_fase', 'data_inicio'], ['tb_meta', 'vigente_desde']].forEach(([t, k]) => N.linhas(t).slice().forEach(l => N.grava(t, Object.assign({}, l, {[k]: U.addDias(h, -40)})))); }); await redesenha();
+  const e = await pag.evaluate(() => { const T = window.T, h = window.N.U.hoje(); return {vale: T.meta('kcal', h), gravada: +T.metaLinha('kcal', h).valor, metas: JSON.stringify(window.N.linhas('tb_meta')), abaixo: !!T.peso(h).abaixo}; }); assert.ok(e.vale > e.gravada && e.abaixo, JSON.stringify(e)); const txt = e.vale.toLocaleString('pt-BR');
+  for (const [tela, re] of [['hoje', /Peso abaixo do saudável para a sua altura[^]*médico ou nutricionista/], ['dieta', null], ['corpo', /Abaixo do saudável[^]*As calorias já não pedem déficit/], ['plano', /Hoje valem [\d.]+ kcal, sem déficit/]]) {
+    await pag.goto(srv.url + '#' + tela); await pag.waitForTimeout(300); const x = await pag.textContent('main'); if (tela !== 'corpo') assert.ok(x.includes(txt), tela + ' mostra ' + txt); if (re) assert.match(x, re, tela); assert.ok(await larga() <= 0, tela); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/baixo-' + tela + '.png', fullPage: true});
+  }
+  await c('form[data-form=metas] [type=submit]'); assert.equal(await pag.evaluate(() => JSON.stringify(window.N.linhas('tb_meta'))), e.metas, 'nada mudou no formulário, nada grava'); await fim();
+});
+
 // Dois aparelhos na mesma conta. O celular ficou aberto com dados antigos; o computador criou outra meta.
 async function doisAparelhos() {
   const nuvem = criar(), s = await iniciar(nuvem.troca), dia = d => new Date(Date.parse('2026-12-28T12:00:00Z') - d * 864e5).toISOString().slice(0, 10), u = {usuario_id: 'conta-1'};
