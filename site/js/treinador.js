@@ -4,7 +4,7 @@
   const N = g.N, U = N.U, {addDias, diasEntre, segundaDe, media, soma, arred, num, kg, fmtData} = U;
   // ---------- parâmetros das regras (um lugar só) ----------
   const R = {
-    kcalPorKg: 7700, janelaPeso: 14, janelaGasto: 56, pesoFormula: 270, folgaBalanca: 1.5, folgaDieta: 0.05, chegada: {pesagens: 3, dias: 21}, minPesagensRitmo: 6, minDiasDieta: 10, diasPreliminar: 21, diasEntreAjustes: 14, passoKcal: 200, diasPasso: 2, voltaAoMinimoPct: 1, minAjuste: 150, minDesfaz: 300, diasDesfaz: 28, folgaManter: 1, gastoMax: 2, gastoMaxPerda: 1.75, pesoEstranho: 0.12, saiuManter: 3, deficitMaxPct: 20,
+    kcalPorKg: 7700, janelaPeso: 14, janelaGasto: 56, pesoFormula: 270, folgaBalanca: 1.5, folgaDieta: 0.05, chegada: {pesagens: 3, dias: 21}, minPesagensRitmo: 6, minDiasDieta: 10, diasPreliminar: 21, diasEntreAjustes: 14, passoKcal: 200, diasPasso: 2, voltaAoMinimoPct: 1, minAjuste: 150, minDesfaz: 300, diasDesfaz: 28, folgaManter: 1, gastoMax: 2, gastoMaxPerda: 1.75, pesoEstranho: 0.12, saiuManter: 3, perdaManter: 3, perdaClara: 5, perdaMinPct: 0.1, metadePerda: 21, passoVolta: 100, deficitMaxPct: 20,
     quedaForcaPct: 5, quedaJuntosPct: 6, quedaSozinhoPct: 8, quedaForcaExercicios: 3, sobeFolgaPct: 1, semanasParaDeload: 6, dorAlta: 5, dorForte: 7, sonoBaixo: 6.5, proteinaMinPct: 85, cardioMinPct: 60,
     ritmoFase: {cutting: [0.5, 1.0], manutencao: [0, 0.25], bulking: [0.25, 0.5]}, protCutting: 2.0, protBase: 1.8,
     bemEstarBaixo: 2, cinturaAltura: 0.5, diasComparaMedida: 21, diasEntreMedidas: 14, fracaoMagraMax: 0.35, perdaMinComposicao: 3, diasPausaDieta: 84, kcalFadiga: 150,
@@ -339,7 +339,7 @@
   });
   // O gasto para não perder peso. Se a balança cai mais do que a anotação explica, falta comida no prato ou no registro: vale o que o app pediu nos mesmos dias, somado ao que o corpo perdeu. Assim quem anota só parte não recebe cada vez menos.
   // teto = o maior gasto aceito por esse caminho, em vezes o basal: quem come menos do que a meta e anota certo dá o mesmo sinal, e não pode receber cada vez mais.
-  // Limite conhecido: depois da meta de perda, essa pessoa vê calorias acima do que gasta: até 795 se come 80% do pedido, 1.100 com 70% e 1.520 com 60%. Se passar a comer tudo, o app se corrige em cerca de 30 a 50 dias.
+  // Limite conhecido: depois da meta de perda, essa pessoa, anotando ou não, vê calorias acima do que gasta: até 795 se come 80% do pedido, 1.100 com 70% e 1.520 com 60%. Se passar a comer tudo, o app se corrige em cerca de 30 a 50 dias.
   function gastoSeguro(gt, data, dado, teto) {
     const t = gastoFirme(gt), x = gt.base === 'formula' && gt.balanca || (gt.base === 'adaptativo' && !gt.preliminar ? gt : null); if (!t || !x || x.kgDia == null) return t;
     const pediu = media(Array.from({length: x.janela}, (_, i) => { const d = addDias(data, -1 - i), v = dado && dado(d); if (v != null) return v; const m = metaLinha('kcal', d); return m ? +m.valor : null; }).filter(x => x != null)); if (pediu == null) return t;
@@ -408,7 +408,7 @@
   const gastoCru = data => uma('g:' + data, () => contaGasto(data));
   const gasto = data => Object.assign({}, uma('G:' + data, () => {
     const gt = gastoCru(data), sp = semPerder(data);
-    if (gt.base === 'formula' && gt.balanca && (sp || !rumo(fase()))) return Object.assign({}, gt, gt.balanca, {base: 'balanca', confianca: 'média', preliminar: false, tdee: arred(gastoSeguro(gt, data, sp && sp.pediu), 10)});
+    if (gt.base === 'formula' && gt.balanca && (sp || !rumo(fase()) && (perdaFirme(data) || acimaDaFormula(gt, data)))) return Object.assign({}, gt, gt.balanca, {base: 'balanca', confianca: 'média', preliminar: false, tdee: arred(gastoSeguro(gt, data, sp && sp.pediu), 10)});
     if (gt.base !== 'adaptativo' || gt.preliminar) return gt; const t = arred(gastoSeguro(gt, data, sp && sp.pediu, !sp && rumo(fase()) < 0 ? R.gastoMaxPerda : R.gastoMax), 10); return t > gt.tdee ? Object.assign({}, gt, {tdee: t, anotado: gt.tdee}) : gt;
   }));
   // Quem se pesa e quase não anota a comida: a balança de 28 a 56 dias diz se o pedido basta. Só serve para subir acima da fórmula e para desfazer essa subida. Abaixo da fórmula não baixa: sem anotação não dá para separar quem gasta pouco de quem come além do pedido. Na queda, desconta metade do erro da conta, para a oscilação não virar comida.
@@ -417,6 +417,17 @@
     const ps = ms.map(m => [diasEntre(ms[0].data_medicao, m.data_medicao), +m.valor]); if (ps[ps.length - 1][0] < 21) return null;
     const r = reta(ps); return {janela: J, kgDia: r.b < 0 ? Math.min(0, r.b + r.ep / 2) : r.b, erro: r.ep * R.kcalPorKg};
   }
+  // Na manutenção, a balança só pede mais comida quando a perda se sustenta. Água do ciclo, gripe e balança nova mexem no número sem mudar o corpo: a perda precisa aparecer na média de 14 dias, longe do peso a manter, e nas duas metades da janela.
+  function perdaFirme(data) {
+    const f = fase(); if (!f) return false; const alvo = +f.peso_meta_kg, ms = pesosAte(data).filter(m => m.data_medicao >= f.data_inicio), de = n => ms.filter(m => m.data_medicao > addDias(data, -n)), q = de(14).map(m => +m.valor); if (q.length < 2) return false;
+    const m14 = media(q), pc = (alvo - m14) / alvo * 100;
+    if (pc < R.perdaManter) return false; if (pc >= R.perdaClara || m14 < pesoMinimo()) return true;
+    const cai = xs => xs.length >= 3 && reta(xs.map(m => [diasEntre(xs[0].data_medicao, m.data_medicao), +m.valor])).b < -R.perdaMinPct * alvo / 700;
+    return cai(de(R.metadePerda)) && cai(de(2 * R.metadePerda).filter(m => m.data_medicao <= addDias(data, -R.metadePerda)));
+  }
+  // Até onde uma subida pode ser desfeita: a fórmula no peso que a pessoa quer manter.
+  const pisoManter = (gt, data) => { const b = basal(+fase().peso_meta_kg, data); return arred(b ? b * 1.5 : gt.formula, 50); };
+  const acimaDaFormula = (gt, data) => { const m = fase() && metaLinha('kcal', data); return !!m && +m.valor > pisoManter(gt, data); };
   function contaGasto(data) {
     const p = pesoBase(data), fimJ = addDias(data, -1), longa = p && p.diaFase != null ? Math.max(R.janelaPeso, Math.min(R.janelaGasto, p.diaFase - 7)) : R.janelaPeso;
     const le = J => { const ini = addDias(fimJ, 1 - J), kc = []; for (let i = 0; i < J; i++) { const n = nutricao(addDias(ini, i)); if (n.n) kc.push(n.kcal); }
@@ -441,13 +452,21 @@
   function ajusteCalorias(data) {
     const f = fase(), p = peso(data), ml = metaLinha('kcal', data); if (!f || !p || !ml) return null;
     if (p.bateu || (semPerder(data) || {}).kcal) return null;      // meta batida ou peso baixo demais: a dieta já está segurada na manutenção e espera a escolha da pessoa
-    const atual = +ml.valor, sinal = rumo(f), gt = gasto(data), tmb = basal(p.atual, data), recente = diasEntre(ml.vigente_desde, data) < R.diasEntreAjustes, ruido = Math.max(R.minAjuste, Math.min(R.passoKcal, 2 * (gt.erro || 0)));      // diferença menor que o erro da conta não é motivo para mexer na dieta
+    const atual = +ml.valor, sinal = rumo(f), gt = gasto(data), volta = gt.base === 'balanca' && !sinal && !p.baixa, tmb = basal(p.atual, data), recente = diasEntre(ml.vigente_desde, data) < R.diasEntreAjustes, ruido = Math.max(R.minAjuste, Math.min(R.passoKcal, 2 * (gt.erro || 0)));      // diferença menor que o erro da conta não é motivo para mexer na dieta
     // Meta abaixo do peso saudável: as calorias ficam na manutenção. Sobem se faltar comida e só descem se o peso passou do que era e segue subindo, sempre de 200 em 200 e nunca abaixo do gasto.
     if (p.baixa && !sinal) {
       const t = gastoFirme(gt), k = t && arred(t, 50), ref = Math.max(+f.peso_inicial_kg, pesoMinimo()), dias = diasEntre(ml.vigente_desde, data); if (!k) return null;
       if (!recente && !gt.preliminar && gt.kgDia > (gt.erro || 0) / R.kcalPorKg && p.atual > ref * (1 + R.folgaManter / 100) && atual - k >= ruido) return {atual, sugerida: Math.max(k, atual - R.passoKcal), motivo: 'O peso subiu de ' + num(+f.peso_inicial_kg) + ' para ' + num(p.atual) + ' kg, e o gasto estimado é de ' + num(k, 0) + ' kcal. A dieta continua na manutenção, sem déficit.', base: gt.base};
       return k - atual >= (recente ? R.minDesfaz : ruido) && (dias >= R.diasPasso || N.de('tb_meta', 'indicador_id', 'kcal').length === 1) ? {atual, sugerida: Math.min(k, atual + R.passoKcal), motivo: 'A meta de ' + kg(+f.peso_meta_kg) + ' kg fica abaixo do peso saudável para a sua altura, a partir de ' + kg(pesoMinimo()) + ' kg. Por isso a dieta fica na manutenção, sem déficit.', base: gt.base} : null;
     }
+    // O peso voltou e passou do que a pessoa quer manter: a subida que a balança pediu é desfeita, sem esperar a diferença grande dos outros ajustes e nunca abaixo da fórmula.
+    const m28 = volta && media(pesosAte(data).filter(m => m.data_medicao > addDias(data, -28)).map(m => +m.valor)), teto = f.peso_meta_kg * (1 + R.folgaManter / 100);
+    if (volta && !recente && acimaDaFormula(gt, data) && gt.kgDia >= 0 && m28 >= teto && p.atual >= teto) {
+      const k = Math.max(pisoManter(gt, data), Math.min(arred(gt.tdee, 50), atual - R.passoVolta), atual - R.passoKcal);
+      return k < atual ? {atual, sugerida: k, motivo: 'O peso voltou e passou dos ' + kg(+f.peso_meta_kg) + ' kg que você quer manter. Com isso, a dieta volta para perto do gasto estimado.', base: gt.base} : null;
+    }
+    // Parado abaixo do peso saudável, com uma meta saudável: a balança já não cai, mas falta comida para voltar.
+    if (volta && m28 && m28 < pesoMinimo() && p.atual < pesoMinimo() && diasEntre(ml.vigente_desde, data) >= R.diasDesfaz && gt.kgDia <= (gt.erro || 0) / R.kcalPorKg && atual + R.minAjuste <= gt.formula / 1.5 * R.gastoMax) return {atual, sugerida: arred(atual + R.minAjuste, 50), motivo: 'O peso está em ' + num(p.atual) + ' kg e não volta sozinho. Para a sua altura, o saudável começa em ' + kg(pesoMinimo()) + ' kg.', base: gt.base};
     const passo = v => Math.max(atual - R.passoKcal, Math.min(atual + R.passoKcal, v));
     const tdee = gt.base === 'adaptativo' ? gastoAjuste(gt) : gt.tdee, monta = (ideal, motivo) => { const x = metaPossivel(ideal, tdee, tmb, sinal), k = passo(x.kcal); return {atual, sugerida: k, motivo: motivo + (x.limite && k === x.kcal ? ' ' + LIMITE[x.limite] : ''), base: gt.base}; };
     // Meta de partida igual ou acima do gasto não emagrece: corrige sem esperar as semanas de ritmo, também de 200 em 200.
@@ -462,7 +481,7 @@
     } else if (p.status === 'rapido') { sug = atual - sinal * 150; motivo = indo + 'acima do teto de ' + num(f.ritmo_max_pct_semana, 2) + '%.'; }
     else if (p.status === 'lento') { sug = atual + sinal * 150; motivo = indo + (contra ? 'ao contrário da fase.' : 'abaixo do piso de ' + num(f.ritmo_min_pct_semana, 2) + '%.'); }
     if (sug == null) return null;
-    const o = monta(passo(sug), motivo), dif = o.sugerida - atual, fora = p.atual - f.peso_meta_kg; if (p.baixa && dif < 0) return null;
+    const o = monta(passo(sug), motivo), dif = o.sugerida - atual, fora = p.atual - f.peso_meta_kg; if (p.baixa && dif < 0 || volta && dif > 0 && !perdaFirme(data)) return null;
     // A sugestão nunca vai contra a balança: só desce se o peso anda acima do que a fase quer, e só sobe se anda abaixo. Exceção: subir de uma meta abaixo do basal ou de um déficit que a própria balança mostra acima de 20%.
     if (sinal && gt.kgDia != null && !(dif > 0 && sinal < 0 && (atual < (tmb || 0) || -gt.kgDia * R.kcalPorKg > tdee * R.deficitMaxPct / 100)) && dif * (sinal * p.atual * meioRitmo(f) / 7 - gt.kgDia) <= 0) return null;
     // Quem anota mais do que come parece gastar mais do que gasta. No ganho e na manutenção, a dieta só sobe se a balança dos últimos 28 dias também mostra menos do que a fase quer.
@@ -724,10 +743,13 @@
     else if (magro) add('marco_peso', 'magro:' + p.abaixo + (segura || p.ritmoPct > 0.1 ? ':' + seg : ''), 'atencao', 'Peso abaixo do saudável para a sua altura', magro + segura + 'Vale conversar com um médico ou nutricionista.', {tipo: 'nova_meta', rotulo: 'Definir nova meta'});
     else if (antes && !desceu && +f.peso_meta_kg === +antes.peso_meta_kg && p && p.falta <= p.atual * R.saiuManter / 100) add('marco_peso', 'meta:' + antes.fase_id, 'vitoria', 'Meta de peso atingida: ' + kg(+f.peso_meta_kg) + ' kg', 'A média dos últimos dias chegou lá. ' + (baixa ? 'Para a sua altura, o peso saudável começa em ' + kg(pesoMinimo()) + ' kg, então as calorias não descem' : 'A dieta passou para manutenção' + (kcalJa ? ', com ' + num(kcalJa, 0) + ' kcal por dia' : '') + ', e fica assim') + ' mesmo que o peso oscile.' + (baixa ? '' : ' Confira as porções em Dieta.') + ' Quando quiser, defina uma nova meta de peso.', {tipo: 'nova_meta', rotulo: 'Definir nova meta'});
     else if (um) add('marco_peso', String(um.kg), 'vitoria', (+f.peso_meta_kg < +f.peso_inicial_kg ? 'Marco: média abaixo de ' : 'Marco: média acima de ') + num(um.kg, 0) + ' kg', 'Faltam ' + num(p.falta) + ' kg para a meta da fase.');
-    if (f && !sinal && p && !magro && p.pesagens7 >= 3 && p.falta > p.atual * R.saiuManter / 100 && !(baixa && p.atual > f.peso_meta_kg)) add('marco_peso', 'fora:' + f.fase_id + ':' + seg, 'info', 'Peso ' + num(p.falta) + ' kg ' + (p.atual > f.peso_meta_kg ? 'acima' : 'abaixo') + ' do que você quer manter', 'A média dos últimos 7 dias está em ' + num(p.atual) + ' kg. A dieta continua na manutenção; se quiser voltar, defina uma nova meta.', {tipo: 'nova_meta', rotulo: 'Definir nova meta'});
+    // Quem se pesa uma ou duas vezes por semana também é avisado: valem as 3 últimas pesagens, com a média e a do meio concordando.
+    const pms = f && p ? pesosAte(data).filter(m => m.data_medicao >= f.data_inicio) : [], v3 = p && p.pesagens7 < 3 && pms.length && pms[pms.length - 1].data_medicao > addDias(data, -7) ? variosDias(pms, pms.length - 1) : null, visto = p && p.pesagens7 >= 3 ? {media: p.atual, mediana: p.atual} : v3;
+    const daMedia = 'A média ' + (v3 ? 'das últimas pesagens' : 'dos últimos 7 dias') + ' está em ', longeDe = (alvo, lado) => !!visto && [visto.media, visto.mediana].every(m => (lado ? m - alvo : Math.abs(m - alvo)) > alvo * R.saiuManter / 100);
+    if (f && !sinal && p && !magro && longeDe(+f.peso_meta_kg) && !(baixa && visto.media > f.peso_meta_kg)) add('marco_peso', 'fora:' + f.fase_id + ':' + seg, 'info', 'Peso ' + num(Math.abs(visto.media - f.peso_meta_kg)) + ' kg ' + (visto.media > f.peso_meta_kg ? 'acima' : 'abaixo') + ' do que você quer manter', daMedia + num(visto.media) + ' kg. A dieta continua na manutenção; se quiser voltar, defina uma nova meta.', {tipo: 'nova_meta', rotulo: 'Definir nova meta'});
     // Meta abaixo do saudável: a distância que conta é a do peso em que ela começou.
     const ref = p && baixa && !sinal ? Math.max(+f.peso_inicial_kg, pesoMinimo()) : null;
-    if (ref && !magro && p.pesagens7 >= 3 && p.atual > ref * (1 + R.saiuManter / 100)) add('marco_peso', 'subiu:' + f.fase_id + ':' + seg, 'info', 'Peso ' + num(p.atual - f.peso_inicial_kg) + ' kg acima de quando a meta começou', 'A média dos últimos 7 dias está em ' + num(p.atual) + ' kg. A dieta segue na manutenção, sem déficit, porque a meta fica abaixo do peso saudável. Confira as porções em Dieta ou defina outra meta, a partir de ' + kg(pesoMinimo()) + ' kg.', {tipo: 'nova_meta', rotulo: 'Definir nova meta'});
+    if (ref && !magro && longeDe(ref, true)) add('marco_peso', 'subiu:' + f.fase_id + ':' + seg, 'info', 'Peso ' + num(visto.media - f.peso_inicial_kg) + ' kg acima de quando a meta começou', daMedia + num(visto.media) + ' kg. A dieta segue na manutenção, sem déficit, porque a meta fica abaixo do peso saudável. Confira as porções em Dieta ou defina outra meta, a partir de ' + kg(pesoMinimo()) + ' kg.', {tipo: 'nova_meta', rotulo: 'Definir nova meta'});
     const ord = {atencao: 0, info: 1, vitoria: 2}, vez = a => a.acao && [a.acao, a.acao.outra].some(x => x && x.tipo === 'manter') ? -1 : ord[a.grav];      // a escolha que a dieta espera vem primeiro: a tela Hoje só mostra três avisos
     return A.sort((a, b) => vez(a) - vez(b));
   }
