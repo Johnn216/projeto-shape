@@ -37,6 +37,15 @@ test('dia de corrida com força: a corrida fica e a força encolhe; tempo em que
   e = dia('Emagrecer: força e tiros', 'Inferior e cardio leve'); v = DC.com(e, DC.corta(e, 45)); assert.ok(!v.itens.some(corre)); assert.equal(v.itens.length, e.itens.length - 1, 'no dia de força, sai o cardio do fim e a força fica inteira');
 });
 
+test('dia curto de tiros: o passo da corrida não anda para trás nem conta como completo, e a rotina guarda o começo', () => {
+  let vistos = 0;
+  for (const m of PL.programas()) { contaNova(); PL.usaConteudo(m.conteudo); for (const t of T.treinos()) { const e = RT.rascunho(dias(-2), t.treino_id), te = e.itens.map(it => it.te0).find(x => RT.passo(x, H) && !RT.passo(x, H).aq && RT.passo(x, H).p.n > 2); if (!te) continue;
+    const min = [20, 30, 45].find(n => { if (!DC.opcoes(e).includes(n)) return false; const y = DC.com(e, DC.corta(e, n)).itens.find(it => it.te0 === te); return y && y.series.length < RT.passo(te, H).p.n; }); if (!min) continue; vistos++;
+    const antes = RT.passo(te, H), v = DC.com(e, DC.corta(e, min)); RT.gravaRascunho(e); v.itens.find(it => it.te0 === te).series.forEach(x => faz(x, {carga_kg: null, repeticoes: null, tempo_segundos: antes.p.s}, dias(-2)));
+    const depois = RT.passo(te, H); assert.equal(depois.k, antes.k, m.nome); assert.equal(depois.c, antes.c, m.nome); assert.deepEqual(depois.p, antes.p); } }
+  assert.ok(vistos > 0, 'nenhum caso');
+});
+
 test('45 minutos num treino pouco maior: junta isolados de músculos que não se cruzam antes de tirar série', () => {
   contaNova(); const e = maior(), s = DC.segundos(e); let achou = 0;
   for (let min = Math.ceil(s / 60) + 2; min > 15; min--) { const v = DC.com(e, DC.corta(e, min)), m = DC.mudou(e, v); if (!m.pares.length) continue; achou++; if (achou === 1) assert.equal(m.series, 0, 'o primeiro passo é a supersérie');

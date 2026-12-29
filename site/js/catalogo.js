@@ -147,5 +147,9 @@
     return saida;
   }
 
-  g.CAT = {ITENS, FORCA, ALVOS, sem, por: id => porId[id] || null, porNome: n => porNome[sem(n)] || null, idConta, naConta, doExercicio, linha, idDe, usar, devolver, apaga, emUso, disponiveis, criar, editar, nomeCopia, ficha, rotulo, nomeMusculo, nomeEquip, busca, filtros, substitutos};
+  // Exercício de fôlego: conta como cardio e avança por passos (RT.passo), não por força.
+  const FOLEGO = /^(pular-corda|polichinelo|ondas-com-corda-naval)$/;
+  const folego = exId => { const x = doExercicio(exId); return x ? x.alvo === 'folego' || x.familia === 'cardio' || FOLEGO.test(x.id) : (N.por('tb_exercicio', exId) || {}).tipo_registro_id === 'distancia_tempo'; };
+
+  g.CAT = {ITENS, FORCA, ALVOS, sem, por: id => porId[id] || null, porNome: n => porNome[sem(n)] || null, idConta, naConta, doExercicio, folego, linha, idDe, usar, devolver, apaga, emUso, disponiveis, criar, editar, nomeCopia, ficha, rotulo, nomeMusculo, nomeEquip, busca, filtros, substitutos};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -66,7 +66,23 @@
   const mediana = xs => { const o = xs.slice().sort((a, b) => a - b); return o[Math.floor(o.length / 2)]; };
   const refeicoes = data => N.de('tb_refeicao', 'data_refeicao', data);
   const nutricao = data => { const r = refeicoes(data); return {n: r.length, kcal: soma(r.map(x => +x.kcal || 0)), prot: soma(r.map(x => +x.proteina_g || 0)), carb: soma(r.map(x => +x.carboidrato_g || 0)), gord: soma(r.map(x => +x.gordura_g || 0))}; };
-  const cardioMin = (de, ate) => soma(N.linhas('tb_cardio').filter(c => c.data_cardio >= de && c.data_cardio <= ate).map(c => c.duracao_min));
+  // Minutos de fôlego dentro dos treinos de um dia: [{tipos, min}]. Vale o tempo das séries feitas; na corrida com pausas andando, a caminhada entre os trotes também é exercício.
+  // tipos = os de tb_cardio que podem ser a mesma atividade anotada à mão; null = qualquer um ("use o que tiver").
+  const TIPOS_CARDIO = [[/^corrida-com-pausas/, ['corrida', 'caminhada']], [/^(corrida|tiros-de-corrida|tiros-na-subida)/, ['corrida']], [/^caminhada/, ['caminhada']], [/^bicicleta/, ['bike']], [/^eliptico/, ['eliptico']], [/^escada/, ['escada']], [/^(cardio-leve|tiros-no-cardio)$/, null]];
+  function cardioDoTreino(data) {
+    if (!g.CAT) return []; const out = [];
+    sessoesDoDia(data).forEach(s => exDaSessao(s.sessao_id).forEach(se => { if (!g.CAT.folego(se.exercicio_id)) return; const xs = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && x.tempo_segundos > 0); if (!xs.length) return;
+      const id = (g.CAT.doExercicio(se.exercicio_id) || {}).id || '', te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id), t = TIPOS_CARDIO.find(x => x[0].test(id));
+      out.push({tipos: t ? t[1] : [], min: (soma(xs.map(x => +x.tempo_segundos)) + (/^corrida-com-pausas/.test(id) && te ? (xs.length - 1) * (te.descanso_segundos || 0) : 0)) / 60}); }));
+    return out.sort((a, b) => !a.tipos - !b.tipos);      // o que serve com qualquer tipo fica por último
+  }
+  // Minutos de cardio: o anotado à mão mais o feito nos treinos. A mesma atividade nos dois lugares, no mesmo dia, conta uma vez: vale a maior.
+  function cardioMin(de, ate) {
+    const dias = {}, dia = d => dias[d] = dias[d] || []; N.linhas('tb_cardio').forEach(c => { if (c.data_cardio >= de && c.data_cardio <= ate) dia(c.data_cardio).push({tipo: c.tipo_cardio_id, min: c.duracao_min, sobra: c.duracao_min}); });
+    N.linhas('tb_sessao').forEach(s => { if (s.data_sessao >= de && s.data_sessao <= ate) dia(s.data_sessao); });
+    return soma(Object.keys(dias).map(d => { const mao = dias[d], doTreino = cardioDoTreino(d); if (!doTreino.length) return soma(mao.map(c => c.min));
+      return soma(mao.map(c => c.min)) + Math.round(soma(doTreino.map(b => { let m = b.min; mao.forEach(c => { if (b.tipos && !b.tipos.includes(c.tipo)) return; const x = Math.min(m, c.sobra); m -= x; c.sobra -= x; }); return m; }))); }));
+  }
   const diasTreinados = (de, ate) => { const s = new Set(); N.linhas('tb_sessao').forEach(x => { if (x.data_sessao >= de && x.data_sessao <= ate && feitasDaSessao(x.sessao_id).length) s.add(x.data_sessao); }); return s; };
   const regioes = () => N.linhas('tb_regiao_monitorada').filter(r => r.ativo).map(r => Object.assign({nome: (N.por('tb_regiao_corporal', r.regiao_corporal_id) || {}).nome || r.regiao_corporal_id}, r));
   const musculos = exId => N.de('tb_exercicio_musculo', 'exercicio_id', exId);
@@ -76,7 +92,7 @@
     return N.de('tb_sessao_exercicio', 'exercicio_id', exId).map(se => {
       const s = N.por('tb_sessao', se.sessao_id); if (!s || (antes && s.data_sessao >= antes)) return null;
       const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x));
-      return f.length ? {data: s.data_sessao, sessao_id: s.sessao_id, deload: !!s.eh_deload, segura: !!s.prontidao_aplicada, series: f} : null;
+      return f.length ? {data: s.data_sessao, sessao_id: s.sessao_id, te: se.treino_exercicio_id || null, deload: !!s.eh_deload, segura: !!s.prontidao_aplicada, series: f} : null;
     }).filter(Boolean).sort(cmp('data'));
   }
   // Só as séries contadas em repetições (as de tempo e distância não têm força estimada). Sem os drops, que saem com menos carga de propósito.
@@ -232,8 +248,10 @@
     return quedas.length && !(quedas.length === 1 && ant.length > 2) ? quedas[quedas.length > 2 ? 1 : 0] : null;
   }
   // Quais exercícios caíram, e quanto: {id: variação}. Três ou mais juntos, vistos em 3 dias de treino: 5% cada um e pelo menos um com 6%. Um ou dois sozinhos, ou todos dos mesmos dois dias, podem ser só dias ruins: aí são 8%, com prova firme. Tempo e distância oscilam mais: o triplo.
+  // Fôlego contado em tempo não entra: aquecimento fixo, dia leve e semana mais curta são do programa, não fraqueza.
+  const semForca = exId => !!(g.CAT && g.CL && g.CL.tipoDe(exId) === 'tempo' && g.CAT.folego(exId));
   function quedas(data) {
-    const v = N.linhas('tb_exercicio').map(ex => { const caps = capacidades(ex.exercicio_id, data, addDias(data, -49)), t = g.CL ? g.CL.tipoDe(ex.exercicio_id) : '', f = t === 'tempo' || t === 'distancia' ? 3 : 1, x = variacao(caps, data);
+    const v = N.linhas('tb_exercicio').filter(ex => !semForca(ex.exercicio_id)).map(ex => { const caps = capacidades(ex.exercicio_id, data, addDias(data, -49)), t = g.CL ? g.CL.tipoDe(ex.exercicio_id) : '', f = t === 'tempo' || t === 'distancia' ? 3 : 1, x = variacao(caps, data);
       return {id: ex.exercicio_id, v: x, grau: -x / f, firme: x != null && variacao(caps, data, true) != null, dias: caps.filter(c => !c.leve && c.data > addDias(data, -14)).map(c => c.data)}; }).filter(x => x.v != null && x.grau >= R.quedaForcaPct && !(g.CL && g.CL.voltando(x.id, data) >= R.retorno[R.retorno.length - 1][0]));      // depois da pausa em que o app já corta a carga, estar abaixo é esperado; falta mais curta não explica uma queda provada
     const juntos = v.length >= R.quedaForcaExercicios && v.some(x => x.grau >= R.quedaJuntosPct) && new Set([].concat.apply([], v.map(x => x.dias))).size >= 3, out = {};
     v.filter(x => juntos || (x.firme && x.grau >= R.quedaSozinhoPct)).forEach(x => { out[x.id] = x.v; }); return out;
@@ -673,13 +691,13 @@
   }
   function veredito(seg, data) {
     const fimS = addDias(seg, 6), f = fase(), algum = N.linhas('tb_sessao').some(s => s.data_sessao <= fimS && feitasDaSessao(s.sessao_id).length); if (!algum || (data && fimS >= data)) return null;
-    const mt = meta('treinos_semana', fimS) || meta('treinos_semana', data) || 0, tr = diasTreinados(seg, fimS).size, cs = g.CL ? g.CL.classes(fimS).filter(c => ['avancando', 'estavel', 'parado', 'caindo'].includes(c.classe)) : [], n = k => cs.filter(c => c.classe === k).length;
+    const mt = meta('treinos_semana', fimS) || meta('treinos_semana', data) || 0, tr = diasTreinados(seg, fimS).size, cs = g.CL ? g.CL.classes(fimS).filter(c => ['avancando', 'estavel', 'parado', 'caindo'].includes(c.classe) && !semForca(c.id)) : [], n = k => cs.filter(c => c.classe === k).length;
     const sobe = n('avancando'), cai = n('caindo'), forcaN = !cs.length ? null : cai > sobe && cai >= Math.min(R.quedaForcaExercicios, cs.length) ? -1 : sobe > cai && sobe * 3 >= cs.length && subindo(cs.map(c => c.id), fimS) ? 1 : 0, p = peso(fimS), sabeP = !!(p && f && p.ritmoPct != null), pesoS = pesoDaSemana(p, f), pesoN = pesoS.n;
     const partes = [mt ? tr + ' de ' + mt + ' treinos' : tr + (tr === 1 ? ' treino' : ' treinos'), forcaN == null ? null : forcaN > 0 ? 'força subindo em ' + sobe + ' de ' + cs.length + ' exercícios' : forcaN < 0 ? 'força caindo em ' + cai + ' de ' + cs.length + ' exercícios' : 'força estável',
       pesoS.texto].filter(Boolean), falta = [forcaN == null ? 'da força (poucos treinos registrados)' : null, !sabeP ? 'do peso (poucas pesagens)' : null].filter(Boolean), frase = listaE(partes);
     const treinoN = !mt ? 0 : tr >= mt ? 1 : tr >= mt - 1 ? 0 : -1, nota = treinoN + (forcaN || 0) + (pesoN || 0), cego = forcaN == null && pesoN == null, leve = semanaLeve(seg);
-    const nivel = cego ? 'sem_dados' : nota >= 2 ? 'boa' : nota >= 0 ? 'ok' : 'corrigir';
-    return {nivel, treinos: treinoN, forca: forcaN, peso: pesoN, titulo: 'Semana passada: ' + {sem_dados: 'cedo para dizer', boa: 'foi boa', ok: 'no caminho', corrigir: 'pede correção'}[nivel], texto: frase.charAt(0).toUpperCase() + frase.slice(1) + '.' + (falta.length ? ' Ainda não sei ' + falta.join(' nem ') + '.' : '') + (leve ? ' Foi a semana leve.' : '')};
+    const nivel = !tr ? 'sem_treino' : cego ? 'sem_dados' : nota >= 2 ? 'boa' : nota >= 0 ? 'ok' : 'corrigir';
+    return {nivel, treinos: treinoN, forca: forcaN, peso: pesoN, titulo: 'Semana passada: ' + {sem_treino: 'sem treino', sem_dados: 'cedo para dizer', boa: 'foi boa', ok: 'no caminho', corrigir: 'pede correção'}[nivel], texto: frase.charAt(0).toUpperCase() + frase.slice(1) + '.' + (falta.length ? ' Ainda não sei ' + falta.join(' nem ') + '.' : '') + (leve ? ' Foi a semana leve.' : '')};
   }
 
   // ---------- alertas: a fila do treinador ----------
@@ -766,7 +784,7 @@
     const exs = exDaSessao(s.sessao_id), vol = volumeDaSessao(s.sessao_id);
     const antS = !s.treino_id ? null : N.de('tb_sessao', 'treino_id', s.treino_id).filter(x => x.data_sessao < s.data_sessao && !x.eh_deload && feitasDaSessao(x.sessao_id).length).sort(cmp('data_sessao')).pop();
     const volAnt = antS && !s.eh_deload ? volumeDaSessao(antS.sessao_id) : null, pres = s.treino_id ? prescricao(s.treino_id) : [];
-    const alvo = soma(pres.map(t => s.eh_deload ? Math.ceil(t.series_alvo / 2) : t.series_alvo)), naFaixa = soma(exs.map(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); return contaSeries(seriesDe(se.sessao_exercicio_id).filter(x => !te || !(x.repeticoes > 0) || x.repeticoes >= te.repeticoes_min)); }));
+    const alvo = soma(pres.map(t => g.RT ? g.RT.quantas(t, s.data_sessao, s.eh_deload) : s.eh_deload ? Math.ceil(t.series_alvo / 2) : t.series_alvo)), naFaixa = soma(exs.map(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); return contaSeries(seriesDe(se.sessao_exercicio_id).filter(x => !te || !(x.repeticoes > 0) || x.repeticoes >= te.repeticoes_min)); }));
     const recordes = exs.map(se => { const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && x.carga_kg > 0 && x.repeticoes > 0); if (!f.length) return null; const b = melhor(f), ant = [].concat.apply([], historico(se.exercicio_id, s.data_sessao).map(h => h.series)).filter(x => x.carga_kg > 0);
       return ant.length && e1rm(b) > Math.max.apply(null, ant.map(e1rm)) + 0.01 ? {nome: (N.por('tb_exercicio', se.exercicio_id) || {}).nome, serie: b} : null; }).filter(Boolean);
     const min = s.iniciada_em && s.concluida_em ? Math.round(((new Date(s.concluida_em) - new Date(s.iniciada_em)) / 1000 - (s.pausa_segundos || 0)) / 60) : null;
@@ -794,5 +812,5 @@
     return L.join('\n');
   }
   g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
-    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
+    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
 })(typeof window !== 'undefined' ? window : globalThis);

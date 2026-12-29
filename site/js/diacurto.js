@@ -55,7 +55,7 @@
   // Corrida ou outro cardio longo que é a parte principal do dia (abre o treino, ou leva metade dele): é o último a sair. O curto do fim sai antes dos compostos.
   const ehCardio = (it, dur) => { const m = RT.medida(it.se.exercicio_id); return !m.r && !m.c && dur[it.se.sessao_exercicio_id] >= 120; };
   function principal(e, dur) { const so = it => segundos({itens: [it]}, dur), total = segundos(e, dur); return e.itens.find((it, i) => ehCardio(it, dur) && so(it) >= total * (i ? 0.5 : 0.25)) || null; }
-  // O tempo escolhido precisa caber pelo menos esse cardio: encurtar a corrida faria a próxima vez partir do tempo menor.
+  // O tempo escolhido precisa caber pelo menos esse cardio: encurtar a corrida deixaria o passo do dia sem completar.
   function cabeCardio(e, min) { const dur = duracoes(e), p = principal(e, dur); if (!p) return true; const k = p.series.filter(x => normal(x) && !feita(x)).length - R.minimo; return segundos({itens: [Object.assign({}, p, {series: semSeries(p, Math.max(0, k))})]}, dur) <= tetoDe(e, min); }
   const tetoDe = (e, min) => min * 60 - (e.itens.some(it => it.series.some(feita)) ? 0 : R.aquece);
 
