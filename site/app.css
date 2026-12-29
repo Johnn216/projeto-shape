@@ -38,6 +38,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .card h2{font:800 23px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
 .cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .lk{font-size:14px;font-weight:600;color:var(--accent-ink)}
+a.lk[href^="#"]{display:inline-flex;align-items:center;min-height:44px}.cab a.lk[href^="#"]{margin:-10px 0}
 .nota{font-size:14px;color:var(--muted)}
 .recado{border-left:5px solid var(--accent)}.recado p.txt{white-space:pre-wrap}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
@@ -82,7 +83,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .set.ok input{background:transparent;border-color:transparent}
 .acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .troca{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:0}
-.troca select,.troca input{height:40px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);padding:0 8px;font-size:15px;max-width:100%;color:var(--ink)}
+.troca select,.troca input{height:44px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);padding:0 8px;font-size:16px;max-width:100%;color:var(--ink)}
 .fechar{border-top:1px solid var(--line);margin-top:10px;padding-top:10px;display:flex;flex-direction:column;gap:4px}.fechar p{margin:0;font-size:14px}
 details.dica{font-size:14px;color:var(--muted)}details.dica summary{cursor:pointer;font-weight:600;color:var(--ink);padding:4px 0}
 .campo{display:flex;flex-direction:column;gap:4px;min-width:0}
