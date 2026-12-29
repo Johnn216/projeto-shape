@@ -239,7 +239,7 @@
       case 'recus-descartar': { if (!recusadas().length) return render(true); E.ui.recDesc = recusadas(); render(true); const b2 = $('[data-a="recus-nao"]'); if (b2) b2.focus(); return; }
       case 'recus-nao': E.ui.recDesc = null; return render(true);
       case 'recus-sim': { const xs = E.ui.recDesc || []; E.ui.recDesc = null; N.descarta(xs); render(true); return toast(xs.length === 1 ? 'Registro descartado.' : xs.length + ' registros descartados.'); }
-      case 'sincronizar': return void N.baixar().then(ok => toast(ok ? 'Sincronizado.' : 'Sem conexão agora.'));
+      case 'sincronizar': return void N.baixarTudo().then(ok => toast(ok ? 'Sincronizado.' : 'Sem conexão agora.'));
     }
   }
   document.addEventListener('click', ev => { const a = ev.target.closest('a[href^="#"]'); if (a) { ev.preventDefault(); return ir(a.getAttribute('href').slice(1)); } const b = ev.target.closest('button[data-a]'); if (b && !b.disabled) acao(b.dataset.a, b); });
