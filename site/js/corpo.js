@@ -71,16 +71,16 @@
     return `<form class="card" data-form="cp-meta"><h2>Nova meta de peso</h2><label class="campo" for="cp-meta"><span>Quero chegar a, em kg</span><input id="cp-meta" data-cp="meta" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${esc(u.cpMeta)}" placeholder="${esc(kg(+f.peso_meta_kg))}" aria-describedby="cp-meta-p"></label>
       <p class="nota" id="cp-meta-p" aria-live="polite">${previaTxt(toNum(u.cpMeta), h)}</p>${avisoBaixa('cp-meta-b', metaBaixa(toNum(u.cpMeta)))}<p class="nota">Sua média de agora é ${num(p.atual)} kg. A meta de calorias muda hoje; em Dieta, um toque ajusta as porções do cardápio.</p><div class="acoes"><button class="btn pri" type="submit">Usar esta meta</button><button type="button" class="btn" data-a="cp-meta-nao">Cancelar</button></div></form>`;
   }
-  // Meta batida: só o toque troca a fase, e antes o app baixa a conta. Um aparelho com dados antigos não desfaz a meta criada em outro.
+  // Meta batida: só o toque troca a fase, e antes o app lê a conta de novo. Um aparelho com dados antigos não desfaz a meta criada em outro.
   const metaAgora = () => { const f = T.fase(); return f ? (f.tipo_fase_id === 'manutencao' ? 'manter ' : '') + kg(+f.peso_meta_kg) + ' kg' : ''; };
-  async function comConta(b, faz) {
-    const a = A(), u = ui(); if (u.cpEsp) return; u.cpEsp = true; if (b) b.disabled = true; let r; try { r = await T.confereFase(); } finally { u.cpEsp = false; if (b) b.disabled = false; }
+  async function manter(b) {
+    const a = A(), u = ui(); if (u.cpEsp) return; const vez = u.cpEsp = {}; let r, vale = false; if (b) b.disabled = true; a.toast('Conferindo a sua meta na conta.');
+    try { r = await T.confereFase(); } finally { vale = ui() === u && u.cpEsp === vez; if (vale) u.cpEsp = null; if (b) b.disabled = false; }
+    if (!vale || r === 'outra_conta') return;      // na espera, outra conta entrou neste aparelho ou a pessoa escolheu uma meta nova: este toque não vale mais
     if (r === 'mudou') { u.cpMeta = null; a.render(true); return a.toast('A meta já tinha mudado em outro aparelho: agora é ' + metaAgora() + '. Nada foi trocado.'); }
-    faz(r);
-  }
-  const manter = b => comConta(b, r => { const a = A(), h = hoje();
     if (r === 'sem_rede') return a.toast('Sem internet para conferir a sua meta na conta. Nada mudou: tente de novo com internet.');
-    const ok = T.viraFase(h), k = T.meta('kcal', h); a.render(true); a.toast(ok ? 'Manutenção valendo' + (k ? ', com ' + num(k, 0) + ' kcal por dia.' : '.') : 'Nada mudou: a sua média já não está na meta.'); });
+    const h = hoje(), ok = T.viraFase(h), k = T.meta('kcal', h); a.render(true); a.toast(ok ? 'Manutenção valendo' + (k ? ', com ' + num(k, 0) + ' kcal por dia.' : '.') : 'Nada mudou: a sua média já não está na meta.');
+  }
   function cartaoPesagens() {
     const u = ui(), todas = T.medicoes('peso_kg'), n = u.cpMais ? 30 : 5, des = u.cpDesfaz;
     if (!todas.length && !des) return '';
@@ -190,7 +190,7 @@
     if (f.dataset.form === 'cp-meta') {
       const n = toNum(($('#cp-meta') || {}).value), v = n == null ? null : Math.round(n * 10) / 10;
       if (v == null || !T.previaMeta(v, h)) { const el = $('#cp-meta'); if (el) el.focus(); a.toast('Digite um peso de 30 a 300 kg.'); return true; }
-      comConta(f.querySelector('[type=submit]'), () => { const x = T.novaMeta(v, h); u.cpMeta = null; a.render(true); a.toast('Meta de ' + kg(v) + ' kg valendo' + (x && x.kcal ? ', com ' + num(x.kcal, 0) + ' kcal por dia.' : '.')); }); return true;      // sem internet vale mesmo assim: é a escolha mais nova da pessoa
+      const x = T.novaMeta(v, h); u.cpMeta = u.cpEsp = null; a.render(true); a.toast('Meta de ' + kg(v) + ' kg valendo' + (x && x.kcal ? ', com ' + num(x.kcal, 0) + ' kcal por dia.' : '.')); return true;      // grava no toque, com ou sem internet: é a escolha mais nova da pessoa, e esperar a rede perderia a meta de quem fecha o app
     }
     if (f.dataset.form === 'cp-medidas') { salvaMedidas(f); return true; }
     return false;

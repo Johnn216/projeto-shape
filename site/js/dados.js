@@ -251,9 +251,11 @@
     i.addEventListener('change', () => { const f = i.files[0]; i.remove(); if (f) recebe(f); }); d.body.appendChild(i); i.click();
   }
   async function recebe(f) {
+    const dono = N.uid;
     try {
       if (f.size > 30e6) throw new Error('Este arquivo é grande demais para ser um CSV de treinos.');
       const b = await f.arrayBuffer(); let txt; try { txt = new TextDecoder('utf-8', {fatal: true}).decode(b); } catch (e) { txt = new TextDecoder('windows-1252').decode(b); }      // planilha salva de novo por um Excel antigo
+      if (N.uid !== dono) return;      // outra conta entrou enquanto o arquivo abria
       est = {lido: le(txt), opc: {arquivo: f.name, mapa: {}, grupo: {}}, aberta: false}; calcula();
       if (!est.p.cabe) { for (const m of [24, 12, 6, 3]) { est.opc.desde = desdeMeses(m); calcula(); if (est.p.cabe) break; } est.cortou = true; }
     } catch (e) { est = null; return toast(e.message || 'Não deu para abrir este arquivo.'); }

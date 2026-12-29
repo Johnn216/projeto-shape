@@ -88,7 +88,7 @@ test('meta batida: o app oferece as duas saídas e nada muda até o toque', () =
 });
 test('meta batida: antes de trocar, o app confere a conta', async () => {
   bateu(); assert.equal(await T.confereFase(), 'igual', 'sem conta não há o que baixar');
-  const baixar = N.baixar, modo = Object.getOwnPropertyDescriptor(N, 'modo'); Object.defineProperty(N, 'modo', {value: 'nuvem', configurable: true, writable: true});
-  try { N.baixar = async () => false; assert.equal(await T.confereFase(), 'sem_rede'); N.baixar = async () => true; assert.equal(await T.confereFase(), 'igual');
-    N.baixar = async () => { T.novaMeta(54, H); return true; }; assert.equal(await T.confereFase(), 'mudou'); } finally { N.baixar = baixar; Object.defineProperty(N, 'modo', modo); }
+  const baixar = N.baixarNova, modo = Object.getOwnPropertyDescriptor(N, 'modo'); Object.defineProperty(N, 'modo', {value: 'nuvem', configurable: true, writable: true});
+  try { N.baixarNova = async () => false; assert.equal(await T.confereFase(), 'sem_rede'); N.baixarNova = async () => true; assert.equal(await T.confereFase(), 'igual');
+    N.baixarNova = async () => { T.novaMeta(54, H); return true; }; assert.equal(await T.confereFase(), 'mudou'); } finally { N.baixarNova = baixar; Object.defineProperty(N, 'modo', modo); }
 });

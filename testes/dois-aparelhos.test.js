@@ -440,3 +440,9 @@ test('rodada 3, falhas 5 a 7: trazer os dados do aparelho é uma gravação só,
   await a.calmo(); assert.equal(B.linhas('tb_serie').length, S * 12 + 3); assert.deepEqual(Object.keys(guardado).filter(k => /local/.test(k)), []); assert.equal(a.eventos.includes('cheio'), false);
   const b = await aparelho(B, {guardado, fora: true, semBaixar: true}); assert.equal(b.N.linhas('tb_serie').length, S * 12 + 3, 'abre sem internet com tudo');
 });
+
+test('baixarNova: com uma descida em curso, faz outra que começa depois do pedido', {timeout: 15000}, async () => {
+  const B = cenario(), a = await aparelho(B); B.atraso = op => op === 'le' ? 60 : 0; const velha = a.N.baixar(); await espera(20); B.poe('tb_medicao', {medicao_id: 'm2', indicador_id: 'peso_kg', data_medicao: '2026-12-27', valor: 81});
+  assert.equal(a.N.baixar(), velha, 'sem o pedido, espera a que está em curso'); const nova = a.N.baixarNova(); await velha; assert.equal(a.N.por('tb_medicao', 'm2'), null); assert.equal(await nova, true); assert.ok(a.N.por('tb_medicao', 'm2'));
+  B.atraso = null; a.rede.fora = true; assert.equal(await a.N.baixarNova(), false);
+});
