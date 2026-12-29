@@ -48,7 +48,8 @@ async function aba(ap, o) {
   N.ouvir(t => { x.eventos.push(t); if (t === 'auth' && N.logado) N.baixar(); if (N.uid) Array.from(N.ORDEM).forEach(tb => N.linhas(tb).forEach(r => { if (r.usuario_id && r.usuario_id !== N.uid) x.alheia = tb; })); });
   await N.iniciar(CFG); if (N.logado) N.baixar(); return x;
 }
-const ate = async (f, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 1500)) { if (f()) return true; await espera(2); } return false; };
+// Além do tempo, exige um número mínimo de olhadas: se a máquina engasga, o relógio vence sem o app ter tido a vez dele.
+const ate = async (f, ms) => { const t = Date.now(); ms = ms || 1500; for (let n = 0; n < ms / 4 || Date.now() - t < ms; n++) { if (f()) return true; await espera(2); } return !!f(); };
 const peso = (N, id, valor) => N.grava('tb_medicao', {medicao_id: id, indicador_id: 'peso_kg', data_medicao: HOJE, valor, registrada_em: '2026-12-29T08:00:00+00:00'});
 const semEsperar = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), espera(ms || 25)]);      // a pessoa não espera a resposta
 const abertaNoAparelho = ap => { const s = JSON.parse(ap.g[K] || 'null'); return s && s.user.id; };
