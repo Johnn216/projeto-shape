@@ -17,7 +17,7 @@
     const m = T.medicao(ind, data), i = N.por('tb_indicador', ind);
     if (valor == null) { if (m) N.apaga('tb_medicao', m); return true; }
     if (i && (valor < i.valor_minimo || valor > i.valor_maximo)) { toast(i.nome + ' fora da faixa: de ' + num(i.valor_minimo, 0) + ' a ' + num(i.valor_maximo, 0) + ' ' + i.unidade + '.'); return false; }
-    N.grava('tb_medicao', {medicao_id: m ? m.medicao_id : U.uuid(), indicador_id: ind, data_medicao: data, valor, registrada_em: m ? m.registrada_em : U.agora()}); return true;
+    N.grava('tb_medicao', {medicao_id: m ? m.medicao_id : U.uuid(), indicador_id: ind, data_medicao: data, valor, registrada_em: m ? m.registrada_em : U.agora()}); if (ind === 'peso_kg') T.viraFase(hoje()); return true;
   }
   function defineMeta(ind, valor, origem, motivo) {
     const d = hoje(), m = N.de('tb_meta', 'indicador_id', ind).find(x => x.vigente_desde === d);
@@ -29,7 +29,7 @@
   }
   // ---------- aviso do treinador (Hoje e Evolução) ----------
   const cartaoAlerta = a => `<section class="card alerta ${a.grav}"><div class="cab"><span class="pill ${GRAV[a.grav][0]}">${GRAV[a.grav][1]}</span></div><h3>${esc(a.titulo)}</h3><p class="nota">${esc(a.texto)}</p><div class="acoes">` +
-    (a.acao ? `<button type="button" class="btn sm pri" data-a="aplicar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">Aplicar</button>` : '') + `<button type="button" class="btn sm" data-a="dispensar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${a.grav === 'vitoria' ? 'Ok' : 'Dispensar'}</button></div></section>`;
+    (a.acao ? `<button type="button" class="btn sm pri" data-a="aplicar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${esc(a.acao.rotulo || 'Aplicar')}</button>` : '') + `<button type="button" class="btn sm" data-a="dispensar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${a.grav === 'vitoria' ? 'Ok' : 'Dispensar'}</button></div></section>`;
 
   // ---------- telas de entrada ----------
   function vLogin() {
@@ -76,7 +76,7 @@
       <a class="tile" href="#dieta"><span class="rot">Proteína</span><div class="val"><span class="n">${num(nut.prot, 0)}</span><span class="un">de ${num(mp, 0)} g</span></div>${barra(nut.prot, mp, pOk ? 'good' : '')}<small>${pOk ? 'Meta batida' : 'Faltam ' + num(Math.max(0, mp - nut.prot), 0) + ' g'}</small></a>
       <a class="tile" href="#dieta"><span class="rot">Calorias</span><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">de ${num(mk, 0)}</span></div>${barra(nut.kcal, mk, kAc ? 'warn' : kOk ? 'good' : '')}<small>${kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, mk - nut.kcal), 0) + ' kcal'}</small></a></div>
     <form class="card" data-form="cardio"><div class="cab"><h2>Cardio</h2><span class="nota">${cardioHoje} min hoje</span></div><div class="linha"><label class="campo" for="k-tipo"><span>Tipo</span><select id="k-tipo">${N.linhas('tb_tipo_cardio').map(c => `<option value="${esc(c.tipo_cardio_id)}">${esc(c.nome)}${c.baixo_impacto ? '' : ' (alto impacto)'}</option>`).join('')}</select></label><label class="campo" for="k-min"><span>Minutos</span><input id="k-min" type="number" inputmode="numeric" min="1" max="600" required></label><button class="btn pri" type="submit">Registrar</button></div></form>
-    ${p && p.fase ? `<section class="card"><div class="cab"><h2>Rumo aos ${num(p.fase.peso_meta_kg, 0)} kg</h2><a class="lk" href="#corpo">Ver curva</a></div><div class="regua"><i style="width:${(p.progresso * 100).toFixed(1)}%"></i></div><div class="pontas"><span>início ${num(p.fase.peso_inicial_kg)}</span><b>${num(p.atual)} kg</b><span>meta ${num(p.fase.peso_meta_kg)}</span></div></section>` : ''}
+    ${p && p.fase ? `<section class="card"><div class="cab"><h2>${p.fase.tipo_fase_id === 'manutencao' ? 'Manter' : 'Rumo aos'} ${U.kg(+p.fase.peso_meta_kg)} kg</h2><a class="lk" href="#corpo">Ver curva</a></div><div class="regua"><i style="width:${(p.progresso * 100).toFixed(1)}%"></i></div><div class="pontas"><span>início ${num(p.fase.peso_inicial_kg)}</span><b>${num(p.atual)} kg</b><span>meta ${num(p.fase.peso_meta_kg)}</span></div></section>` : ''}
     ${window.PWA.convite()}</div>`;
   }
 
@@ -103,7 +103,7 @@
     const metasI = ['kcal', 'proteina_g', 'passos', 'cardio_min_semana', 'treinos_semana', 'sono_h', 'agua_l'].map(id => { const i = N.por('tb_indicador', id) || {}, ml = T.metaLinha(id, h), o = ml && N.por('tb_origem_meta', ml.origem_meta_id);
       return `<label class="campo" for="g-${id}"><span>${esc(i.nome)}, ${esc(i.unidade)}</span><input id="g-${id}" data-ind="${id}" type="number" inputmode="decimal" step="any" min="0" value="${ml ? esc(ml.valor) : ''}"><small class="nota">${ml ? 'desde ' + fmtData(ml.vigente_desde) + ' · ' + esc(o ? o.nome.toLowerCase() : '') : 'sem meta'}</small></label>`; }).join('');
     const hist = N.linhas('tb_meta').filter(m => m.indicador_id === 'kcal').sort(cmp('vigente_desde')).reverse().slice(0, 5);
-    return `${faixa()}<div class="col">${window.PT.cartao()}${window.GE.cartao()}${f ? `<section class="card recado"><p class="eyebrow">Fase atual · ${esc((N.por('tb_tipo_fase', f.tipo_fase_id) || {}).nome || '')} · desde ${fmtData(f.data_inicio)}</p><div class="val"><span class="big" style="white-space:nowrap;font-size:min(56px,13vw)">${num(f.peso_inicial_kg, 0)} → ${num(f.peso_meta_kg, 0)}</span><span class="un">kg</span></div><p>Ritmo alvo de ${num(f.ritmo_min_pct_semana, 1)} a ${num(f.ritmo_max_pct_semana, 1)}% do peso por semana. Fora dessa faixa por duas semanas, o treinador propõe um ajuste de calorias.</p></section>` : ''}
+    return `${faixa()}<div class="col">${window.PT.cartao()}${window.GE.cartao()}${f ? `<section class="card recado"><p class="eyebrow">Fase atual · ${esc((N.por('tb_tipo_fase', f.tipo_fase_id) || {}).nome || '')} · desde ${fmtData(f.data_inicio)}</p><div class="val"><span class="big" style="white-space:nowrap;font-size:min(56px,13vw)">${f.tipo_fase_id === 'manutencao' ? '' : num(f.peso_inicial_kg, 0) + ' → '}${num(f.peso_meta_kg, 0)}</span><span class="un">kg</span></div><p>${f.tipo_fase_id === 'manutencao' ? 'Comer perto do que você gasta, para o peso ficar onde está.' : `Ritmo alvo de ${num(f.ritmo_min_pct_semana, 1)} a ${num(f.ritmo_max_pct_semana, 1)}% do peso por semana. Fora dessa faixa por duas semanas, o treinador propõe um ajuste de calorias.`}</p><div class="acoes"><a class="btn sm" href="#corpo">Mudar em Corpo</a></div></section>` : ''}
       <section class="card pl"><h3>Semana</h3><div class="rolagem"><table class="tab"><tbody>${semT}</tbody></table></div><p class="nota">${esc(pl && pl.aquecimento || '')}</p></section>${tr}
       <section class="card pl"><h3>Cardio</h3><p>${esc(pl && pl.orientacao_cardio || '')}</p></section>
       ${N.linhas('tb_categoria_orientacao').map(c => { const xs = ori(c.categoria_orientacao_id); return xs.length ? `<section class="card pl"><h3>${esc(c.nome)}</h3>${ul(xs)}</section>` : ''; }).join('')}
@@ -215,7 +215,7 @@
     switch (nome) {
       case 't-som': prefs.som = !prefs.som; salvaPrefs(); window.TR.timer.som(); if (E.tab === 'ajustes') render(true); return;   // som do fim do descanso: vale para a barra do cronômetro e para a tela de Ajustes
       case 'dieta-dia': { const d = addDias(E.ui.dataDieta || hoje(), +b.dataset.n); E.ui.dataDieta = d >= hoje() ? null : d; return render(true); }
-      case 'aplicar': { const a = T.alertas(hoje()).find(x => x.regra === b.dataset.r && x.chave === b.dataset.c); if (a && a.acao && a.acao.tipo === 'meta') { defineMeta(a.acao.indicador, a.acao.valor, 'algoritmo', a.acao.motivo); toast('Meta atualizada para ' + num(a.acao.valor, 0) + '.'); } else if (a && a.acao) window.GE.aplica(a.acao); return render(true); }
+      case 'aplicar': { const a = T.alertas(hoje()).find(x => x.regra === b.dataset.r && x.chave === b.dataset.c); if (a && a.acao && a.acao.tipo === 'meta') { defineMeta(a.acao.indicador, a.acao.valor, 'algoritmo', a.acao.motivo); toast('Meta atualizada para ' + num(a.acao.valor, 0) + '.'); } else if (a && a.acao && a.acao.tipo === 'nova_meta') { E.ui.cpMeta = ''; ir('corpo'); render(true); const el = $('#cp-meta'); if (el) { el.scrollIntoView({block: 'center'}); el.focus({preventScroll: true}); } return; } else if (a && a.acao) window.GE.aplica(a.acao); return render(true); }
       case 'dispensar': N.grava('tb_alerta_dispensado', {usuario_id: N.uid, regra_treinador_id: b.dataset.r, chave_contexto: b.dataset.c, dispensado_em: U.agora()}); return render(true);
       case 'desconvidar': return void N.rpc('fn_desconvidar', {p_email: b.dataset.email}).then(() => { E.ui.conv = null; render(true); }, e => toast(e.message));
       case 'cv-liberar': { const em = (($('#cv-email') || {}).value || '').trim(); if (!em) return toast('Digite o e-mail da pessoa.'); return void N.rpc('fn_convidar', {p_email: em}).then(() => { toast('E-mail liberado: ' + em.toLowerCase() + ' já pode criar a conta.'); E.ui.conv = null; render(true); }, e => toast(e.message)); }
@@ -285,7 +285,7 @@
   // ---------- início ----------
   // Cada conta guarda o próprio tema neste aparelho (quem divide o computador não herda a cor do outro).
   const contaDoTema = () => { if (window.TEMA) window.TEMA.conta(N.modo === 'nuvem' && N.logado ? N.uid : null); };
-  N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; document.querySelectorAll('dialog[open]').forEach(x => x.close()); contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); else if (N.estado.rejeitados !== E.rej) render(); pintaNuvem(); } });
+  N.ouvir(tipo => { if (tipo === 'dados') { T.viraFase(hoje()); if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; document.querySelectorAll('dialog[open]').forEach(x => x.close()); contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); else if (N.estado.rejeitados !== E.rej) render(); pintaNuvem(); } });
   (async function () {
     const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }

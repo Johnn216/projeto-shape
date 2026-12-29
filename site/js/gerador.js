@@ -15,13 +15,13 @@
     tendao: {f: ['panturrilha', 'potencia', 'cardio', 'treno', 'agachamento', 'hack', 'leg-press', 'afundo', 'bulgaro', 'subida-banco', 'agachamento-aberto', 'caminhada-carga'], i: /salto|explosiva|pular-corda|burpee|escalador|do-urso|passo-lateral/, F: ['terra', 'balanco'], I: /^$/, nao: /^elevacao-da-ponta-dos-pes$/},
     ombro: {f: ['desenvolvimento', 'supino-reto', 'supino-inclinado', 'supino-declinado', 'flexao', 'paralelas', 'elevacao-lateral', 'elevacao-frontal', 'remada-alta', 'pullover', 'crucifixo', 'crossover', 'triceps-composto', 'triceps-frances', 'barra-fixa', 'potencia', 'puxada', 'balanco'],
       i: /acima-da-cabeca|renegada|^pendurar|^pes-na-barra|^elevacao-de-(pernas|joelhos)-na-barra|toque-no-ombro|prancha-com-subida|roda-abdominal|^rolagem|do-urso|l-na-paralela|rosca-alta|braco-a-90/,
-      F: ['prancha', 'posterior-ombro', 'face-pull', 'rotacao-ombro', 'braco-reto', 'aperto-peito', 'triceps-testa', 'encolhimento', 'caminhada-carga', 'remada-invertida'], I: /escalador|cadeira-romana|^recolhimento|dragao|remo-na-maquina|rosca-inclinada|rosca-de-costas|barra-baixa/},
+      F: ['prancha', 'posterior-ombro', 'face-pull', 'rotacao-ombro', 'braco-reto', 'aperto-peito', 'triceps-testa', 'encolhimento', 'caminhada-carga', 'remada-invertida'], I: /escalador|cadeira-romana|^recolhimento|dragao|remo-na-maquina|rosca-inclinada|rosca-de-costas|barra-baixa|^levantamento-terra|^stiff(?!.*sem-peso)|^bom-dia-com-barra|^lenhador/},
     joelho: {f: ['agachamento', 'hack', 'leg-press', 'extensora', 'afundo', 'bulgaro', 'subida-banco', 'agachamento-aberto', 'treno', 'potencia', 'cardio', 'terra'], i: /salto|explosiva|pular-corda|burpee|nordica|ghd|escalador|do-urso|terra-romeno|copenhague/, F: ['flexora', 'stiff', 'balanco', 'caminhada-carga'], I: /ajoelhado|passo-lateral|^recolhimento/},
     lombar: {f: ['lombar', 'terra', 'stiff', 'remada-curvada', 'agachamento', 'agachamento-aberto', 'balanco', 'potencia', 'caminhada-carga'],
       i: /hack-com-barra|remada-aberta|remada-unilateral-com-barra|renegada|^(agachamento-bulgaro|afundo|passada|subida).*-com-barra$|desenvolvimento-em-pe|com-impulso|giro|abdominal-completo|abdominal-no-banco-declinado|canivete|toque-nos-pes|ghd|roda-abdominal|^rolagem|remo-na-maquina|flexao-lateral|lenhador|rotacao-de-tronco|dragao|elevacao-de-pernas|tesoura|canoinha|pes-na-barra|^encolhimento.*com-barra|panturrilha-em-pe-com-barra|burrico|extensao-de-quadril-no-banco|crucifixo-inverso-com-halteres/,
-      F: ['treno', 'remada-baixa', 'remada-unilateral', 'afundo'], I: /corrida|^elevacao-pelvica(-no-smith|-com-halter)?$|ponte-de-gluteos-com-(barra|halter)$|panturrilha-(em-pe-(na-maquina|no-smith|com-halteres)|no-hack)|desenvolvimento-(com-kettlebells|unilateral)|subida-no-banco-com|bulgaro-(com|no)/, nao: /na-parede$/},
+      F: ['treno', 'remada-baixa', 'remada-unilateral', 'afundo'], I: /corrida|^elevacao-pelvica(-no-smith|-com-halter)?$|ponte-de-gluteos-com-(barra|halter)$|panturrilha-(em-pe-(na-maquina|no-smith|com-halteres)|no-hack)|desenvolvimento-(com-kettlebells|unilateral)|subida-no-banco-com|bulgaro-(com|no)|^abdominal-(na-maquina|na-polia|curto-com-anilha)/, nao: /^agachamento-.*na-parede$/},
     cotovelo: {f: ['triceps-testa', 'triceps-frances', 'triceps-composto', 'paralelas', 'rosca', 'rosca-apoiada', 'antebraco', 'barra-fixa'], i: /diamante|renegada|parada-de-mao/,
-      F: ['triceps-polia', 'triceps-coice', 'rosca-martelo', 'supino-reto', 'supino-inclinado', 'supino-declinado', 'aperto-peito', 'flexao', 'desenvolvimento', 'puxada', 'remada-curvada', 'remada-apoiada', 'remada-baixa', 'remada-maquina', 'remada-unilateral', 'remada-invertida', 'remada-alta', 'caminhada-carga', 'potencia'], I: /remo-na-maquina|prancha-com-subida|do-urso|remada-aberta/}
+      F: ['triceps-polia', 'triceps-coice', 'rosca-martelo', 'supino-reto', 'supino-inclinado', 'supino-declinado', 'aperto-peito', 'flexao', 'desenvolvimento', 'puxada', 'remada-curvada', 'remada-apoiada', 'remada-baixa', 'remada-maquina', 'remada-unilateral', 'remada-invertida', 'remada-alta', 'caminhada-carga', 'potencia'], I: /remo-na-maquina|prancha-com-subida|do-urso|remada-aberta|^levantamento-terra|^stiff(?!.*sem-peso)/}
   };
   const COSTAS = ['remada-com-apoio-no-peito', 'remada-na-maquina', 'remada-baixa-com-triangulo', 'remada-no-banco-inclinado-com-halteres', 'remada-unilateral-com-halter', 'remada-unilateral-com-kettlebell', 'remada-sentado-com-elastico', 'remada-invertida-na-barra'];
   const PELVE = ['elevacao-pelvica-na-maquina', 'elevacao-pelvica', 'elevacao-pelvica-com-halter', 'ponte-de-gluteos-com-elastico', 'ponte-de-gluteos'], FLEXORAS = ['cadeira-flexora', 'mesa-flexora', 'flexora-deitado-com-halter', 'flexora-com-elastico'], ABD = ['abdominal-na-maquina', 'abdominal-curto-com-anilha', 'abdominal-curto', 'elevacao-de-joelhos-deitado'];
@@ -80,6 +80,12 @@
     const perto = x => (x.familia === it.familia ? 2 : 0) + (x.equip === it.equip ? 1 : 0);
     const xs = CAT.ITENS.filter(x => x.principal === it.principal && !x.composto && x.registro === it.registro && eq.has(x.equip) && !DIFICIL.has(x.id) && !recusado(x.id) && !pegaEm(x, dor) && !noTreino.has(x.id)).sort((a, b) => perto(b) - perto(a));
     return xs.length ? xs[(k - 1) % xs.length].id : null;
+  }
+  // Voltou pelo rodízio da variedade, sem o músculo ter parado: um isolado do mesmo músculo foi feito há menos de 21 dias, e não foi por dor que este saiu.
+  function rodizio(exId, desde, data) {
+    if (!volta(data) || (N.por('tb_exercicio', exId) || {}).eh_composto) return false; const it = itemDe(exId); if (!it) return false; const limite = addDias(data, -T.R.retorno[T.R.retorno.length - 1][0]);
+    if (N.linhas('tb_registro_dor').some(d => d.data_registro > desde && d.data_registro <= data && d.intensidade >= T.R.dorAlta && exige(it, d.regiao_corporal_id, d.intensidade >= T.R.dorForte))) return false;
+    return N.linhas('tb_sessao').some(s => s.data_sessao > limite && s.data_sessao < data && T.exDaSessao(s.sessao_id).some(se => { const o = itemDe(se.exercicio_id); return o && o.id !== it.id && o.principal === it.principal && !o.composto && T.seriesDe(se.sessao_exercicio_id).some(T.feita); }));
   }
   // O exercício que entra hoje no lugar do da rotina: {exercicio_id, motivo}. Na dor, só repete a troca que a pessoa já aceitou; variar é escolha dela nos ajustes.
   function noLugar(te, data, ajustes) {
@@ -270,5 +276,5 @@
   }
   if (g.document) document.addEventListener('change', campo);
 
-  g.GE = {OBJ, NIVEL, PEGA, POUPA, MOV, exige, recusado, recusa, trocasDor, variacao, noLugar, trocaDoDia, monta, avisoDe, respostas, tela, cartao, botaoMontar, opcoesEx, botaoProntidao, aplica, acao};
+  g.GE = {OBJ, NIVEL, PEGA, POUPA, MOV, exige, rodizio, recusado, recusa, trocasDor, variacao, noLugar, trocaDoDia, monta, avisoDe, respostas, tela, cartao, botaoMontar, opcoesEx, botaoProntidao, aplica, acao};
 })(typeof window !== 'undefined' ? window : globalThis);
