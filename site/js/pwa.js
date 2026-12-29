@@ -73,7 +73,7 @@
   function registra() {
     // No computador de quem desenvolve o service worker fica desligado (não guardar arquivo velho); ?sw=1 liga para os testes.
     if (!('serviceWorker' in nav) || !(location.protocol === 'https:' || /[?&]sw=1\b/.test(location.search))) return;
-    let tinha = !!nav.serviceWorker.controller; est.sw = tinha ? 'pronto' : 'preparando';
+    let tinha = !!nav.serviceWorker.controller; est.sw = tinha ? 'pronto' : 'preparando'; if (tinha) nav.serviceWorker.controller.postMessage({tipo: 'abri'});      // abas que ficaram na versão anterior recarregam
     nav.serviceWorker.addEventListener('controllerchange', () => {
       est.sw = 'pronto'; pedeVersao();
       if (tinha) return chegouNova();

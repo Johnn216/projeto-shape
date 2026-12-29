@@ -4,6 +4,8 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), vm = require('node:vm'), path = require('node:path');
 const ler = f => fs.readFileSync(path.join(__dirname, '..', 'site', f), 'utf8'), NUCLEO = process.env.NUCLEO ? fs.readFileSync(process.env.NUCLEO, 'utf8') : ler('js/nucleo.js');
 const BIB = new vm.Script(ler('vendor/supabase.js'), {filename: 'supabase.js'}), SEM = new vm.Script(ler('js/semente.js'), {filename: 'semente.js'}), NUC = new vm.Script(NUCLEO, {filename: 'nucleo.js'});
+// A versão que estava no ar antes da ligação por conta (main de 28/12/2026): na publicação, uma aba dela pode ficar aberta junto com a nova.
+const antiga = f => new vm.Script(fs.readFileSync(path.join(__dirname, 'versoes', f + '-202612282222.js'), 'utf8'), {filename: f + '-antigo.js'}), SEMV = antiga('semente'), NUCV = antiga('nucleo');
 const espera = ms => new Promise(r => setTimeout(r, ms)), CFG = {url: 'https://abcxyz.supabase.co', chave: 'k'}, K = 'sb-abcxyz-auth-token', PRESSA = 100;      // o relógio do app corre 100 vezes mais rápido
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222', CONTAS = {'um@exemplo.invalid': U1, 'dois@exemplo.invalid': U2}, HOJE = '2026-12-29';
 
@@ -42,7 +44,7 @@ async function aba(ap, o) {
     setTimeout: (f, ms) => setTimeout(() => { if (!x.morta) f(); }, (ms || 0) / PRESSA).unref(), setInterval: (f, ms) => setInterval(() => { if (!x.morta) f(); }, (ms || 0) / PRESSA).unref(), fetch: (u, op) => ap.S.fetch(u, op), location: loc, history: {state: null, replaceState() {}}, navigator: {onLine: true},
     localStorage: {getItem: k => (k in ap.g ? ap.g[k] : null), setItem: (k, v) => { if (x.morta) return; ap.g[k] = String(v); avisa(k); }, removeItem: k => { if (x.morta || !(k in ap.g)) return; delete ap.g[k]; avisa(k); }},
     addEventListener: (t, f) => { (ouv[t] = ouv[t] || []).push(f); }, removeEventListener() {}, document: {visibilityState: 'visible', addEventListener() {}, removeEventListener() {}}};
-  g.window = g.self = g; vm.createContext(g); [BIB, SEM, NUC].forEach(s => s.runInContext(g)); x.ouv = ouv; x.g = g; const N = x.N = g.N; ap.abas.push(x);
+  g.window = g.self = g; vm.createContext(g); (o && o.antiga ? [BIB, SEMV, NUCV] : [BIB, SEM, NUC]).forEach(s => s.runInContext(g)); x.ouv = ouv; x.g = g; const N = x.N = g.N; ap.abas.push(x);
   N.ouvir(t => { x.eventos.push(t); if (t === 'auth' && N.logado) N.baixar(); if (N.uid) Array.from(N.ORDEM).forEach(tb => N.linhas(tb).forEach(r => { if (r.usuario_id && r.usuario_id !== N.uid) x.alheia = tb; })); });
   await N.iniciar(CFG); if (N.logado) N.baixar(); return x;
 }
@@ -83,3 +85,34 @@ for (const o of [{nome: 'uma aba'}, {nome: 'duas abas', abas: 2}, {nome: 'a cont
     assert.ok(presos > 20, 'as respostas foram mesmo seguradas'); assert.deepEqual(ruins, []);
   });
 }
+
+// Uma aba na versão antiga e outra na nova, na mesma conta. O treino segue numa delas e a conta sai, ou troca, em qualquer das duas.
+async function duasVersoes({treina, muda, troca, semRede, primeiro}) {
+  const S = servidor(), ap = aparelho(S), falhas = [], f0 = S.fetch; let fora = false; S.fetch = (u, o) => fora ? Promise.reject(new TypeError('Failed to fetch')) : f0(u, o);
+  S.tab.tb_perfil = [U1, U2].map(u => ({usuario_id: u, altura_cm: 170, atualizado_em: '2026-12-01T00:00:00+00:00'})); ap.g[K] = JSON.stringify(S.sessao(U1));
+  const abas = {}; for (const v of primeiro === 'nova' ? ['nova', 'antiga'] : ['antiga', 'nova']) abas[v] = await aba(ap, {antiga: v === 'antiga'}); const t = abas[treina], m = abas[muda], outra = abas[muda === 'nova' ? 'antiga' : 'nova'];
+  await ate(() => t.N.estado.baixou && m.N.estado.baixou); const linha = fora => { fora.forEach(x => { x.g.navigator.onLine = !semRede; }); };
+  const serie = (x, n, kg) => x.N.grava('tb_serie', {serie_id: 's' + n, sessao_exercicio_id: 'x1', ordem: n, tipo_serie_id: 'trabalho', carga_kg: kg, repeticoes: 8, concluida: true, registrada_em: '2026-12-29T08:00:00+00:00'});
+  t.N.grava('tb_sessao', {sessao_id: 'x', treino_id: null, data_sessao: HOJE, iniciada_em: '2026-12-29T08:00:00+00:00'}); t.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: 'x1', sessao_id: 'x', exercicio_id: 'e1', ordem: 1}); serie(t, 1, 80); await ate(() => !t.N.pendentes());
+  if (semRede) { fora = true; linha([t, m]); } serie(t, 2, 80); serie(t, 3, 80); await espera(30);
+  await m.N.sair().catch(() => {}); await espera(30); const saiu = !m.N.uid;
+  if (!saiu && !(muda === 'antiga' && semRede)) falhas.push('não saiu');      // sem internet a versão antiga não saía da conta: as duas continuam nela
+  if ((outra.N.uid || null) !== (m.N.uid || null)) falhas.push('depois da saída a outra aba ficou em ' + outra.N.uid);
+  if (fora) { fora = false; [t, m].forEach(x => { x.g.navigator.onLine = true; }); } if (!saiu) { await m.N.sair(); await espera(30); if (m.N.uid || outra.N.uid) falhas.push('não saiu com internet'); }
+  if (troca) { await m.N.entrar('dois@exemplo.invalid', 'x'); if (!(await ate(() => outra.N.uid === U2, 300))) falhas.push('a outra aba ficou em ' + outra.N.uid); for (const x of [m, outra]) if (x.N.uid) { peso(x.N, 'm2', 62); await ate(() => !x.N.pendentes(), 300); } await m.N.sair(); await espera(30); }
+  await m.N.entrar('um@exemplo.invalid', 'x'); await ate(() => outra.N.uid === U1 && m.N.uid === U1, 300); for (let i = 0; i < 40 && (S.tab.tb_serie || []).length < 3; i++) { for (const x of [m, outra]) await x.N.enviar(); await espera(5); }
+  const series = (S.tab.tb_serie || []).map(r => r.usuario_id[0] + ':' + r.serie_id).sort().join(' '), pesos = (S.tab.tb_medicao || []).map(r => r.usuario_id[0] + ':' + r.medicao_id).join(' ');
+  if (series !== '1:s1 1:s2 1:s3') falhas.push('séries no banco: ' + series); if (pesos !== (troca ? '2:m2' : '')) falhas.push('pesos no banco: ' + pesos); for (const v in abas) { if (abas[v].alheia) falhas.push('linha alheia na ' + v + ' em ' + abas[v].alheia); abas[v].morta = true; }
+  return falhas;
+}
+test('versão antiga aberta em outra aba: sair ou trocar de conta numa vale na outra, com treino em andamento, com e sem internet', {timeout: 60000}, async () => {
+  const ruins = []; for (const treina of ['antiga', 'nova']) for (const muda of ['nova', 'antiga']) for (const troca of [false, true]) for (const semRede of [false, true]) for (const primeiro of ['antiga', 'nova']) {
+    const o = {treina, muda, troca, semRede, primeiro}, f = await duasVersoes(o); if (f.length) ruins.push(JSON.stringify(o) + ' ' + f.join('; ')); }
+  assert.deepEqual(ruins, []);
+});
+
+test('sair da conta vale só para este aparelho: o pedido chega ao servidor e o outro continua na conta', async () => {
+  const S = servidor(), f0 = S.fetch, saidas = []; S.fetch = (u, o) => { const x = new URL(String(u)); if (x.pathname.endsWith('/logout')) saidas.push([x.searchParams.get('scope'), new Headers(o.headers).get('authorization').split('|')[1]]); return f0(u, o); };
+  const ap = aparelho(S); ap.g[K] = JSON.stringify(S.sessao(U1)); const a = await aba(ap); await ate(() => a.N.estado.baixou); await a.N.sair(); await espera(20);
+  assert.equal(a.N.uid, null); assert.equal(ap.g[K], undefined); assert.deepEqual(saidas, [['local', U1]]); a.morta = true;
+});

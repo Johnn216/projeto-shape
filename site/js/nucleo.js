@@ -801,14 +801,16 @@
     };
     c.sb = g.supabase.createClient(cfgN.url, cfgN.chave, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: chaveDela, storage: gaveta}});
     // Sem rede a biblioteca avisa "sem sessão" sem ter apagado nada: só SIGNED_OUT com a sessão apagada (o servidor recusou o token) derruba o login.
-    c.sb.auth.onAuthStateChange((ev, s) => { if (!c.vivo) return; if (s) { if (s.user && s.user.id === dono) sess = s; } else if (ev === 'SIGNED_OUT' && !minha()) { define(null); emite('auth'); } });
+    c.sb.auth.onAuthStateChange((ev, s) => { if (!c.vivo) return; if (s) { if (s.user && s.user.id === dono) sess = s; } else if (ev === 'SIGNED_OUT' && !minha()) { define(null); avisaAntiga(); emite('auth'); } });
     c.morre = () => { c.vivo = false; try { const p = c.sb.auth.dispose && c.sb.auth.dispose(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* já não vale nada */ } };
     return c;
   }
   // Cliente de um pedido só, que não guarda nada no aparelho: entrar, criar conta, link do e-mail.
   let avulsos = 0; const avulso = o => g.supabase.createClient(cfgN.url, cfgN.chave, {auth: Object.assign({persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'ps2-avulso-' + ++avulsos}, o)});
   // O único lugar que põe uma conta no aparelho.
-  function abre(s) { if (!ls.set(kLogin(), s)) throw new Error('A memória deste aparelho encheu. Libere espaço e entre de novo.'); define(s); }
+  function abre(s) { if (!ls.set(kLogin(), s)) throw new Error('A memória deste aparelho encheu. Libere espaço e entre de novo.'); define(s); avisaAntiga(); }
+  // A aba que ficou numa versão anterior do app só percebe a troca de conta pelo canal da biblioteca, que lá tem o nome da chave do login. Sem este recado ela continuava na conta que saiu, e o que se anotava nela ia para a outra. Vai o que está guardado no aparelho, não o que esta aba acha: assim o último recado é sempre o certo.
+  function avisaAntiga() { try { const s = sessaoGuardada(), c = new g.BroadcastChannel(kLogin()); c.postMessage({event: s ? 'SIGNED_IN' : 'SIGNED_OUT', session: s || null}); c.close(); } catch (e) { /* navegador sem canal */ } }
   let cliente = null;
   function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { guardaTudo(); vez++; diferenca = null; clearTimeout(tC); tC = null; clearTimeout(tB); descida = null; ultima = 0; uid = novo; if (cliente) cliente.morre(); cliente = uid ? clienteDa(uid) : null; sb = cliente && cliente.sb; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; estado.erro = null; estado.rejeitados = conta(); } }
   const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
@@ -849,10 +851,10 @@
     const semRede = !!g.navigator && g.navigator.onLine === false, limite = ms => new Promise(ok => setTimeout(ok, semRede ? 300 : ms));
     await Promise.race([Promise.allSettled(despedidas.map(f => f())), limite(4000)]);
     if (!sb || v !== vez) return;
-    if (!semRede) await Promise.race([sb.auth.signOut().catch(() => {}), limite(5000)]);
+    if (!semRede) await Promise.race([sb.auth.signOut({scope: 'local'}).catch(() => {}), limite(5000)]);      // só este aparelho: os outros continuam na conta
     if (v !== vez) return;      // o aviso da biblioteca, ou outra aba, já fechou esta conta
     try { const s = sessaoGuardada(), k = kLogin(); if (!s || s.user.id === uid) [k, k + '-user', k + '-code-verifier'].forEach(x => localStorage.removeItem(x)); } catch (e) { /* segue */ }
-    define(null); emite('auth');
+    define(null); avisaAntiga(); emite('auth');
   }
 
   // ---------- semente do usuário: catálogo, plano, metas e fase ----------
