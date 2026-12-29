@@ -9,36 +9,44 @@
   const nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício';
 
   // ---------- o que cada região sente ----------
-  // pega: famílias do catálogo que carregam a região. poupa: o que entra no lugar, por músculo principal, na ordem de preferência.
+  // f e i: famílias e exercícios que carregam a região. F e I: os que só saem com dor forte (7 ou mais), quando nem carga menor serve. nao: poupa sempre.
+  // POUPA é o que entra no lugar, por músculo principal, na ordem de preferência; o que ainda carrega um pouco só vale abaixo de 7.
   const PEGA = {
-    tendao: ['panturrilha', 'potencia', 'cardio', 'treno'],
-    ombro: ['desenvolvimento', 'supino-reto', 'supino-inclinado', 'supino-declinado', 'flexao', 'paralelas', 'elevacao-lateral', 'elevacao-frontal', 'remada-alta', 'pullover', 'crucifixo', 'crossover', 'triceps-composto', 'triceps-frances', 'barra-fixa', 'potencia'],
-    joelho: ['agachamento', 'hack', 'leg-press', 'extensora', 'afundo', 'bulgaro', 'subida-banco', 'agachamento-aberto', 'treno', 'potencia', 'cardio'],
-    lombar: ['lombar', 'terra', 'stiff', 'remada-curvada', 'agachamento', 'agachamento-aberto', 'balanco', 'potencia'],
-    cotovelo: ['triceps-testa', 'triceps-frances', 'triceps-composto', 'paralelas', 'rosca', 'rosca-apoiada', 'antebraco', 'barra-fixa']
+    tendao: {f: ['panturrilha', 'potencia', 'cardio', 'treno', 'agachamento', 'hack', 'leg-press', 'afundo', 'bulgaro', 'subida-banco', 'agachamento-aberto', 'caminhada-carga'], i: /salto|explosiva|pular-corda|burpee|escalador|do-urso|passo-lateral/, F: ['terra', 'balanco'], I: /^$/, nao: /^elevacao-da-ponta-dos-pes$/},
+    ombro: {f: ['desenvolvimento', 'supino-reto', 'supino-inclinado', 'supino-declinado', 'flexao', 'paralelas', 'elevacao-lateral', 'elevacao-frontal', 'remada-alta', 'pullover', 'crucifixo', 'crossover', 'triceps-composto', 'triceps-frances', 'barra-fixa', 'potencia', 'puxada', 'balanco'],
+      i: /acima-da-cabeca|renegada|^pendurar|^pes-na-barra|^elevacao-de-(pernas|joelhos)-na-barra|toque-no-ombro|prancha-com-subida|roda-abdominal|^rolagem|do-urso|l-na-paralela|rosca-alta|braco-a-90/,
+      F: ['prancha', 'posterior-ombro', 'face-pull', 'rotacao-ombro', 'braco-reto', 'aperto-peito', 'triceps-testa', 'encolhimento', 'caminhada-carga', 'remada-invertida'], I: /escalador|cadeira-romana|^recolhimento|dragao|remo-na-maquina|rosca-inclinada|rosca-de-costas|barra-baixa/},
+    joelho: {f: ['agachamento', 'hack', 'leg-press', 'extensora', 'afundo', 'bulgaro', 'subida-banco', 'agachamento-aberto', 'treno', 'potencia', 'cardio', 'terra'], i: /salto|explosiva|pular-corda|burpee|nordica|ghd|escalador|do-urso|terra-romeno|copenhague/, F: ['flexora', 'stiff', 'balanco', 'caminhada-carga'], I: /ajoelhado|passo-lateral|^recolhimento/},
+    lombar: {f: ['lombar', 'terra', 'stiff', 'remada-curvada', 'agachamento', 'agachamento-aberto', 'balanco', 'potencia', 'caminhada-carga'],
+      i: /hack-com-barra|remada-aberta|remada-unilateral-com-barra|renegada|^(agachamento-bulgaro|afundo|passada|subida).*-com-barra$|desenvolvimento-em-pe|com-impulso|giro|abdominal-completo|abdominal-no-banco-declinado|canivete|toque-nos-pes|ghd|roda-abdominal|^rolagem|remo-na-maquina|flexao-lateral|lenhador|rotacao-de-tronco|dragao|elevacao-de-pernas|tesoura|canoinha|pes-na-barra|^encolhimento.*com-barra|panturrilha-em-pe-com-barra|burrico|extensao-de-quadril-no-banco|crucifixo-inverso-com-halteres/,
+      F: ['treno', 'remada-baixa', 'remada-unilateral', 'afundo'], I: /corrida|^elevacao-pelvica(-no-smith|-com-halter)?$|ponte-de-gluteos-com-(barra|halter)$|panturrilha-(em-pe-(na-maquina|no-smith|com-halteres)|no-hack)|desenvolvimento-(com-kettlebells|unilateral)|subida-no-banco-com|bulgaro-(com|no)/, nao: /na-parede$/},
+    cotovelo: {f: ['triceps-testa', 'triceps-frances', 'triceps-composto', 'paralelas', 'rosca', 'rosca-apoiada', 'antebraco', 'barra-fixa'], i: /diamante|renegada|parada-de-mao/,
+      F: ['triceps-polia', 'triceps-coice', 'rosca-martelo', 'supino-reto', 'supino-inclinado', 'supino-declinado', 'aperto-peito', 'flexao', 'desenvolvimento', 'puxada', 'remada-curvada', 'remada-apoiada', 'remada-baixa', 'remada-maquina', 'remada-unilateral', 'remada-invertida', 'remada-alta', 'caminhada-carga', 'potencia'], I: /remo-na-maquina|prancha-com-subida|do-urso|remada-aberta/}
   };
-  const SALTO = /salto|explosiva|pular-corda|burpee/;
   const COSTAS = ['remada-com-apoio-no-peito', 'remada-na-maquina', 'remada-baixa-com-triangulo', 'remada-no-banco-inclinado-com-halteres', 'remada-unilateral-com-halter', 'remada-unilateral-com-kettlebell', 'remada-sentado-com-elastico', 'remada-invertida-na-barra'];
+  const PELVE = ['elevacao-pelvica-na-maquina', 'elevacao-pelvica', 'elevacao-pelvica-com-halter', 'ponte-de-gluteos-com-elastico', 'ponte-de-gluteos'], FLEXORAS = ['cadeira-flexora', 'mesa-flexora', 'flexora-deitado-com-halter', 'flexora-com-elastico'], ABD = ['abdominal-na-maquina', 'abdominal-curto-com-anilha', 'abdominal-curto', 'elevacao-de-joelhos-deitado'];
   const POUPA = {
-    tendao: {panturrilhas: ['elevacao-da-ponta-dos-pes', 'cadeira-abdutora', 'ponte-de-gluteos'], quadriceps: ['cadeira-extensora', 'leg-press-pes-altos-na-plataforma', 'extensao-de-joelho-com-elastico', 'extensao-de-joelho-ajoelhado', 'ponte-de-gluteos']},
+    tendao: {panturrilhas: ['elevacao-da-ponta-dos-pes', 'cadeira-abdutora', 'ponte-de-gluteos'], quadriceps: ['cadeira-extensora', 'leg-press-pes-altos-na-plataforma', 'extensao-de-joelho-com-elastico', 'extensao-de-joelho-ajoelhado', 'ponte-de-gluteos'],
+      gluteos: PELVE, posterior: FLEXORAS, abdomen: ABD, trapezio: ['encolhimento-com-halteres', 'encolhimento-na-polia', 'encolhimento-com-barra'], costas: COSTAS, ombros: ['desenvolvimento-com-halteres', 'desenvolvimento-com-kettlebells']},
     ombro: {peito: ['supino-no-chao-com-halteres', 'supino-com-pegada-neutra-e-halteres', 'supino-no-chao-com-barra', 'supino-com-aperto-de-halteres', 'supino-reto-na-maquina', 'flexao-inclinada'],
       ombros: ['crucifixo-inverso-na-maquina', 'face-pull', 'crucifixo-inverso-com-halteres', 'crucifixo-inverso-com-elastico', 'crucifixo-inverso-na-fita-de-suspensao'],
-      triceps: ['triceps-corda', 'triceps-na-maquina', 'triceps-coice-com-halteres', 'triceps-com-elastico'], costas: COSTAS},
-    joelho: {quadriceps: ['elevacao-pelvica-na-maquina', 'elevacao-pelvica', 'elevacao-pelvica-com-halter', 'ponte-de-gluteos-com-elastico', 'ponte-de-gluteos'], gluteos: ['elevacao-pelvica-na-maquina', 'elevacao-pelvica', 'cadeira-abdutora', 'coice-na-polia', 'abducao-com-elastico-sentado', 'ponte-de-gluteos']},
-    lombar: {posterior: ['cadeira-flexora', 'mesa-flexora', 'flexora-deitado-com-halter', 'flexora-com-elastico', 'ponte-de-gluteos'], costas: ['remada-com-apoio-no-peito', 'remada-na-maquina', 'remada-no-banco-inclinado-com-halteres', 'puxada-frente', 'puxada-com-elastico', 'remada-invertida-na-barra'],
+      triceps: ['triceps-corda', 'triceps-na-maquina', 'triceps-coice-com-halteres', 'triceps-com-elastico'], costas: COSTAS, quadriceps: ['leg-press-45-graus', 'agachamento-goblet-com-halter', 'agachamento-livre-sem-peso'], gluteos: PELVE, abdomen: ABD, manguito: ['rotacao-externa-na-polia', 'rotacao-externa-com-elastico', 'rotacao-externa-deitado-com-halter'], antebraco: ['rosca-punho-com-halteres', 'rosca-punho-com-barra'], biceps: ['rosca-direta-com-halteres', 'rosca-na-polia']},
+    joelho: {posterior: FLEXORAS.concat(PELVE), abdomen: ABD, adutores: ['cadeira-adutora', 'aducao-na-polia', 'aducao-com-elastico'], trapezio: ['encolhimento-com-halteres'], quadriceps: PELVE, gluteos: ['elevacao-pelvica-na-maquina', 'elevacao-pelvica', 'cadeira-abdutora', 'coice-na-polia', 'abducao-com-elastico-sentado', 'ponte-de-gluteos']},
+    lombar: {posterior: FLEXORAS.concat('ponte-de-gluteos'), ombros: ['desenvolvimento-na-maquina', 'desenvolvimento-com-halteres', 'crucifixo-inverso-na-maquina', 'crucifixo-inverso-no-banco-inclinado', 'elevacao-lateral-sentado'], abdomen: ['pallof-na-polia', 'pallof-com-elastico', 'inseto-morto', 'perdigueiro'], trapezio: ['encolhimento-na-maquina', 'encolhimento-com-halteres'], panturrilhas: ['panturrilha-sentado', 'panturrilha-no-leg-press', 'panturrilha-sentado-com-halteres', 'panturrilha-em-pe-sem-peso'],
+      costas: ['remada-com-apoio-no-peito', 'remada-na-maquina', 'remada-no-banco-inclinado-com-halteres', 'puxada-frente', 'puxada-com-elastico', 'remada-invertida-na-barra'],
       quadriceps: ['leg-press-45-graus', 'cadeira-extensora', 'leg-press-horizontal', 'agachamento-bulgaro-sem-peso', 'extensao-de-joelho-com-elastico', 'afundo-sem-peso'], gluteos: ['cadeira-abdutora', 'elevacao-pelvica-na-maquina', 'coice-na-polia', 'abducao-com-elastico-sentado', 'ponte-de-gluteos']},
-    cotovelo: {triceps: ['triceps-corda', 'triceps-na-maquina', 'triceps-com-elastico', 'triceps-coice-com-halteres'], biceps: ['rosca-martelo', 'rosca-martelo-na-polia', 'rosca-martelo-com-elastico'], costas: COSTAS, peito: ['crucifixo-na-maquina', 'crossover-na-polia-media', 'crucifixo-reto-com-halteres', 'crucifixo-com-elastico']}
+    cotovelo: {triceps: ['triceps-corda', 'triceps-na-maquina', 'triceps-com-elastico', 'triceps-coice-com-halteres'], biceps: ['rosca-martelo', 'rosca-martelo-na-polia', 'rosca-martelo-com-elastico'], costas: COSTAS.concat('puxada-com-bracos-retos-na-polia', 'pullover-na-maquina', 'puxada-com-bracos-retos-no-elastico'), ombros: ['elevacao-lateral-na-maquina', 'elevacao-lateral', 'elevacao-lateral-com-elastico'], peito: ['crucifixo-na-maquina', 'crossover-na-polia-media', 'crucifixo-reto-com-halteres', 'crucifixo-com-elastico']}
   };
   const tipoReg = r => String(r).replace(/_(direito|esquerdo)$/, '').replace('tendao_aquiles', 'tendao');
   const itemDe = ref => ref == null ? null : ref.familia ? ref : CAT.doExercicio(ref) || CAT.por(ref);
   const poupados = k => uniq([].concat.apply([], Object.values(POUPA[k] || {})));
-  // true = carrega a região, false = poupa, null = o catálogo não conhece o exercício e quem chama decide pelo músculo.
-  function exige(ref, regiao) {
-    const it = itemDe(ref), k = tipoReg(regiao); if (!it || !PEGA[k]) return null;
-    if (poupados(k).includes(it.id)) return false;
-    return PEGA[k].includes(it.familia) || ((k === 'tendao' || k === 'joelho') && SALTO.test(it.id));
+  // true = carrega a região, false = poupa, null = o catálogo não conhece o exercício e quem chama decide pelo músculo. forte = dor de 7 para cima.
+  function exige(ref, regiao, forte) {
+    const it = itemDe(ref), k = tipoReg(regiao), P = PEGA[k]; if (!it || !P) return null;
+    if ((P.nao && P.nao.test(it.id)) || (!forte && poupados(k).includes(it.id))) return false;
+    return P.f.includes(it.familia) || P.i.test(it.id) || (!!forte && (P.F.includes(it.familia) || P.I.test(it.id)));
   }
-  const pegaEm = (ref, regioes) => regioes.some(r => exige(ref, r));
+  const ehForte = d => d.agora >= T.R.dorForte, pegaEm = (ref, dores) => dores.some(d => exige(ref, d.id, ehForte(d)));      // dores = T.doloridas(data)
 
   // ---------- o que a pessoa não quer ver sugerido ----------
   const chaveRec = ref => { const it = itemDe(ref); return it ? it.id : String(ref); };
@@ -53,11 +61,11 @@
   }
 
   // ---------- função 28: trocar o que dói ----------
-  function trocasDor(tid, ajustes, regioes) {
+  function trocasDor(tid, ajustes, dores) {
     const pres = T.prescricao(tid), eq = equipamentos(), usados = new Set(pres.map(te => (itemDe(te.exercicio_id) || {}).id));
     pres.forEach(te => { const aj = ajustes[te.treino_exercicio_id]; if (!aj) return;
       const it = itemDe(te.exercicio_id), gm = it ? it.principal : (T.musculos(te.exercicio_id).find(m => +m.fator_volume === 1) || {}).grupo_muscular_id;
-      const xs = ((POUPA[tipoReg(aj.regiao)] || {})[gm] || []).map(CAT.por).filter(x => x && !usados.has(x.id) && !recusado(x.id) && !pegaEm(x, regioes)), x = xs.find(y => eq.has(y.equip));
+      const xs = ((POUPA[tipoReg(aj.regiao)] || {})[gm] || []).map(CAT.por).filter(x => x && !usados.has(x.id) && !recusado(x.id) && !pegaEm(x, dores)), x = xs.find(y => eq.has(y.equip));
       if (x) { usados.add(x.id); aj.troca = {catalogo_id: x.id, nome: x.nome}; } });
   }
 
@@ -67,7 +75,7 @@
   function volta(data) { const v = temPref() ? pref().variedade : 'manter'; if (v === 'toda_semana') return {n: Math.floor(diasEntre(SEG0, segundaDe(data)) / 7), de: 2}; if (v === 'por_ciclo') { const c = T.ciclo(data); return c ? {n: c.n, de: 3} : null; } return null; }
   function variacao(te, data) {
     const v = volta(data), k = v ? v.n % v.de : 0, ex = N.por('tb_exercicio', te.exercicio_id) || {}; if (!k || ex.eh_composto) return null;
-    const it = itemDe(te.exercicio_id), eq = equipamentos(), dor = T.doloridas(data).map(d => d.id), noTreino = new Set(T.prescricao(te.treino_id).map(x => (itemDe(x.exercicio_id) || {}).id)); if (!it) return null;
+    const it = itemDe(te.exercicio_id), eq = equipamentos(), dor = T.doloridas(data), noTreino = new Set(T.prescricao(te.treino_id).map(x => (itemDe(x.exercicio_id) || {}).id)); if (!it) return null;
     // A ordem vem só do catálogo: se dependesse da conta, a escolha mudaria no meio da semana.
     const perto = x => (x.familia === it.familia ? 2 : 0) + (x.equip === it.equip ? 1 : 0);
     const xs = CAT.ITENS.filter(x => x.principal === it.principal && !x.composto && x.registro === it.registro && eq.has(x.equip) && !DIFICIL.has(x.id) && !recusado(x.id) && !pegaEm(x, dor) && !noTreino.has(x.id)).sort((a, b) => perto(b) - perto(a));
@@ -77,11 +85,11 @@
   function noLugar(te, data, ajustes) {
     const aj = ajustes[te.treino_exercicio_id];
     if (aj) { const se = N.de('tb_sessao_exercicio', 'treino_exercicio_id', te.treino_exercicio_id).map(x => ({x, s: N.por('tb_sessao', x.sessao_id)})).filter(y => y.s && y.s.data_sessao < data && y.s.data_sessao >= addDias(data, -14) && T.seriesDe(y.x.sessao_exercicio_id).some(T.feita)).sort((a, b) => a.s.data_sessao < b.s.data_sessao ? 1 : -1)[0];
-      return se && se.x.exercicio_id !== te.exercicio_id && exige(se.x.exercicio_id, aj.regiao) === false ? {exercicio_id: se.x.exercicio_id, motivo: 'dor'} : null; }
-    const id = variacao(te, data); return id ? {exercicio_id: CAT.usar(id), motivo: 'variedade'} : null;
+      return se && se.x.exercicio_id !== te.exercicio_id && exige(se.x.exercicio_id, aj.regiao, aj.tipo === 'parar') === false ? {exercicio_id: se.x.exercicio_id, motivo: 'dor'} : null; }
+    const id = variacao(te, data); return id ? {exercicio_id: CAT.idDe(id), motivo: 'variedade'} : null;      // só entra na conta quando o treino começa (RT.gravaRascunho)
   }
   // Troca do dia (dor ou variedade) não é mudança de rotina.
-  function trocaDoDia(te, exId, data, ajustes) { if (ajustes[te.treino_exercicio_id]) return true; const id = variacao(te, data), x = id && CAT.naConta(id); return !!x && x.exercicio_id === exId; }
+  function trocaDoDia(te, exId, data, ajustes) { if (ajustes[te.treino_exercicio_id]) return true; const id = variacao(te, data); return !!id && CAT.idDe(id) === exId; }
 
   // ---------- função 24: montar o programa ----------
   const OBJ = {hipertrofia: 'Ganhar músculo', forca: 'Ganhar força', resistencia: 'Resistência', saude: 'Saúde'}, NIVEL = {iniciante: 'Iniciante', intermediario: 'Intermediário', avancado: 'Avançado'};
@@ -126,11 +134,13 @@
   // Respostas → rascunho {nome, treinos} com catalogo_id, pronto para ED.abreRascunho. Devolve também o que ficou curto.
   // Vai somando ao grupo mais atrasado, um exercício ou uma série por vez, enquanto couber no tempo, no teto semanal e em 48 horas de descanso.
   function monta(r, data) {
-    const tem = r.equipamentos && r.equipamentos.length ? new Set(r.equipamentos.concat('peso_corporal')) : null, dor = T.doloridas(data || hoje()).map(d => d.id), foco = (r.musculos_foco || []).slice(0, FOCOS), curto = r.minutos_treino <= 30;
+    const tem = r.equipamentos && r.equipamentos.length ? new Set(r.equipamentos.concat('peso_corporal')) : null, dor = T.doloridas(data || hoje()), foco = (r.musculos_foco || []).slice(0, FOCOS), curto = r.minutos_treino <= 30;
     const pode = id => { const x = CAT.por(id); return x && (!tem || tem.has(x.equip)) && !recusado(id) && !pegaEm(x, dor) ? x : null; };
     const opcoes = {}; ORDEM.forEach(gm => { opcoes[gm] = MOV[gm].map(ids => { let xs = ids.map(pode).filter(Boolean); const com = xs.filter(x => x.equip !== 'peso_corporal');
       if (r.nivel === 'iniciante') { const facil = xs.filter(x => !DIFICIL.has(x.id)); if (facil.length) xs = facil; xs = xs.map((x, i) => [x, i]).sort((a, b) => (GUIADO[a[0].equip] == null ? 2 : GUIADO[a[0].equip]) - (GUIADO[b[0].equip] == null ? 2 : GUIADO[b[0].equip]) || a[1] - b[1]).map(x => x[0]); }
       return com.length ? xs.filter(x => x.equip !== 'peso_corporal' || x.familia === 'barra-fixa') : xs; }); });      // com carga disponível, peso do corpo só na barra fixa
+    // A dor tirou tudo de um grupo: entra o que poupa a região, quando existe.
+    if (dor.length) ORDEM.forEach(gm => { if (!opcoes[gm].some(xs => xs.length)) { const xs = uniq([].concat.apply([], dor.map(d => (POUPA[tipoReg(d.id)] || {})[gm] || []))).map(pode).filter(x => x && x.principal === gm && /reps|lastro/.test(x.registro)); if (xs.length) opcoes[gm] = [xs]; } });
     const gr = {}; N.linhas('tb_grupo_muscular').forEach(x => { const parte = Math.min(0.9, Math.max(0.05, PARTE[r.objetivo] + DO_NIVEL[r.nivel] + (foco.includes(x.grupo_muscular_id) ? 0.4 : 0))); gr[x.grupo_muscular_id] = {min: x.series_min_semana, max: x.series_max_semana, alvo: Math.round(x.series_min_semana + (x.series_max_semana - x.series_min_semana) * parte), v: 0}; });
     const treinos = DIVISAO[r.dias_semana].map(d => Object.assign({ex: []}, d)), usadosSem = {}, serMax = r.objetivo === 'forca' ? 5 : 4;
     const presc = (x, primeiro) => { const f = FAIXA[r.objetivo], k = x.composto ? (primeiro && f.p && x.equip !== 'peso_corporal' && x.equip !== 'elastico' ? 'p' : 'c') : 'i', a = f[k].slice(), ini = SEMPRE_LEVE[r.nivel];
@@ -173,20 +183,20 @@
     treinos.forEach(t => { t.ex.sort((a, b) => peso(a) - peso(b)); const a = t.ex.find(e => e.x.composto), b = FAIXA[r.objetivo].p && t.ex.find(e => e.p[2] >= 150); if (FAIXA[r.objetivo].p && a && a !== b) { const pa = a.p, pb = b && b.p; a.p = presc(a.x, true); if (b) b.p = presc(b.x, false); if (tempo(t.ex) > r.minutos_treino) { a.p = pa; if (b) b.p = pb; } } });      // o pesado do dia é o primeiro composto
     const cheios = treinos.filter(t => t.ex.length).map(t => ({nome: t.nome, foco: t.foco, dias: [t.dia], ex: t.ex.map(e => { const a = e.p; return {catalogo_id: e.x.id, series_alvo: e.n, repeticoes_min: a[0], repeticoes_max: a[1], descanso_segundos: a[2], rir_alvo: a[3], grupo_superserie: null, observacao: null, series: null}; })}));
     const baixos = ORDEM.filter(gm => gr[gm] && gr[gm].v < gr[gm].min);
-    return {nome: (OBJ[r.objetivo] + ', ' + r.dias_semana + (r.dias_semana === 1 ? ' dia' : ' dias')).slice(0, 60), treinos: cheios, baixos, dor};
+    return {nome: (OBJ[r.objetivo] + ', ' + r.dias_semana + (r.dias_semana === 1 ? ' dia' : ' dias')).slice(0, 60), treinos: cheios, baixos, dor: dor.map(d => d.id), forte: dor.some(ehForte)};
   }
   function avisoDe(r, m) {
     const dores = m.dor.map(id => ((N.por('tb_regiao_corporal', id) || {}).nome || id).toLowerCase());
-    return 'Montado para ' + OBJ[r.objetivo].toLowerCase() + ', em até ' + r.minutos_treino + ' minutos. Confira, mude o que quiser e salve: até lá o plano de agora continua valendo.' + (dores.length ? ' Nada que pegue em ' + lista(dores) + ' entrou, por causa da dor.' : '')
-      + (r.dias_semana === 7 ? ' Sem dia de folga, o domingo ficou leve.' : '') + (m.baixos.length ? ' Com estas respostas não coube o mínimo de ' + lista(m.baixos.map(x => CAT.nomeMusculo(x).toLowerCase())) + '.' : '');
+    return 'Montado para ' + OBJ[r.objetivo].toLowerCase() + ', em até ' + r.minutos_treino + ' minutos. Confira, mude o que quiser e salve: até lá o plano de agora continua valendo.' + (dores.length ? ' Nada que pegue em ' + lista(dores) + ' entrou, por causa da dor.' + (m.forte ? ' Dor de 7 para cima pede avaliação de um médico ou fisioterapeuta.' : '') : '')
+      + (r.dias_semana === 7 ? ' Sem dia de folga, o domingo ficou leve.' : '') + (m.baixos.length ? ' Com estas respostas não coube o mínimo de ' + lista(m.baixos.map(x => CAT.nomeMusculo(x).toLowerCase())) + '.' + (m.baixos.includes('biceps') && igual(r.equipamentos || [], ['peso_corporal']) ? ' Sem equipamento, o bíceps só trabalha junto com as costas: um elástico ou um halter já resolve.' : '') : '');
   }
 
   // ---------- telas ----------
   const VOLTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', LUGAR = [['Tudo', []], ['Halteres', ['halter']], ['Barra e halteres', ['barra', 'halter', 'anilha']], ['Elásticos', ['elastico']], ['Só o corpo', ['peso_corporal']]];
   const igual = (a, b) => a.length === b.length && a.every(x => b.includes(x));
   function respostas() {
-    const p = pref(), mt = T.meta('treinos_semana');
-    return {objetivo: p.objetivo || 'hipertrofia', nivel: p.nivel || 'iniciante', dias_semana: p.dias_semana || Math.max(1, Math.min(7, mt || 3)), minutos_treino: p.minutos_treino || 60, equipamentos: p.equipamentos.slice(), musculos_foco: p.musculos_foco.slice()};
+    const p = pref(), nivel = p.nivel || 'iniciante', mt = Math.max(1, Math.min(7, T.meta('treinos_semana') || 3));
+    return {objetivo: p.objetivo || 'hipertrofia', nivel, dias_semana: p.dias_semana || (nivel === 'iniciante' ? Math.min(3, mt) : mt), minutos_treino: p.minutos_treino || 60, equipamentos: p.equipamentos.slice(), musculos_foco: p.musculos_foco.slice()};
   }
   const chips = (campo, xs, sel, rot) => `<fieldset class="ge-c"><legend>${rot}</legend><div class="dias">${xs.map(([v, t]) => { const on = Array.isArray(sel) ? sel.includes(v) : String(sel) === String(v); return `<button type="button" class="dia${on ? ' on' : ''}" data-a="ge-r" data-k="${campo}" data-v="${esc(v)}" aria-pressed="${on}">${esc(t)}</button>`; }).join('')}</div></fieldset>`;
   function tela() {

@@ -83,3 +83,21 @@ test('variedade: a semana de troca muda só o isolado do dia e volta num toque',
 test('cabe na tela larga e no escuro, sem erro', async () => {
   const {pag, c, aba, larga, fim} = await abre({tela: {width: 1920, height: 1080}, tema: 'dark'}); await aba('plano'); assert.equal(await larga(), 0); await c('[data-a=ge-comeca]'); await c('[data-a=ge-abre]'); assert.equal(await larga(), 0); await c('[data-a=ge-fecha]'); await pag.waitForSelector('#ge-ciclo'); await fim();
 });
+
+test('montar por objetivo em 1920 px: título e formulário na mesma coluna; iniciante começa com 3 dias', async () => {
+  const {pag, c, aba, larga, fim} = await abre({tela: {width: 1920, height: 1080}}); await aba('plano'); await c('[data-a=ge-abre]'); await pag.waitForSelector('.col.ge');
+  const xs = await pag.evaluate(() => Array.from(document.querySelectorAll('.col.ge > *')).filter(e => e.offsetHeight).map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
+  assert.ok(xs.length > 1); assert.equal(new Set(xs.map(x => x[0])).size, 1, JSON.stringify(xs)); xs.slice(1).forEach((x, i) => assert.ok(x[1] > xs[i][1]));
+  assert.equal(await pag.getAttribute('[data-k=dias_semana][data-v="3"]', 'aria-pressed'), 'true'); assert.equal(await larga(), 0); await fim();
+});
+
+test('dor 8: o treino diz para não fazer e manda procurar um profissional', async () => {
+  const {pag, aba, redesenha, fim} = await abre(); await ombroDoi(pag, 8); await aba('treino'); await redesenha();
+  const txt = await pag.textContent('#app'); assert.match(txt, /Não faça hoje/); assert.match(txt, /carregam? a região: não faça\. Procure um médico ou fisioterapeuta/); await fim();
+});
+
+test('variedade: abrir as rotinas não põe exercício na conta', async () => {
+  const {pag, aba, redesenha, fim} = await abre(), total = () => pag.evaluate(() => window.N.linhas('tb_exercicio').length), antes = await total();
+  await pag.evaluate(() => { const {N} = window, U = N.U; N.grava('tb_preferencia_programa', {variedade: 'toda_semana'}); for (const d of [0, 7]) window.T.treinos().forEach(t => window.TR.estrutura(U.addDias(U.hoje(), d), t.treino_id)); });
+  await aba('treino'); await redesenha(); assert.doesNotMatch(await pag.textContent('#app'), /undefined/); assert.equal(await total(), antes); await fim();
+});
