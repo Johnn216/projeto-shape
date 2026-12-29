@@ -51,7 +51,7 @@ async function aparelho() {
     auth: {getSession: async () => ({data: {session: {access_token: 'x', user: {id: UID, email: 'a@exemplo.invalid'}}}}), onAuthStateChange() {}},
     from: t => ({
       upsert: async rs => a.rede ? insere(N, t, copia(rs)) : fora,
-      delete: () => ({match: async o => a.rede ? remove(t, copia(o)) : fora}),
+      delete: () => ({match: m => { const q = {is: (c, v) => { m = Object.assign({}, m, {[c]: v}); return q; }, select: () => q, then: (ok, no) => Promise.resolve(a.rede ? remove(t, copia(m)) : fora).then(ok, no)}; return q; }}),
       select: () => { const q = {order: () => q, in: async (c, vs) => a.rede ? {data: copia(linhasB(t).filter(r => vs.includes(r[c]))), error: null} : fora, range: async (i, f) => a.rede ? {data: copia(linhasB(t).slice(i, f + 1)), error: null} : fora}; return q; }
     })})};
   N.ouvir(tipo => { if (tipo === 'dados') g.PL.limparVazios(); });      // o que o app.js faz a cada descida

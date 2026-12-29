@@ -1,6 +1,6 @@
 # Contrato de campos do banco (funções novas do treino)
 
-Versão 3, 29/12/2026 (fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
+Versão 4, 29/12/2026 (rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
 Se um campo não servir, avise a frente Banco: não crie campo por conta própria, porque o pacote é um só.
 
 ## Regras gerais
@@ -31,6 +31,10 @@ Entre aparelhos e abas:
 - Treino, exercício ou fechamento apagado em um aparelho e mexido em outro volta inteiro. Sem mexida, some dos dois.
 - Plano, fase ou ciclo aberto nos dois: fica o que começou por último (no empate, o do aparelho que está enviando) e o outro é fechado na véspera.
 - Série ou exercício na mesma posição: o segundo vai para o próximo lugar livre.
+- Duas abas na mesma linha: vale a mudança mais nova, mesmo que a outra aba esteja no meio de um envio. Sair numa aba fecha as outras.
+- Campos que o banco só aceita combinando (pausa e término, início e término, faixa de repetições): se a junção de dois aparelhos não combinar, o grupo todo vem de um lado só. Na sessão, do lado que concluiu.
+- `N.apaga('tb_serie', linha)` de uma série por fazer só apaga no banco se ela continuar por fazer. Se outro aparelho já a fez, ela volta na descida seguinte. Série que a pessoa viu feita sai como antes. Apagar o exercício ou o treino inteiro continua levando todas as séries.
+- Exercício ou check-in criado nos dois aparelhos: vira um só, campo vazio não apaga o preenchido e as notas ficam juntas. Se não couberem, a do aparelho que chegou depois vira recado.
 - Voltar para a tela baixa de novo, no mínimo 10 s depois da última descida. `'dados'` sai ao fim de cada descida e quando outra aba grava.
 - `N.estado.rejeitados` não conta o conflito que ainda vai ser resolvido na descida seguinte; `N.recusados()` lista tudo e marca esse conflito com `passageira: true`, para a tela não oferecer o descarte dele.
 
@@ -215,7 +219,7 @@ Semana do ciclo = dias desde `data_inicio` ÷ 7 + 1. Deload na semana `semanas +
 - Desfazer = `N.apagaArvore('tb_importacao', linha)`: leva os treinos, exercícios feitos, séries e medições dela. Os exercícios criados por ela ficam, sem o vínculo; antes de desfazer, liste os que não têm outro uso e apague com `N.apagaArvore('tb_exercicio', e)` depois.
 - Não duplicar: use `U.uuidDe('imp:' + origem + ':' + horário + ':' + título)` como `sessao_id` e pule o que `N.por('tb_sessao', id)` já achar.
 - Ordem de gravação: importação, exercícios, treinos, exercícios do treino, séries.
-- **Atenção ao espaço:** o navegador guarda cerca de 5 milhões de caracteres por site, e cada série ocupa uns 300. Acima de umas 10 mil séries (uns 500 treinos) o aparelho enche. A prévia precisa contar as séries e avisar.
+- **Espaço no aparelho:** o navegador guarda cerca de 5 milhões de caracteres por site. Quando o histórico não cabe por extenso (`ps2:c`), o núcleo guarda em formato compacto (`ps2:z`): 27 mil séries ocupam uns 2 milhões. Não leia essas chaves direto; use `N.linhas`.
 
 ### Aparelho: funções 56, 58
 
