@@ -52,6 +52,8 @@ async function aba(ap, o) {
 const ate = async (f, ms) => { const t = Date.now(); ms = ms || 1500; for (let n = 0; n < ms / 4 || Date.now() - t < ms; n++) { if (f()) return true; await espera(2); } return !!f(); };
 const peso = (N, id, valor) => N.grava('tb_medicao', {medicao_id: id, indicador_id: 'peso_kg', data_medicao: HOJE, valor, registrada_em: '2026-12-29T08:00:00+00:00'});
 const semEsperar = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), espera(ms || 25)]);      // a pessoa não espera a resposta
+// Depois de uma parada da máquina, o Node pode disparar o relógio de 400 ms daqui antes do de 50 ms do app, então a saída é conferida até acontecer.
+const saida = async N => { await semEsperar(N.sair(), 400); await ate(() => !N.logado); };
 const abertaNoAparelho = ap => { const s = JSON.parse(ap.g[K] || 'null'); return s && s.user.id; };
 
 // A história: conta 1 com o login vencendo, usa tudo, sai, tenta entrar de novo, desiste e a conta 2 entra. "volta": depois a conta 1 entra outra vez.
@@ -59,10 +61,10 @@ async function historia(segura, o) {
   const S = servidor(), ap = aparelho(S), falhas = []; S.tab.tb_perfil = [U1, U2].map(u => ({usuario_id: u, altura_cm: u === U1 ? 180 : 160, atualizado_em: '2026-12-01T00:00:00+00:00'})); S.tab.tb_exercicio = [{exercicio_id: 'e1', nome: 'Remada', usuario_id: U1}, {exercicio_id: 'e2', nome: 'Supino', usuario_id: U2}];
   ap.g[K] = JSON.stringify(S.sessao(U1, true)); S.segura = segura; const a = await aba(ap), b = o.abas === 2 ? await aba(ap) : null, N = a.N, entra = async e => { S.passe = true; const p = N.entrar(e, 'x'); await espera(0); S.passe = false; await p; };      // a entrada que a pessoa espera não é segurada
   await ate(() => N.estado.baixou, 60); peso(N, 'm1', 80); await semEsperar(N.enviar()); await semEsperar(N.rpc('fn_convites')); await semEsperar(N.novaSenha('senha456'));
-  await semEsperar(N.sair(), 400); if (N.logado) falhas.push('não saiu');
+  await saida(N); if (N.logado) falhas.push('não saiu');
   N.entrar('um@exemplo.invalid', 'x').catch(() => {}); await espera(0); await entra('dois@exemplo.invalid'); if (!(await ate(() => N.uid === U2))) falhas.push('a conta 2 não entrou');
   const feitos = S.pedidos.length; if (N.uid) peso(N, 'm2', 99); N.enviar(); await espera(15); let dono = U2;
-  if (o.volta) { await semEsperar(N.sair(), 400); await entra('um@exemplo.invalid'); dono = U1; if (!(await ate(() => N.uid === U1))) falhas.push('a conta 1 não voltou'); }
+  if (o.volta) { await saida(N); await entra('um@exemplo.invalid'); dono = U1; if (!(await ate(() => N.uid === U1))) falhas.push('a conta 1 não voltou'); }
   a.eventos.length = 0; const presos = S.presos.length; S.libera(); await espera(20); if (N.uid) peso(N, o.volta ? 'm1' : 'm2', o.volta ? 81 : 98);
   for (let i = 0; i < 30; i++) { await N.baixar(); await N.enviar(); if (!N.pendentes()) break; await espera(5); }
   if (N.uid !== dono) falhas.push('conta aberta: ' + N.uid); if (a.eventos.includes('auth')) falhas.push('a conta mudou sozinha'); if (abertaNoAparelho(ap) !== dono) falhas.push('no aparelho ficou ' + abertaNoAparelho(ap));
