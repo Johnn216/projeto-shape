@@ -5,7 +5,7 @@
   const N = g.N, T = g.T, U = N.U, {addDias, diasEntre, media, soma, num, kg, esc, fmtData, seg2} = U;
   // ---------- parâmetros das regras (um lugar só) ----------
   const R = {
-    janela: 56, recente: 28, minTendencia: 4, minDiasTendencia: 14, minParado: 6, minRecente: 3, minAntes: 2,
+    janela: 56, janelaLonga: 84, recente: 28, minTendencia: 4, minDiasTendencia: 14, minParado: 6, minRecente: 3, minAntes: 2,
     sobePct: 2, paradoPct: 1, margemPct: 2.5,   // variação em 4 semanas; a margem é uma repetição a mais, que é oscilação normal
     platoSemanas: 5, platoSemanasDesce: 3, platoDescePct: 0.2,   // quanto o exercício fica parado antes de virar aviso
     folgaTempo: 3,                                         // exercício por tempo ou distância oscila mais: os mesmos limites, três vezes maiores
@@ -173,6 +173,18 @@
     for (let i = iv.length - 1; i >= 0; i--) { if (!(iv[i] >= R.pausaDias)) continue; const m = mediana(iv.filter((_, j) => j !== i)); if (m == null || iv[i] > m * R.pausaVezes) return {i: i + 1, dias: iv[i], voltouEm: ss[i + 1].data}; }
     return null;
   }
+  // O que um período mostra: o ritmo, quanto mudou e se parou. "recente" são os dias do fim comparados com o que veio antes deles.
+  function mede(ps, data, recente, f) {
+    const m = mediana(ps.map(p => p.v)), inc = inclinacao(ps), v4 = m > 0 ? inc * 28 / m * 100 : 0, melhor = maxDe(ps.map(p => p.v));
+    const corte = addDias(data, -recente), rec = ps.filter(p => p.data > corte), ant = ps.filter(p => p.data <= corte);
+    // v4 é o ritmo, que decide a classe. O que a tela mostra é quanto a mesma tendência mudou de ponta a ponta, com o período de onde saiu.
+    const dias = diasEntre(ps[0].data, ps[ps.length - 1].data), inicio = m - inc * dias / 2;
+    const basta = ps.length >= R.minParado && rec.length >= R.minRecente && ant.length >= R.minAntes, melhorAnt = maxDe(ant.map(p => p.v)), melhorRec = maxDe(rec.map(p => p.v));
+    // Subiu antes e parou: a tendência do período ainda aponta para cima, mas nada do fim passou o que já tinha feito.
+    const parouDeSubir = basta && melhorRec <= melhorAnt + EPS && inclinacao(rec) * 28 / m * 100 < R.paradoPct * f;
+    return {basta, parouDeSubir, v4, usadas: ps.length, mudouPct: inc * dias / (inicio > 0 ? inicio : m || 1) * 100, semanas: Math.round(dias / 7), diasSemMelhora: diasEntre(ps.find(p => p.v >= melhor - EPS).data, data),
+      parado: parouDeSubir || (basta && v4 < R.paradoPct * f && melhorRec <= melhorAnt * (1 + R.margemPct * f / 100))};
+  }
   // Uma classe só por exercício. "pontos" é a força de cada treino: [{data, v, deload}], em ordem. "quedaPct" vem de T.quedas: só a conta única diz que caiu; a tendência daqui serve para subir e parar.
   function classifica(pontos, data, folga, quedaPct) {
     const f = folga || 1, ss = pontos.filter(p => p.data <= data), o = {classe: 'sem_dados', motivo: 'nunca', variacaoPct: null, mudouPct: null, semanas: null, sessoes: ss.length, pausa: null, diasSemTreinar: null, diasSemMelhora: null};
@@ -187,23 +199,17 @@
       else if (quedaPct == null && diasEntre(pz.voltouEm, data) <= R.voltaDias) return Object.assign(o, {classe: 'voltando', motivo: 'pausa', pausa: {dias: pz.dias, voltouEm: pz.voltouEm, faltaPct: (1 - maxDe(depois.map(p => p.v)) / ref) * 100}});
       else ps = depois;                                                                              // não recuperou em 4 semanas: conta daqui em diante
     }
-    ps = ps.filter(p => !p.deload && p.data > addDias(data, -R.janela));
-    if (ps.some(p => p.anotada === false)) ps = ps.map(p => Object.assign({}, p, {v: p.feito}));      // faltou anotar a sobra em algum: todos pelo que foi feito
+    const nosUltimos = n => { const xs = ps.filter(p => !p.deload && p.data > addDias(data, -n)); return xs.some(p => p.anotada === false) ? xs.map(p => Object.assign({}, p, {v: p.feito})) : xs; };      // faltou anotar a sobra em algum: todos pelo que foi feito
+    const longa = nosUltimos(R.janelaLonga); ps = nosUltimos(R.janela);
     o.usadas = ps.length;
     if (quedaPct != null) { o.classe = 'caindo'; o.motivo = 'queda'; o.quedaPct = quedaPct; }      // a queda provada vale também com poucos treinos
     if (ps.length < R.minTendencia || diasEntre(ps[0].data, ps[ps.length - 1].data) < R.minDiasTendencia) { if (quedaPct == null) o.motivo = 'poucas_sessoes'; return o; }
-    const m = mediana(ps.map(p => p.v)), inc = inclinacao(ps), v4 = m > 0 ? inc * 28 / m * 100 : 0, melhor = maxDe(ps.map(p => p.v));
-    const corte = addDias(data, -R.recente), rec = ps.filter(p => p.data > corte), ant = ps.filter(p => p.data <= corte);
-    // variacaoPct é o ritmo, que decide a classe. O que a tela mostra é quanto a mesma tendência mudou de ponta a ponta, com o período de onde saiu.
-    const dias = diasEntre(ps[0].data, ps[ps.length - 1].data), inicio = m - inc * dias / 2;
-    o.mudouPct = inc * dias / (inicio > 0 ? inicio : m || 1) * 100; o.semanas = Math.round(dias / 7);
-    // Subiu antes e parou: a tendência das 8 semanas ainda aponta para cima, mas nada das últimas 4 passou o que já tinha feito.
-    const dadosParado = ps.length >= R.minParado && rec.length >= R.minRecente && ant.length >= R.minAntes, melhorAnt = maxDe(ant.map(p => p.v)), melhorRec = maxDe(rec.map(p => p.v));
-    const parouDeSubir = dadosParado && melhorRec <= melhorAnt + EPS && inclinacao(rec) * 28 / m * 100 < R.paradoPct * f;
-    o.variacaoPct = v4; o.diasSemMelhora = diasEntre(ps.find(p => p.v >= melhor - EPS).data, data);
-    if (quedaPct != null) return o;
-    if (v4 >= R.sobePct * f && !parouDeSubir) { o.classe = 'avancando'; o.motivo = 'tendencia'; }
-    else if (parouDeSubir || (dadosParado && v4 < R.paradoPct * f && melhorRec <= melhorAnt * (1 + R.margemPct * f / 100))) { o.classe = 'parado'; o.motivo = 'sem_melhora'; }
+    const x = mede(ps, data, R.recente, f), mostra = y => { o.variacaoPct = y.v4; o.mudouPct = y.mudouPct; o.semanas = y.semanas; o.diasSemMelhora = y.diasSemMelhora; };
+    mostra(x); if (quedaPct != null) return o;
+    if (x.v4 >= R.sobePct * f && !x.parouDeSubir) { o.classe = 'avancando'; o.motivo = 'tendencia'; return o; }
+    // Quem falta, ainda mais com semana leve no ciclo, não junta treinos em 8 semanas para dizer que parou. Aí valem 12 semanas, meio a meio. Com treinos bastantes, só as 8.
+    const y = x.basta ? x : mede(longa, data, R.janelaLonga / 2, f);
+    if (y.parado) { mostra(y); o.usadas = y.usadas; o.classe = 'parado'; o.motivo = 'sem_melhora'; }
     else { o.classe = 'estavel'; o.motivo = 'oscilacao'; }
     return o;
   }
