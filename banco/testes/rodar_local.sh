@@ -33,3 +33,18 @@ diff "$tmp/antes" "$tmp/depois" && echo "ok     desfazer deixa o esquema igual a
 # E o pacote entra de novo depois de desfeito.
 roda "$1" -1 -f migracoes/007_treino_completo.sql -f migracoes/008_batimentos_e_avisos.sql -f "$tmp/009.sql"
 echo "ok     o pacote entra de novo depois de desfeito"
+
+# Profissionais (010) e exclusão de conta (011): nada do que já existe muda, os testes passam, e o desfazer volta ao mesmo ponto.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes"
+roda "$1" -1 -f migracoes/010_profissionais.sql -f migracoes/011_excluir_conta.sql
+psql "$1" -At -f testes/impressao.sql > "$tmp/depois"
+diff "$tmp/antes" "$tmp/depois" && echo "ok     010 e 011 não mudam nenhuma tabela, política ou permissão que já existia"
+saida=$(psql "$1" -q -f testes/testes_profissionais.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:"
+! echo "$saida" | grep -q "^FALHA"
+roda "$1" -f desfazer/010_profissionais.sql
+psql "$1" -At -c "select count(*) from pg_class where relnamespace = 'privado'::regnamespace and relkind = 'r'" | grep -qx 2
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     desfazer a 010 e a 011 volta ao mesmo ponto"
+roda "$1" -1 -f migracoes/010_profissionais.sql -f migracoes/011_excluir_conta.sql
+echo "ok     a 010 e a 011 entram de novo depois de desfeitas"
