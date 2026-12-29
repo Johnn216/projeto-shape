@@ -45,10 +45,18 @@
     tb_plano: [[['vigente_desde', 'vigente_ate'], r => depois(r.vigente_desde, r.vigente_ate)]], tb_fase: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)], [['ritmo_min_pct_semana', 'ritmo_max_pct_semana'], r => depois(r.ritmo_min_pct_semana, r.ritmo_max_pct_semana)]],
     tb_ciclo: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)]], tb_refeicao: [[['alimento_id', 'medida_id', 'quantidade', 'gramas'], r => { const v = ['alimento_id', 'medida_id', 'quantidade', 'gramas'].filter(c => r[c] != null).length; return v > 0 && v < 4; }]]
   };
+  // Casas decimais que o banco guarda: o app já grava arredondado, para a tela, a fila e o banco terem o mesmo número.
+  const CASAS = {tb_perfil: {altura_cm: 1}, tb_fase: {peso_inicial_kg: 2, peso_meta_kg: 2, ritmo_min_pct_semana: 2, ritmo_max_pct_semana: 2}, tb_meta: {valor: 2}, tb_medicao: {valor: 2}, tb_exercicio_musculo: {fator_volume: 1}, tb_preferencia_treino: {barra_kg: 2, smith_kg: 2, maquina_anilha_kg: 2},
+    tb_serie: {carga_kg: 2, distancia_m: 1}, tb_treino_serie: {carga_kg: 2, distancia_m: 1}, tb_cardapio_item: {quantidade: 2}, tb_refeicao: {quantidade: 2, gramas: 1, kcal: 1, proteina_g: 1, carboidrato_g: 1, gordura_g: 1}};
   const ORDEM = Object.keys(TAB), DOM = Object.keys(S.DOMINIOS), SEP = '\u0001';
+  // Apaga da filha para a mãe. A importação vai antes do exercício: os treinos dela saem junto e soltam os exercícios que ela criou.
+  const APAGA = ORDEM.filter(t => t !== 'tb_importacao').reverse(); APAGA.splice(APAGA.indexOf('tb_exercicio'), 0, 'tb_importacao');
   const pkDom = t => Object.keys(S.DOMINIOS[t][0])[0];
   const pkDe = t => TAB[t] || [pkDom(t)];
   const chave = (t, r) => pkDe(t).map(c => r[c]).join('|');
+  // Colunas da filha f que apontam para a mãe t; SOBE é o caminho de volta: filha → [[coluna, mãe], ...].
+  const colunasMae = (t, f) => [pkDe(t)[0]].concat(f === 'tb_exercicio_substituto' ? ['substituto_exercicio_id'] : []);
+  const SOBE = {}; Object.keys(LEVA).forEach(m => LEVA[m].forEach(f => colunasMae(m, f).forEach(c => { (SOBE[f] = SOBE[f] || []).push([c, m]); })));
 
   // resumo de 128 bits de um texto (cyrb128), em 32 letras; não é para segurança, só para gerar ids estáveis
   function mistura(txt) {
@@ -109,29 +117,47 @@
   //   s: um envio saiu e a resposta não chegou: pode ter entrado ou não. Guarda o valor que foi, nas colunas mudadas depois dele; nas outras foi o valor de agora.
   //   ja: o banco disse que a linha já existe: ler antes de mandar de novo.
   //   del: chave da linha apagada; so: campo que precisa estar vazio no banco para apagar; a: resumo do que foi apagado; foi: a exclusão saiu e a resposta não chegou.
-  //   tira: {del, so, a, foi} de uma linha apagada e criada de novo com a mesma chave: primeiro apaga, depois cria.
+  //   leva: numa exclusão, as filhas diretas que o banco leva junto. Podem nascer de novo com a mesma chave debaixo de outra mãe (importar o mesmo arquivo de novo).
+  //   tira: {del, so, a, foi, leva} de uma linha apagada e criada de novo com a mesma chave: primeiro apaga, depois cria.
   let tC = null, sujaC = new Set(), sujaP = new Map(), aviso = false, visto = null, nV = 0;
+  // Linhas que uma exclusão ainda na fila vai tirar do banco: as apagadas e criadas de novo, e as filhas diretas do que foi apagado. O que estiver vivo aqui e for uma delas, ou estiver debaixo de uma, só pode ir depois da exclusão.
+  let ameaca = null;
+  const ameacas = f => { const o = new Set(); Object.keys(f).forEach(kp => { const x = f[kp], ex = x.tira || x; if (x.tira) o.add(kp); if (ex.leva) ex.leva.forEach(k => o.add(k)); }); return o; }, ameacadas = () => ameaca || (ameaca = ameacas(P));
+  const faltaC = new Set();      // o que a fila guardada diz e o cache guardado ainda não: precisa ir para o cache antes de sair da fila
+  const levadas = new Set();      // linhas com exclusão atendida pelo banco desde o começo da descida em curso
   const mexidas = new Set(), ABA = Math.random().toString(36).slice(2);      // mexidas: o que mudou ou subiu desde o começo da descida em curso
   const poeLinha = (t, k, r) => { if (r) C[t][k] = r; else delete C[t][k]; const kp = t + SEP + k; if (P[kp] && P[kp].r && r) P[kp].r = r; sujaC.add(kp); mexidas.add(kp); toca(t); };
   // sujaP: o que mudou na fila e ainda não foi gravado, com a hora mais nova que esta aba conhece da linha
   const hora = p => (p && p.t) || 0, sujaFila = (kp, p) => sujaP.set(kp, Math.max(sujaP.get(kp) || 0, hora(P[kp]), hora(p)));
-  const poeFila = (kp, p) => { sujaFila(kp, p); if (p) P[kp] = p; else delete P[kp]; mexidas.add(kp); };
+  const ameacador = p => !!p && !!(p.tira || p.leva), poeFila = (kp, p) => { if (ameacador(p) || ameacador(P[kp])) ameaca = null; sujaFila(kp, p); if (p) P[kp] = p; else delete P[kp]; mexidas.add(kp); };
   const carimba = () => { visto = ABA + (++nV); ls.set(kV(), visto); };
+  // A fila é gravada na hora e o cache um pouco depois: ele ainda pode trazer o que estava debaixo de uma linha apagada, e o vínculo com ela.
+  // O que foi criado ou ligado de novo está sempre na fila; o que não está saiu junto com a mãe.
+  function tiraMortas(T, fila) {
+    const mortas = ameacas(fila), idas = new Set(Object.keys(fila).filter(kp => fila[kp].del)); idas.forEach(kp => mortas.add(kp)); if (!mortas.size && !sujaC.size) return;
+    ORDEM.forEach(t => { if (SOBE[t]) Object.keys(T[t]).forEach(k => { const x = T[t][k], kp = t + SEP + k; if (!SOBE[t].some(([c, m]) => x[c] != null && (mortas.has(m + SEP + x[c]) || (!T[m][x[c]] && !fila[kp])))) return; mortas.add(kp);
+      if (fila[kp] && SOBE[t].some(([c, m]) => x[c] != null && idas.has(m + SEP + x[c]))) { sujaP.set(kp, Math.max(sujaP.get(kp) || 0, hora(fila[kp]))); delete fila[kp]; idas.add(kp); delete T[t][k]; faltaC.add(kp); }      // a mãe foi apagada numa aba enquanto a outra ainda mexia na filha
+      else if (!fila[kp]) { delete T[t][k]; faltaC.add(kp); } }); });
+    Object.keys(SOLTA).forEach(m => { const f = SOLTA[m], c = pkDe(m)[0]; if (!Array.from(mortas).some(kp => kp.startsWith(m + SEP))) return;
+      Object.keys(T[f]).forEach(k => { const x = T[f][k], kp = f + SEP + k, p = fila[kp]; if (x[c] == null || !mortas.has(m + SEP + x[c]) || (T[m][x[c]] && p && (!p.b || c in p.b))) return; T[f][k] = Object.assign({}, x, {[c]: null}); if (p && p.r) p.r = T[f][k]; faltaC.add(kp); }); });
+  }
   // Outra aba gravou neste mesmo guardado: vale o que está nele, mais o que esta aba mudou e ainda não gravou.
   function junta() {
     if (!uid) return false;
     const v = ls.get(kV()); if (v === visto) return false;
-    visto = v; const fila = ls.get(kP()) || {}, o = guardadoDe(uid) || {}, novo = {};
+    visto = v; faltaC.clear(); const fila = ls.get(kP()) || {}, o = guardadoDe(uid) || {}, novo = {};
     ORDEM.forEach(t => { novo[t] = {}; (o[t] || []).forEach(r => { novo[t][chave(t, r)] = r; }); });
-    Object.keys(fila).forEach(kp => { const [t, k] = partes(kp); if (!novo[t]) return; if (fila[kp].del) delete novo[t][k]; else if (fila[kp].r) novo[t][k] = fila[kp].r; });
+    Object.keys(fila).forEach(kp => { const [t, k] = partes(kp); if (!novo[t]) return; if (fila[kp].del ? novo[t][k] : fila[kp].r) faltaC.add(kp); if (fila[kp].del) delete novo[t][k]; else if (fila[kp].r) novo[t][k] = fila[kp].r; });
     // mudança que a outra aba fez depois da última que esta conhece: vale a dela, inteira. Tirar da fila o que subiu não pode levar junto a correção feita durante o envio.
     const passou = kp => hora(fila[kp]) > Math.max(hora(P[kp]), sujaP.get(kp) || 0), dela = new Set(Array.from(sujaC).concat(Array.from(sujaP.keys())).filter(passou));
     dela.forEach(kp => { sujaC.delete(kp); sujaP.delete(kp); });
     sujaC.forEach(kp => { const [t, k] = partes(kp); if (C[t][k]) novo[t][k] = C[t][k]; else delete novo[t][k]; });
     sujaP.forEach((_, kp) => { if (P[kp]) fila[kp] = P[kp]; else delete fila[kp]; });
+    tiraMortas(novo, fila);
     // no meio de uma descida, o que a outra aba mudou é mais novo que o retrato que está chegando
+    if (descida) Object.keys(P).forEach(kp => { const ex = P[kp].tira || P[kp], la = fila[kp] && (fila[kp].tira || fila[kp]); if (P[kp].tira && !(la && la.del)) levadas.add(kp); if (ex.leva && !(la && la.leva)) ex.leva.forEach(k => levadas.add(k)); });
     if (descida) ORDEM.forEach(t => new Set(Object.keys(C[t]).concat(Object.keys(novo[t]))).forEach(k => { if (JSON.stringify(C[t][k]) !== JSON.stringify(novo[t][k])) mexidas.add(t + SEP + k); }));
-    ORDEM.forEach(t => { C[t] = novo[t]; toca(t); }); P = fila;
+    ORDEM.forEach(t => { C[t] = novo[t]; toca(t); }); P = fila; ameaca = null; adianta();
     return true;
   }
   // Histórico que não cabe por extenso (o navegador dá uns 5 milhões de letras) é guardado por coluna, sem repetir nome de campo nem valor: ocupa cerca de um quarto.
@@ -168,7 +194,7 @@
   function poeCache() {
     clearTimeout(tC); tC = null; junta();
     if (!guardaLinhas()) return false;
-    sujaC.clear(); const ks = Object.keys(P).filter(k => P[k].r); ks.forEach(k => { delete P[k].r; });
+    sujaC.clear(); faltaC.clear(); const ks = Object.keys(P).filter(k => P[k].r); ks.forEach(k => { delete P[k].r; });
     if (ks.length) ls.set(kP(), P); carimba(); return true;
   }
   const guardaCache = () => { if (!poeCache()) emite('cheio'); };
@@ -178,11 +204,12 @@
   const guardaTudo = () => { if (!uid || !(tC || aviso || sujaC.size || sujaP.size)) return; aviso = false; if (sujaP.size && !gravaFila()) emite('cheio'); guardaCache(); };
 
   function carregaLocal() {
-    C = {}; P = ls.get(kP()) || {}; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); visto = ls.get(kV());
+    C = {}; P = ls.get(kP()) || {}; ameaca = null; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); visto = ls.get(kV());
     const o = guardadoDe(uid) || {}; apertado = !!ls.get(kZ()) && !ls.get(kC());
     ORDEM.forEach(t => { C[t] = {}; (o[t] || []).forEach(r => { C[t][chave(t, r)] = r; }); });
     DOM.forEach(t => { C[t] = {}; S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; }); });
-    Object.keys(P).forEach(kp => { const [t, k] = partes(kp); if (!TAB[t]) delete P[kp]; else if (P[kp].del) delete C[t][k]; else if (P[kp].r) C[t][k] = P[kp].r; });
+    Object.keys(P).forEach(kp => { const [t, k] = partes(kp); if (!TAB[t]) return void delete P[kp]; if (P[kp].del ? C[t][k] : P[kp].r) faltaC.add(kp); if (P[kp].del) delete C[t][k]; else if (P[kp].r) C[t][k] = P[kp].r; });
+    tiraMortas(C, P); adianta();
   }
 
   // ---------- leitura ----------
@@ -202,6 +229,8 @@
 
   // ---------- escrita (otimista: grava no cache e entra na fila) ----------
   let seq = 0;
+  // Muitas linhas no mesmo instante adiantam a contagem: cada aba parte da maior que já viu, para a mudança feita depois ter sempre a hora maior.
+  const adianta = () => { Object.keys(P).forEach(k => { if (P[k].t > seq) seq = P[k].t; }); };
   const marca = kp => (seq = Math.max(Date.now(), seq + 1, hora(P[kp]) + 1));      // sempre depois da mudança anterior da mesma linha, venha de que aba vier
   // O mesmo valor escrito de dois jeitos (77 e "77.00", Z e +00:00) não é mudança.
   const DATA = /^\d{4}-\d\d-\d\d[T ]/, HORA = /^\d\d:\d\d(:\d\d)?$/;
@@ -216,13 +245,14 @@
   // Põe a linha na fila sabendo o que mudou: "antes" é como ela estava (nada, se é nova).
   function enfileira(t, k, antes, muda) {
     const kp = t + SEP + k, p = P[kp], n = {t: marca(kp), r: C[t][k]}, soma = o => { o = Object.assign({}, o); if (antes) muda.forEach(c => { if (!(c in o)) o[c] = antes[c] == null ? null : antes[c]; }); return o; };
-    if (p && (p.del || p.tira)) n.tira = p.tira || {del: p.del, so: p.so, a: p.a, foi: p.foi};
+    if (p && (p.del || p.tira)) n.tira = p.tira || {del: p.del, so: p.so, a: p.a, foi: p.foi, leva: p.leva};
     if (antes && (!p || p.b)) n.b = soma(p && p.b); else if (!p || p.i || p.del) n.i = soma(p && p.i);
     if (p && p.s) n.s = soma(p.s); if (p && p.ja) n.ja = 1;
     poeFila(kp, n);
   }
+  const comCasas = (t, r) => { const cs = CASAS[t]; let n = r; if (cs) Object.keys(cs).forEach(c => { const v = r[c]; if (typeof v !== 'number' || !isFinite(v)) return; const a = Number(Math.round(Math.abs(v) + 'e' + cs[c]) + 'e-' + cs[c]) * (v < 0 ? -1 : 1); if (a === v || isNaN(a)) return; if (n === r) n = Object.assign({}, r); n[c] = a; }); return n; };
   function grava(t, r) {
-    junta(); mexeu = Date.now();
+    junta(); mexeu = Date.now(); r = comCasas(t, r);
     if (TAB[t] && !r.usuario_id) r.usuario_id = uid;
     const k = chave(t, r), antes = C[t][k], muda = Object.keys(r).filter(c => !antes || !igual(antes[c], r[c]));
     if (t === 'tb_medicao' && antes && muda.includes('valor') && !muda.includes('registrada_em')) { r = Object.assign({}, r, {registrada_em: U.agora()}); muda.push('registrada_em'); }
@@ -231,35 +261,54 @@
     emite('escrita', t);
     return C[t][k];
   }
-  function apaga(t, r, resumo) {
+  function apaga(t, r, resumo, leva) {
     junta();
     const k = chave(t, r); if (!C[t][k]) return;
     const pk = {}; pkDe(t).forEach(c => { pk[c] = C[t][k][c]; });
     // série que aqui está por fazer pode já ter sido feita em outro aparelho: o banco só apaga se ela continuar por fazer
-    const kp = t + SEP + k, p = P[kp] || {}, eraFeita = C[t][k].concluida_em != null || [p.b, p.i, p.s].some(o => o && o.concluida_em != null), so = t === 'tb_serie' && !eraFeita;
+    const kp = t + SEP + k, p = P[kp] || {}, eraFeita = C[t][k].concluida_em != null || [p.b, p.i, p.s].some(o => o && o.concluida_em != null), so = p.tira ? p.tira.so : t === 'tb_serie' && !eraFeita ? 'concluida_em' : null;
+    // apagada, criada de novo e apagada outra vez antes de a primeira exclusão ir: no banco continua a linha original, então vale a primeira exclusão, com o resumo dela
+    if (p.tira) resumo = p.tira.a;
     if (!so && !resumo) resumo = resume(ramo(t, C[t][k]));
+    leva = Array.from(new Set((leva || []).concat((p.tira && p.tira.leva) || [])));
+    // debaixo de uma exclusão que ainda está na fila, ela já vai sair do banco junto: pedir à parte só faria a outra parecer mudada por outro aparelho
+    const junto = !p.tira && sob(t, C[t][k]);
     poeLinha(t, k, null); solta(t, pk);
-    poeFila(kp, Object.assign({t: marca(kp), del: pk}, so ? {so: 'concluida_em'} : {a: resumo})); salvaPend(); salvaCache(); agenda(300); emite('escrita', t);
+    poeFila(kp, junto ? null : Object.assign({t: marca(kp), del: pk}, so ? {so} : {a: resumo}, leva.length ? {leva} : null, p.tira && p.tira.foi ? {foi: 1} : null)); salvaPend(); salvaCache(); agenda(300); emite('escrita', t);
   }
-  // A linha e tudo que o banco leva junto com ela: [[tabela, linhas], ...]. "busca" acha as filhas (aqui no aparelho, ou no banco).
-  const colunasMae = (t, f) => [pkDe(t)[0]].concat(f === 'tb_exercicio_substituto' ? ['substituto_exercicio_id'] : []);
+  // A linha e tudo que o banco leva junto com ela: [[tabela, linhas], ...].
   function ramo(t, r) {
     const out = [[t, [r]]], desce = (t2, rs) => (LEVA[t2] || []).forEach(f => { const c = pkDe(t2)[0], fs = Array.from(new Set(colunasMae(t2, f).reduce((l, col) => l.concat(...rs.map(x => de(f, col, x[c]))), []))); if (fs.length) { out.push([f, fs]); desce(f, fs); } });
     desce(t, [r]); return out;
   }
-  // Resumo do que foi apagado, para reconhecer depois se é a mesma coisa que está no banco. Só entram as colunas que o aparelho conhece; linha que ainda estava na fila (fora) não tem como ser comparada.
+  // Resumo do que foi apagado, para reconhecer depois se é a mesma coisa que está no banco. Vínculo que o banco esvazia sozinho (FRACO) não conta: ele muda quando outra exclusão da mesma fila entra.
+  // Só entram as colunas que o aparelho conhece; linha que ainda estava na fila (fora) não tem como ser comparada.
   const chao = v => v == null || v === '' || v === false || v === 0 ? '' : typeof v === 'object' ? emOrdem(v) : typeof v === 'string' && DATA.test(v) ? String(Date.parse(v)) : typeof v === 'string' && HORA.test(v) ? v.slice(0, 5) : String(v);
   const digere = (cols, rs) => mistura(rs.map(r => cols.map(c => chao(r[c])).join(SEP)).sort().join('\n'));
   function resume(partesDoRamo) {
     const o = {fora: []};
     partesDoRamo.forEach(([t, rs]) => { const certas = rs.filter(r => { const kp = t + SEP + chave(t, r); if (P[kp]) o.fora.push(kp); return !P[kp]; }); if (!certas.length) return;
-      const cols = Object.keys(certas[0]).filter(c => c !== QUANDO[t] && certas.every(r => c in r)); o[t] = [cols, digere(cols, certas)]; });
+      const cols = Object.keys(certas[0]).filter(c => c !== QUANDO[t] && c !== (FRACO[t] || [])[0] && certas.every(r => c in r)); o[t] = [cols, digere(cols, certas)]; });
     if (!o.fora.length) delete o.fora; return o;
+  }
+  // A linha está debaixo de outra que foi apagada e criada de novo, e a exclusão ainda não foi ao banco: ela levaria esta junto. "corta": durante a descida, também o que já foi levado.
+  // Vínculo com uma linha apagada e criada de novo: a exclusão, quando for, vai esvaziá-lo no banco. Fica na fila até lá, mesmo que o banco já tenha o valor daqui.
+  const vaiSoltar = (t, l) => { const [c, m] = FRACO[t] || [], p = c && l[c] != null && P[m + SEP + l[c]]; return p && p.tira ? {[c]: null} : null; };
+  const temTira = () => ameacadas().size > 0;
+  const some = (kp, corta) => ameacadas().has(kp) || (!!corta && (levadas.has(kp) || corta.has(kp)));
+  const sob = (t, r, corta) => some(t + SEP + chave(t, r), corta) || (SOBE[t] || []).some(([c, m]) => { if (r[c] == null) return false; const mae = C[m][r[c]]; return mae ? sob(m, mae, corta) : some(m + SEP + r[c], corta); });
+  // O banco atendeu a exclusão de uma linha que aqui já foi criada de novo: ele levou também as filhas e esvaziou os vínculos, então tudo que está debaixo dela vai inteiro outra vez.
+  function levou(t, id, leva) {
+    (leva || []).forEach(kp => levou(...partes(kp)));
+    levadas.add(t + SEP + id); const r = C[t][id], c = pkDe(t)[0]; if (!r) return;
+    ramo(t, r).forEach(([f, rs]) => rs.forEach(x => { const kp = f + SEP + chave(f, x), q = P[kp]; if (q && (q.del || q.tira || (q.i && !q.s && !q.ja))) return; poeFila(kp, {t: q ? q.t : marca(kp), i: Object.assign({}, q && q.b, q && q.i), r: x}); }));
+    if (SOLTA[t]) de(SOLTA[t], c, r[c]).forEach(x => { const kp = SOLTA[t] + SEP + chave(SOLTA[t], x), q = P[kp]; if (!q || (q.b && !q.tira)) poeFila(kp, Object.assign({}, q, {t: q ? q.t : marca(kp), b: Object.assign({}, q && q.b, {[c]: null}), r: x})); });
   }
   // Quem apontava para a linha apagada fica sem o vínculo, como o banco faz: sem isso, a próxima gravação dela seria recusada.
   function solta(t, pk) {
     const f = SOLTA[t], c = pkDe(t)[0]; if (!f) return;
-    de(f, c, pk[c]).slice().forEach(r => poeLinha(f, chave(f, r), Object.assign({}, r, {[c]: null})));
+    de(f, c, pk[c]).slice().forEach(r => { const k = chave(f, r), kp = f + SEP + k, p = P[kp]; poeLinha(f, k, Object.assign({}, r, {[c]: null}));
+      if (!p || !p.b || !(c in p.b)) return; const n = Object.assign({}, p, {b: Object.assign({}, p.b)}); delete n.b[c]; if (n.s) { n.s = Object.assign({}, n.s); delete n.s[c]; } poeFila(kp, Object.keys(n.b).length ? n : null); });      // quem esvazia no banco é a exclusão
   }
   // Apaga a linha e tudo que depende dela com um pedido só: o banco leva o resto junto. Devolve quantas linhas saíram, ou false se algo em uso impede.
   function apagaArvore(t, r) {
@@ -271,9 +320,10 @@
       (LEVA[t2] || []).forEach(f => { let fs = de(f, c, id); if (f === 'tb_exercicio_substituto') fs = fs.concat(de(f, 'substituto_exercicio_id', id)); fs.forEach(x => { fora.push([f, x]); desce(f, x); }); });
     })(t, r);
     if (presa || !C[t][chave(t, r)]) return false;
-    fora.forEach(([f, x]) => { const k = chave(f, x); poeLinha(f, k, null); if (P[f + SEP + k]) poeFila(f + SEP + k, null); });
+    const filhas = fora.filter(([f, x]) => (LEVA[t] || []).includes(f) && colunasMae(t, f).some(c => x[c] === r[pkDe(t)[0]])).map(([f, x]) => f + SEP + chave(f, x));
+    fora.forEach(([f, x]) => { const k = chave(f, x); poeLinha(f, k, null); const kp = f + SEP + k, p = P[kp]; if (p) poeFila(kp, p.tira ? Object.assign({t: marca(kp)}, p.tira) : null); });      // a que já tinha uma exclusão à parte continua com ela
     fora.forEach(([f, x]) => solta(f, x));
-    apaga(t, r, resumo);
+    apaga(t, r, resumo, filhas);
     return fora.length + 1;
   }
   // Muitas linhas de uma vez, de várias tabelas: [[tabela, linhas], ...]. Tudo ou nada: se não couber no aparelho, desfaz e devolve false.
@@ -281,7 +331,7 @@
     junta();
     const antes = [], cabe = () => poeCache() && (modo === 'local' || gravaFila());
     lotes.forEach(([t, rs]) => rs.forEach(r => {
-      if (TAB[t] && !r.usuario_id) r.usuario_id = uid;
+      r = comCasas(t, r); if (TAB[t] && !r.usuario_id) r.usuario_id = uid;
       const k = chave(t, r), kp = t + SEP + k, l = C[t][k], muda = Object.keys(r).filter(c => !l || !igual(l[c], r[c])); antes.push([t, k, l, P[kp]]);
       if (l && !muda.length && !P[kp]) return;
       poeLinha(t, k, Object.assign({}, l, r)); enfileira(t, k, l, muda); }));
@@ -340,6 +390,8 @@
   // quando não guarda, vale a daqui, a não ser que ela já tenha saído num envio sem resposta: aí o que está lá veio depois.
   function mescla(t, k, doBanco) {
     const kp = t + SEP + k, p = P[kp], bancoGanha = quando(t, doBanco) > p.t, b = {}, base = p.b || {}, l = Object.assign({}, C[t][k]);
+    const [fc, fm] = FRACO[t] || [], apagada = id => { const q = id != null && P[fm + SEP + id]; return !!q && !!(q.del || q.tira); };      // vínculo com linha apagada aqui: no banco ele vai ficar vazio
+    if (fc && apagada(doBanco[fc])) doBanco = Object.assign({}, doBanco, {[fc]: null}); if (fc && p.b && apagada(l[fc])) base[fc] = null;
     if (!p.b) Object.keys(l).forEach(c => {
       if (pkDe(t).includes(c) || c === 'usuario_id' || igual(l[c], doBanco[c])) return; const i = p.i || {}, enviada = p.s && ((p.i && sorteado(k)) || c in p.s);
       if (!enviada && !vazio(l[c]) && !vazio(doBanco[c]) && ehNota(t, c, l, doBanco) && !(c in i && igual(doBanco[c], i[c]))) l[c] = juntaNota(t, c, l[c], doBanco[c], l.nome);
@@ -354,7 +406,7 @@
     // cada lado sozinho combina; juntos podem não combinar (pausou num aparelho e concluiu no outro). Aí os campos do grupo vêm todos do mesmo lado.
     (COMBINA[t] || []).forEach(([cs, errado, guia]) => { if (!errado(r)) return; const nosso = !guia || igual(r[guia], l[guia]);
       cs.forEach(c => { if (!(c in r)) return; const v = (nosso ? l : doBanco)[c]; r[c] = v == null ? null : v; if (nosso && !igual(l[c], doBanco[c])) b[c] = doBanco[c] == null ? null : doBanco[c]; else delete b[c]; }); });
-    const n = Object.assign({}, p, {b}); delete n.i; delete n.ja;
+    Object.assign(b, vaiSoltar(t, r)); const n = Object.assign({}, p, {b}); delete n.i; delete n.ja;
     poeLinha(t, k, r); poeFila(kp, Object.keys(b).length ? n : null);
     return !!P[kp];
   }
@@ -396,42 +448,51 @@
       const vistas = {}; la.forEach(([f, rs]) => { const certas = rs.filter(r => !fora.has(f + SEP + chave(f, r))); if (certas.length) vistas[f] = (vistas[f] || []).concat(certas); });
       return Object.keys(Object.assign({}, a, vistas)).some(f => f !== 'fora' && (!a[f] || !vistas[f] || digere(a[f][0], vistas[f]) !== a[f][1])) ? 'mudou' : null;
     };
+    // O que vai sair da fila já precisa estar no cache: se o app fechar no meio, ou outra aba olhar, ninguém vê a linha como era antes.
+    const cacheEmDia = () => { if (sujaC.size || faltaC.size) guardaCache(); };
     try {
-      junta(); const ks = Object.keys(P), agora = Date.now();
-      for (const t of ORDEM.slice().reverse()) {
+      junta(); const ks = Object.keys(P), agora = Date.now(); if (ks.length) cacheEmDia();
+      for (const t of APAGA) {
         for (const k of ks.filter(x => P[x] && (P[x].del || P[x].tira) && x.startsWith(t + SEP))) {
+          if (!P[k] || !(P[k].del || P[k].tira)) continue;      // mudou enquanto a anterior ia
           const m = P[k].t, ex = P[k].tira || P[k], {del, so} = ex, poe = o => { const p = P[k]; if (!p) return; if (p.tira) { if (!igual(p.tira.del, del)) return; const n = Object.assign({}, p); if (o) n.tira = Object.assign({}, p.tira, o); else delete n.tira; poeFila(k, n); } else if (p.del && p.t === m) poeFila(k, o ? Object.assign({}, p, o) : null); };
-          const la = ex.foi && ex.a ? await mudouLa(t, ex) : null; if (la) { if (la === 'mudou') conferir = true; poe(null); continue; }
+          const la = ex.foi && ex.a ? await mudouLa(t, ex) : null; if (la) { poe(null); if (la === 'mudou') conferir = true; else levou(t, partes(k)[1], ex.leva); continue; }
+          cacheEmDia();
           avisa(() => poe({foi: 1}));
           const q = sb.from(t).delete().match(del), {data, error} = await pede(so ? q.is(so, null).select(pkDe(t)[0]) : q);
           if (so && data && !data.length) conferir = true;      // não estava mais por fazer: a descida traz de volta
-          if (error) console.warn('o banco não deixou apagar', t, error);      // a linha continua lá e volta na próxima descida: nada se perde
           poe(null);
+          if (error) { console.warn('o banco não deixou apagar', t, error); conferir = true; }      // a linha continua lá e a descida traz de volta: nada se perde
+          else if (!so || !data || data.length) levou(t, partes(k)[1], ex.leva);
         }
       }
       for (const t of ORDEM) {
         if (ks.some(x => P[x] && P[x].tira && x.startsWith(t + SEP))) denovo = denovo || 800;      // apagada e criada de novo durante o envio: primeiro apaga
         const meus = ks.filter(x => P[x] && !P[x].del && !P[x].tira && x.startsWith(t + SEP)), idDe = x => x.k.slice(t.length + 1); let recusas = 0;
+        // Durante cada espera a pessoa pode ter apagado a linha, ou apagado e criado de novo ela ou a mãe dela. Conferido depois de toda resposta e antes de todo pedido: essa não vai agora, primeiro vai a exclusão.
+        const vivas = itens => { const tem = temTira(); return itens.filter(x => { const p = P[x.k], l = C[t][idDe(x)]; if (!p || p.del || !l) return false; if (!p.tira && !(tem && sob(t, l))) return true; denovo = denovo || 800; return false; }); }, viva = x => vivas([x]).length > 0;
         if (!meus.length || ausentes.has(t)) continue;
+        cacheEmDia();
         let lote = []; meus.forEach(k => { const r = C[t][k.slice(t.length + 1)]; if (r) lote.push({k, m: P[k].t, r, vez: !P[k].erro || P[k].prox <= agora}); else poeFila(k, null); });
         // Lê como está no banco agora: linha que já existia, linha com envio sem resposta e linha da fila de uma versão anterior. Daí em diante vai só o que mudou aqui.
         const pk = pkDe(t), cp = pk.length > 1 && pk[0] === 'usuario_id' ? pk[1] : pk[0], ler = lote.filter(x => { const p = P[x.k]; return p.b ? x.vez : p.s || p.ja || !p.i; });
         if (ler.length) {
           let la; try { la = new Map((await lePor(t, cp, Array.from(new Set(ler.map(x => x.r[cp]))))).map(r => [chave(t, r), r])); } catch (e) { if (ehEsquema(e)) continue; throw e; }
-          ler.forEach(x => { const id = idDe(x), p = P[x.k], d = la.get(id); x.fora = true; if (!p || p.del || !C[t][id]) return;
+          ler.forEach(x => { const id = idDe(x), p = P[x.k], d = la.get(id); x.fora = true; if (!viva(x)) return;
             if (d) { if (mescla(t, id, d)) { x.fora = false; x.d = d; } return; }
             if (p.b) { conferir = true; return; }      // apagada em outro aparelho: a descida traz de volta com o que depende dela
             const n = Object.assign({}, p, {i: p.i || {}}); x.s0 = p.s; x.cega = p.ja; delete n.s; delete n.ja; poeFila(x.k, n); x.fora = false; });
         }
-        lote = lote.filter(x => !x.fora && P[x.k] && !P[x.k].del && C[t][idDe(x)] && !(P[x.k].b && !x.vez)); if (!lote.length) continue;
-        lote.forEach(x => { x.r = C[t][idDe(x)]; x.m = P[x.k].t; });
+        lote = vivas(lote.filter(x => !x.fora && !(P[x.k] && P[x.k].b && !x.vez))); if (!lote.length) continue;
+        const copia = x => { x.r = C[t][idDe(x)]; x.m = P[x.k].t; }; lote.forEach(copia);
         const mae = x => MAE[t] ? x.r[MAE[t]] : '', velhas = lote.filter(x => P[x.k].b), novas = lote.filter(x => !P[x.k].b);
-        const sai = itens => avisa(() => itens.forEach(x => { if (P[x.k] && !P[x.k].del) poeFila(x.k, Object.assign({}, P[x.k], {s: {}})); }));
+        // Vai a linha como está neste instante, e não como estava quando o envio começou: o que a pessoa mudou esperando os outros pedidos vai junto, e "s" diz a verdade.
+        const sai = itens => { junta(); itens = vivas(itens); if (itens.length) avisa(() => itens.forEach(x => { copia(x); poeFila(x.k, Object.assign({}, P[x.k], {s: {}})); })); return itens; };
         const naoFoi = x => { const p = P[x.k]; if (!p || !p.s) return; const n = Object.assign({}, p); delete n.s; poeFila(x.k, n); };      // o banco respondeu que não gravou
         // Entrou. Se a linha mudou enquanto o pedido ia, o que falta mandar é a diferença para o que acabou de entrar.
         const entrou = (x, foi) => {
-          const p = P[x.k]; passou = true; if (!p) return; if (p.del || p.tira) { denovo = denovo || 800; return; }
-          const l = C[t][idDe(x)], b = {}; Object.keys(p.b || l).forEach(c => { const v = c in foi ? foi[c] : p.b ? p.b[c] : null; if (!igual(l[c], v)) b[c] = v == null ? null : v; });
+          const p = P[x.k]; passou = true; if (!p) return; if (!viva(x)) { denovo = denovo || 800; return; }
+          const l = C[t][idDe(x)], b = {}; Object.keys(p.b || l).forEach(c => { const v = c in foi ? foi[c] : p.b ? p.b[c] : null; if (!igual(l[c], v)) b[c] = v == null ? null : v; }); Object.assign(b, vaiSoltar(t, l));
           if (!Object.keys(b).length) return poeFila(x.k, null);
           const n = Object.assign({}, p, {b}); ['i', 's', 'ja'].forEach(c => delete n[c]); poeFila(x.k, n); denovo = denovo || 800;
         };
@@ -440,7 +501,7 @@
         const cria = async itens => {
           const {data, error} = await pede(sb.from(t).upsert(itens.map(x => x.r), {onConflict: pk.join(','), ignoreDuplicates: true, defaultToNull: false}).select(pk.join(','))); if (error) return error;      // coluna que falta numa linha fica com o padrão do banco
           const novos = new Set(data.map(r => chave(t, r)));
-          itens.forEach(x => { if (novos.has(idDe(x))) return entrou(x, x.r); const p = P[x.k]; if (!p || p.del) return;
+          itens.forEach(x => { if (novos.has(idDe(x))) return entrou(x, x.r); if (!viva(x)) return; const p = P[x.k];
             if (x.cega) return recusa(x, {code: '23505', message: 'a linha existe no banco, mas não aparece para esta conta'}, true);
             const n = Object.assign({}, p, {ja: 1}); if (x.s0) n.s = Object.assign({}, p.s, x.s0); else delete n.s; poeFila(x.k, n); denovo = 50; });
           return null;
@@ -451,7 +512,7 @@
           itens.forEach((x, i) => { entrou(x, foi[i]); }); return null;
         };
         const manda = async (itens, como) => {
-          const ini = Date.now(); let e; sai(itens);
+          const ini = Date.now(); let e; itens = sai(itens); if (!itens.length) return null;
           try { e = await como(itens); }
           catch (e2) { if (/^timeout/.test((e2 && e2.message) || '')) bloco = Math.max(10, Math.ceil(Math.min(bloco, itens.length) / 4)); throw e2; }
           if (itens.length >= bloco && Date.now() - ini < 5000) bloco = Math.min(BLOCO, bloco * 2);
@@ -496,7 +557,7 @@
           if (mexem.length > 1 && await emBlocos(mexem, ordena)) continue;
           const fecha = x => !!ABERTA[t] && C[t][idDe(x)] && C[t][idDe(x)][ABERTA[t][1]] != null, restam = velhas.filter(x => P[x.k] && P[x.k].b && !(P[x.k].erro && P[x.k].prox > agora)); let semColuna = false;
           for (const gr of [restam.filter(fecha), restam.filter(x => !fecha(x))]) for (let i = 0; i < gr.length && !semColuna; i += 6) {      // fecha a antiga antes de abrir a nova
-            const seis = gr.slice(i, i + 6); sai(seis); const res = await Promise.allSettled(seis.map(troca)), caiu = res.find(y => y.status === 'rejected'); if (caiu) throw caiu.reason;
+            const seis = sai(gr.slice(i, i + 6)), res = await Promise.allSettled(seis.map(troca)), caiu = res.find(y => y.status === 'rejected'); if (caiu) throw caiu.reason;
             res.forEach((y, n) => { if (!y.value) return; if (ehEsquema(y.value)) { semColuna = true; console.warn('o banco ainda não aceita', t, y.value.message); } else recusa(seis[n], y.value, true); });
           }
         }
@@ -512,7 +573,7 @@
         if (passou) ps.filter(k => P[k].erro.cod === '23503').forEach(k => { P[k].prox = 0; sujaFila(k); denovo = denovo || 800; });      // o que faltava pode ter acabado de entrar
         if (!denovo && ps.length) denovo = Math.max(6e4, Math.min.apply(null, ps.map(k => P[k].prox)) - Date.now());
         if (!pendentes()) tiraChave(K_COPIA);      // o que veio de "Trazer meus dados" já está na conta: a cópia sai e deixa lugar para o histórico
-        if (sujaC.size) guardaCache(); if (!gravaFila()) emite('cheio');      // primeiro o cache: a linha que saiu da fila já precisa estar nele
+        cacheEmDia(); if (!gravaFila()) emite('cheio');      // primeiro o cache: a linha que saiu da fila já precisa estar nele
         emite('sinc');
       }
     }
@@ -591,7 +652,7 @@
   async function desce() {
     const dono = uid;
     try {
-      junta(); mexidas.clear();
+      junta(); mexidas.clear(); levadas.clear();
       presas().forEach(k => { P[k].prox = 0; });      // abriu o app, voltou a rede ou tocou em sincronizar: tenta de novo tudo que foi recusado
       // tabela que o banco ainda não tem não derruba o resto: ela fica como está neste aparelho, e só volta a ser pedida de hora em hora
       const todas = DOM.concat(ORDEM), confere = !estado.baixou || Date.now() - ausentesEm > 36e5, res = await Promise.all(todas.map(t => !confere && ausentes.has(t) ? null : le(t)));
@@ -600,20 +661,25 @@
       const eram = ausentes.size; ausentes = new Set(todas.filter((t, i) => res[i] === null)); if (confere) ausentesEm = Date.now();
       ls.set(K_TEM, todas.filter(t => !ausentes.has(t)));
       if (ausentes.size && ausentes.size !== eram) console.warn('tabelas que o banco ainda não tem:', Array.from(ausentes).join(', '));
-      const antes = Object.assign({}, C), voltam = [];
+      const antes = Object.assign({}, C), voltam = [], corta = new Set(), temSob = levadas.size > 0 || temTira(), embaixo = (t, r) => temSob && sob(t, r, corta), soltas = new Set(Array.from(levadas).concat(Object.keys(P).filter(k => P[k].del || P[k].tira)));
       todas.forEach((t, i) => {
         if (res[i] === null || (!TAB[t] && !res[i].length)) return;      // lista fixa vazia no servidor: fica a da semente
         const novo = {}; res[i].forEach(r => { novo[chave(t, r)] = r; });
         if (UNICA[t]) {
           const nat = r => UNICA[t].map(c => r[c]).join('|'), mapa = new Map(res[i].map(r => [nat(r), r]));
-          Object.keys(P).filter(k => k.startsWith(t + SEP) && !P[k].del).forEach(k => { const id = k.slice(t.length + 1), l = C[t][id], b = l && !novo[id] && mapa.get(nat(l)); if (b && !P[t + SEP + chave(t, b)]) adota(t, l, b); });
+          Object.keys(P).filter(k => k.startsWith(t + SEP) && !P[k].del).forEach(k => { const id = k.slice(t.length + 1), l = C[t][id], b = l && !novo[id] && mapa.get(nat(l)); const kb = b && t + SEP + chave(t, b); if (b && !P[kb] && !mexidas.has(kb)) adota(t, l, b); });
         }
         if (TAB[t]) {
+          // vínculo com uma linha que esta conta apagou: o retrato pode ser de antes de o banco esvaziar
+          const [fc, fm] = FRACO[t] || []; if (fc && SOLTA[fm] === t && soltas.size) Object.keys(novo).forEach(id => { const x = novo[id], l = C[t][id]; if (x[fc] != null && soltas.has(fm + SEP + x[fc])) novo[id] = Object.assign({}, x, {[fc]: l && !P[t + SEP + id] ? l[fc] : null}); });
+          // o banco ainda mostra o que estava debaixo de uma linha apagada e criada de novo aqui: vale o daqui, e o que não foi recriado não volta
+          if (temSob) Object.keys(novo).forEach(id => { if (!embaixo(t, novo[id])) return; if (!C[t][id]) { delete novo[id]; corta.add(t + SEP + id); } else if (embaixo(t, C[t][id])) novo[id] = C[t][id]; });
           // o que esta conta mudou aqui vale mais que o retrato do banco: o que está na fila e o que subiu depois que a descida começou
           Object.keys(P).forEach(kp => { if (!kp.startsWith(t + SEP)) return; const id = kp.slice(t.length + 1), p = P[kp];
             if (p.del) { delete novo[id]; return; } if (!C[t][id]) return;
+            if (mexidas.has(kp)) { novo[id] = C[t][id]; return; }      // mudou depois que a descida começou: o retrato pode ser de antes, e quem confere com o banco é o envio
             if (!novo[id]) { if (p.b) { const q = Object.assign({}, p, {i: p.b}); delete q.b; delete q.s; poeFila(kp, q); } voltam.push([t, id]); }      // não está no banco: vai inteira
-            else if (!p.tira) mescla(t, id, novo[id]);
+            else if (!p.tira && !embaixo(t, C[t][id])) mescla(t, id, novo[id]);
             novo[id] = C[t][id]; });
           mexidas.forEach(kp => { if (!kp.startsWith(t + SEP) || P[kp]) return; const id = kp.slice(t.length + 1); if (C[t][id]) novo[id] = C[t][id]; else delete novo[id]; });
         }
@@ -635,6 +701,8 @@
     const corta = (t, id) => (LEVA[t] || []).forEach(f => { const c = pkDe(t)[0]; [c].concat(f === 'tb_exercicio_substituto' ? ['substituto_exercicio_id'] : []).forEach(col => de(f, col, id).slice().forEach(r => {
       const k = chave(f, r); if (P[f + SEP + k]) return; poeLinha(f, k, null); corta(f, k); })); });
     new Set(Array.from(mexidas).concat(Object.keys(P).filter(k => P[k].del))).forEach(kp => { const [t, id] = partes(kp); if (LEVA[t] && !C[t][id]) corta(t, id); });
+    // cada tabela é lida num instante: se a mãe foi apagada entre uma leitura e outra, a filha que veio não tem onde ficar
+    ORDEM.forEach(t => { if (SOBE[t]) linhas(t).slice().forEach(r => { const k = chave(t, r); if (!P[t + SEP + k] && SOBE[t].some(([c, m]) => r[c] != null && !C[m][r[c]])) poeLinha(t, k, null); }); });
   }
   // Põe a fila de acordo com o que outro aparelho fez enquanto este estava longe, para o banco não recusar.
   function conserta(antes, voltam) {
@@ -798,5 +866,5 @@
 
   g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
-    _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); aviso = false; visto = ls.get('ps2:v:local'); uid = 'local'; modo = 'local'; }}};
+    _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; ameaca = null; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); aviso = false; visto = ls.get('ps2:v:local'); uid = 'local'; modo = 'local'; }}};
 })(typeof window !== 'undefined' ? window : globalThis);
