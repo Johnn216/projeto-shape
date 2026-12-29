@@ -170,6 +170,16 @@ test('exportar e importar em outra conta devolve os mesmos treinos', () => {
 test('planilha salva de novo pelo Excel (data brasileira) ainda é lida', () => {
   contaNova(); importa(HEVY); const antes = retrato(), csv = DD.exporta.treinos().replace(/(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d):\d\d/g, '$3/$2/$1 $4'); contaNova(); importa(csv); assert.deepEqual(retrato(), antes);
 });
+test('a duração sobrevive à ida e volta, mesmo quando o Excel corta os segundos ou o treino durou menos de 1 minuto', () => {
+  const excel = c => c.replace(/(\d{4})-(\d\d)-(\d\d) (\d\d:\d\d):\d\d/g, '$3/$2/$1 $4');
+  const volta = (ini, fim, mexe, pausa) => { const g = contaNova(), sid = sessao(g, '2026-09-20', T.prescricao(T.treinos()[0].treino_id)[0], [[22.5, 10, 2]]);
+    N.grava('tb_sessao', Object.assign({}, N.por('tb_sessao', sid), {iniciada_em: '2026-09-20T' + ini + 'Z', concluida_em: '2026-09-20T' + fim + 'Z', pausa_segundos: pausa || 0}));
+    const csv = DD.exporta.treinos(); contaNova(); importa(mexe ? mexe(csv) : csv); const s = N.linhas('tb_sessao')[0]; return (new Date(s.concluida_em) - new Date(s.iniciada_em)) / 1000; };
+  assert.equal(volta('18:00:10', '18:00:50'), 40); assert.equal(volta('18:00:10.200', '18:00:10.900'), 1, 'menos de 1 segundo conta como 1');
+  assert.equal(volta('18:00:10', '18:00:50', excel), 40); assert.equal(volta('18:00:40', '18:01:20', excel), 40, 'nem vira 1 minuto cheio');
+  assert.equal(volta('18:00:10', '18:05:50', excel, 60), 340, 'com pausa'); assert.equal(volta('18:00:10', '18:00:10'), 0, 'sem duração continua sem');
+  assert.equal(volta('18:00:00', '23:00:00', c => c.replace(/ (\d\d):00:00;300;/, (x, h) => ' ' + String(+h - 4).padStart(2, '0') + ':00:00;300;')), 3600, 'fim corrigido à mão na planilha vale mais que a duração');
+});
 test('planilha de medidas: um dia por linha, e volta sem trocar o que já existe', () => {
   contaNova(); const mede = (i, d, v) => N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: i, data_medicao: d, valor: v, registrada_em: d + 'T08:00:00Z'});
   mede('peso_kg', '2026-09-01', 82.4); mede('cintura_cm', '2026-09-01', 90.5); mede('peso_kg', '2026-09-02', 82);
