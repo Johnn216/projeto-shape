@@ -86,7 +86,7 @@ test('treino: mais e menos, sobra opcional, corrigir e desmarcar uma série', as
   const ex = await primeiro(pag);
   assert.equal(await pag.inputValue('.sr-p [data-tr=c]'), '20', 'carga do treinador já preenchida');
   assert.equal(await pag.inputValue('.sr-p [data-tr=r]'), '9', 'mesma carga: uma repetição a mais que a última vez');
-  assert.match(await pag.locator('.exr.aberto .exr-ref').textContent(), /Última vez/);
+  assert.match(await pag.locator('.exr.aberto .sr-cab').textContent(), /Última \d/);
 
   // encostar o dedo e rolar a tela (o navegador cancela o toque) não pode mudar o número
   await pag.evaluate(() => { const b = document.querySelector('.stp[data-f=c] .stp-b[data-stp="1"]'); b.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); b.dispatchEvent(new PointerEvent('pointercancel', {bubbles: true})); });
@@ -184,13 +184,13 @@ test('treino: trocar o exercício, mais e menos série, exercício fora do plano
   await pag.click('[data-a=tr-mais-serie]'); await pag.waitForFunction(n => document.querySelectorAll('.exr.aberto .sr > li').length === n, ex.series + 1);
   await pag.click('[data-a=tr-menos-serie]'); await pag.waitForFunction(n => document.querySelectorAll('.exr.aberto .sr > li').length === n, ex.series);
 
-  await pag.click('.exr.aberto .exr-mais summary');
+  await pag.click('.exr.aberto [data-a=tr-painel][data-v=anotar]');
   await pag.fill('.exr.aberto [data-tr=anot]', 'banco no 4'); await pag.locator('.exr.aberto [data-tr=anot]').blur();
   assert.equal(await pag.evaluate(n => window.N.linhas('tb_exercicio').find(x => x.nome === n).anotacao, ex.nome), 'banco no 4');
-  const troca = pag.locator('.exr.aberto [data-tr=trocar]');
+  await pag.click('.exr.aberto [data-a=tr-painel][data-v=trocar]'); const troca = pag.locator('.exr.aberto [data-a=tr-sub]');
   if (await troca.count()) {
-    const novo = await troca.locator('option').nth(1).textContent();
-    await troca.selectOption({index: 1});
+    const novo = await troca.first().textContent();
+    await troca.first().click();
     await pag.waitForFunction(n => document.querySelector('.exr.aberto .exr-t b').textContent === n, novo);
     assert.equal(await pag.evaluate(() => { const N = window.N, se = N.linhas('tb_sessao_exercicio').sort((a, b) => a.ordem - b.ordem)[0]; return N.por('tb_exercicio', se.exercicio_id).nome; }), novo, 'a troca vale só para a sessão de hoje');
   }
