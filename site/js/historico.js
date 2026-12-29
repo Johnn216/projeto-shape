@@ -109,6 +109,7 @@
   function excluir(sid) {
     const s = N.por('tb_sessao', sid); if (!s) return false;
     if (N.apagaArvore) N.apagaArvore('tb_sessao', s); else { T.exDaSessao(sid).forEach(apagaExercicio); N.apaga('tb_sessao', s); }
+    if (g.RT) g.RT.tiraVariacoes();
     return true;
   }
 

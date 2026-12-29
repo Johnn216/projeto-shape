@@ -12,7 +12,7 @@ test('as listas do gerador só usam exercícios que existem, no grupo certo e co
 });
 test('as listas de dor só usam exercícios que existem, e nenhuma troca carrega a região', () => {
   for (const r in GE.POUPA) for (const gm in GE.POUPA[r]) GE.POUPA[r][gm].forEach(id => { assert.ok(CAT.por(id), id); assert.equal(GE.exige(id, r === 'tendao' ? 'tendao_aquiles_direito' : r), false, id); });
-  for (const r in GE.PEGA) GE.PEGA[r].forEach(f => assert.ok(CAT.ITENS.some(x => x.familia === f), 'família ' + f));
+  for (const r in GE.PEGA) { const P = GE.PEGA[r]; P.f.concat(P.F).forEach(f => assert.ok(CAT.ITENS.some(x => x.familia === f), 'família ' + f)); assert.ok(CAT.ITENS.some(x => P.i.test(x.id)), r); }
   for (const r of N.linhas('tb_regiao_corporal')) assert.notEqual(GE.exige('burpee', r.regiao_corporal_id), undefined);
 });
 test('todo programa passa na avaliação do editor, cabe no tempo e tem os dias pedidos', () => {

@@ -20,7 +20,7 @@ const FALSO = `(function () {
   const falta = (t, col) => { const e = col ? {code: 'PGRST204', message: "Could not find the '" + col + "' column of '" + t + "' in the schema cache"} : {code: 'PGRST205', message: "Could not find the table 'public." + t + "' in the schema cache"};
     LOG.push({op: 'erro', t, code: e.code}); return Promise.resolve({data: null, error: Object.assign({details: null, hint: null}, e)}); };
   const from = t => { const linhas = () => BD[t] || (BD[t] = []), sem = () => antigo() && NOVAS.indexOf(t) >= 0; return {
-    select() { const q = {order: () => q, range: (a, b) => sem() ? falta(t) : Promise.resolve({data: copia(linhas().slice(a, b + 1)), error: null})}; return q; },
+    select() { const q = {order: () => q, in: (c, vs) => sem() ? falta(t) : Promise.resolve({data: copia(linhas().filter(r => vs.includes(r[c]))), error: null}), range: (a, b) => sem() ? falta(t) : Promise.resolve({data: copia(linhas().slice(a, b + 1)), error: null})}; return q; },
     upsert(rs, o) { if (sem()) return falta(t); if (antigo() && t === 'tb_refeicao' && rs.some(r => 'alimento_id' in r)) return falta(t, 'alimento_id');
       const pk = o.onConflict.split(','); LOG.push({op: 'upsert', t, rs: copia(rs)});
       rs.forEach(r => { const i = linhas().findIndex(x => pk.every(c => x[c] === r[c])); if (i >= 0) Object.assign(linhas()[i], copia(r)); else linhas().push(copia(r)); }); salva(); return Promise.resolve({error: null}); },

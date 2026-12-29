@@ -86,7 +86,7 @@ test('treino: mais e menos, sobra opcional, corrigir e desmarcar uma série', as
   const ex = await primeiro(pag);
   assert.equal(await pag.inputValue('.sr-p [data-tr=c]'), '20', 'carga do treinador já preenchida');
   assert.equal(await pag.inputValue('.sr-p [data-tr=r]'), '9', 'mesma carga: uma repetição a mais que a última vez');
-  assert.match(await pag.locator('.exr.aberto .coach').textContent(), /Última vez/);
+  assert.match(await pag.locator('.exr.aberto .exr-ref').textContent(), /Última vez/);
 
   // encostar o dedo e rolar a tela (o navegador cancela o toque) não pode mudar o número
   await pag.evaluate(() => { const b = document.querySelector('.stp[data-f=c] .stp-b[data-stp="1"]'); b.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); b.dispatchEvent(new PointerEvent('pointercancel', {bubbles: true})); });

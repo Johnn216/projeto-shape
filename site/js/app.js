@@ -120,7 +120,7 @@
         ${E.ui.cvNova ? `<div class="item"><span class="g">Conta criada para <b>${esc(E.ui.cvNova.email)}</b>. Passe o e-mail e a senha para a pessoa.</span><button type="button" class="btn sm" data-a="cv-copiar-acesso">Copiar acesso</button></div>` : ''}
         ${cv.lista.length ? `<div class="lista">${cv.lista.map(x => `<div class="item"><span class="g">${esc(x.email)}</span><span class="${x.ja_entrou ? 'pill good' : 'nota'}">${x.ja_entrou ? 'já entrou' : 'aguardando'}</span>${x.ja_entrou ? `<button type="button" class="btn sm" data-a="cv-senha-abrir" data-email="${esc(x.email)}">Nova senha</button>` : `<button type="button" class="btn sm perigo" data-a="desconvidar" data-email="${esc(x.email)}">Tirar</button>`}</div>${x.ja_entrou && E.ui.cvSenha === x.email ? `<form class="linha" data-form="cv-senha" data-email="${esc(x.email)}" style="margin-bottom:10px"><label class="campo" for="cv-nova"><span>Senha nova de ${esc(x.email)}</span><input id="cv-nova" type="text" required minlength="6" maxlength="72" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div class="acoes"><button class="btn pri" type="submit">Salvar senha</button><button type="button" class="btn" data-a="cv-senha-abrir" data-email="">Cancelar</button></div></form>` : ''}`).join('')}</div>` : '<p class="nota">Ninguém convidado ainda.</p>'}
         <div class="acoes"><button type="button" class="btn sm" data-a="copiar-convite">Copiar mensagem de convite</button></div></section>` : ''}`; }
-  function cConta() { return `<section class="card"><h2>Conta</h2><p class="nota">${N.modo === 'nuvem' ? 'Conectado como ' + esc(N.email || '') + '. ' : 'Modo demonstração: os dados ficam só neste aparelho. '}${N.pendentes() ? N.pendentes() + ' registro(s) aguardando envio.' : 'Tudo sincronizado.'}</p>${N.modo === 'nuvem' ? '<div class="acoes"><button type="button" class="btn" data-a="sincronizar">Sincronizar agora</button><button type="button" class="btn perigo" data-a="sair">Sair</button></div>' : ''}${N.modo === 'nuvem' ? '<form class="linha" data-form="trocar-senha" style="margin-top:12px"><label class="campo" for="ct-senha"><span>Senha nova</span><input id="ct-senha" type="password" required minlength="6" maxlength="72" autocomplete="new-password"></label><div class="acoes"><button class="btn" type="submit">Trocar senha</button></div></form>' : ''}</section>`; }
+  function cConta() { return `<section class="card"><h2>Conta</h2><p class="nota">${N.modo === 'nuvem' ? 'Conectado como ' + esc(N.email || '') + '. ' : 'Modo demonstração: os dados ficam só neste aparelho. '}${N.pendentes() ? N.pendentes() + ' registro(s) aguardando envio.' : 'Tudo sincronizado.'}</p>${N.modo !== 'nuvem' ? '' : E.ui.saindo ? cSair() : '<div class="acoes"><button type="button" class="btn" data-a="sincronizar">Sincronizar agora</button><button type="button" class="btn perigo" data-a="sair">Sair</button></div>'}${N.modo === 'nuvem' ? '<form class="linha" data-form="trocar-senha" style="margin-top:12px"><label class="campo" for="ct-senha"><span>Senha nova</span><input id="ct-senha" type="password" required minlength="6" maxlength="72" autocomplete="new-password"></label><div class="acoes"><button class="btn" type="submit">Trocar senha</button></div></form>' : ''}</section>`; }
   function vAjustes() {
     if (N.modo === 'nuvem' && N.logado && !E.ui.conv) carregaConvites();
     const AJ = window.AJ;
@@ -132,7 +132,7 @@
   // ---------- moldura ----------
   function faixa() {
     const n = N.pendentes(), st = N.estado;
-    if (N.modo === 'local') return '<p class="faixa">Modo demonstração: os dados ficam só neste aparelho.</p>';
+    if (N.modo === 'local') return '<p class="faixa">Modo demonstração: dados só neste aparelho.</p>';
     if (st.sinc === 'offline' && n) return `<p class="faixa">Sem conexão. ${n} registro(s) guardado(s) neste aparelho sobem quando a conexão voltar.</p>`;
     if (st.rejeitados) return `<p class="faixa">${st.rejeitados} registro(s) ainda não entraram no banco. Estão guardados neste aparelho e o app tenta de novo sozinho.</p>`;
     return '';
@@ -143,7 +143,32 @@
     el.className = 'nuvem ' + cls; el.textContent = txt;
   }
   const VIEWS = {hoje: vHoje, treino: () => window.TR.tela(), corpo: () => window.CP.tela(), dieta: vDieta, evolucao: () => window.EV.tela(), historico: () => window.HT.tela(), plano: vPlano, ajustes: vAjustes}, TABS = Object.keys(VIEWS);
-  function tela() { if (!N.logado) return vLogin; if (E.ui.recuperando) return vLogin; if (!T.perfil()) return N.estado.baixou ? vInicio : () => '<div class="col"><section class="card"><h2>Carregando</h2><p class="nota">Buscando seus dados.</p></section></div>'; return VIEWS[E.tab] || vHoje; }
+  // Aparelho novo: entrou na conta, mas os dados ainda não chegaram. Se a busca falha ou demora demais, a tela diz isso e dá saída.
+  const PRAZO_BUSCA = 25000, esperando = () => N.modo === 'nuvem' && N.logado && !E.ui.recuperando && !T.perfil() && !N.estado.baixou; let relogioBusca = null;
+  const falhouBusca = () => !E.ui.buscando && (N.estado.sinc === 'offline' || !!E.ui.demorou);
+  function vEspera() {
+    if (E.ui.saindo) return `<div class="col"><section class="card">${cSair()}</section></div>`;
+    if (falhouBusca()) return `<div class="col"><section class="card" role="alert"><h2>Não deu para buscar seus dados</h2><p>A conexão caiu ou o servidor não respondeu. O que já estava na sua conta continua guardado lá.</p><div class="acoes"><button type="button" class="btn pri" data-a="buscar">Tentar de novo</button><button type="button" class="btn" data-a="sair">Sair da conta</button></div></section></div>`;
+    if (!relogioBusca) relogioBusca = setTimeout(() => { relogioBusca = null; if (!esperando()) return; E.ui.buscando = false; E.ui.demorou = true; render(true); }, PRAZO_BUSCA);
+    return '<div class="col"><section class="card" role="status"><h2>Carregando</h2><p class="nota">Buscando seus dados.</p></section></div>';
+  }
+  function busca() {
+    clearTimeout(relogioBusca); relogioBusca = null; E.ui.demorou = false; E.ui.buscando = true; render(true);
+    N.baixar().then(() => { if (!esperando()) return; E.ui.buscando = false; render(true); });
+  }
+  // Sair com registro por enviar ou sem internet: tenta enviar e, se não der, explica antes. Nada se perde: a fila da conta fica neste aparelho.
+  function cSair() {
+    const n = N.pendentes(), off = N.estado.sinc === 'offline';
+    return `<div class="sair-q" role="alertdialog" aria-labelledby="sair-t"><h2 id="sair-t">Sair ${off ? 'sem internet' : 'agora'}?</h2><p>${n ? (n === 1 ? '1 registro ainda não subiu. Ele fica guardado neste aparelho e sobe' : n + ' registros ainda não subiram. Eles ficam guardados neste aparelho e sobem') + ' quando você entrar de novo aqui, com esta conta.' : 'Está tudo salvo na sua conta.'}${off ? ' Para entrar de novo, você vai precisar de internet.' : ''}</p>
+      <div class="acoes"><button type="button" class="btn pri" data-a="sair-nao">Ficar</button><button type="button" class="btn perigo" data-a="sair-sim">Sair</button></div></div>`;
+  }
+  async function pedeSaida() {
+    if (N.pendentes() && N.estado.sinc !== 'offline') { toast('Enviando o que falta.'); await Promise.race([Promise.resolve(N.enviar()).catch(() => {}), new Promise(ok => setTimeout(ok, 4000))]); if (!N.logado) return; }
+    if (!N.pendentes() && N.estado.sinc !== 'offline') return sai();
+    E.ui.saindo = true; render(true); const b = $('[data-a="sair-nao"]'); if (b) b.focus();
+  }
+  function sai() { E.ui.saindo = false; return Promise.resolve(N.sair()).catch(() => {}).then(() => { if (N.logado) { render(true); toast('Não deu para sair agora. Tente de novo.'); } }); }
+  function tela() { if (!N.logado) return vLogin; if (E.ui.recuperando) return vLogin; if (!T.perfil()) return N.estado.baixou ? vInicio : vEspera; return VIEWS[E.tab] || vHoje; }
   function render(forcar) {
     const a = document.activeElement;
     if (!forcar && a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { E.sujo = true; return; }
@@ -183,7 +208,10 @@
       case 'criar-conta': { const em = $('#l-email').value.trim(), se = $('#l-senha').value; if (!em || se.length < 6) return toast('Preencha e-mail e uma senha de 6 ou mais caracteres.'); return void comErro(() => N.criarConta(em, se)); }
       case 'importar-local': { const n = N.importarLocal(); if (n) { E.tab = 'hoje'; render(true); main.scrollTop = 0; toast('Dados deste aparelho levados para a sua conta.'); } return; }
       case 'esqueci': { const em = $('#l-email').value.trim(); if (!em) return toast('Digite seu e-mail primeiro.'); return void comErro(async () => { await N.recuperar(em); toast('Se este e-mail puder receber, o link foi enviado. Se não chegar, peça uma senha nova ao dono do app.'); }); }
-      case 'sair': return void N.sair();
+      case 'sair': return void pedeSaida();
+      case 'sair-sim': return void sai();
+      case 'sair-nao': E.ui.saindo = false; return render(true);
+      case 'buscar': return busca();
       case 'sincronizar': return void N.baixar().then(ok => toast(ok ? 'Sincronizado.' : 'Sem conexão agora.'));
     }
   }
@@ -233,7 +261,7 @@
   // ---------- início ----------
   // Cada conta guarda o próprio tema neste aparelho (quem divide o computador não herda a cor do outro).
   const contaDoTema = () => { if (window.TEMA) window.TEMA.conta(N.modo === 'nuvem' && N.logado ? N.uid : null); };
-  N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else pintaNuvem(); });
+  N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { E.ui = {}; E.virt = {}; contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); pintaNuvem(); } });
   (async function () {
     const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }

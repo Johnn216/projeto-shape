@@ -90,7 +90,7 @@ test('ponto de partida: fase e calorias saem do peso e da meta', () => {
   const cut = T.pontoZero({peso_kg: 90, peso_meta_kg: 80, altura_cm: 180, data_nascimento: '1996-06-15'}, '2026-12-28');
   assert.equal(cut.fase.tipo_fase_id, 'cutting');
   assert.equal(cut.gasto, 2820);                              // (10x90 + 6,25x180 - 5x30 + 5) x 1,5
-  assert.ok(cut.metas.kcal < cut.gasto && cut.metas.kcal >= T.R.pisoKcal);
+  assert.ok(cut.metas.kcal < cut.gasto && cut.metas.kcal >= cut.gasto * 0.8);
   assert.equal(cut.metas.proteina_g, 160);                    // 2 g por kg do peso de meta
   assert.equal(T.pontoZero({peso_kg: 80, peso_meta_kg: 80.5}).fase.tipo_fase_id, 'manutencao');
   const bulk = T.pontoZero({peso_kg: 70, peso_meta_kg: 78, altura_cm: 175, data_nascimento: '1996-06-15'}, '2026-12-28');
@@ -98,10 +98,10 @@ test('ponto de partida: fase e calorias saem do peso e da meta', () => {
   assert.ok(bulk.metas.kcal > bulk.gasto);
 });
 
-test('ponto de partida: nunca recomenda menos que o piso de calorias', () => {
+test('ponto de partida: nunca recomenda menos que o gasto em repouso', () => {
   const {T} = cenario();
   const p = T.pontoZero({peso_kg: 45, peso_meta_kg: 40, altura_cm: 150, data_nascimento: '1960-01-01'}, '2026-12-28');
-  assert.ok(p.metas.kcal >= T.R.pisoKcal);
+  assert.ok(p.metas.kcal >= p.gasto / 1.5 && p.metas.kcal < p.gasto);
 });
 
 test('conta sem histórico: alertas, volume e relatório rodam sem erro', () => {

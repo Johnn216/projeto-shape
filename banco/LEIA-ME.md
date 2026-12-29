@@ -16,7 +16,7 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `004_convites.sql` | `fn_sou_dono`, `fn_convites`, `fn_convidar`, `fn_desconvidar` e `privado.fn_dono_id` | aplicada em 28/12/2026 |
 | `005_senha_provisoria.sql` | `fn_redefinir_senha`: a conta dona define uma senha provisória para outra pessoa | aplicada em 28/12/2026 |
 | `006_dieta_por_alimento.sql` | Dieta por alimento: `tb_tipo_refeicao`, `tb_cardapio_item`, `tb_preferencia_dieta` e cinco colunas novas e opcionais em `tb_refeicao` | aplicada em 28/12/2026 |
-| `007_treino_completo.sql` | Treino sem rotina, pausa, superséries, tempo e distância, alvo por série, planos guardados, ciclo, preferências e importação desfazível | **ainda não aplicada**: espera o sim do Johnn |
+| `007_treino_completo.sql` | Treino sem rotina, pausa, superséries, tempo e distância, alvo por série, planos guardados, ciclo, preferências e importação desfazível | aplicada em 28/12/2026 |
 | `008_batimentos_e_avisos.sql` | Batimentos do treino e lembretes no aparelho | **ainda não aplicada** |
 | `009_agendador_de_avisos.sql` | Agendador que chama a função de borda `enviar-avisos` | **ainda não aplicada** |
 

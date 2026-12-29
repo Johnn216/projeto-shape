@@ -134,3 +134,19 @@ test('rascunho cancelado devolve o que não foi usado e preserva o que tem trein
   assert.equal(N.por('tb_exercicio', a), null); assert.equal(T.musculos(a).length, 0);
   assert.ok(N.por('tb_exercicio', b)); assert.equal(T.historico(b).length, 1);
 });
+
+// Achados da auditoria (rodada 1): instruções que se contradizem ou deixam de avisar do risco.
+test('o texto não se contradiz: altura da descida, parte parada e apoio que o exercício tem', () => {
+  const {CAT} = contaNova(), acha = n => CAT.ITENS.find(x => x.nome === n), faz = x => x.preparo + ' ' + x.execucao;
+  const nuca = acha('Desenvolvimento por trás da nuca'); assert.match(nuca.execucao, /só até a altura das orelhas/);
+  assert.deepEqual(CAT.ITENS.filter(x => /altura d\S+ orelhas?/.test(faz(x)) && /altura do queixo/.test(faz(x))).map(x => x.nome), [], 'uma altura só');
+  assert.match(acha('Flexora em pé na polia').preparo, /coxa parada/);
+  assert.deepEqual(CAT.ITENS.filter(x => x.familia === 'flexora' && /joelhos? parad/.test(faz(x))).map(x => x.nome), [], 'o joelho é o que dobra');
+  assert.deepEqual(CAT.ITENS.filter(x => /^(Em pé|Tornozeleira|Antebraços nos apoios)/.test(x.preparo) && /quadril do banco|sair do chão/.test(x.erro)).map(x => x.nome), [], 'em pé não há banco');
+});
+test('barra livre que desce em cima do corpo pede alguém por perto ou travas de segurança', () => {
+  const {CAT} = contaNova(), livre = re => CAT.ITENS.filter(x => x.equip === 'barra' && re.test(x.nome)), sem = (xs, re) => xs.filter(x => !re.test(x.preparo)).map(x => x.nome);
+  const deitado = livre(/^(Supino|Tríceps testa)/), agacha = livre(/^Agachamento (com barra|com barra baixa|frontal com barra|no caixote|com pausa)$/);
+  assert.equal(deitado.length, 9); assert.equal(agacha.length, 5);
+  assert.deepEqual(sem(deitado, /alguém (para acompanhar|por perto)/), []); assert.deepEqual(sem(agacha, /travas de segurança/i), []);
+});

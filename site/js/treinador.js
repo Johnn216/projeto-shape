@@ -4,18 +4,22 @@
   const N = g.N, U = N.U, {addDias, diasEntre, segundaDe, media, soma, arred, num, kg, fmtData} = U;
   // ---------- parâmetros das regras (um lugar só) ----------
   const R = {
-    kcalPorKg: 7700, janelaPeso: 14, minPesagensRitmo: 6, minDiasDieta: 10, diasPreliminar: 21, diasEntreAjustes: 14, passoKcal: 200, pisoKcal: 1800,
-    quedaForcaPct: 5, quedaForcaExercicios: 3, semanasParaDeload: 6, dorAlta: 5, sonoBaixo: 6.5, proteinaMinPct: 85, cardioMinPct: 60,
+    kcalPorKg: 7700, janelaPeso: 14, minPesagensRitmo: 6, minDiasDieta: 10, diasPreliminar: 21, diasEntreAjustes: 14, passoKcal: 200, deficitMaxPct: 20,
+    quedaForcaPct: 5, quedaForcaExercicios: 3, semanasParaDeload: 6, dorAlta: 5, dorForte: 7, sonoBaixo: 6.5, proteinaMinPct: 85, cardioMinPct: 60,
     ritmoFase: {cutting: [0.5, 1.0], manutencao: [0, 0.25], bulking: [0.25, 0.5]}, protCutting: 2.0, protBase: 1.8,
     bemEstarBaixo: 2, cinturaAltura: 0.5, diasComparaMedida: 21, diasEntreMedidas: 14, fracaoMagraMax: 0.35, perdaMinComposicao: 3, diasPausaDieta: 84, kcalFadiga: 150,
     // dias sem fazer o exercício → % de carga a menos na volta. A força perdida cresce com o tempo parado e volta rápido (Bosquet 2013; Halonen 2024); os cortes são do Shape.
     retorno: [[180, 40], [84, 30], [42, 20], [21, 10]], sobraDeload: 3, adiaMax: 4, sobraCiclo: 1, sobraCicloMax: 4,
+    // depois da pausa: até tantos % por treino, sem passar da metade do que falta, por no máximo tantos dias
+    retomada: {pct: 10, dias: 56}, passoLastro: 2.5,
     causa: {dias: 28, treinoPct: 75, sonoH: 7, minSono: 8, pesoPct: 0.25}, proximaFolga: 1,
     aquecimento: [[0.5, 8], [0.7, 4], [0.85, 2]], pesosAderencia: {treinos: 35, proteina: 20, calorias: 20, cardio: 15, pesagens: 10},
     afeta: {tendao_aquiles_esquerdo: {pular: ['panturrilhas'], reduzir: ['quadriceps']}, tendao_aquiles_direito: {pular: ['panturrilhas'], reduzir: ['quadriceps']},
       ombro_direito: {pular: [], reduzir: ['ombros', 'peito']}, ombro_esquerdo: {pular: [], reduzir: ['ombros', 'peito']}, joelho_direito: {pular: [], reduzir: ['quadriceps']}, joelho_esquerdo: {pular: [], reduzir: ['quadriceps']},
       lombar: {pular: [], reduzir: ['posterior']}, cotovelo_direito: {pular: [], reduzir: ['triceps', 'biceps']}, cotovelo_esquerdo: {pular: [], reduzir: ['triceps', 'biceps']}}
   };
+  // Cargas levantadas na unidade da pessoa. O peso do corpo segue em quilos no app todo.
+  const unidade = () => g.CALC ? g.CALC.normaliza(N.pref('tb_preferencia_treino')).unidade : 'kg', cargaUn = c => g.CALC ? g.CALC.txtUn(c, unidade()) : kg(c) + ' kg', volumeUn = v => g.CALC ? g.CALC.txtVolume(v, unidade()) : num(v, 0) + ' kg';
   const cmp = c => (a, b) => a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0, min1 = s => s.charAt(0).toLowerCase() + s.slice(1);
 
   // ---------- seletores ----------
@@ -57,7 +61,10 @@
   }
   // Só as séries contadas em repetições (as de tempo e distância não têm força estimada). Sem os drops, que saem com menos carga de propósito.
   const comReps = (exId, antes, semDrop) => historico(exId, antes).map(h => Object.assign({}, h, {series: h.series.filter(x => x.repeticoes > 0 && !(semDrop && x.tipo_serie_id === 'drop'))})).filter(h => h.series.length);
-  const contaAjuda = ex => (ex.tipo_registro_id || ((g.CAT && g.CAT.doExercicio(ex.exercicio_id)) || {}).registro) === 'corpo_ajuda';   // a carga é o peso da ajuda: menos é melhor
+  const contaAjuda = ex => registroDe(ex) === 'corpo_ajuda';   // a carga é o peso da ajuda: menos é melhor
+  // Barra fixa e paralela: o que se levanta é o corpo mais o lastro. Mesmo peso de referência para todo o histórico, para emagrecer não virar queda.
+  const registroDe = ex => ex.tipo_registro_id || ((g.CAT && g.CAT.doExercicio(ex.exercicio_id)) || {}).registro, ehCorpo = ex => g.CL ? g.CL.tipoDe(ex.exercicio_id) === 'corpo' : /^corpo_(reps|lastro)$/.test(registroDe(ex)) || ex.tipo_equipamento_id === 'peso_corporal';
+  const pesoRef = () => { const m = medicoes('peso_kg').pop(), f = fase(); return m ? +m.valor : f && +f.peso_inicial_kg || 70; };
   // Alvo de cada série quando a rotina tem um por série (12, 10 e 8). Vazio = o alvo único do exercício vale para todas.
   const alvosDaRotina = te => te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')).filter(x => deTrabalho(x) && x.tipo_serie_id !== 'drop' && x.repeticoes_max != null) : [];
   const listaE = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : String(xs[0]);
@@ -66,38 +73,52 @@
     const u = historico(exId, data).pop(); if (!u) return null;
     const dias = diasEntre(u.data, data), c = R.retorno.find(x => dias >= x[0]); return c ? {dias, pct: c[1]} : null;
   }
+  // Quem voltou de uma pausa há pouco e ainda está abaixo da carga de antes dela: devolve essa carga. Senão, null.
+  function antesDaPausa(todas, ref, data) {
+    for (let i = todas.length - 1; i > 0 && diasEntre(todas[i].data, data) <= R.retomada.dias; i--) if (diasEntre(todas[i - 1].data, todas[i].data) >= R.retorno[R.retorno.length - 1][0]) {
+      const a = todas.slice(0, i).filter(x => !x.deload).pop() || todas[i - 1], c = mediana(a.series.map(x => +x.carga_kg || 0)); return c > ref ? c : null; }
+    return null;
+  }
   // Dupla progressão com autorregulação: o que fazer hoje neste exercício. "dia" é o modo do treino (T.modo): semana leve, carga segurada e sobra da semana.
   function proxima(te, data, exId, dia) {
     exId = exId || te.exercicio_id; dia = dia || {};
-    const ex = N.por('tb_exercicio', exId) || {}, eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id) || {incremento_kg: 2.5}, as = alvosDaRotina(te), sobra = sobraDe(te, dia);
+    const ex = (g.CAT ? g.CAT.linha(exId) : N.por('tb_exercicio', exId)) || {}, eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id) || {incremento_kg: 2.5}, as = alvosDaRotina(te), sobra = sobraDe(te, dia);
     const alvo = k => { const a = as.length && as[Math.min(k, as.length - 1)]; return a ? {mn: a.repeticoes_min == null ? a.repeticoes_max : a.repeticoes_min, mx: a.repeticoes_max} : {mn: te.repeticoes_min, mx: te.repeticoes_max}; };
     const baixa = x => x.series.some((s, k) => s.repeticoes < alvo(k).mn), todas = comReps(exId, data, true), pesadas = todas.filter(x => !x.deload);
     // Semana leve não serve de referência. Dia de carga segurada só serve se foi bem: abaixo da faixa num dia ruim não conta contra a pessoa.
     let h = pesadas.filter(x => !(x.segura && baixa(x))); if (!h.length) h = pesadas.length ? pesadas : todas;
-    const inc = +eq.incremento_kg, mn = te.repeticoes_min, mx = te.repeticoes_max, base = {faixa: [mn, mx], porLado: !!eq.carga_por_lado, ultima: h[h.length - 1] || null, sessoes: todas.length, sobra};
+    const lastro = registroDe(ex) === 'corpo_lastro' || (ehCorpo(ex) && h.length > 0 && h[h.length - 1].series.some(x => +x.carga_kg > 0)), inc = +eq.incremento_kg || (lastro ? R.passoLastro : 0), mn = te.repeticoes_min, mx = te.repeticoes_max, base = {faixa: [mn, mx], porLado: !!eq.carga_por_lado, ultima: h[h.length - 1] || null, sessoes: todas.length, sobra};
     if (!h.length) return Object.assign(base, ex.progressao_desligada ? {tipo: 'manual', carga: null, titulo: 'Sem sugestão', texto: 'A progressão automática está desligada neste exercício: a carga é sua.'}
       : {tipo: 'primeira', carga: null, titulo: 'Primeira vez', texto: 'Ache a carga que permite ' + (as.length ? alvo(0).mx : mx) + ' repetições com ' + sobra + ' de sobra. A partir da próxima sessão a carga vem calculada.'});
     const u = base.ultima, cargas = u.series.map(x => +x.carga_kg || 0), ref = mediana(cargas), reps = u.series.map(x => x.repeticoes), nAlvo = as.length || te.series_alvo;
     const topo = u.series.length >= nAlvo && reps.every((r, k) => r >= alvo(k).mx), abaixo = baixa(u), rir = media(u.series.filter(x => x.rir != null).map(x => x.rir));
-    const maisUm = c => arred(c + Math.max(inc, arred(c * 0.025, inc)), inc), corta = (c, pct) => { const n = Math.max(inc, arred(c * (1 - pct / 100), inc)); return n >= c && c > inc ? arred(c - inc, inc) : Math.min(n, c); };
-    // Com alvo por série e carga diferente em cada uma, cada série anda a partir da própria carga.
-    const escada = as.length > 1 && cargas.some(c => c !== cargas[0]), iguais = !as.length || as.every((a, k) => alvo(k).mx === alvo(0).mx && alvo(k).mn === alvo(0).mn), alvosTxt = listaE(as.map(a => a.repeticoes_max));
+    const maisUm = c => arred(c + Math.max(inc, arred(c * 0.025, inc)), inc);
+    // Reduzir nunca sobe: sem degrau abaixo no aparelho, fica a mesma carga. No lastro, o corte é sobre o corpo mais o lastro.
+    const corta = (c, pct) => { if (!(inc > 0) || !(c > 0)) return c; if (lastro) return Math.max(0, Math.min(arred(c - inc, inc), arred((pesoRef() + c) * (1 - pct / 100) - pesoRef(), inc))); const n = Math.max(inc, arred(c * (1 - pct / 100), inc)); return n < c ? n : c > inc ? arred(c - inc, inc) : c; };
+    const cTxt = c => lastro && !(c > 0) ? 'só o peso do corpo' : kg(c) + ' kg';
+    // Com carga diferente em cada série, cada uma anda a partir da própria carga, com ou sem alvo por série.
+    const escada = cargas.length > 1 && cargas.some(c => c !== cargas[0]), iguais = !as.length || as.every((a, k) => alvo(k).mx === alvo(0).mx && alvo(k).mn === alvo(0).mn), alvosTxt = listaE(as.map(a => a.repeticoes_max));
     const fim = (o, f) => { if (escada) o.cargas = cargas.map(f || (c => c)); o.aquecimento = ex.eh_composto && te.ordem === 1 && o.carga > 0 && inc > 0 ? R.aquecimento.map(a => [Math.max(inc, arred(o.carga * a[0], inc)), a[1]]) : []; return Object.assign(base, o); };
     if (ex.progressao_desligada) return fim({tipo: 'manual', carga: ref, titulo: 'Última carga', texto: 'A progressão automática está desligada neste exercício. Os números são os da última vez.'});
     const pausa = retorno(exId, data);
     if (pausa && !(ref > 0 && inc > 0)) return fim({tipo: 'manter', volta: pausa, folga: 2, carga: ref, titulo: 'De volta', texto: pausa.dias + ' dias sem este exercício. Hoje pare com 1 ou 2 repetições a mais de sobra em cada série.'});
-    if (pausa) { const nova = corta(ref, pausa.pct); return fim({tipo: 'reduzir', volta: pausa, carga: nova, titulo: 'Volte com menos carga', texto: pausa.dias + ' dias sem este exercício. Hoje: ' + kg(nova) + ' kg, no lugar de ' + kg(ref) + ' kg. A força volta rápido: daqui para a frente a carga sobe normalmente.'}, c => corta(c, pausa.pct)); }
+    if (pausa) { const nova = corta(ref, pausa.pct), menos = nova < ref; return fim({tipo: menos ? 'reduzir' : 'manter', volta: pausa, folga: menos ? 0 : 2, carga: nova, titulo: menos ? 'Volte com menos carga' : 'De volta', texto: pausa.dias + ' dias sem este exercício. ' + (!menos ? 'Não há peso menor aqui: fique em ' + cTxt(ref) + ' e pare com 1 ou 2 repetições a mais de sobra.' : escada ? 'Hoje: ' + pausa.pct + '% a menos em cada série. A força volta rápido, e a carga sobe até ' + R.retomada.pct + '% por treino até chegar aonde estava.' : 'Hoje: ' + cTxt(nova) + ', no lugar de ' + kg(ref) + ' kg. A força volta rápido, e a carga sobe até ' + R.retomada.pct + '% por treino até chegar aonde estava.')}, c => corta(c, pausa.pct)); }
     const pedida = sobraDe(te, modo(u.data, N.por('tb_sessao', u.sessao_id)));      // a sobra que aquele treino pedia: numa semana de 3 de sobra, 3 é o combinado
-    if (dia.deload) return fim({tipo: 'manter', leve: true, folga: Math.max(1, sobra - pedida), carga: ref, titulo: 'Semana leve', texto: (ref > 0 ? 'Mesma carga, ' + kg(ref) + ' kg, com ' : 'Com ') + 'metade das séries e ' + sobra + ' repetições de sobra. É para sair descansado.'});
-    const p = h[h.length - 2], pRuim = abaixo && inc > 0 && p && baixa(p) && mediana(p.series.map(x => +x.carga_kg || 0)) >= ref;
-    if (dia.segura && !pRuim) return fim({tipo: 'manter', folga: 1, carga: ref, titulo: 'Segure a carga hoje', texto: (ref > 0 ? 'Fique em ' + kg(ref) + ' kg e deixe ' : 'Deixe ') + sobra + ' repetições de sobra em cada série. A progressão volta no próximo treino.'});
+    if (dia.deload) return fim({tipo: 'manter', leve: true, folga: Math.max(1, sobra - pedida), carga: ref, titulo: 'Semana leve', texto: (escada ? 'Mesmas cargas, com ' : ref > 0 ? 'Mesma carga, ' + kg(ref) + ' kg, com ' : 'Com ') + 'metade das séries e ' + sobra + ' repetições de sobra. É para sair descansado.'});
+    const p = h[h.length - 2], pRuim = abaixo && inc > 0 && ref > 0 && p && baixa(p) && mediana(p.series.map(x => +x.carga_kg || 0)) >= ref;
+    if (dia.segura && !pRuim) return fim({tipo: 'manter', folga: 1, carga: ref, titulo: 'Segure a carga hoje', texto: (escada ? 'Repita as cargas da última vez e deixe ' : ref > 0 ? 'Fique em ' + kg(ref) + ' kg e deixe ' : 'Deixe ') + sobra + ' repetições de sobra em cada série. A progressão volta no próximo treino.'});
+    const antes = inc > 0 && ref > 0 && !abaixo && u.series.length >= nAlvo && (topo || (rir != null && rir >= pedida)) ? antesDaPausa(todas, ref, data) : null;
+    if (antes) { const nova = Math.max(Math.min(antes, maisUm(ref)), Math.min(antes, arred(ref + Math.min((antes - ref) / 2, ref * R.retomada.pct / 100), inc))), f = nova / ref;
+      return fim({tipo: 'subir', retomada: antes, carga: nova, titulo: 'Retomando a carga', texto: 'Antes da pausa eram ' + kg(antes) + ' kg. Hoje: ' + (escada ? 'um pouco mais em cada série' : kg(nova) + ' kg') + ', e assim por diante até chegar lá.'}, c => c > 0 ? Math.max(arred(c * f, inc), maisUm(c) <= c * f ? maisUm(c) : c) : c); }
     if (topo && inc > 0) return fim({tipo: 'subir', carga: maisUm(ref), titulo: 'Suba a carga', texto: escada ? 'Você fechou ' + (iguais ? 'todas as séries' : alvosTxt) + '. Hoje: um degrau a mais em cada série.'
-      : 'Você fechou ' + (iguais ? u.series.length + '×' + alvo(0).mx : alvosTxt) + ' com ' + kg(ref) + ' kg. Hoje: ' + kg(maisUm(ref)) + ' kg' + (iguais ? ', de ' + alvo(0).mn + ' a ' + alvo(0).mx + ' repetições.' : ', com os mesmos alvos.')}, maisUm);
+      : 'Você fechou ' + (iguais ? u.series.length + '×' + alvo(0).mx : alvosTxt) + ' com ' + cTxt(ref) + '. Hoje: ' + kg(maisUm(ref)) + ' kg' + (iguais ? ', de ' + alvo(0).mn + ' a ' + alvo(0).mx + ' repetições.' : ', com os mesmos alvos.')}, maisUm);
     if (topo) return fim({tipo: 'subir', carga: ref, titulo: 'Mais repetições', texto: 'Topo da faixa batido e não há carga para subir: busque 1 a 2 repetições a mais por série.'});
     if (!abaixo && rir != null && inc > 0 && pedida < 4 && rir >= Math.max(3.5, pedida + R.proximaFolga)) return fim({tipo: 'subir', carga: maisUm(ref), titulo: 'Sobrou demais', texto: 'Média de ' + num(rir, 0) + ' repetições de sobra na última sessão. Hoje: ' + (escada ? 'um degrau a mais em cada série.' : kg(maisUm(ref)) + ' kg.')}, maisUm);
     const piso = iguais ? 'de ' + alvo(0).mn : 'do alvo';
-    if (pRuim) { const nova = Math.max(inc, arred(ref * 0.9, inc)); return fim({tipo: 'reduzir', carga: nova, titulo: 'Reduza a carga', texto: 'Duas sessões seguidas abaixo ' + piso + (iguais ? ' repetições' : '') + ' com ' + kg(ref) + ' kg. Hoje: ' + (escada ? '10% a menos em cada série' : kg(nova) + ' kg') + ' para voltar à faixa.'}, c => Math.max(inc, arred(c * 0.9, inc))); }
-    const mantem = escada ? 'Mantenha as cargas e ' : 'Mantenha ' + kg(ref) + ' kg e ';
+    if (pRuim) { const nova = corta(ref, 10), ante = mediana(p.series.map(x => +x.carga_kg || 0)), base2 = 'Duas sessões seguidas abaixo ' + piso + (iguais ? ' repetições' : '') + (escada ? '' : ante !== ref ? ', a última com ' + kg(ref) + ' kg' : ' com ' + kg(ref) + ' kg') + '. ';
+      if (!(nova < ref)) return fim({tipo: 'manter', carga: ref, titulo: 'Mesma carga', texto: base2 + 'Não há peso menor neste aparelho: mantenha ' + kg(ref) + ' kg e descanse mais entre as séries, ou troque o exercício.'});
+      return fim({tipo: 'reduzir', carga: nova, titulo: 'Reduza a carga', texto: base2 + 'Hoje: ' + (escada ? '10% a menos em cada série' : cTxt(nova)) + ' para voltar à faixa.'}, c => corta(c, 10)); }
+    const mantem = escada ? 'Mantenha as cargas e ' : 'Mantenha ' + kg(ref) + ' kg e ';      // o "Mantenha 0 kg e" do peso do corpo é retirado na tela (RT.dica)
     const folga = dia.rir != null ? sobra - pedida : 0;      // começo de ciclo: pede mais sobra do que o último treino, então não é hora de buscar repetição
     if (folga > 0 && !abaixo) return fim({tipo: 'manter', folga, carga: ref, titulo: 'Mesma carga, com folga', texto: mantem + 'pare com ' + sobra + ' repetições de sobra. As repetições sobem nas próximas semanas do ciclo.'});
     if (abaixo) return fim({tipo: 'manter', carga: ref, titulo: 'Mesma carga', texto: 'Alguma série ficou abaixo ' + piso + '. ' + mantem + 'feche ' + (iguais ? 'pelo menos ' + alvo(0).mn + ' em todas.' : 'o alvo de cada uma.')});
@@ -136,14 +157,19 @@
   }
   const encerraCiclo = data => { const c = cicloAberto(); if (c) fecha(c, addDias(data, -1)); };
 
-  // Tendência de força por exercício: melhor força estimada dos últimos 14 dias contra os 28 anteriores; recordes da semana. O platô é do CL.classe.
+  // Tendência de força por exercício: o que a pessoa conseguiria nos últimos 14 dias contra os 28 anteriores, contando a sobra (parar antes porque o ciclo pede não é queda) e, na barra fixa, o corpo; recordes da semana. O platô é do CL.classe.
+  function capacidade(h, ex, corpo) {
+    const xs = h.series.filter(x => x.tipo_serie_id !== 'drop'); if (!xs.length) return null; const m = modo(h.data, N.por('tb_sessao', h.sessao_id));
+    const se = N.de('tb_sessao_exercicio', 'sessao_id', h.sessao_id).find(x => x.exercicio_id === ex.exercicio_id), te = se && se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id), pedida = sobraDe(te || {rir_alvo: 2}, m);
+    return Math.max.apply(null, xs.map(x => (corpo + (+x.carga_kg || 0)) * (1 + (x.repeticoes + (x.rir != null ? +x.rir : pedida)) / 30)));
+  }
   function forca(data) {
     const out = [];
     N.linhas('tb_exercicio').forEach(ex => {
       const h = contaAjuda(ex) ? [] : comReps(ex.exercicio_id, addDias(data, 1)); if (!h.length) return;
-      const b = h.map(x => ({data: x.data, e: e1rm(melhor(x.series)), s: melhor(x.series), deload: x.deload})), pes = b.filter(x => !x.deload);      // semana leve não é queda
+      const corpo = ehCorpo(ex) ? pesoRef() : 0, b = h.map(x => ({data: x.data, e: e1rm(melhor(x.series)), c: capacidade(x, ex, corpo), s: melhor(x.series), deload: x.deload})), pes = b.filter(x => !x.deload && x.c > 0);      // semana leve não é queda
       const rec = pes.filter(x => x.data > addDias(data, -14)), ant = pes.filter(x => x.data <= addDias(data, -14) && x.data > addDias(data, -42));
-      const mr = rec.length ? Math.max.apply(null, rec.map(x => x.e)) : null, ma = ant.length ? Math.max.apply(null, ant.map(x => x.e)) : null;
+      const mr = rec.length ? Math.max.apply(null, rec.map(x => x.c)) : null, ma = ant.length ? Math.max.apply(null, ant.map(x => x.c)) : null;
       const ult = b[b.length - 1], antes = b.slice(0, -1), recorde = antes.length > 0 && ult.data > addDias(data, -7) && ult.e > Math.max.apply(null, antes.map(x => x.e)) + 0.01;
       out.push({id: ex.exercicio_id, nome: ex.nome, sessoes: b.length, atual: ult.e, melhorSerie: ult.s, ultimaData: ult.data, variacaoPct: mr != null && ma ? (mr - ma) / ma * 100 : null, recorde, pontos: b});
     });
@@ -158,24 +184,26 @@
     });
   }
   // Vale a nota do último dia registrado: quando a dor baixa de 5, o treino volta ao original sozinho.
+  // Nota 7 ou mais é dor forte: o app manda não fazer o que carrega a região.
   const doloridas = data => dor(data).filter(d => d.agora != null && d.agora >= R.dorAlta);
   function ajustesDor(tid, data) {
-    const altas = doloridas(data), out = {}; if (!altas.length) return out;
+    const altas = doloridas(data).sort((a, b) => b.agora - a.agora), out = {}; if (!altas.length) return out;
     prescricao(tid).forEach(te => {
       const ex = N.por('tb_exercicio', te.exercicio_id) || {}, prim = musculos(te.exercicio_id).filter(m => +m.fator_volume === 1).map(m => m.grupo_muscular_id);
-      altas.forEach(d => { const a = R.afeta[d.id]; if (!a || out[te.treino_exercicio_id]) return; const pega = g.GE ? g.GE.exige(te.exercicio_id, d.id) : null;      // o catálogo sabe quais poupam a região; sem ele, vale o grupo muscular
-        if (pega === false) return;
-        if (prim.some(m => a.pular.includes(m))) out[te.treino_exercicio_id] = {tipo: 'pular', regiao: d.id, texto: 'Pule hoje: ' + min1(d.nome) + ' com dor ' + d.agora + ' de 10.'};
-        else if (pega || (ex.eh_composto && prim.some(m => a.reduzir.includes(m)))) out[te.treino_exercicio_id] = {tipo: 'reduzir', regiao: d.id, texto: 'Faça 1 série a menos e sem forçar a amplitude: ' + min1(d.nome) + ' com dor ' + d.agora + ' de 10.'}; });
+      altas.forEach(d => { if (out[te.treino_exercicio_id]) return; const forte = d.agora >= R.dorForte, a = R.afeta[d.id] || {pular: [], reduzir: []}, sabe = g.GE ? g.GE.exige(te.exercicio_id, d.id, forte) : null;      // o catálogo sabe o que carrega a região; sem ele, vale o grupo muscular
+        const pula = prim.some(m => a.pular.includes(m)), pega = sabe != null ? sabe : pula || ((forte || ex.eh_composto) && prim.some(m => a.reduzir.includes(m))); if (!pega) return;
+        const com = min1(d.nome) + ' com dor ' + d.agora + ' de 10.';
+        out[te.treino_exercicio_id] = forte ? {tipo: 'parar', regiao: d.id, texto: 'Não faça hoje: ' + com} : pula ? {tipo: 'pular', regiao: d.id, texto: 'Pule hoje: ' + com} : {tipo: 'reduzir', regiao: d.id, texto: 'Faça 1 série a menos e sem forçar a amplitude: ' + com}; });
     });
-    if (g.GE) g.GE.trocasDor(tid, out, altas.map(d => d.id));      // acrescenta o exercício que poupa a região
+    if (g.GE) g.GE.trocasDor(tid, out, altas);      // acrescenta o exercício que poupa a região
+    Object.values(out).forEach(x => { if (x.tipo === 'parar') x.texto += x.troca ? ' Troque ou pule.' : ' Pule este exercício.'; });
     return out;
   }
   // ---------- volume semanal por grupo muscular ----------
   function volume(seg) {
     const fimS = addDias(seg, 6), feito = {}, plan = {}, p = plano();
     N.linhas('tb_sessao').filter(s => s.data_sessao >= seg && s.data_sessao <= fimS).forEach(s => exDaSessao(s.sessao_id).forEach(se => {
-      const n = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x)).length; if (!n) return;
+      const n = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && x.tipo_serie_id !== 'drop').length; if (!n) return;      // a série e os drops dela valem 1
       musculos(se.exercicio_id).forEach(m => { feito[m.grupo_muscular_id] = (feito[m.grupo_muscular_id] || 0) + n * m.fator_volume; }); }));
     if (p) N.de('tb_plano_dia', 'plano_id', p.plano_id).forEach(d => prescricao(d.treino_id).forEach(te => musculos(te.exercicio_id).forEach(m => { plan[m.grupo_muscular_id] = (plan[m.grupo_muscular_id] || 0) + te.series_alvo * m.fator_volume; })));
     return N.linhas('tb_grupo_muscular').slice().sort(cmp('ordem')).map(gm => { const f = feito[gm.grupo_muscular_id] || 0;
@@ -201,35 +229,47 @@
     return o;
   }
   // ---------- gasto energético: adaptativo (dieta + peso) ou fórmula ----------
+  const basal = (pesoKg, data) => { const pf = perfil(), sx = pf && N.por('tb_sexo_biologico', pf.sexo_biologico_id); return pf && pf.altura_cm && pf.data_nascimento && sx ? basalDe(pesoKg, +pf.altura_cm, Math.floor(diasEntre(pf.data_nascimento, data) / 365.25), sx.constante_tmb) : null; };
+  const basalDe = (pesoKg, altura, idade, constante) => 10 * pesoKg + 6.25 * altura - 5 * idade + constante;      // Mifflin-St Jeor
+  // A meta possível, de 50 em 50. Emagrecendo: abaixo do gasto, com no máximo 20% de déficit e nunca abaixo do basal; se isso não couber, manutenção.
+  function metaPossivel(kcal, tdee, tmb, sinal) {
+    if (!tdee) return {kcal: Math.max(arred(kcal, 50), tmb ? Math.ceil(tmb / 50) * 50 : 0)};
+    if (sinal > 0) return {kcal: Math.max(arred(kcal, 50), tmb ? Math.ceil(tmb / 50) * 50 : 0)};
+    if (!sinal) return {kcal: arred(kcal, 50)};
+    const piso = Math.ceil(Math.max(tdee * (1 - R.deficitMaxPct / 100), tmb || 0) / 50) * 50, teto = Math.ceil(tdee / 50) * 50 - 50;
+    if (piso > teto) return {kcal: Math.floor(tdee / 50) * 50, limite: 'manutencao'};
+    const v = arred(kcal, 50); return v < piso ? {kcal: piso, limite: tmb > tdee * (1 - R.deficitMaxPct / 100) ? 'basal' : 'deficit'} : v > teto ? {kcal: teto, limite: 'gasto'} : {kcal: v};
+  }
+  const LIMITE = {manutencao: 'Não cabe déficit sem ficar abaixo do que o corpo gasta em repouso: fique na manutenção.', basal: 'Não desce mais porque é o que o corpo gasta em repouso.', deficit: 'Não desce mais porque o déficit para em 20% do gasto.', gasto: 'Não sobe mais para continuar abaixo do gasto.'};
   function gasto(data) {
     const p = peso(data), fimJ = addDias(data, -1), ini = addDias(fimJ, R.janelaPeso - 1 > 0 ? -(R.janelaPeso - 1) : 0), kc = [];
     for (let i = 0; i < R.janelaPeso; i++) { const n = nutricao(addDias(ini, i)); if (n.n) kc.push(n.kcal); }
     const ps = medicoes('peso_kg').filter(m => m.data_medicao >= ini && m.data_medicao <= data).map(m => [diasEntre(ini, m.data_medicao), +m.valor]);
     if (kc.length >= R.minDiasDieta && ps.length >= 8 && ps[ps.length - 1][0] - ps[0][0] >= 10) {
-      const tdee = Math.max(1500, Math.min(6000, media(kc) - inclinacao(ps) * R.kcalPorKg));
+      const tdee = Math.max(basal(p.atual, data) || 1200, Math.min(6000, media(kc) - inclinacao(ps) * R.kcalPorKg));
       return {tdee: arred(tdee, 10), base: 'adaptativo', confianca: kc.length >= 12 && ps.length >= 11 ? 'alta' : 'média', diasDieta: kc.length, pesagens: ps.length, ingestao: media(kc), preliminar: !!(p && p.diaFase != null && p.diaFase < R.diasPreliminar)};
     }
-    const pf = perfil(), sx = pf && N.por('tb_sexo_biologico', pf.sexo_biologico_id);
-    if (p && pf && pf.altura_cm && pf.data_nascimento && sx) {
-      const idade = Math.floor(diasEntre(pf.data_nascimento, data) / 365.25), tmb = 10 * p.atual + 6.25 * pf.altura_cm - 5 * idade + sx.constante_tmb;
-      return {tdee: arred(tmb * 1.5, 10), base: 'formula', confianca: 'baixa', diasDieta: kc.length, pesagens: ps.length, ingestao: media(kc), preliminar: true};
-    }
+    const tmb = p && basal(p.atual, data);
+    if (tmb) return {tdee: arred(tmb * 1.5, 10), base: 'formula', confianca: 'baixa', diasDieta: kc.length, pesagens: ps.length, ingestao: media(kc), preliminar: true};
     return {tdee: null, base: 'sem_dados', confianca: null, diasDieta: kc.length, pesagens: ps.length, ingestao: media(kc), preliminar: true};
   }
+  const meioRitmo = f => (+f.ritmo_min_pct_semana + +f.ritmo_max_pct_semana) / 200;
   function ajusteCalorias(data) {
     const f = fase(), p = peso(data), ml = metaLinha('kcal', data); if (!f || !p || !ml) return null;
+    const atual = +ml.valor, sinal = (N.por('tb_tipo_fase', f.tipo_fase_id) || {sinal_peso: -1}).sinal_peso, gt = gasto(data), tmb = basal(p.atual, data);
+    const monta = (ideal, motivo) => { const x = metaPossivel(ideal, gt.tdee, tmb, sinal); return {atual, sugerida: x.kcal, motivo: motivo + (x.limite ? ' ' + LIMITE[x.limite] : ''), base: gt.base}; };
+    // Meta de partida igual ou acima do gasto não emagrece: corrige sem esperar as semanas de ritmo.
+    if (sinal < 0 && gt.tdee && atual >= gt.tdee && N.de('tb_meta', 'indicador_id', 'kcal').length === 1 && !['ok', 'rapido'].includes(p.status)) return monta(gt.tdee - p.atual * meioRitmo(f) * R.kcalPorKg / 7, 'A meta de ' + num(atual, 0) + ' kcal não fica abaixo do gasto estimado, ' + num(gt.tdee, 0) + ' kcal.');
     if (diasEntre(ml.vigente_desde, data) < R.diasEntreAjustes || p.diaFase < R.diasPreliminar) return null;
-    const atual = +ml.valor, sinal = (N.por('tb_tipo_fase', f.tipo_fase_id) || {sinal_peso: -1}).sinal_peso, gt = gasto(data); let sug = null, motivo = '';
+    let sug = null, motivo = ''; const indo = Math.abs(p.ritmoPct || 0) < 0.005 ? 'Peso parado, ' : (p.ritmoPct > 0 ? 'Peso caindo ' : 'Peso subindo ') + num(Math.abs(p.ritmoPct || 0), 2) + '% por semana, ', contra = p.ritmoPct != null && sinal && -sinal * p.ritmoPct < 0;
     if (gt.base === 'adaptativo') {
-      const alvoKg = p.atual * ((+f.ritmo_min_pct_semana + +f.ritmo_max_pct_semana) / 2) / 100, delta = alvoKg * R.kcalPorKg / 7;
-      sug = arred(gt.tdee + sinal * delta, 50);
-      motivo = 'Gasto estimado de ' + num(gt.tdee, 0) + ' kcal (ingestão média de ' + num(gt.ingestao, 0) + ' kcal e variação do peso em 14 dias). Para ' + num(alvoKg, 2) + ' kg por semana, a meta é ' + num(sug, 0) + ' kcal.';
-    } else if (p.status === 'rapido') { sug = atual + 150; motivo = 'Peso caindo ' + num(p.ritmoPct, 2) + '% por semana, acima do teto de ' + num(f.ritmo_max_pct_semana, 1) + '%.'; }
-    else if (p.status === 'lento') { sug = atual - 150; motivo = 'Peso andando ' + num(Math.abs(p.ritmoPct), 2) + '% por semana, abaixo do piso de ' + num(f.ritmo_min_pct_semana, 1) + '%.'; }
+      const alvoKg = p.atual * meioRitmo(f); sug = gt.tdee + sinal * alvoKg * R.kcalPorKg / 7;
+      motivo = 'Gasto estimado de ' + num(gt.tdee, 0) + ' kcal (ingestão média de ' + num(gt.ingestao, 0) + ' kcal e variação do peso em 14 dias).' + (sinal ? ' A meta mira ' + num(alvoKg, 2) + ' kg por semana.' : '');
+    } else if (p.status === 'rapido') { sug = atual - sinal * 150; motivo = indo + 'acima do teto de ' + num(f.ritmo_max_pct_semana, 2) + '%.'; }
+    else if (p.status === 'lento') { sug = atual + sinal * 150; motivo = indo + (contra ? 'ao contrário da fase.' : 'abaixo do piso de ' + num(f.ritmo_min_pct_semana, 2) + '%.'); }
     if (sug == null) return null;
-    sug = Math.max(atual - R.passoKcal, Math.min(atual + R.passoKcal, sug));
-    sug = Math.max(sug, R.pisoKcal, gt.tdee ? arred(gt.tdee * 0.7, 50) : 0);
-    return Math.abs(sug - atual) >= 100 ? {atual, sugerida: sug, motivo, base: gt.base} : null;
+    const o = monta(Math.max(atual - R.passoKcal, Math.min(atual + R.passoKcal, sug)), motivo);
+    return Math.abs(o.sugerida - atual) >= 100 || (sinal < 0 && gt.tdee && atual >= gt.tdee && o.sugerida < atual) ? o : null;
   }
   // ---------- aderência (últimos 7 dias) e prontidão do dia ----------
   function aderencia(fim) {
@@ -255,14 +295,15 @@
     return {nivel, pontos: pts, motivos, conselho: nivel === 'baixa' ? 'Mantenha as cargas de hoje e deixe 1 repetição a mais de sobra em cada série.' : nivel === 'moderada' ? 'Treino normal, sem ir à falha.' : 'Dia para buscar a progressão indicada em cada exercício.'};
   }
   const semanaLeve = seg => N.linhas('tb_sessao').some(s => s.eh_deload && s.data_sessao >= seg && s.data_sessao <= addDias(seg, 6) && feitasDaSessao(s.sessao_id).length);
-  function semanasSeguidas(data) { let n = 0, seg = addDias(segundaDe(data), -7); while (n < 30 && diasTreinados(seg, addDias(seg, 6)).size >= 4 && !semanaLeve(seg)) { n++; seg = addDias(seg, -7); } return n; }
+  // Semana cheia: 4 dias, ou 3 para quem treina 3 vezes ou menos.
+  function semanasSeguidas(data) { const cheia = Math.max(3, Math.min(4, meta('treinos_semana', data) || 4)); let n = 0, seg = addDias(segundaDe(data), -7); while (n < 30 && diasTreinados(seg, addDias(seg, 6)).size >= cheia && !semanaLeve(seg)) { n++; seg = addDias(seg, -7); } return n; }
 
   // ---------- ponto zero: fase, calorias, proteína e água de partida para qualquer pessoa ----------
   function pontoZero(p, data) {
     const peso = +p.peso_kg, alvo = +p.peso_meta_kg, tipo = Math.abs(alvo - peso) < 1 ? 'manutencao' : alvo < peso ? 'cutting' : 'bulking', ritmo = R.ritmoFase[tipo];
     const sx = N.por('tb_sexo_biologico', p.sexo_biologico_id), idade = p.data_nascimento ? Math.floor(diasEntre(p.data_nascimento, data || U.hoje()) / 365.25) : 30;
-    const tdee = (10 * peso + 6.25 * (+p.altura_cm || 170) - 5 * idade + (sx ? sx.constante_tmb : 5)) * 1.5, sinal = tipo === 'cutting' ? -1 : tipo === 'bulking' ? 1 : 0;
-    const kcal = Math.max(arred(tdee + sinal * peso * (ritmo[0] + ritmo[1]) / 2 / 100 * R.kcalPorKg / 7, 50), R.pisoKcal, arred(tdee * 0.7, 50));
+    const tmb = basalDe(peso, +p.altura_cm || 170, idade, sx ? sx.constante_tmb : 5), tdee = tmb * 1.5, sinal = tipo === 'cutting' ? -1 : tipo === 'bulking' ? 1 : 0;
+    const kcal = metaPossivel(tdee + sinal * peso * (ritmo[0] + ritmo[1]) / 200 * R.kcalPorKg / 7, tdee, tmb, sinal).kcal;
     return {gasto: arred(tdee, 10), fase: {tipo_fase_id: tipo, ritmo_min_pct_semana: ritmo[0], ritmo_max_pct_semana: ritmo[1]},
       metas: {kcal, proteina_g: arred(tipo === 'cutting' ? R.protCutting * alvo : R.protBase * peso, 5), agua_l: Math.max(2, Math.min(4.5, arred(peso * 0.035, 0.5)))}};
   }
@@ -366,16 +407,16 @@
 
   // ---------- alertas: a fila do treinador ----------
   function alertas(data) {
-    const A = [], seg = segundaDe(data), ant = addDias(seg, -7), f = fase(), p = peso(data), dispensado = (r, c) => !!N.por('tb_alerta_dispensado', N.uid, r, c);
+    const A = [], seg = segundaDe(data), ant = addDias(seg, -7), f = fase(), p = peso(data), sinal = f ? (N.por('tb_tipo_fase', f.tipo_fase_id) || {}).sinal_peso || 0 : 0, dispensado = (r, c) => !!N.por('tb_alerta_dispensado', N.uid, r, c);
     const add = (regra, chave, grav, titulo, texto, acao) => { if (!dispensado(regra, chave)) A.push({regra, chave, grav, titulo, texto, acao: acao || null}); };
     const semanaCheia = f && f.data_inicio <= ant;
-    dor(data).forEach(d => { if (d.pico7 != null && d.pico7 >= R.dorAlta) add('dor_alta', d.id + ':' + seg, 'atencao', d.nome + ': dor ' + d.pico7 + ' de 10', (d.agora >= R.dorAlta ? 'No treino, os exercícios que pegam nessa região vêm com uma troca pronta, até a dor baixar de 5.' : 'A última nota baixou para ' + d.agora + ', e o treino voltou ao original.') + (d.altas14 >= 2 ? ' É a segunda nota alta em 14 dias: vale marcar o fisioterapeuta.' : '')); });
+    dor(data).forEach(d => { if (d.pico7 != null && d.pico7 >= R.dorAlta) add('dor_alta', d.id + ':' + seg, 'atencao', d.nome + ': dor ' + d.pico7 + ' de 10', (d.agora >= R.dorForte ? 'Não faça os exercícios que carregam essa região: no treino eles vêm com uma troca pronta ou marcados para pular. Dor assim pede avaliação de um médico ou fisioterapeuta.' : d.agora >= R.dorAlta ? 'No treino, os exercícios que carregam essa região vêm marcados, com uma troca quando existe, até a dor baixar de 5.' : 'A última nota baixou para ' + d.agora + ', e o treino voltou ao original.') + (d.altas14 >= 2 && !(d.agora >= R.dorForte) ? ' É a segunda nota alta em 14 dias: vale marcar o fisioterapeuta.' : '')); });
     const aj = ajusteCalorias(data);
     if (aj) add('ajuste_calorias', seg, 'atencao', 'Ajustar calorias para ' + num(aj.sugerida, 0) + ' kcal', aj.motivo, {tipo: 'meta', indicador: 'kcal', valor: aj.sugerida, motivo: aj.motivo});
-    else if (p && p.status === 'rapido') add('ritmo_rapido', seg, 'atencao', 'Peso caindo rápido demais', 'Ritmo de ' + num(p.ritmoPct, 2) + '% por semana. Acima de ' + num(f.ritmo_max_pct_semana, 1) + '% o risco é perder músculo.');
-    else if (p && p.status === 'lento' && p.diaFase > 14) add('ritmo_lento', seg, 'info', 'Peso quase parado', 'Ritmo de ' + num(Math.abs(p.ritmoPct), 2) + '% por semana, abaixo do piso de ' + num(f.ritmo_min_pct_semana, 1) + '%. Confira se todas as refeições estão entrando no registro.');
+    else if (p && p.status === 'rapido') add('ritmo_rapido', seg, 'atencao', sinal > 0 ? 'Peso subindo rápido demais' : 'Peso caindo rápido demais', 'Ritmo de ' + num(Math.abs(p.ritmoPct), 2) + '% por semana. Acima de ' + num(f.ritmo_max_pct_semana, 2) + '% ' + (sinal > 0 ? 'o que vem a mais é gordura.' : 'o risco é perder músculo.'));
+    else if (p && p.status === 'lento' && p.diaFase > 14) add('ritmo_lento', seg, 'info', -sinal * p.ritmoPct < -0.05 ? (sinal > 0 ? 'Peso caindo no ganho de massa' : 'Peso subindo no emagrecimento') : 'Peso quase parado', 'Ritmo de ' + num(Math.abs(p.ritmoPct), 2) + '% por semana' + (-sinal * p.ritmoPct < -0.05 ? ', ao contrário da fase. ' : ', abaixo do piso de ' + num(f.ritmo_min_pct_semana, 2) + '%. ') + (sinal > 0 ? 'Confira se você está comendo tudo o que o plano pede.' : 'Confira se todas as refeições estão entrando no registro.'));
     const fo = forca(data), quedas = fo.filter(x => x.variacaoPct != null && x.variacaoPct <= -R.quedaForcaPct);
-    if (quedas.length >= R.quedaForcaExercicios) add('queda_forca', seg, 'atencao', 'Força caindo em ' + quedas.length + ' exercícios', quedas.slice(0, 3).map(x => x.nome + ' ' + num(x.variacaoPct, 0) + '%').join(' · ') + '. No cutting isso pede mais sono ou um déficit menor.');
+    if (quedas.length >= R.quedaForcaExercicios) add('queda_forca', seg, 'atencao', 'Força caindo em ' + quedas.length + ' exercícios', quedas.slice(0, 3).map(x => x.nome + ' ' + num(x.variacaoPct, 0) + '%').join(' · ') + '. ' + (sinal < 0 ? 'No emagrecimento isso pede mais sono ou um déficit menor.' : 'Confira o sono, a comida e se os treinos estão completos.'));
     const sem = semanasSeguidas(data), ci = ciclo(data), emCiclo = !!ci && !ci.acabou, caiu = quedas.length >= R.quedaForcaExercicios + 1;
     if (emCiclo && ci.deload) add('ciclo_treino', 'leve:' + ci.linha.ciclo_id + ':' + ci.leve, 'info', 'Semana leve do ciclo', 'Mesmas cargas, metade das séries e ' + R.sobraDeload + ' repetições de sobra. Se não for a hora, adie ou pule na tela de treino.');
     else if ((!emCiclo && sem >= R.semanasParaDeload) || caiu) add('deload', seg, 'info', 'Hora de uma semana de deload', (sem >= R.semanasParaDeload ? sem + ' semanas seguidas de treino. ' : 'A força caiu em ' + quedas.length + ' exercícios. ') + 'Nesta semana: mesmas cargas, metade das séries, ' + R.sobraDeload + ' repetições de sobra.', temCiclo() ? {tipo: 'deload'} : null);
@@ -384,26 +425,27 @@
     const ultT = Array.from(diasTreinados(addDias(data, -400), addDias(data, -1))).sort().pop(), parado = ultT ? diasEntre(ultT, data) : 0;
     if (parado >= R.retorno[R.retorno.length - 1][0] && !diasTreinados(data, data).size) add('retorno_treino', ultT, 'info', 'De volta depois de ' + parado + ' dias', 'As cargas do próximo treino já vêm ' + R.retorno.find(x => parado >= x[0])[1] + '% menores. Em poucos treinos você recupera o que tinha.');
     if (g.CL) g.CL.classes(data).filter(x => x.classe === 'parado' && !(N.por('tb_exercicio', x.id) || {}).progressao_desligada).slice(0, 2).forEach(x => add('plato', x.id + ':' + seg, 'info', 'Platô: ' + x.nome, x.texto + ' ' + causaPlato(x.id, data).texto));
-    fo.filter(x => x.recorde).slice(0, 3).forEach(x => add('recorde', x.id + ':' + x.ultimaData, 'vitoria', 'Recorde: ' + x.nome, kg(x.melhorSerie.carga_kg) + ' kg × ' + x.melhorSerie.repeticoes + ' em ' + fmtData(x.ultimaData) + ', sua melhor força estimada até aqui.'));
+    fo.filter(x => x.recorde).slice(0, 3).forEach(x => add('recorde', x.id + ':' + x.ultimaData, 'vitoria', 'Recorde: ' + x.nome, cargaUn(x.melhorSerie.carga_kg) + ' × ' + x.melhorSerie.repeticoes + ' em ' + fmtData(x.ultimaData) + ', sua melhor força estimada até aqui.'));
     if (semanaCheia) {
       const v = semanaLeve(ant) ? [] : volume(ant), baixo = v.filter(x => x.planejado > 0 && x.status === 'abaixo'), alto = v.filter(x => x.status === 'acima');
       if (baixo.length) add('volume_baixo', ant, 'info', 'Volume baixo na semana passada', baixo.map(x => x.nome + ' ' + num(x.feito, 0) + ' de ' + x.min).join(' · ') + ' séries.');
-      if (alto.length) add('volume_alto', ant, 'info', 'Volume alto na semana passada', alto.map(x => x.nome + ' ' + num(x.feito, 0) + ' (teto ' + x.max + ')').join(' · ') + '. No cutting, mais série não é mais músculo.');
+      if (alto.length) add('volume_alto', ant, 'info', 'Volume alto na semana passada', alto.map(x => x.nome + ' ' + num(x.feito, 0) + ' (teto ' + x.max + ')').join(' · ') + '. ' + (sinal < 0 ? 'No emagrecimento, mais série não é mais músculo.' : 'Acima do teto, mais série cansa mais do que constrói.'));
       const tr = diasTreinados(ant, addDias(ant, 6)).size, mt = meta('treinos_semana', data) || 6;
       if (tr < mt - 1) add('aderencia_treino', ant, 'info', tr + ' de ' + mt + ' treinos na semana passada', 'A consistência pesa mais do que qualquer ajuste de carga.');
       const cm = cardioMin(ant, addDias(ant, 6)), mc = meta('cardio_min_semana', data) || 150;
-      if (cm < mc * R.cardioMinPct / 100) add('cardio_baixo', ant, 'info', 'Cardio: ' + cm + ' de ' + mc + ' min na semana passada', 'O cardio segura o déficit sem cortar mais comida.');
+      if (cm < mc * R.cardioMinPct / 100) add('cardio_baixo', ant, 'info', 'Cardio: ' + cm + ' de ' + mc + ' min na semana passada', sinal < 0 ? 'O cardio segura o déficit sem cortar mais comida.' : 'O cardio cuida do fôlego e da recuperação entre as séries.');
     }
     const d7 = Array.from({length: 7}, (_, i) => nutricao(addDias(data, -i))).filter(d => d.n), mp = meta('proteina_g', data);
-    if (d7.length >= 4 && mp && media(d7.map(d => d.prot)) < mp * R.proteinaMinPct / 100) add('proteina_baixa', seg, 'atencao', 'Proteína abaixo da meta', 'Média de ' + num(media(d7.map(d => d.prot)), 0) + ' g em ' + d7.length + ' dias, contra ' + num(mp, 0) + ' g. É ela que segura o músculo no déficit.');
+    if (d7.length >= 4 && mp && media(d7.map(d => d.prot)) < mp * R.proteinaMinPct / 100) add('proteina_baixa', seg, 'atencao', 'Proteína abaixo da meta', 'Média de ' + num(media(d7.map(d => d.prot)), 0) + ' g em ' + d7.length + ' dias, contra ' + num(mp, 0) + ' g. É ela que ' + (sinal < 0 ? 'segura o músculo no déficit.' : 'constrói o músculo que o treino pede.'));
     if (p && p.diaFase > 7 && p.pesagens7 < 4) add('pesagens_insuficientes', seg, 'info', 'Poucas pesagens: ' + p.pesagens7 + ' em 7 dias', 'Sem 4 ou mais pesagens por semana eu não consigo calcular seu ritmo nem seu gasto.');
     const so = medicoes('sono_h').filter(m => m.data_medicao > addDias(data, -7) && m.data_medicao <= data);
     if (so.length >= 4 && media(so.map(m => +m.valor)) < R.sonoBaixo) add('sono_baixo', seg, 'info', 'Sono curto: média de ' + num(media(so.map(m => +m.valor))) + ' h', 'Abaixo de ' + num(R.sonoBaixo) + ' h a recuperação e a fome pioram. É o ajuste mais barato do plano.');
     // check-in: energia ou fome no chão por duas semanas, com o peso andando, pede um déficit menor
-    const be = bemEstar(data), mlk = metaLinha('kcal', data), cutting = f && (N.por('tb_tipo_fase', f.tipo_fase_id) || {}).sinal_peso === -1;
+    const be = bemEstar(data), mlk = metaLinha('kcal', data), cutting = sinal === -1;
     if (!aj && cutting && be.recente && (be.baixas.includes('energia') || be.baixas.includes('fome')) && p && p.status !== 'lento' && mlk && diasEntre(mlk.vigente_desde, data) >= 7) {
       const quais = be.baixas.filter(k => k === 'energia' || k === 'fome').map(k => min1(be.dims[k].nome)).join(' e '), mot = 'Check-in com ' + quais + ' em 2 ou menos por duas semanas seguidas, com o peso ainda caindo.';
-      add('fadiga_dieta', seg, 'atencao', 'Déficit pesando: subir ' + R.kcalFadiga + ' kcal', mot + ' Um déficit um pouco menor segura o treino e a adesão.', {tipo: 'meta', indicador: 'kcal', valor: +mlk.valor + R.kcalFadiga, motivo: mot});
+      const sobe = metaPossivel(+mlk.valor + R.kcalFadiga, gasto(data).tdee, null, sinal).kcal - mlk.valor;
+      if (sobe >= 50) add('fadiga_dieta', seg, 'atencao', 'Déficit pesando: subir ' + num(sobe, 0) + ' kcal', mot + ' Um déficit um pouco menor segura o treino e a adesão.', {tipo: 'meta', indicador: 'kcal', valor: +mlk.valor + sobe, motivo: mot});
     }
     if (cutting && p && p.diaFase >= R.diasPausaDieta) { const gt = gasto(data);
       add('pausa_dieta', 'bloco' + Math.floor(p.diaFase / R.diasPausaDieta), 'info', Math.floor(p.diaFase / 7) + ' semanas de déficit: hora de uma pausa', 'Uma a duas semanas comendo na manutenção' + (gt.tdee ? ' (perto de ' + num(gt.tdee, 0) + ' kcal)' : '') + ' recuperam treino, sono e fome. Depois o déficit volta de onde parou.'); }
@@ -413,10 +455,10 @@
     if (f && p && co.atual && co.diasSemMedir >= R.diasEntreMedidas) add('medidas_atrasadas', seg, 'info', 'Medidas: ' + co.diasSemMedir + ' dias sem medir', 'Cintura e pescoço, de manhã, a cada duas semanas. Com as duas eu estimo gordura e massa magra e vejo se o peso que sai é gordura.');
     else if (co.faltaPescoco) add('medidas_atrasadas', 'pescoco:' + seg, 'info', 'Falta a medida do pescoço', 'Com cintura e pescoço eu estimo gordura e massa magra. Sem o pescoço fico só com a cintura.');
     if (co.deltaPeso != null && co.deltaPeso <= -R.perdaMinComposicao && co.deltaMagra != null && co.fracaoMagra > R.fracaoMagraMax)
-      add('massa_magra', co.atual.data, 'atencao', 'Massa magra caindo junto com o peso', 'Dos ' + num(Math.abs(co.deltaPeso)) + ' kg perdidos em ' + co.dias + ' dias, perto de ' + num(Math.abs(co.deltaMagra)) + ' kg saíram de massa magra pela estimativa de fita. Segure o déficit, feche a proteína todo dia e mantenha as cargas.');
+      add('massa_magra', co.atual.data, 'atencao', 'Massa magra caindo junto com o peso', 'Dos ' + num(Math.abs(co.deltaPeso)) + ' kg perdidos em ' + co.dias + ' dias, perto de ' + num(Math.abs(co.deltaMagra)) + ' kg saíram de massa magra pela estimativa de fita. ' + (sinal < 0 ? 'Segure o déficit, feche' : 'Feche') + ' a proteína todo dia e mantenha as cargas.');
     if (co.atual && co.atual.cinturaAltura <= R.cinturaAltura) add('cintura_meta', 'metade', 'vitoria', 'Cintura abaixo de metade da altura', num(co.atual.cintura) + ' cm para ' + num(perfil().altura_cm, 0) + ' cm de altura. É o corte que mais pesa para a saúde.');
     const mcs = marcos(data).filter(m => m.atingido), um = mcs[mcs.length - 1];
-    if (um) add('marco_peso', String(um.kg), 'vitoria', um.final ? 'Meta de peso atingida: ' + num(um.kg, 0) + ' kg' : 'Marco: média abaixo de ' + num(um.kg, 0) + ' kg', um.final ? 'A média de 7 dias chegou na meta da fase.' : 'Faltam ' + num(p.falta) + ' kg para a meta da fase.');
+    if (um) add('marco_peso', String(um.kg), 'vitoria', um.final ? 'Meta de peso atingida: ' + num(um.kg, 0) + ' kg' : (+f.peso_meta_kg < +f.peso_inicial_kg ? 'Marco: média abaixo de ' : 'Marco: média acima de ') + num(um.kg, 0) + ' kg', um.final ? 'A média de 7 dias chegou na meta da fase.' : 'Faltam ' + num(p.falta) + ' kg para a meta da fase.');
     const ord = {atencao: 0, info: 1, vitoria: 2};
     return A.sort((a, b) => ord[a.grav] - ord[b.grav]);
   }
@@ -434,10 +476,10 @@
     return {series: fs.length, alvo, volume: vol, variacaoVolumePct: volAnt ? (vol - volAnt) / volAnt * 100 : null, cumprimento: alvo ? Math.min(100, Math.round(naFaixa / alvo * 100)) : null, minutos: min != null && min > 0 && min < 300 ? min : null, recordes};
   }
   function relatorio(dias) {
-    const h = U.hoje(), de = addDias(h, -(dias - 1)), L = [], p = peso(h), gt = gasto(h), ad = aderencia(h);
+    const h = U.hoje(), de = addDias(h, -(dias - 1)), un = unidade(), cg = c => g.CALC ? g.CALC.txt(+c || 0, un) : kg(c), L = [], p = peso(h), gt = gasto(h), ad = aderencia(h);
     L.push('PROJETO SHAPE · ' + fmtData(de) + ' a ' + fmtData(h));
     L.push('Metas: ' + meta('kcal', h) + ' kcal · ' + meta('proteina_g', h) + ' g de proteína');
-    if (p) L.push('Peso: média 7 dias ' + num(p.atual) + ' kg' + (p.ritmoKg != null ? ' · ritmo ' + num(p.ritmoKg, 2) + ' kg/semana (' + num(p.ritmoPct, 2) + '%)' : '') + (p.fase ? ' · meta ' + num(p.fase.peso_meta_kg) + ' kg' : ''));
+    if (p) L.push('Peso: média 7 dias ' + num(p.atual) + ' kg' + (p.ritmoKg != null ? ' · ' + (p.ritmoKg < 0 ? 'subindo ' : 'caindo ') + num(Math.abs(p.ritmoKg), 2) + ' kg/semana (' + num(Math.abs(p.ritmoPct), 2) + '%)' : '') + (p.fase ? ' · meta ' + num(p.fase.peso_meta_kg) + ' kg' : ''));
     if (gt.tdee) L.push('Gasto estimado: ' + gt.tdee + ' kcal (' + gt.base + ', confiança ' + gt.confianca + ')');
     L.push('Aderência 7 dias: ' + ad.nota + '/100 · ' + ad.partes.map(x => x.nome.toLowerCase() + ' ' + x.valor + '/' + x.alvo).join(' · '));
     const al = alertas(h); if (al.length) { L.push('', 'ALERTAS'); al.forEach(a => L.push('- ' + a.titulo + ': ' + a.texto)); }
@@ -445,10 +487,10 @@
     for (let i = 0; i < dias; i++) { const d = addDias(de, i), n = nutricao(d), x = [], pe = medicao('peso_kg', d), so = medicao('sono_h', d), pa = medicao('passos', d), cm = cardioMin(d, d);
       if (pe) x.push('peso ' + pe.valor); if (n.n) x.push(Math.round(n.kcal) + ' kcal, ' + Math.round(n.prot) + ' g prot'); if (cm) x.push('cardio ' + cm + ' min'); if (pa) x.push(pa.valor + ' passos'); if (so) x.push('sono ' + so.valor + ' h');
       if (x.length) L.push(fmtData(d) + ' (' + U.DIAS3[U.diaSemana(d)] + '): ' + x.join(' · ')); }
-    L.push('', 'TREINOS');
+    L.push('', 'TREINOS' + (un === 'lb' ? ' (cargas em lb)' : ''));
     N.linhas('tb_sessao').filter(s => s.data_sessao >= de).sort(cmp('data_sessao')).forEach(s => { const r = resumoSessao(s), t = N.por('tb_treino', s.treino_id) || {};
-      L.push(fmtData(s.data_sessao) + ' ' + (s.nome || t.nome || 'Treino livre') + (s.concluida_em ? '' : ' (em aberto)') + ': ' + r.series + ' séries, volume ' + Math.round(r.volume) + ' kg' + (s.esforco_percebido ? ', esforço ' + s.esforco_percebido + '/10' : ''));
-      exDaSessao(s.sessao_id).forEach(se => { const f = seriesDe(se.sessao_exercicio_id).filter(feita); if (f.length) L.push('  ' + (N.por('tb_exercicio', se.exercicio_id) || {}).nome + ': ' + f.map(x => (x.repeticoes > 0 ? kg(x.carga_kg) + '×' + x.repeticoes : [x.distancia_m > 0 ? kg(x.distancia_m) + ' m' : null, x.tempo_segundos > 0 ? U.seg2(x.tempo_segundos) + ' min' : null, x.carga_kg > 0 ? kg(x.carga_kg) + ' kg' : null].filter(Boolean).join(' · ')) + (deTrabalho(x) ? '' : ' (aquecimento)') + (x.rir != null ? ' (sobra ' + x.rir + ')' : '')).join(', ')); });
+      L.push(fmtData(s.data_sessao) + ' ' + (s.nome || t.nome || 'Treino livre') + (s.concluida_em ? '' : ' (em aberto)') + ': ' + r.series + ' séries, volume ' + volumeUn(r.volume) + (s.esforco_percebido ? ', esforço ' + s.esforco_percebido + '/10' : ''));
+      exDaSessao(s.sessao_id).forEach(se => { const f = seriesDe(se.sessao_exercicio_id).filter(feita); if (f.length) L.push('  ' + (N.por('tb_exercicio', se.exercicio_id) || {}).nome + ': ' + f.map(x => (x.repeticoes > 0 ? cg(x.carga_kg) + '×' + x.repeticoes : [x.distancia_m > 0 ? kg(x.distancia_m) + ' m' : null, x.tempo_segundos > 0 ? U.seg2(x.tempo_segundos) + ' min' : null, x.carga_kg > 0 ? cargaUn(x.carga_kg) : null].filter(Boolean).join(' · ')) + (deTrabalho(x) ? '' : ' (aquecimento)') + (x.rir != null ? ' (sobra ' + x.rir + ')' : '')).join(', ')); });
       if (s.observacao) L.push('  nota: ' + s.observacao); });
     const ds = N.linhas('tb_registro_dor').filter(x => x.data_registro >= de).sort(cmp('data_registro'));
     if (ds.length) { L.push('', 'DOR'); ds.forEach(x => L.push(fmtData(x.data_registro) + ' ' + ((N.por('tb_regiao_corporal', x.regiao_corporal_id) || {}).nome || '') + ': ' + x.intensidade + '/10 (' + x.momento_dor_id + ')')); }
