@@ -169,3 +169,12 @@ test('variedade: abrir as rotinas não cria exercício; começar cria; o que fic
   RT.limpaVariacao(m.sessao.sessao_id); assert.ok(N.por('tb_exercicio', vars[0].se.exercicio_id), 'o que foi treinado fica');
   vars.slice(1).forEach(v => { assert.equal(N.por('tb_exercicio', v.se.exercicio_id), null); assert.equal(N.por('tb_sessao_exercicio', v.se.sessao_exercicio_id).exercicio_id, v.te0.exercicio_id); }); assert.equal(total(), antes + 1);
 });
+
+test('variedade: apagar um treino começado tira da conta só o que a variação criou', () => {
+  contaNova(); N.grava('tb_preferencia_programa', {variedade: 'toda_semana'}); const falta = x => !N.por('tb_exercicio', x), de = it => it.se.exercicio_id;
+  let e = null; for (const d of [H, dias(7)]) for (const t of T.treinos()) { const r = RT.rascunho(d, t.treino_id); if (!e && r.itens.filter(it => falta(de(it))).length > 1) e = r; } assert.ok(e);
+  const vars = e.itens.filter(it => falta(de(it))).map(de), meu = CAT.criar({nome: 'Meu exercício', tipo_equipamento_id: 'halter', eh_composto: false, principal: 'biceps', auxiliares: []}), escolhido = CAT.usar('agachamento-sissy');
+  const m = RT.gravaRascunho(e), te = T.prescricao(T.treinos()[0].treino_id)[0]; N.grava('tb_treino_exercicio', Object.assign({}, te, {exercicio_id: vars[0]}));      // uma delas foi para a rotina
+  N.apagaArvore('tb_sessao', m.sessao); RT.tiraVariacoes();
+  assert.ok(!falta(vars[0]), 'a que está na rotina fica'); vars.slice(1).forEach(v => assert.ok(falta(v))); assert.ok(!falta((meu && meu.exercicio_id) || meu)); assert.ok(!falta(escolhido));
+});

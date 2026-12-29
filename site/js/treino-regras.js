@@ -255,13 +255,23 @@
       const n = quer - normais().length; if (n > 0) insereSeries(se.sessao_exercicio_id, T.seriesDe(se.sessao_exercicio_id).length, Array.from({length: n}, () => ({}))); });
   }
   const poeNaConta = exId => { const x = N.por('tb_exercicio', exId); if (g.CAT && (!x || x.ativo === false)) { const c = g.CAT.doExercicio(exId); if (c) g.CAT.usar(c.id); } return N.por('tb_exercicio', exId); };
-  function gravaRascunho(e) { N.grava('tb_sessao', Object.assign({criado_em: U.agora()}, e.sessao)); e.itens.forEach(it => { if (it.te0 && it.se.exercicio_id !== it.te0.exercicio_id) poeNaConta(it.se.exercicio_id); N.grava('tb_sessao_exercicio', it.se); it.series.forEach(x => N.grava('tb_serie', x)); }); return monta(N.por('tb_sessao', e.sessao.sessao_id)); }
+  // Exercícios que só a variação do dia pôs na conta, lembrados neste aparelho. Os que a pessoa criou ou escolheu nunca entram aqui.
+  const K_VAR = 'ps2:variacoes'; let memoVar = [];
+  const variacoes = () => { try { return JSON.parse(localStorage.getItem(K_VAR) || '[]') || []; } catch (e) { return memoVar; } };
+  function anotaVariacao(id) { memoVar = variacoes().filter(x => x !== id).concat(id).slice(-60); try { localStorage.setItem(K_VAR, JSON.stringify(memoVar)); } catch (e) { /* fica na memória */ } }
+  // Tira da conta os que ficaram sem treino e sem rotina. Quem tem anotação, substituto ou progressão desligada foi mexido pela pessoa e fica.
+  function tiraVariacoes() {
+    const ed = JSON.stringify((g.__app && g.__app.E.ui.ed) || '');      // rotina aberta no editor, ainda sem salvar
+    variacoes().forEach(id => { const e = N.por('tb_exercicio', id); if (e && !e.progressao_desligada && !ed.includes(id) && !['exercicio_id', 'substituto_exercicio_id'].some(c => N.de('tb_exercicio_substituto', c, id).length)) g.CAT.devolver([id]); });
+  }
+  function gravaRascunho(e) { N.grava('tb_sessao', Object.assign({criado_em: U.agora()}, e.sessao)); e.itens.forEach(it => { if (it.te0 && it.se.exercicio_id !== it.te0.exercicio_id) { const id = it.se.exercicio_id, falta = !N.por('tb_exercicio', id); if (poeNaConta(id) && falta) anotaVariacao(id); } N.grava('tb_sessao_exercicio', it.se); it.series.forEach(x => N.grava('tb_serie', x)); }); return monta(N.por('tb_sessao', e.sessao.sessao_id)); }
 
   // Treino encerrado: a variação do dia que ficou sem nenhuma série volta a ser o exercício da rotina, e o que só ela tinha posto na conta sai.
   function limpaVariacao(sid) {
     const s = N.por('tb_sessao', sid); if (!s || !s.treino_id || !g.GE) return; const aj = T.ajustesDor(s.treino_id, s.data_sessao);
     T.exDaSessao(sid).forEach(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id), exId = se.exercicio_id; if (!te || te.exercicio_id === exId || aj[te.treino_exercicio_id] || T.seriesDe(se.sessao_exercicio_id).some(feita) || !g.GE.trocaDoDia(te, exId, s.data_sessao, aj)) return;
-      N.grava('tb_sessao_exercicio', Object.assign({}, se, {exercicio_id: te.exercicio_id})); g.CAT.devolver([exId]); });
+      N.grava('tb_sessao_exercicio', Object.assign({}, se, {exercicio_id: te.exercicio_id})); });
+    tiraVariacoes();
   }
 
   // ---------- mexer nas séries e nos exercícios de um treino já gravado ----------
@@ -372,5 +382,5 @@
   }
 
   g.RT = {LIM, MEDIDAS, TIPOS, pronto, com, medida, segDe, equipDe, passoCarga, tempoTxt, tempoUn, leTempo, distTxt, aquec, drop, conta, pendente, pendentes, rotuloSerie, grupoDe, seguinte, retoma, descansoDe, naUnidade, dica, previsto, curto, valores,
-    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, poeNaConta, limpaVariacao, linhaEx, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo};
+    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, poeNaConta, limpaVariacao, tiraVariacoes, linhaEx, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo};
 })(typeof window !== 'undefined' ? window : globalThis);
