@@ -110,3 +110,19 @@ test('variedade: começar o treino e excluir não deixa exercício na conta', as
   const r = await pag.evaluate(() => { const U = window.N.U, h = U.hoje(); for (const d of [0, 7]) for (const t of window.T.treinos()) { const m = window.RT.rascunho(U.addDias(h, d), t.treino_id); if (m.itens.some(i => !window.N.por('tb_exercicio', i.se.exercicio_id))) return window.RT.gravaRascunho(m).sessao.sessao_id; } return null; });
   assert.ok(r); assert.ok(await total() > antes); assert.equal(await pag.evaluate(id => window.HT.excluir(id), r), true); assert.equal(await total(), antes); await aba('treino'); await redesenha(); await fim();
 });
+
+test('meta de peso atingida: vira manutenção, avisa na tela Hoje e a nova meta se define em Corpo', async () => {
+  for (const tela of [{width: 360, height: 740}, {width: 390, height: 844}, {width: 1920, height: 1080}]) {
+    const {pag, c, larga, redesenha, fim} = await abre({tela});
+    await pag.evaluate(() => { const {N} = window, U = N.U, h = U.hoje(); for (let i = 9; i >= 1; i--) N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: U.addDias(h, -i), valor: 75.8, origem_medicao_id: 'manual'});
+      [['tb_fase', 'data_inicio'], ['tb_meta', 'vigente_desde']].forEach(([t, k]) => N.linhas(t).slice().forEach(l => N.grava(t, Object.assign({}, l, {[k]: U.addDias(h, -40)})))); N.linhas('tb_medicao').filter(m => m.indicador_id === 'peso_kg' && m.data_medicao === h).forEach(m => N.grava('tb_medicao', Object.assign({}, m, {valor: 75.7}))); window.T.viraFase(h); }); await redesenha();
+    await pag.goto(srv.url + '#hoje'); await pag.waitForSelector('[data-a=aplicar]'); assert.match(await pag.textContent('main'), /Meta de peso atingida: 76 kg/); const bt = pag.locator('[data-a=aplicar]', {hasText: 'Definir nova meta'}); assert.equal(await bt.count(), 1); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/hoje-' + tela.width + '.png'});
+    await bt.click(); await pag.waitForSelector('form[data-form=cp-meta]'); assert.equal(await pag.evaluate(() => document.activeElement.id), 'cp-meta');
+    await pag.fill('#cp-meta', '72,5'); assert.match(await pag.textContent('#cp-meta-p'), /Emagrecer: [\d.]+ kcal por dia/); assert.ok(await larga() <= 0); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/meta-' + tela.width + '.png'});
+    const m = await pag.evaluate(() => ({f: parseFloat(getComputedStyle(document.querySelector('#cp-meta')).fontSize), h: Math.min(...Array.from(document.querySelectorAll('form[data-form=cp-meta] button')).map(b => b.getBoundingClientRect().height))})); assert.ok(m.f >= 16 && m.h >= 44, JSON.stringify(m));
+    await pag.fill('#cp-meta', '5'); await c('form[data-form=cp-meta] [type=submit]'); assert.equal(await pag.locator('form[data-form=cp-meta]').count(), 1, 'número fora do limite não vale');
+    await pag.fill('#cp-meta', '72,5'); await c('form[data-form=cp-meta] [type=submit]'); await pag.waitForSelector('[data-a=cp-meta]');
+    assert.deepEqual(await pag.evaluate(() => { const f = window.T.fase(); return [f.tipo_fase_id, +f.peso_meta_kg, window.N.linhas('tb_fase').filter(x => !x.data_fim).length]; }), ['cutting', 72.5, 1]); assert.match(await pag.textContent('main'), /Começo da fase/); assert.match(await pag.textContent('main'), /72,5 kg · meta da fase/); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/corpo-' + tela.width + '.png'});
+    await fim();
+  }
+});

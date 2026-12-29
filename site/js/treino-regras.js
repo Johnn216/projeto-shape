@@ -184,9 +184,10 @@
     else if (dif > 0) r = Math.max(mn, ur - 2);                             // ficou mais pesado: menos repetições, sem sair da faixa
     else if (dif < 0) r = Math.round((mn + mx) / 2);                   // ficou mais leve: meio da faixa
     else if (px.folga) r = Math.min(ur, Math.max(mn, ur - px.folga));  // semana leve, dia ruim ou começo de ciclo: parar antes
-    else if (px.tipo === 'subir') r = ur + 1;                          // sem carga para subir: uma repetição a mais
+    else if (px.tipo === 'subir') r = ur + (px.mais || 1);             // sem carga para subir: repetições a mais
     else if (alvo && alvo.repeticoes_max) r = Math.max(ur, Math.min(mx, ur + 1));   // alvo por série: cada uma persegue o dela
     else r = Math.max(ur, Math.min(mx, menor + 1));                    // mesma carga: fechar pelo menos a menor série + 1
+    if (px.tipo === 'reduzir') r = Math.max(mn, r);                    // a série que já está no menor peso não desce, mas também busca o mínimo da faixa
     return {c, r: Math.max(1, Math.min(LIM.repsMax, r))};
   }
   // Texto curto de uma série: 22,5×10, 1:30, +10×8, 400 m · 1:50.
