@@ -58,10 +58,22 @@ const CASCA = [
 // No site publicado o app sai sempre da cópia guardada: abre na hora, igual com ou sem internet, e só muda quando a VERSAO muda.
 // Em prévia de pull request (deploy-preview-12--...) e no computador de quem desenvolve a VERSAO não muda a cada envio: ali a rede vem primeiro.
 const REDE_PRIMEIRO = /--|^localhost$|^127\.0\.0\.1$/.test(self.location.hostname);
+const ANTIGAS = './abas-antigas.json';      // as abas que já estavam abertas quando esta versão assumiu
 
 // Instala só se a casca inteira baixar (cache: 'reload' ignora cópia velha do navegador); se um arquivo falhar, a versão anterior continua no ar.
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(CASCA.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('shape-') && k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil((async () => {
+  const velhas = (await caches.keys()).filter(k => k.startsWith('shape-') && k !== VERSAO), abertas = velhas.length ? await self.clients.matchAll({type: 'window', includeUncontrolled: true}) : [];
+  try { await (await caches.open(VERSAO)).put(ANTIGAS, new Response(JSON.stringify(abertas.map(c => c.id)))); } catch (erro) { /* aparelho sem espaço: a versão nova assume mesmo assim */ }
+  await Promise.all(velhas.map(k => caches.delete(k))); await self.clients.claim();
+})()); });
+// Duas versões do app abertas juntas gravam por cima uma da outra no mesmo guardado, e registro feito sem internet se perdia. Uma aba antiga continua como está enquanto for a única;
+// quando o app abre na versão nova, as que já estavam abertas antes dela recarregam. O que foi anotado nelas já está guardado.
+async function recarregaAntigas() {
+  const c = await caches.open(VERSAO), r = await c.match(ANTIGAS), ids = r ? await r.json() : []; if (!ids.length) return;
+  await c.put(ANTIGAS, new Response('[]')); const abertas = await self.clients.matchAll({type: 'window'});
+  await Promise.all(abertas.filter(j => ids.includes(j.id)).map(j => { const u = new URL(j.url); u.searchParams.set('versao', VERSAO); return j.navigate(u.href).catch(() => {}); }));      // com o mesmo endereço e um # a página não recarregaria
+}
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
@@ -80,7 +92,10 @@ self.addEventListener('fetch', e => {
 });
 
 // A página pergunta a versão (Ajustes > Aplicativo) por um canal de mensagem.
-self.addEventListener('message', e => { if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO}); });
+self.addEventListener('message', e => {
+  if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO});
+  if (e.data && e.data.tipo === 'abri') e.waitUntil(recarregaAntigas());
+});
 
 // Aviso vindo do servidor. O navegador exige mostrar algo sempre, então conteúdo ilegível vira um aviso genérico.
 self.addEventListener('push', e => {

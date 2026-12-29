@@ -1,6 +1,6 @@
 # Contrato de campos do banco (funções novas do treino)
 
-Versão 6, 29/12/2026 (rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
+Versão 7, 29/12/2026 (rodada 7 da auditoria: aba na versão anterior aberta junto com a nova; na versão 6, rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
 Se um campo não servir, avise a frente Banco: não crie campo por conta própria, porque o pacote é um só.
 
 ## Regras gerais
@@ -45,6 +45,10 @@ Entre aparelhos e abas:
 - Trocar de conta no mesmo aparelho: o que estava esperando a internet para uma conta é descartado na troca, mesmo que a mesma pessoa volte logo depois. Quem escreve código que espera a rede no `nucleo.js` compara `vez` (conta as trocas), não só o `uid`.
 - Limite: série marcada e desmarcada com o primeiro pedido preso na internet volta a "feita" se a pessoa fecha o app e o pedido só chega ao banco depois da leitura do app reaberto. O comum é o navegador derrubar o pedido ao fechar, e aí dá certo.
 - Cada conta aberta tem a própria ligação com o Supabase (`clienteDa` no `nucleo.js`), que morre na troca de conta: resposta atrasada de entrada, senha nova, renovação, saída, leitura ou envio não muda a conta aberta nem o que está na tela. Só `abre()` põe uma conta no aparelho, e só a última tentativa de entrar vale. Código novo usa `N.rpc`, `N.novaSenha` e as outras funções do núcleo, nunca um cliente do Supabase próprio.
+- Aba na versão anterior do app, aberta junto com a nova: quem muda a conta do aparelho (`abre()`, `sair()`, login recusado) chama `avisaAntiga()`, que manda no canal com o nome da chave do login o que está guardado no aparelho. Não mude o nome dessa chave nem o do canal.
+- Quando o app abre na versão nova, o service worker recarrega uma vez as abas que já estavam abertas antes dela, porque a versão anterior grava o guardado inteiro por cima e registro feito sem internet nas duas se perdia. O que foi anotado já está guardado; só texto pela metade se perde. Sozinha, a aba antiga espera a pessoa tocar em atualizar.
+- Limite: se o navegador não deixar recarregar a aba antiga e as duas anotarem sem internet na mesma conta, vale o guardado da última que gravou.
+- Sair da conta vale só para este aparelho (`signOut({scope: 'local'})`). Os outros continuam na conta.
 - `N.rpc` e `N.novaSenha` dão erro ("A conta mudou neste aparelho.") se a conta mudou na espera. A tela não mostra esse resultado para a conta seguinte.
 - O que uma aba envia enquanto a outra baixa continua na tela das duas.
 - Série mexida numa aba no instante em que a outra apaga o treino sai junto com o treino.
