@@ -228,3 +228,9 @@ test('linha feita: "última vez" e número com contraste de pelo menos 4,5 em to
     r.forEach(([k, c]) => { if (c < 4.5) ruins.push([modo, preto, cor, k, +c.toFixed(2)]); }); }
   assert.deepEqual(ruins, []); assert.deepEqual(erros, []);
 });
+test('desenho do corpo: fechado antes do treino, fora do caminho durante e aberto no resumo', async () => {
+  const {pag, erros} = await abre({antes: passado}); await pag.evaluate(() => { window.MC = {cartaoTreino: id => '<p class="teste-corpo">treino ' + id + '</p>', cartaoSessao: id => '<p class="teste-corpo">sessao ' + id + '</p>'}; __app.render(true); });
+  assert.equal(await pag.locator('.trn-mus').count(), 1); assert.equal(await pag.isVisible('.teste-corpo'), false); await pag.click('.trn-mus summary'); assert.match(await pag.textContent('.teste-corpo'), /^treino /);
+  await feita(pag); assert.equal(await pag.locator('.trn-mus').count(), 0); await conclui(pag); assert.equal(await pag.isVisible('.trn-ok .teste-corpo'), true); assert.equal(await pag.textContent('.trn-ok .teste-corpo'), 'sessao ' + (await hoje(pag)).s.sessao_id);
+  await pag.evaluate(() => { delete window.MC; __app.render(true); }); assert.equal(await pag.locator('.trn-mus').count(), 0); assert.deepEqual(erros, []);
+});

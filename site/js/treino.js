@@ -190,6 +190,8 @@
       ${on ? corpoEx(it, i, cx, e, px, aj, ex, un) : ''}</section>`;
   }
   const temHorario = () => RT.pronto();
+  // Desenho do corpo com as séries por músculo (js/corpo-mapa.js). Fica fechado antes do treino e some durante ele.
+  function corpoDe(peca, id, titulo, aberto) { const h = g.MC && id && g.MC[peca] ? g.MC[peca](id) : ''; return h ? `<details class="dica trn-or trn-mus"${aberto ? ' open' : ''}><summary>${titulo}</summary>${h}</details>` : ''; }
   function resumoFim(s, plano) {
     const r = T.resumoSessao(s), dv = r.variacaoVolumePct, p = RT.prefs(), recs = g.CL.recordesDoTreino(s.sessao_id), vol = C.txtVolume(r.volume, p.unidade).split(' ');
     return `<section class="card trn-ok"><p class="trn-selo">Treino concluído</p>
@@ -197,6 +199,7 @@
       ${recs.length ? `<div class="trn-rec"><span class="pill good">${recs.length === 1 ? 'Recorde' : recs.length + ' recordes'}</span>${recs.map(x => `<p><b>${esc(nomeEx(x.exercicio_id))}</b> ${esc(x.nome)}: ${esc(RT.naUnidade(x.texto, p))}</p>`).join('')}</div>` : ''}
       ${s.esforco_percebido || s.observacao ? `<p class="nota">${s.esforco_percebido ? 'Esforço ' + s.esforco_percebido + ' de 10' : ''}${s.esforco_percebido && s.observacao ? ' · ' : ''}${esc(s.observacao || '')}</p>` : ''}
       ${plano && plano.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(plano.orientacao_cardio)}</p>` : ''}
+      ${corpoDe('cartaoSessao', s.sessao_id, 'Músculos deste treino', true)}
       ${g.BT ? g.BT.resumo(s.sessao_id) : ''}
       <div class="acoes"><button type="button" class="btn sm" data-a="tr-reabrir">Reabrir treino</button>${temHorario() ? '<button type="button" class="btn sm" data-a="tr-hora">Corrigir horário</button>' : ''}${!s.treino_id && g.PT && g.PT.botaoSessao ? g.PT.botaoSessao(s.sessao_id) : ''}${g.IMG ? g.IMG.botao(s.sessao_id) : ''}</div></section>`;
   }
@@ -262,7 +265,7 @@
       ${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : avisosDia(cx, e, pr, aj, comecou)}${u.trHora && !e.virtual ? formHora(s) : ''}
       ${u.trDesfaz ? `<div class="crp-des"><span>${esc(u.trDesfaz.nome)} saiu do treino</span><button type="button" class="lkb" data-a="tr-desfaz">Desfazer</button></div>` : ''}${vazio ? '<p class="nota">Treino livre: escolha o primeiro exercício. A carga da última vez já vem preenchida, e no fim ele fica guardado no Histórico.</p>' : ''}
       ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
-      <div class="coluna trn-lado">${somar}${fim}${orient}${apagar}</div></div>`;
+      <div class="coluna trn-lado">${somar}${fim}${conc || comecou ? '' : corpoDe('cartaoTreino', tid, 'Músculos do treino de hoje')}${orient}${apagar}</div></div>`;
   }
 
   // ---------- gravações ----------
