@@ -11,8 +11,8 @@ test.after(async () => { await nav.close(); await srv.fechar(); });
 // Cinta de mentira: __cinta.bate(bpm) manda uma leitura, .cai() derruba, .some = true recusa a volta.
 const cinta = () => {
   const car = new EventTarget(); car.startNotifications = async () => { __cinta.ouvindo = true; }; const ap = new EventTarget(); ap.name = 'Cinta H1';
-  ap.gatt = {connected: false, connect: async () => { if (__cinta.some) throw new Error('fora de alcance'); ap.gatt.connected = true; __cinta.vezes++; return {getPrimaryService: async () => ({getCharacteristic: async () => car})}; }, disconnect: () => { ap.gatt.connected = false; ap.dispatchEvent(new Event('gattserverdisconnected')); }};
-  window.__cinta = {vezes: 0, some: false, bate: (bpm, f) => { car.value = new DataView(new Uint8Array([f || 0, bpm]).buffer); car.dispatchEvent(new Event('characteristicvaluechanged')); }, cai: () => ap.gatt.disconnect()};
+  ap.gatt = {connected: false, connect: async () => { if (__cinta.some) throw new Error('fora de alcance'); if (__cinta.lenta) await new Promise(ok => { __cinta.responde = ok; }); ap.gatt.connected = true; __cinta.vezes++; return {getPrimaryService: async () => ({getCharacteristic: async () => car})}; }, disconnect: () => { ap.gatt.connected = false; ap.dispatchEvent(new Event('gattserverdisconnected')); }};
+  window.__cinta = {vezes: 0, some: false, get radio() { return ap.gatt.connected; }, bate: (bpm, f) => { car.value = new DataView(new Uint8Array([f || 0, bpm]).buffer); car.dispatchEvent(new Event('characteristicvaluechanged')); }, cai: () => ap.gatt.disconnect()};
   Object.defineProperty(navigator, 'bluetooth', {configurable: true, value: {requestDevice: async o => { __cinta.pedido = JSON.stringify(o); if (__cinta.recusa) { const e = new Error('User cancelled the requestDevice() chooser.'); e.name = 'NotFoundError'; throw e; } return ap; }}});
 };
 async function abre(o) {
@@ -55,8 +55,21 @@ test('cinta: sem Web Bluetooth (iPhone) o botão não existe e o treino funciona
   const {pag, erros} = await abre({com: false}); await comecaTreino(pag); assert.equal(await pag.locator('#bt-vivo').count(), 0); assert.ok(await pag.locator('.exr').count() > 0); assert.deepEqual(erros, []);
 });
 
-test('cinta: sair da conta com ela ligada guarda os batimentos do último minuto', async () => {
-  const nuvem = criar(), s = await iniciar(nuvem.troca); nuvem.tab.tb_perfil = [{usuario_id: 'conta-1', nome_exibicao: null, altura_cm: 178, data_nascimento: '1995-06-15', sexo_biologico_id: null, criado_em: '2026-12-01T00:00:00Z', atualizado_em: '2026-12-01T00:00:00Z'}];
+test('cinta: cancelar enquanto ela conecta cancela de verdade, e dá para conectar de novo em seguida', async () => {
+  const {pag, erros} = await abre(); await comecaTreino(pag); await pag.evaluate(() => { __cinta.lenta = true; }); const ve = () => pag.evaluate(() => [BT._est.fase, __cinta.radio, N.linhas('tb_batimento_sessao').length]);
+  await pag.click('[data-bt=conecta]'); await pag.waitForFunction(() => __cinta.responde); assert.match(await pag.textContent('#bt-vivo'), /Conectando/); await pag.click('[data-bt=solta]');
+  await pag.evaluate(() => __cinta.responde()); await pag.clock.runFor(500); await bate(pag, 120, 120); assert.deepEqual(await ve(), ['solta', false, 0]); assert.ok(!/conectada|Não deu/.test(await pag.textContent('#toast')), 'quem cancelou não recebe aviso');
+  // cancela e toca de novo antes de a primeira tentativa responder: vale só a segunda
+  await pag.evaluate(() => { __cinta.responde = null; }); await pag.click('[data-bt=conecta]'); await pag.waitForFunction(() => __cinta.responde); await pag.evaluate(() => { __cinta.velha = __cinta.responde; __cinta.responde = null; }); await pag.click('[data-bt=solta]'); await pag.click('[data-bt=conecta]'); await pag.waitForFunction(() => __cinta.responde);
+  await pag.evaluate(() => __cinta.velha()); await pag.clock.runFor(200); assert.equal(await pag.evaluate(() => BT._est.fase), 'ligando'); await pag.evaluate(() => __cinta.responde()); await pag.waitForFunction(() => BT._est.fase === 'ligada'); await bate(pag, 110, 110); assert.deepEqual(await ve(), ['ligada', true, 1]);
+  // cancelar a volta automática também vale
+  await pag.evaluate(() => { __cinta.responde = null; __cinta.cai(); }); await pag.clock.runFor(1500); await pag.waitForFunction(() => __cinta.responde); assert.match(await pag.textContent('#bt-vivo'), /Reconectando/); await pag.click('[data-bt=solta]'); await pag.evaluate(() => __cinta.responde()); await pag.clock.runFor(60000);
+  assert.deepEqual((await ve()).slice(0, 2), ['solta', false]); assert.deepEqual(erros, []);
+});
+
+// Conta aberta na nuvem de mentira, com um treino começado.
+async function naConta(faz) {
+  const nuvem = criar(), s = await iniciar(nuvem.troca); nuvem.tab.tb_perfil = ['conta-1', 'conta-2'].map(u => ({usuario_id: u, nome_exibicao: null, altura_cm: 178, data_nascimento: '1995-06-15', sexo_biologico_id: null, criado_em: '2026-12-01T00:00:00Z', atualizado_em: '2026-12-01T00:00:00Z'}));
   const ctx = await nav.newContext({viewport: {width: 390, height: 844}, locale: 'pt-BR', serviceWorkers: 'block'}), pag = await ctx.newPage(), erros = []; ctx.setDefaultTimeout(9000); pag.on('pageerror', e => erros.push(e.message));
   try {
     await ctx.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort()); await nuvem.liga(ctx, 'conta-1'); await ctx.addInitScript(cinta); await pag.clock.install({time: new Date('2026-12-28T10:00:00')});
@@ -65,9 +78,26 @@ test('cinta: sair da conta com ela ligada guarda os batimentos do último minuto
       N.grava('tb_exercicio', {exercicio_id: ex, nome: 'Remada', tipo_equipamento_id: 'halter', eh_composto: true, dica_execucao: null, anotacao: null, ativo: true});
       N.grava('tb_sessao', {sessao_id: sid, treino_id: null, data_sessao: U.hoje(), iniciada_em: t, concluida_em: null}); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: sid, exercicio_id: ex, ordem: 1});
       N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: se, ordem: 1, tipo_serie_id: 'normal', carga_kg: 20, repeticoes: 10, concluida_em: t}); location.hash = 'treino'; return sid; });
-    await pag.waitForSelector('[data-bt=conecta]'); await pag.click('[data-bt=conecta]'); await pag.waitForFunction(() => BT._est.fase === 'ligada');
-    await bate(pag, 100, 100, 100, 100, 100, 140, 140, 140, 140, 140); assert.equal(await pag.evaluate(sid => N.por('tb_batimento_sessao', sid).amostras.length, sid), 1, 'até aqui só o primeiro trecho foi gravado');
-    await pag.evaluate(() => { N.sair(); }); await pag.clock.runFor(6000); await pag.waitForFunction(() => !N.uid); assert.equal(await pag.evaluate(() => BT._est.fase), 'solta');
-    await pag.evaluate(() => localStorage.setItem('falso:uid', 'conta-1')); await pag.reload(); await pag.waitForFunction(sid => window.N && N.uid && N.por('tb_batimento_sessao', sid), sid); assert.deepEqual(await pag.evaluate(sid => N.por('tb_batimento_sessao', sid).amostras, sid), [100, 140]); assert.deepEqual(erros, []);
+    await pag.waitForSelector('[data-bt=conecta]'); await faz({nuvem, s, ctx, pag, sid}); assert.deepEqual(erros, []);
   } finally { await ctx.close(); await s.fechar(); }
-});
+}
+const ligaEBate = async (pag, sid) => { await pag.click('[data-bt=conecta]'); await pag.waitForFunction(() => BT._est.fase === 'ligada'); await bate(pag, 100, 100, 100, 100, 100, 140, 140, 140, 140, 140); assert.equal(await pag.evaluate(sid => N.por('tb_batimento_sessao', sid).amostras.length, sid), 1, 'até aqui só o primeiro trecho foi gravado'); };
+const entra = async (pag, conta) => { await pag.waitForSelector('#l-email'); await pag.fill('#l-email', conta + '@exemplo.com'); await pag.fill('#l-senha', 'senha123'); await pag.click('[data-form=login] button[type=submit]'); await pag.waitForFunction(u => N.uid === u && N.estado.baixou, conta); await pag.clock.runFor(3000); };
+
+test('cinta: sair da conta com ela ligada guarda os batimentos do último minuto', () => naConta(async ({pag, sid}) => {
+  await ligaEBate(pag, sid); await pag.evaluate(() => { N.sair(); }); await pag.clock.runFor(6000); await pag.waitForFunction(() => !N.uid); assert.equal(await pag.evaluate(() => BT._est.fase), 'solta');
+  await pag.evaluate(() => localStorage.setItem('falso:uid', 'conta-1')); await pag.reload(); await pag.waitForFunction(sid => window.N && N.uid && N.por('tb_batimento_sessao', sid), sid); assert.deepEqual(await pag.evaluate(sid => N.por('tb_batimento_sessao', sid).amostras, sid), [100, 140]);
+}));
+
+test('cinta: sair pela outra aba guarda o último minuto, que só volta para a mesma conta', () => naConta(async ({nuvem, s, ctx, pag, sid}) => {
+  await ligaEBate(pag, sid); const p2 = await ctx.newPage(); await p2.goto(s.url + '/manifest.webmanifest');
+  await p2.evaluate(() => { localStorage.setItem('sb-falso-auth-token', '{}'); localStorage.removeItem('sb-falso-auth-token'); }); await pag.waitForFunction(() => !N.uid); assert.equal(await pag.evaluate(() => BT._est.fase), 'solta');
+  await entra(pag, 'conta-2'); assert.equal(await pag.evaluate(() => N.linhas('tb_batimento_sessao').length), 0); await p2.evaluate(() => { localStorage.setItem('sb-falso-auth-token', '{}'); localStorage.removeItem('sb-falso-auth-token'); }); await pag.waitForFunction(() => !N.uid);
+  await entra(pag, 'conta-1'); assert.deepEqual(await pag.evaluate(sid => N.por('tb_batimento_sessao', sid).amostras, sid), [100, 140]); assert.equal(await pag.evaluate(() => localStorage.getItem('ps2:bt:conta-1')), null);
+  await pag.clock.runFor(5000); const la = nuvem.tab.tb_batimento_sessao; assert.deepEqual(la.map(r => [r.usuario_id, r.amostras, r.bpm_maximo]), [['conta-1', [100, 140], 140]]);
+}));
+
+test('cinta: sair enquanto ela conecta não liga a cinta na conta seguinte', () => naConta(async ({pag}) => {
+  await pag.evaluate(() => { __cinta.lenta = true; }); await pag.click('[data-bt=conecta]'); await pag.waitForFunction(() => __cinta.responde); await pag.evaluate(() => { N.sair(); }); await pag.clock.runFor(6000); await pag.waitForFunction(() => !N.uid);
+  await entra(pag, 'conta-2'); await pag.evaluate(() => __cinta.responde()); await pag.clock.runFor(500); await bate(pag, 120, 120); assert.deepEqual(await pag.evaluate(() => [BT._est.fase, __cinta.radio, N.linhas('tb_batimento_sessao').length]), ['solta', false, 0]);
+}));
