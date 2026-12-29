@@ -135,7 +135,11 @@ test('meta batida sem toque: Hoje, Dieta, Corpo e Plano mostram manutenção, e 
   for (const [tela, re] of [['hoje', /Peso abaixo do saudável para a sua altura[^]*médico ou nutricionista/], ['dieta', null], ['corpo', /Abaixo do saudável[^]*As calorias já não pedem déficit/], ['plano', /Hoje valem [\d.]+ kcal, sem déficit/]]) {
     await pag.goto(srv.url + '#' + tela); await pag.waitForTimeout(300); const x = await pag.textContent('main'); if (tela !== 'corpo') assert.ok(x.includes(txt), tela + ' mostra ' + txt); if (re) assert.match(x, re, tela); assert.ok(await larga() <= 0, tela); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/baixo-' + tela + '.png', fullPage: true});
   }
-  await c('form[data-form=metas] [type=submit]'); assert.equal(await pag.evaluate(() => JSON.stringify(window.N.linhas('tb_meta'))), e.metas, 'nada mudou no formulário, nada grava'); await fim();
+  await c('form[data-form=metas] [type=submit]'); assert.equal(await pag.evaluate(() => JSON.stringify(window.N.linhas('tb_meta'))), e.metas, 'nada mudou no formulário, nada grava');
+  // 5L2 da rodada 5: digitar de novo o mesmo número é escolher ficar com ele
+  await pag.fill('#g-kcal', String(e.gravada)); await c('form[data-form=metas] [type=submit]'); assert.match(await pag.textContent('#toast'), /Metas salvas/);
+  assert.deepEqual(await pag.evaluate(() => { const T = window.T, h = window.N.U.hoje(), m = T.metaLinha('kcal', h); return [T.meta('kcal', h), m.origem_meta_id, m.vigente_desde === h]; }), [e.gravada, 'usuario', true]); assert.doesNotMatch(await pag.textContent('main'), /Hoje valem/);
+  const n = await pag.evaluate(() => window.N.linhas('tb_meta').length); await pag.fill('#g-kcal', String(e.gravada)); await c('form[data-form=metas] [type=submit]'); assert.match(await pag.textContent('#toast'), /Nada mudou/); assert.equal(await pag.evaluate(() => window.N.linhas('tb_meta').length), n); await fim();
 });
 
 // Dois aparelhos na mesma conta. O celular ficou aberto com dados antigos; o computador criou outra meta.
