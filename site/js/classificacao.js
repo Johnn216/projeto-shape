@@ -7,6 +7,7 @@
   const R = {
     janela: 56, recente: 28, minTendencia: 4, minDiasTendencia: 14, minParado: 6, minRecente: 3, minAntes: 2,
     sobePct: 2, paradoPct: 1, margemPct: 2.5,   // variação em 4 semanas; a margem é uma repetição a mais, que é oscilação normal
+    platoSemanas: 5, platoSemanasDesce: 3, platoDescePct: 0.2,   // quanto o exercício fica parado antes de virar aviso
     folgaTempo: 3,                                         // exercício por tempo ou distância oscila mais: os mesmos limites, três vezes maiores
     pausaDias: 14, pausaVezes: 2.5, voltaDias: 28, voltaPct: 97, semTreinar: 21,
     comparaPct: 1, comparaVolumePct: 5,
@@ -183,13 +184,14 @@
       const antes = ss.slice(0, pz.i).filter(p => !p.deload).slice(-3), depois = ss.slice(pz.i), ref = antes.length ? mediana(antes.map(p => p.v)) : null;
       const voltou = ref == null ? 0 : depois.findIndex(p => p.v >= ref * R.voltaPct / 100);
       if (voltou >= 0) ps = ss.slice(0, pz.i).concat(depois.slice(voltou));                         // já recuperou: a subida da volta sai da conta
-      else if (diasEntre(pz.voltouEm, data) <= R.voltaDias) return Object.assign(o, {classe: 'voltando', motivo: 'pausa', pausa: {dias: pz.dias, voltouEm: pz.voltouEm, faltaPct: (1 - maxDe(depois.map(p => p.v)) / ref) * 100}});
+      else if (quedaPct == null && diasEntre(pz.voltouEm, data) <= R.voltaDias) return Object.assign(o, {classe: 'voltando', motivo: 'pausa', pausa: {dias: pz.dias, voltouEm: pz.voltouEm, faltaPct: (1 - maxDe(depois.map(p => p.v)) / ref) * 100}});
       else ps = depois;                                                                              // não recuperou em 4 semanas: conta daqui em diante
     }
     ps = ps.filter(p => !p.deload && p.data > addDias(data, -R.janela));
     if (ps.some(p => p.anotada === false)) ps = ps.map(p => Object.assign({}, p, {v: p.feito}));      // faltou anotar a sobra em algum: todos pelo que foi feito
     o.usadas = ps.length;
-    if (ps.length < R.minTendencia || diasEntre(ps[0].data, ps[ps.length - 1].data) < R.minDiasTendencia) { o.motivo = 'poucas_sessoes'; return o; }
+    if (quedaPct != null) { o.classe = 'caindo'; o.motivo = 'queda'; o.quedaPct = quedaPct; }      // a queda provada vale também com poucos treinos
+    if (ps.length < R.minTendencia || diasEntre(ps[0].data, ps[ps.length - 1].data) < R.minDiasTendencia) { if (quedaPct == null) o.motivo = 'poucas_sessoes'; return o; }
     const m = mediana(ps.map(p => p.v)), inc = inclinacao(ps), v4 = m > 0 ? inc * 28 / m * 100 : 0, melhor = maxDe(ps.map(p => p.v));
     const corte = addDias(data, -R.recente), rec = ps.filter(p => p.data > corte), ant = ps.filter(p => p.data <= corte);
     // variacaoPct é o ritmo, que decide a classe. O que a tela mostra é quanto a mesma tendência mudou de ponta a ponta, com o período de onde saiu.
@@ -199,8 +201,8 @@
     const dadosParado = ps.length >= R.minParado && rec.length >= R.minRecente && ant.length >= R.minAntes, melhorAnt = maxDe(ant.map(p => p.v)), melhorRec = maxDe(rec.map(p => p.v));
     const parouDeSubir = dadosParado && melhorRec <= melhorAnt + EPS && inclinacao(rec) * 28 / m * 100 < R.paradoPct * f;
     o.variacaoPct = v4; o.diasSemMelhora = diasEntre(ps.find(p => p.v >= melhor - EPS).data, data);
-    if (quedaPct != null) { o.classe = 'caindo'; o.motivo = 'queda'; o.quedaPct = quedaPct; }
-    else if (v4 >= R.sobePct * f && !parouDeSubir) { o.classe = 'avancando'; o.motivo = 'tendencia'; }
+    if (quedaPct != null) return o;
+    if (v4 >= R.sobePct * f && !parouDeSubir) { o.classe = 'avancando'; o.motivo = 'tendencia'; }
     else if (parouDeSubir || (dadosParado && v4 < R.paradoPct * f && melhorRec <= melhorAnt * (1 + R.margemPct * f / 100))) { o.classe = 'parado'; o.motivo = 'sem_melhora'; }
     else { o.classe = 'estavel'; o.motivo = 'oscilacao'; }
     return o;
@@ -220,6 +222,14 @@
   const classe = (exId, data) => { const d = data || U.hoje(); return guarda('c:' + exId + ':' + d, () => {
     const tipo = tipoDe(exId), c = classifica(pontosDe(exId), d, folgaDe(tipo), quedasEm(d)[exId]);
     return Object.assign({id: exId, nome: (N.por('tb_exercicio', exId) || {}).nome || 'Exercício', tipo}, c, {rotulo: CLASSES[c.classe].nome, tom: CLASSES[c.classe].tom, texto: motivoTxt(c)}); }); };
+  // Sem a conta de queda: é a T.quedas que pergunta quem está voltando de uma pausa, para não contar como queda o que a pausa explica.
+  const semQueda = (exId, d) => guarda('b:' + exId + ':' + d, () => classifica(pontosDe(exId), d, folgaDe(tipoDe(exId)))), voltando = (exId, d) => { const c = semQueda(exId, d); return c.classe === 'voltando' ? c.pausa.dias : 0; };      // dias da pausa, ou 0
+  // Platô que merece aviso. Entre mais de 20 exercícios, quem progride sempre tem algum parado por acaso: carga e repetições sobem em degraus. O acaso passa em poucas semanas, o platô fica.
+  // Por isso o exercício precisa estar parado há R.platoSemanas seguidas, ou há R.platoSemanasDesce com a tendência para baixo. O parado há mais tempo vem primeiro. Na Evolução ele aparece como "Parado" desde a primeira.
+  function platos(data) {
+    const d = data || U.hoje(), semanas = id => { let n = 0; while (n < R.janela / 7 && semQueda(id, addDias(d, -7 * n)).classe === 'parado') n++; return n; };
+    return classes(d).filter(c => c.classe === 'parado').map(c => Object.assign({semanasParado: semanas(c.id)}, c)).filter(c => c.semanasParado >= (c.variacaoPct <= -R.platoDescePct ? R.platoSemanasDesce : R.platoSemanas)).sort((a, b) => b.semanasParado - a.semanasParado);
+  }
   const URGENCIA = ['caindo', 'parado', 'voltando', 'avancando', 'estavel', 'sem_dados'];
   // Exercícios treinados nas últimas 8 semanas, com o que pede atenção primeiro.
   function classes(data) {
@@ -354,5 +364,5 @@
     return `<section class="card" data-cl="recordes"><div class="cab"><h2>Recordes</h2><span class="nota">toque para ver todos</span></div><div class="lista">${resto(rs, 8, linha, n => 'Ver mais ' + n)}</div></section>`;
   }
 
-  g.CL = {R, CLASSES, NIVEIS, FONTE, tipoDe, sessoes, recordes, recordesDaSerie, recordesBatidos, recordesDoTreino, classifica, classe, classes, comparaTreino, nivelDe, niveis, serieTxt, cartaoClasses, cartaoNiveis, tabelaRecordes, cartaoRecordes};
+  g.CL = {R, CLASSES, NIVEIS, FONTE, tipoDe, sessoes, recordes, recordesDaSerie, recordesBatidos, recordesDoTreino, classifica, classe, classes, voltando, platos, comparaTreino, nivelDe, niveis, serieTxt, cartaoClasses, cartaoNiveis, tabelaRecordes, cartaoRecordes};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -138,8 +138,8 @@ const plato = te => T.alertas(H).find(a => a.regra === 'plato' && a.chave.indexO
 test('platô: oscilar de um treino para o outro não vira aviso, quatro sessões iguais também não', () => {
   assert.ok(!plato(treinos([40, 42, 40, 42, 44, 42, 44, 46], 7))); assert.ok(!plato(treinos([40, 40, 40, 40], 3)));
 });
-test('platô: oito semanas no mesmo lugar viram aviso, igual ao cartão da Classificação, e o desligado não recebe', () => {
-  const te = treinos([40, 40, 42, 40, 40, 42, 40, 40, 40], 7), a = plato(te); assert.equal(g.CL.classe(te.exercicio_id, H).classe, 'parado'); assert.ok(a);
+test('platô: dez semanas no mesmo lugar viram aviso, igual ao cartão da Classificação, e o desligado não recebe', () => {
+  const te = treinos([40, 40, 42, 40, 40, 42, 40, 40, 40, 40, 40], 7), a = plato(te); assert.equal(g.CL.classe(te.exercicio_id, H).classe, 'parado'); assert.ok(a);
   N.grava('tb_exercicio', Object.assign({}, N.por('tb_exercicio', te.exercicio_id), {progressao_desligada: true})); assert.ok(!plato(te));
 });
 test('causa do platô: sem sono e sem peso, diz que não sabe; com sono curto, aponta o sono', () => {
