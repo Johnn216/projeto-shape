@@ -60,6 +60,8 @@ test('nenhum segredo no código publicado', () => {
   const g = {}; vm.runInNewContext(ler('js/config.js'), {window: g});
   assert.match(g.CONFIG.chave, /^sb_publishable_/, 'a chave do site tem de ser a publicável');
   assert.match(g.CONFIG.url, /^https:\/\/[a-z0-9]+\.supabase\.co$/);
+  const k = Buffer.from(g.CONFIG.avisos || '', 'base64url');
+  assert.ok(k.length === 65 && k[0] === 4, 'a chave dos avisos tem de ser a pública (65 bytes): a privada tem 32 e nunca entra aqui');
 });
 
 test('nenhum dado pessoal no código: o repositório é público', () => {
