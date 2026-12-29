@@ -57,9 +57,9 @@
 
   // ---------- passo de cada equipamento, na unidade da pessoa ----------
   function passo(equip, p) { const inc = equip ? +equip.incremento_kg : 0; return !(inc > 0) ? 0 : p.unidade === 'lb' ? Math.max(2.5, Math.round(inc / LB / 5) * 5) : inc; }
-  // Carga do treinador (calculada em quilos) num peso que existe em libras. Com a carga anterior, subir sempre sobe e reduzir sempre reduz.
+  // Carga do treinador (calculada em quilos) num peso que existe em libras. Com a carga anterior, manter devolve a mesma carga, subir sempre sobe e reduzir sempre reduz.
   function sugerida(kg, equip, p, anteriorKg) {
-    const s = passo(equip, p); if (kg == null || p.unidade !== 'lb' || !s) return kg;
+    const s = passo(equip, p); if (kg == null || p.unidade !== 'lb' || !s || kg === anteriorKg) return kg;
     let v = Math.round(deKg(kg, 'lb') / s) * s;
     if (anteriorKg != null) { const a = deKg(anteriorKg, 'lb'); if (kg > anteriorKg && v <= a) v = (Math.floor(a / s) + 1) * s; else if (kg < anteriorKg && v >= a) v = Math.max(0, (Math.ceil(a / s) - 1) * s); }
     return paraKg(v, 'lb');
