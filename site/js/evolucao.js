@@ -38,7 +38,8 @@
   const NIVEL = {nada: 'Sem treino', abaixo: 'Abaixo do mínimo', faixa: 'Na faixa', acima: 'Acima do máximo'};
   function contaMusculos(ts) {
     const m = {};
-    ts.forEach(t => t.exs.forEach(e => T.musculos(e.se.exercicio_id).forEach(x => { const k = x.grupo_muscular_id, n = e.series.length * x.fator_volume, o = m[k] = m[k] || {n: 0, exs: {}}; o.n += n; o.exs[e.se.exercicio_id] = (o.exs[e.se.exercicio_id] || 0) + n; })));
+    ts.forEach(t => t.exs.forEach(e => { const q = T.contaSeries(e.series); if (!q) return;
+      T.musculos(e.se.exercicio_id).forEach(x => { const k = x.grupo_muscular_id, n = q * x.fator_volume, o = m[k] = m[k] || {n: 0, exs: {}}; o.n += n; o.exs[e.se.exercicio_id] = (o.exs[e.se.exercicio_id] || 0) + n; }); }));
     return m;
   }
   // Séries de cada grupo no período e a média por semana, que é o que se compara com o mínimo e o máximo.
@@ -54,7 +55,7 @@
   }
   function maisFeitos(per, h) {
     h = h || hoje(); const de = inicio(per, h), por = {};
-    feitos().filter(t => t.data >= de && t.data <= h).forEach(t => { const vistos = new Set(); t.exs.forEach(e => { const id = e.se.exercicio_id, o = por[id] = por[id] || {id, nome: nomeEx(id), treinos: 0, series: 0}; o.series += e.series.length; if (!vistos.has(id)) { vistos.add(id); o.treinos++; } }); });
+    feitos().filter(t => t.data >= de && t.data <= h).forEach(t => { const vistos = new Set(); t.exs.forEach(e => { const id = e.se.exercicio_id, o = por[id] = por[id] || {id, nome: nomeEx(id), treinos: 0, series: 0}; o.series += T.contaSeries(e.series); if (!vistos.has(id)) { vistos.add(id); o.treinos++; } }); });
     return Object.values(por).sort((a, b) => b.treinos - a.treinos || b.series - a.series || (a.nome < b.nome ? -1 : 1));
   }
 
@@ -182,7 +183,7 @@
       ${mapa(o, u.mus)}<p class="ev-sel" aria-live="polite">${sel ? `<b>${esc(sel.nome)}</b>: ${esc(resumoDe(o, sel))}.` : 'Toque num músculo para ver de onde vieram as séries.'}</p>
       <p class="ev-leg">${Object.keys(NIVEL).map(k => `<span><i class="ev-q ev-${k}"></i>${NIVEL[k]}</span>`).join('')}</p>
       <div class="ev-lista">${o.grupos.map(linha).join('')}</div>
-      <p class="nota">Faixa cinza: mínimo e máximo de séries por semana. Série em músculo auxiliar conta meia.${sem ? '' : ' A cor vem da média por semana no período.'}</p>${maisFeitosHtml(h)}</section>`;
+      <p class="nota">Faixa cinza: mínimo e máximo de séries por semana. Série em músculo auxiliar conta meia, e série com drops conta uma.${sem ? '' : ' A cor vem da média por semana no período.'}</p>${maisFeitosHtml(h)}</section>`;
   }
   function maisFeitosHtml(h) {
     const u = est(), xs = maisFeitos(u.per, h), n = u.todosEx ? xs.length : 5; if (!xs.length) return '';
