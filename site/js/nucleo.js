@@ -116,6 +116,7 @@
   //   b: a linha está no banco, e este é o valor que cada coluna mudada aqui tinha lá.
   //   i: a linha nasceu aqui, e este é o valor de nascença de cada coluna mudada depois. Sem "b" nem "i", veio da fila de uma versão anterior do app.
   //   s: um envio saiu e a resposta não chegou: pode ter entrado ou não. Guarda o valor que foi, nas colunas mudadas depois dele; nas outras foi o valor de agora.
+  //   z: o valor de envios anteriores a "s", também sem resposta: um pedido preso pode chegar ao banco bem depois de o app ter lido e mandado de novo.
   //   ja: o banco disse que a linha já existe: ler antes de mandar de novo.
   //   del: chave da linha apagada; so: campo que precisa estar vazio no banco para apagar; a: resumo do que foi apagado; foi: a exclusão saiu e a resposta não chegou.
   //   leva: numa exclusão, as filhas diretas que o banco leva junto. Podem nascer de novo com a mesma chave debaixo de outra mãe (importar o mesmo arquivo de novo).
@@ -132,7 +133,29 @@
   // sujaP: o que mudou na fila e ainda não foi gravado, com a hora mais nova que esta aba conhece da linha
   const hora = p => (p && p.t) || 0, sujaFila = (kp, p) => sujaP.set(kp, Math.max(sujaP.get(kp) || 0, hora(P[kp]), hora(p)));
   const ameacador = p => !!p && !!(p.tira || p.leva), poeFila = (kp, p) => { if (ameacador(p) || ameacador(P[kp])) ameaca = null; sujaFila(kp, p); if (p) P[kp] = p; else delete P[kp]; mexidas.add(kp); };
-  const carimba = () => { visto = ABA + (++nV); ls.set(kV(), visto); };
+  // Cada aba enxerga o que a outra gravou com um pequeno atraso, e nesse meio uma pode gravar a fila por cima da outra. Por isso o carimbo (ps2:v) diz, junto com a fila:
+  //   w: até que gravação de cada aba quem gravou por último já tinha visto; p: resumo da fila a que isto se refere (as duas chaves podem ficar com autores diferentes).
+  // meus: o que esta aba gravou na fila, com o número da gravação e as últimas versões da linha (v). Se quem gravou por último não a tinha visto, a mudança foi coberta e volta; se tinha, o que falta saiu de propósito (subiu).
+  const meus = new Map(), ABAS = 50; let W = {}, resumoP = '', gravando = false;
+  const resumoDe = x => { let h = 5381; for (let i = 0; i < x.length; i++) h = (h * 33 ^ x.charCodeAt(i)) | 0; return x.length + ':' + h; };
+  const leFila = () => { let x = null; try { x = localStorage.getItem(kP()); } catch (e) { /* segue */ } resumoP = resumoDe(x || ''); try { return JSON.parse(x || 'null') || {}; } catch (e) { return {}; } };
+  const poeP = () => { const x = JSON.stringify(P); try { localStorage.setItem(kP(), x); } catch (e) { return false; } resumoP = resumoDe(x); return true; };
+  const leV = () => { const v = ls.get(kV()); return v && v.id ? v : {id: v, w: null}; };
+  const carimba = () => { delete W[ABA]; W[ABA] = ++nV; Object.keys(W).slice(0, -ABAS).forEach(a => { delete W[a]; }); visto = ABA + nV; ls.set(kV(), {id: visto, w: W, p: resumoP}); };
+  function cobertas(v, fila) {
+    const w = v.w && v.p === resumoP ? v.w : null; let n = 0; W = Object.assign({}, w);
+    meus.forEach((m, kp) => { const f = fila[kp], p = P[kp];
+      if ((w && w[ABA] >= m.n) || hora(f) > m.t) { if (hora(f) !== m.t) meus.delete(kp); return; }
+      if (!f && !p) return;      // já subiu; fica lembrada (até 1 min) para o caso de a outra aba ainda trazer de volta uma versão mais velha
+      const certo = !!w && ABA in w; if (!certo && f && p && hora(f) === m.t) return;
+      sujaP.set(kp, Math.max(sujaP.get(kp) || 0, m.t)); sujaC.add(kp); n++; if (!p) return;
+      if (p.del) { if (!certo) P[kp] = Object.assign({}, p, {foi: 1}); return; }
+      // a outra aba pode já ter enviado a versão que tinha visto desta linha; sem saber qual viu, vale a anterior. Fica como envio sem resposta, com o que foi
+      const [t, k] = partes(kp), l = C[t][k], foi = (f && f.r) || (m.v.filter(x => (certo ? x[0] <= w[ABA] : x[0] < m.n)).pop() || [])[1], n0 = Object.assign({}, p, {r: l}), s = {};
+      if (foi && l) Object.keys(l).forEach(c => { if (!igual(l[c], foi[c])) s[c] = foi[c] === undefined ? null : foi[c]; });
+      if (!certo || foi) n0.s = Object.assign({}, p.s, s); P[kp] = n0; });
+    return n;
+  }
   // A fila é gravada na hora e o cache um pouco depois: ele ainda pode trazer o que estava debaixo de uma linha apagada, e o vínculo com ela.
   // O que foi criado ou ligado de novo está sempre na fila; o que não está saiu junto com a mãe.
   function tiraMortas(T, fila) {
@@ -153,10 +176,10 @@
   // Outra aba gravou neste mesmo guardado: vale o que está nele, mais o que esta aba mudou e ainda não gravou.
   function junta() {
     if (!uid) return false;
-    const v = ls.get(kV()); if (v === visto) { if (sujaP.size && tiraCaidas(C, P)) ameaca = null; return false; }
-    visto = v; faltaC.clear(); const fila = ls.get(kP()) || {}, o = guardadoDe(uid) || {}, novo = {};
+    const v = leV(); if (v.id === visto) { if (sujaP.size && tiraCaidas(C, P)) ameaca = null; return false; }
+    visto = v.id; faltaC.clear(); const fila = leFila(), voltaram = cobertas(v, fila), o = guardadoDe(uid) || {}, novo = {};
     ORDEM.forEach(t => { novo[t] = {}; (o[t] || []).forEach(r => { novo[t][chave(t, r)] = r; }); });
-    Object.keys(fila).forEach(kp => { const [t, k] = partes(kp); if (!novo[t]) return; if (fila[kp].del ? novo[t][k] : fila[kp].r) faltaC.add(kp); if (fila[kp].del) delete novo[t][k]; else if (fila[kp].r) novo[t][k] = fila[kp].r; });
+    Object.keys(fila).forEach(kp => { const [t, k] = partes(kp); if (!novo[t]) return; if (fila[kp].del ? novo[t][k] : fila[kp].r && JSON.stringify(fila[kp].r) !== JSON.stringify(novo[t][k])) faltaC.add(kp); if (fila[kp].del) delete novo[t][k]; else if (fila[kp].r) novo[t][k] = fila[kp].r; });
     // mudança que a outra aba fez depois da última que esta conhece: vale a dela, inteira. Tirar da fila o que subiu não pode levar junto a correção feita durante o envio.
     const passou = kp => hora(fila[kp]) > Math.max(hora(P[kp]), sujaP.get(kp) || 0), dela = new Set(Array.from(sujaC).concat(Array.from(sujaP.keys())).filter(passou));
     dela.forEach(kp => { sujaC.delete(kp); sujaP.delete(kp); });
@@ -170,6 +193,7 @@
     ORDEM.forEach(t => Object.keys(C[t] || {}).forEach(k => { if (!novo[t][k]) caidas.add(t + SEP + k); })); caidas.forEach(kp => { const [t, k] = partes(kp); if (novo[t][k]) caidas.delete(kp); });
     tiraCaidas(novo, fila);
     ORDEM.forEach(t => { C[t] = novo[t]; toca(t); }); P = fila; ameaca = null; adianta();
+    if (voltaram) { if (!gravando) salvaPend(); salvaCache(); agenda(700); }
     return true;
   }
   // Histórico que não cabe por extenso (o navegador dá uns 5 milhões de letras) é guardado por coluna, sem repetir nome de campo nem valor: ocupa cerca de um quarto.
@@ -202,12 +226,14 @@
     if (antes) ls.set(kC(), antes); return false;
   }
   // "cheio": o aparelho recusou guardar (memória do navegador esgotada); a tela avisa para a pessoa conectar e enviar.
-  const gravaFila = () => { junta(); if (!ls.set(kP(), P)) { if (apertado) return false; apertado = true; if (!guardaLinhas() || !ls.set(kP(), P)) return false; } sujaP.clear(); carimba(); return true; };
+  const gravaFila = () => { gravando = true; try { junta(); } finally { gravando = false; } if (!poeP()) { if (apertado) return false; apertado = true; if (!guardaLinhas() || !poeP()) return false; }
+    if (modo !== 'local') { const em = Date.now(); sujaP.forEach((h, kp) => { const [t, k] = partes(kp), m = meus.get(kp), v = ((m && m.v) || []).slice(-4); if (C[t][k]) v.push([nV + 1, C[t][k]]); meus.set(kp, {n: nV + 1, t: Math.max(h, hora(P[kp])), em, v}); }); meus.forEach((m, kp) => { if (!P[kp] && em - m.em > 6e4) meus.delete(kp); }); }
+    sujaP.clear(); carimba(); return true; };
   function poeCache() {
     clearTimeout(tC); tC = null; junta();
     if (!guardaLinhas()) return false;
-    sujaC.clear(); faltaC.clear(); const ks = Object.keys(P).filter(k => P[k].r); ks.forEach(k => { delete P[k].r; });
-    if (ks.length) ls.set(kP(), P); carimba(); return true;
+    sujaC.clear(); faltaC.clear(); const ks = Object.keys(P).filter(k => P[k].r);      // fila curta leva a linha junto até subir: o cache também pode ser coberto pela outra aba. A longa (importação) não cabe duas vezes
+    if (ks.length > 300) { ks.forEach(k => { delete P[k].r; }); poeP(); } carimba(); return true;
   }
   const guardaCache = () => { if (!poeCache()) emite('cheio'); };
   const salvaCache = () => { clearTimeout(tC); tC = setTimeout(guardaCache, 900); };
@@ -216,11 +242,11 @@
   const guardaTudo = () => { if (!uid || !(tC || aviso || sujaC.size || sujaP.size)) return; aviso = false; if (sujaP.size && !gravaFila()) emite('cheio'); guardaCache(); };
 
   function carregaLocal() {
-    C = {}; P = ls.get(kP()) || {}; ameaca = null; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); caidas.clear(); visto = ls.get(kV());
+    C = {}; P = leFila(); meus.clear(); ameaca = null; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); caidas.clear(); const v0 = leV(); visto = v0.id; W = Object.assign({}, v0.p === resumoP ? v0.w : null);
     const o = guardadoDe(uid) || {}; apertado = !!ls.get(kZ()) && !ls.get(kC());
     ORDEM.forEach(t => { C[t] = {}; (o[t] || []).forEach(r => { C[t][chave(t, r)] = r; }); });
     DOM.forEach(t => { C[t] = {}; S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; }); });
-    Object.keys(P).forEach(kp => { const [t, k] = partes(kp); if (!TAB[t]) return void delete P[kp]; if (P[kp].del ? C[t][k] : P[kp].r) faltaC.add(kp); if (P[kp].del) delete C[t][k]; else if (P[kp].r) C[t][k] = P[kp].r; });
+    Object.keys(P).forEach(kp => { const [t, k] = partes(kp); if (!TAB[t]) return void delete P[kp]; if (P[kp].del ? C[t][k] : P[kp].r && JSON.stringify(P[kp].r) !== JSON.stringify(C[t][k])) faltaC.add(kp); if (P[kp].del) delete C[t][k]; else if (P[kp].r) C[t][k] = P[kp].r; });
     tiraMortas(C, P); adianta();
   }
 
@@ -259,7 +285,7 @@
     const kp = t + SEP + k, p = P[kp], n = {t: marca(kp), r: C[t][k]}, soma = o => { o = Object.assign({}, o); if (antes) muda.forEach(c => { if (!(c in o)) o[c] = antes[c] == null ? null : antes[c]; }); return o; };
     if (p && (p.del || p.tira)) n.tira = p.tira || {del: p.del, so: p.so, a: p.a, foi: p.foi, leva: p.leva};
     if (antes && (!p || p.b)) n.b = soma(p && p.b); else if (!p || p.i || p.del) n.i = soma(p && p.i);
-    if (p && p.s) n.s = soma(p.s); if (p && p.ja) n.ja = 1;
+    if (p && p.s) n.s = soma(p.s); if (p && p.z) n.z = p.z; if (p && p.ja) n.ja = 1;
     poeFila(kp, n);
   }
   const comCasas = (t, r) => { const cs = CASAS[t]; let n = r; if (cs) Object.keys(cs).forEach(c => { const v = r[c]; if (typeof v !== 'number' || !isFinite(v)) return; const a = Number(Math.round(Math.abs(v) + 'e' + cs[c]) + 'e-' + cs[c]) * (v < 0 ? -1 : 1); if (a === v || isNaN(a)) return; if (n === r) n = Object.assign({}, r); n[c] = a; }); return n; };
@@ -387,9 +413,11 @@
     return d;
   }
   const ehNota = (t, c, l, d) => !!(NOTAS[t] || {})[c] && !(c === 'dica_execucao' && (l.catalogo_id || d.catalogo_id));
+  const deAntes = (p, c, x) => !!p.z && c in p.z && igual(x, p.z[c]);      // o que está no banco saiu daqui, num pedido velho
   // Linha que nasceu aqui e já está no banco: ou um envio daqui entrou sem a resposta chegar, ou outro aparelho criou a mesma (catálogo, importação, preferências). De quem é o valor de cada coluna?
   function daqui(t, k, c, p, l, d, bancoGanha) {
     const a = l[c], x = d[c], i = p.i || {}, padrao = (S.PREFERENCIAS[t] || {})[c], porHora = QUANDO[t] ? !bancoGanha : !p.s;
+    if (deAntes(p, c, x)) return true;
     if (p.s && c in p.s) return !bancoGanha || igual(x, p.s[c]);      // mudou aqui depois do envio
     if (p.s && p.i && sorteado(k)) return false;      // id sorteado: a linha do banco é a que saiu daqui, e o que está diferente mudou lá depois
     if (vazio(a)) return c in i && igual(x, i[c]);
@@ -412,7 +440,7 @@
     });
     const r = Object.assign({}, l, doBanco);
     Object.keys(base).forEach(c => {
-      if (igual(doBanco[c], l[c]) || (!igual(doBanco[c], base[c]) && (bancoGanha || (p.s && !QUANDO[t] && !(c in p.s))))) return;
+      if (igual(doBanco[c], l[c]) || (!igual(doBanco[c], base[c]) && !deAntes(p, c, doBanco[c]) && (bancoGanha || (p.s && !QUANDO[t] && !(c in p.s))))) return;
       r[c] = l[c]; b[c] = doBanco[c] == null ? null : doBanco[c];
     });
     // cada lado sozinho combina; juntos podem não combinar (pausou num aparelho e concluiu no outro). Aí os campos do grupo vêm todos do mesmo lado.
@@ -490,23 +518,23 @@
         const pk = pkDe(t), cp = pk.length > 1 && pk[0] === 'usuario_id' ? pk[1] : pk[0], ler = lote.filter(x => { const p = P[x.k]; return p.b ? x.vez : p.s || p.ja || !p.i; });
         if (ler.length) {
           let la; try { la = new Map((await lePor(t, cp, Array.from(new Set(ler.map(x => x.r[cp]))))).map(r => [chave(t, r), r])); } catch (e) { if (ehEsquema(e)) continue; throw e; }
-          ler.forEach(x => { const id = idDe(x), p = P[x.k], d = la.get(id); x.fora = true; if (!viva(x)) return;
+          ler.forEach(x => { const id = idDe(x), p = P[x.k], d = la.get(id); x.fora = true; if (!viva(x)) return; x.s0 = p.s;
             if (d) { if (mescla(t, id, d)) { x.fora = false; x.d = d; } return; }
             if (p.b) { conferir = true; return; }      // apagada em outro aparelho: a descida traz de volta com o que depende dela
-            const n = Object.assign({}, p, {i: p.i || {}}); x.s0 = p.s; x.cega = p.ja; delete n.s; delete n.ja; poeFila(x.k, n); x.fora = false; });
+            const n = Object.assign({}, p, {i: p.i || {}}); x.cega = p.ja; delete n.s; delete n.ja; poeFila(x.k, n); x.fora = false; });
         }
         lote = vivas(lote.filter(x => !x.fora && !(P[x.k] && P[x.k].b && !x.vez))); if (!lote.length) continue;
         const copia = x => { x.r = C[t][idDe(x)]; x.m = P[x.k].t; }; lote.forEach(copia);
         const mae = x => MAE[t] ? x.r[MAE[t]] : '', velhas = lote.filter(x => P[x.k].b), novas = lote.filter(x => !P[x.k].b);
         // Vai a linha como está neste instante, e não como estava quando o envio começou: o que a pessoa mudou esperando os outros pedidos vai junto, e "s" diz a verdade.
-        const sai = itens => { junta(); itens = vivas(itens); if (itens.length) avisa(() => itens.forEach(x => { copia(x); poeFila(x.k, Object.assign({}, P[x.k], {s: {}})); })); return itens; };
+        const sai = itens => { junta(); itens = vivas(itens); if (itens.length) avisa(() => itens.forEach(x => { copia(x); const p = P[x.k], z = x.s0 && Object.keys(x.s0).length ? {z: Object.assign({}, p.z, x.s0)} : null; poeFila(x.k, Object.assign({}, p, {s: {}}, z)); })); return itens; };
         const naoFoi = x => { const p = P[x.k]; if (!p || !p.s) return; const n = Object.assign({}, p); delete n.s; poeFila(x.k, n); };      // o banco respondeu que não gravou
         // Entrou. Se a linha mudou enquanto o pedido ia, o que falta mandar é a diferença para o que acabou de entrar.
         const entrou = (x, foi) => {
           const p = P[x.k]; passou = true; if (!p) return; if (!viva(x)) { denovo = denovo || 800; return; }
           const l = C[t][idDe(x)], b = {}; Object.keys(p.b || l).forEach(c => { const v = c in foi ? foi[c] : p.b ? p.b[c] : null; if (!igual(l[c], v)) b[c] = v == null ? null : v; }); Object.assign(b, vaiSoltar(t, l));
           if (!Object.keys(b).length) return poeFila(x.k, null);
-          const n = Object.assign({}, p, {b}); ['i', 's', 'ja'].forEach(c => delete n[c]); poeFila(x.k, n); denovo = denovo || 800;
+          const n = Object.assign({}, p, {b}); ['i', 's', 'z', 'ja'].forEach(c => delete n[c]); poeFila(x.k, n); denovo = denovo || 800;
         };
         const recusa = (x, e, testada) => { naoFoi(x); if (testada) recusas++; if (guardaRecusa(t, x, e, testada)) conferir = true; };
         // Um pedido com várias linhas. Linha nova só entra se a chave estiver livre: quem já está lá nunca é coberto.
@@ -910,5 +938,5 @@
 
   g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
-    _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; ameaca = null; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); aviso = false; visto = ls.get('ps2:v:local'); uid = 'local'; modo = 'local'; }}};
+    _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; ameaca = null; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); aviso = false; uid = 'local'; modo = 'local'; meus.clear(); visto = leV().id; }}};
 })(typeof window !== 'undefined' ? window : globalThis);
