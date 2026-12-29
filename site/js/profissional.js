@@ -3,7 +3,7 @@
 // Dado de aluno vive só na memória (E.ui.pf) e só vem pelas funções do banco: nada dele é gravado neste aparelho nem nas tabelas da conta do profissional.
 (function (g) {
   'use strict';
-  const N = g.N, PL = g.PL, PR = g.PR, U = N.U, {esc, num, fmtData, hoje, addDias} = U, d = g.document;
+  const N = g.N, PL = g.PL, PR = g.PR, EQ = g.EQ, U = N.U, {esc, num, fmtData, hoje, addDias} = U, d = g.document;
   const app = () => g.__app, $ = s => d.querySelector(s), toast = t => app().toast(t), h1 = () => { const x = $('.pt-topo h1'); if (x) x.focus({preventScroll: true}); };
   const ui = () => { const E = app().E; return E.ui.pf || (E.ui.pf = {tela: 'lista'}); };
   const VOLTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', VAI = '<svg class="pf-vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
@@ -39,11 +39,11 @@
   const pinta = (alto) => { if (app().E.tab !== 'alunos') return; app().render(!!alto); if (alto) { app().main.scrollTop = 0; h1(); } };
   function carrega(forcar) {
     const u = ui(); if (u.lendo || (!forcar && u.tentei && Date.now() - u.tentei < 60000)) return Promise.resolve(); u.lendo = true; u.tentei = Date.now();
-    return Promise.all([pede('fn_prof_alunos'), pede('fn_prof_convites')]).then(([a, c]) => { u.alunos = PR.junta(a); u.convites = c || []; u.erro = null; u.lidoEm = Date.now(); u.lendo = false;
+    return Promise.all([pede('fn_prof_alunos'), pede('fn_prof_convites'), pede('fn_prof_recados_novos').catch(() => [])]).then(([a, c, r]) => { u.alunos = PR.junta(a); (r || []).forEach(x => { const y = u.alunos.find(z => z.aluno_id === x.aluno_id); if (y) y.recados = +x.novos; }); u.convites = c || []; u.erro = null; u.lidoEm = Date.now(); u.lendo = false;
       if (u.id && !aluno()) { limpa(); esquece(); u.tela = 'lista'; toast('Este aluno não está mais com você.'); return pinta(true); } pinta(); }, e => { u.lendo = false; u.erro = e.message; pinta(); });
   }
   // Fechou a página do aluno, ou ele encerrou: o que veio dele sai da memória.
-  const esquece = () => { const u = ui(); u.id = u.dados = u.presc = u.feitos = u.prErro = u.enviado = null; u.sair = u.maisFeitos = false; };
+  const esquece = () => { const u = ui(); u.id = u.dados = u.presc = u.feitos = u.prErro = u.enviado = u.ficha = u.rec = u.recTxt = null; u.sair = u.maisFeitos = u.maisRec = false; };
   const aluno = () => (ui().alunos || []).find(a => a.aluno_id === ui().id) || null;
   const pode = p => { const a = aluno(); return !!a && a.permissoes.includes(p); };
   const AREAS = {'treino.ver': ['o plano em uso', 0], 'execucao.ver': ['os treinos feitos', 60], 'corpo.ver': ['peso e medidas', 180], 'saude.ver': ['dor, sono e bem-estar', 28], 'dieta.ver': ['o cardápio em uso', 0], 'refeicao.ver': ['o que comeu', 14]};
@@ -55,7 +55,19 @@
     const u = ui(), id = u.id, dados = u.dados, h = hoje(), fica = () => u.id === id && u.dados === dados; let negou = false;
     const nega = e => { if (NEGADO.test(e.message) && !negou) { negou = true; carrega(true); } };
     Object.keys(AREAS).filter(pode).forEach(p => { const dias = AREAS[p][1]; pede('fn_aluno_dados', Object.assign({p_aluno: id, p_permissao: p}, dias ? {p_desde: addDias(h, -dias)} : {})).then(r => { if (fica()) { dados[p] = r || {}; if (p === 'execucao.ver') u.feitos = PR.treinosFeitos(r); pinta(); } }, e => { if (fica()) { dados[p] = {erro: e.message}; pinta(); nega(e); } }); });
+    if (FICHA.some(pode)) pede('fn_ficha_aluno', {p_aluno: id}).then(r => { if (fica()) { u.ficha = r || {}; pinta(); } }, e => { if (fica()) { u.ficha = {erro: e.message}; pinta(); nega(e); } });
+    if (pode('equipe.conversar')) leRecados().catch(e => { if (fica()) nega(e); });
     return leitura().catch(e => { if (fica()) nega(e); });
+  }
+  // Ler na página conta como lido até o recado mais novo que apareceu.
+  function leRecados() {
+    const u = ui(), id = u.id; return pede('fn_equipe_recados', {p_aluno: id}).then(r => { if (u.id !== id) return; const a = aluno(), x = (r || [])[0], mudou = !u.rec || u.rec.erro || (x && x.recado_id) !== (u.rec.xs[0] && u.rec.xs[0].recado_id); u.rec = {xs: r || []}; if (x && a && a.recados) { a.recados = 0; pede('fn_equipe_lido', {p_ate: x.criado_em, p_aluno: id}).catch(() => {}); } if (mudou) pinta(); }, e => { if (u.id === id) { if (!u.rec) u.rec = {erro: e.message}; pinta(); } throw e; });
+  }
+  const FICHA = ['treino.ver', 'saude.ver', 'dieta.ver'];
+  function cFicha() { const f = ui().ficha; if (!FICHA.some(pode)) return ''; return `<section class="card" data-area="ficha"><h2>Ficha</h2>${!f ? carregando() : f.erro ? `<p class="nota" role="alert">${esc(f.erro)}</p>` : EQ.vazia(f.respostas) ? '<p class="nota">O aluno ainda não preencheu.</p>' : `${EQ.alerta(f.respostas) ? '<p class="av bad">Marcou um sinal que pede avaliação médica antes de treinar.</p>' : ''}${EQ.mostra(f.respostas)}<p class="nota">Atualizada em ${fmtData(PR.diaDe(f.atualizada_em))}.</p>`}</section>`; }
+  function cRecados() {
+    const u = ui(), r = u.rec, n = u.maisRec ? 200 : 4; if (!pode('equipe.conversar')) return '';
+    return `<section class="card" data-area="recados"><h2>Recados</h2>${!r ? carregando() : r.erro ? `<p class="nota" role="alert">${esc(r.erro)}</p>` : `${r.xs.length > n ? `<div class="acoes">${b('mais-rec', 'Ver os anteriores', {sm: 1})}</div>` : ''}${r.xs.length ? EQ.conversa(r.xs.slice(0, n), primeiro((aluno() || {}).nome)) : '<p class="nota">Nenhum recado ainda.</p>'}<form data-form="pf-recado"><label class="campo" for="pf-rec"><span>Escrever para ${esc(primeiro((aluno() || {}).nome))}</span><textarea id="pf-rec" maxlength="1000" required data-pf="rec">${esc(u.recTxt || '')}</textarea></label><button class="btn" type="submit"${u.mandando ? ' disabled' : ''}>${u.mandando ? 'Enviando' : 'Enviar'}</button></form>`}</section>`;
   }
   function leitura() { const u = ui(), id = u.id; return pede('fn_prescricoes', {p_aluno: id}).then(r => { if (u.id !== id) return; u.presc = r || []; u.prErro = null; pinta(); }, e => { if (u.id === id) { u.prErro = e.message; pinta(); } throw e; }); }
   const area = p => { const x = (ui().dados || {})[p]; return x && !x.erro ? x : null; };
@@ -148,8 +160,8 @@
     const u = ui(), a = aluno(); if (!a) { u.tela = 'lista'; return lista(); }
     const ms = PR.motivos(a, hoje()), tipos = ['treino', 'dieta'].filter(t => pode(t + '.prescrever')), faltam = Object.keys(AREAS).filter(p => !pode(p) && a.papel && (PEDIDAS[a.papel] || []).includes(p));
     return `<div class="col grade pf pf-aluno">${topo(a.nome, 'lista', 'Com você desde ' + fmtData(PR.diaDe(a.desde)))}
-      <div class="coluna">${ms.length ? `<section class="card pf-at"><h2>Precisa de você</h2><ul>${ms.map(m => `<li class="${m.g >= 3 ? 'forte' : ''}">${esc(m.t)}</li>`).join('')}</ul></section>` : ''}${semana(a)}${tipos.map(cartaoPresc).join('')}${parte('execucao.ver', 'Treinos feitos', pFeitos)}</div>
-      <div class="coluna">${parte('corpo.ver', 'Corpo', pCorpo)}${parte('saude.ver', 'Dor e bem-estar', pSaude)}${parte('refeicao.ver', 'O que comeu', pComeu)}${parte('treino.ver', 'Plano em uso', pPlano)}${parte('dieta.ver', 'Cardápio em uso', pCardapio)}
+      <div class="coluna">${ms.length ? `<section class="card pf-at"><h2>Precisa de você</h2><ul>${ms.map(m => `<li class="${m.g >= 3 ? 'forte' : ''}">${esc(m.t)}</li>`).join('')}</ul></section>` : ''}${semana(a)}${tipos.map(cartaoPresc).join('')}${cRecados()}${parte('execucao.ver', 'Treinos feitos', pFeitos)}</div>
+      <div class="coluna">${cFicha()}${parte('corpo.ver', 'Corpo', pCorpo)}${parte('saude.ver', 'Dor e bem-estar', pSaude)}${parte('refeicao.ver', 'O que comeu', pComeu)}${parte('treino.ver', 'Plano em uso', pPlano)}${parte('dieta.ver', 'Cardápio em uso', pCardapio)}
         ${faltam.length ? `<p class="nota">${esc(primeiro(a.nome))} não liberou: ${faltam.map(p => AREAS[p][0]).join(', ')}. Só a própria pessoa pode mudar isso, no app dela.</p>` : ''}
         ${u.sair ? `<section class="card"><div class="sair-q" role="alertdialog" aria-labelledby="pf-sair-t"><h3 id="pf-sair-t">Encerrar o acompanhamento de ${esc(a.nome)}?</h3><p>Você deixa de ver os dados na hora, e o rascunho é apagado. ${esc(primeiro(a.nome))} fica com o treino e a dieta que já recebeu. Para voltar, só com outro convite.</p><div class="acoes">${b('fica', 'Continuar', {pri: 1})}${b('encerra', 'Encerrar', {perigo: 1})}</div></div></section>` : `<div class="acoes">${b('sair', 'Encerrar acompanhamento', {sm: 1, perigo: 1})}</div>`}</div></div>`;
   }
@@ -260,6 +272,7 @@
       case 'conv-ver': { const c = u.convites.find(x => x.convite_id === id); if (c) { u.conv = {codigo: c.codigo, nome: c.nome || '', papel: c.papel}; u.tela = 'convite'; pinta(true); } return true; }
       case 'conv-copia': copia(PR.convite(u.conv.codigo, u.conv.nome, urlApp()), 'Mensagem copiada. É só colar na conversa.'); return true;
       case 'conv-tira': if (u.tira !== id) { u.tira = id; app().render(true); return true; } u.tira = null; pede('fn_prof_cancelar_convite', {p_convite: id}).then(() => { toast('Convite cancelado.'); return carrega(true); }, e => toast(e.message)); return true;
+      case 'mais-rec': u.maisRec = true; app().render(true); return true;
       case 'feitos': u.maisFeitos = true; app().render(true); return true;
       case 'sair': u.sair = true; app().render(true); { const c = $('[data-a="pf-fica"]'); if (c) c.focus(); } return true;
       case 'fica': u.sair = false; app().render(true); return true;
@@ -286,6 +299,7 @@
     if (k === 'q') { u.q = el.value; const l = $('#pf-lista'); if (l) l.innerHTML = corpoLista(); }
     else if (k === 'conv-nome') u.conv.nome = el.value; else if (k === 'conv-email') u.conv.email = el.value;
     else if (k.indexOf('f-') === 0) { u.f[k.slice(2)] = el.value; $('#pf-prontos').innerHTML = prontos(); }
+    else if (k === 'rec') u.recTxt = el.value;
     else if (k === 'recado') { if (x) x.recado = el.value; } else if (k === 'vale') { if (x) x.vale = +el.value; }
     else return g.PD.campo(ev, k);
     return true;
@@ -294,6 +308,7 @@
     const f = ev.target.dataset.form, u = ui(), v = id => (($('#' + id) || {}).value || '').trim();
     if (f === 'pf-convite') { const c = u.conv; if (u.ocupado || !c) return; const nome = c.nome.trim(), em = c.email.trim(); if (!nome) return toast('Digite o nome do aluno.'); u.ocupado = true; app().render(true);
       return void pede('fn_prof_convidar', {p_papel: c.papel, p_nome: nome, p_email: em || null}).then(cod => { u.ocupado = false; c.codigo = cod; c.nome = nome; pinta(true); carrega(true); }, e => { u.ocupado = false; app().render(true); toast(e.message); }); }
+    if (f === 'pf-recado') { const t = (u.recTxt || '').trim(), aid = u.id; if (!t || u.mandando) return; u.mandando = true; app().render(true); return void pede('fn_equipe_escrever', {p_texto: t, p_aluno: aid}).then(() => { u.mandando = false; if (u.id !== aid) return; u.recTxt = ''; app().render(true); leRecados().catch(() => {}); }, e => { u.mandando = false; app().render(true); toast(e.message); }); }
     if (f === 'pf-dona') return void pede('fn_dona_profissional', {p_email: v('pfd-email'), p_papel: v('pfd-papel'), p_nome: v('pfd-nome'), p_apresentacao: v('pfd-ap') || null, p_limite: Math.round(+v('pfd-lim')) || 10}).then(() => { app().E.ui.pfDona = null; toast('Liberado. A aba Alunos aparece quando a pessoa abrir o app.'); app().render(true); descobre(); }, e => toast(e.message));
   }
   // Quem só atende não tem perfil de treino: em Ajustes, no lugar do perfil, fica o convite para usar o app também para si.

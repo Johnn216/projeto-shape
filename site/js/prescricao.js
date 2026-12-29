@@ -36,6 +36,7 @@
   function motivos(a, h) {
     const xs = [], pode = p => (a.permissoes || []).includes(p);
     if (a.dor && a.dor.intensidade >= LIM.dorForte) xs.push({g: 4, t: 'Dor ' + a.dor.intensidade + ' de 10: ' + String(a.dor.regiao || '').toLowerCase()});
+    if (a.recados > 0) xs.push({g: 3, t: a.recados === 1 ? '1 recado novo' : a.recados + ' recados novos'});
     if (pode('execucao.ver')) { const n = diasEntre(a.ultimo_treino || diaDe(a.desde) || h, h); if (n >= LIM.parado) xs.push({g: 3, t: a.ultimo_treino ? 'Sem treinar há ' + dias(n) : 'Nenhum treino registrado ainda'}); }
     Object.keys(TIPOS).forEach(tipo => {
       if (!pode(tipo + '.prescrever')) return; const r = a[tipo], o = tipo === 'treino' ? 'O treino' : 'A dieta', f = tipo === 'dieta';

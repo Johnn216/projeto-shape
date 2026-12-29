@@ -131,9 +131,12 @@
   function vai(passo) { const e = st(); e.trilha.push(e.passo); e.passo = passo; pinta(); }
   function naAba(aba) { const A = app(); A.E.tab = aba; g.location.hash = aba; pinta(); }      // a aba já trocada: a mudança do endereço não redesenha de novo
   function fecha(aba) { ui().ini = null; naAba(aba); }
+  // Só os números, para quem chega por convite de um profissional: o treino vem dele, e nenhuma pergunta de programa aparece.
+  const numeros = depois => { ui().ini = Object.assign(comeco(), {passo: 'numeros', depois}); };
   // Fim do caminho. x: os números (ou null). Quem é novo ganha a conta agora; os outros só trocam de plano.
   function conclui(x) {
     const e = st(), de = e.destino || {}, A = app(), r = e.r, c = de.tipo === 'programa' ? encaixa(PL.programa(de.id).conteudo, r.dias) : null, respondeu = e.respondeu;
+    if (e.depois) { if (novo()) cria(x, null, 0); else if (x) poeNumeros(x); A.E.virt = {}; ui().ini = null; return e.depois(); }
     if (de.tipo === 'numeros') { poeNumeros(x); A.toast('Números salvos.'); return fecha('hoje'); }
     if (novo()) cria(x, c, respondeu ? r.dias.length : 0); else if (c) PL.usaConteudo(c);
     if (respondeu) guardaRespostas(r);
@@ -176,5 +179,5 @@
   }
   // O que já foi digitado sobrevive a voltar uma tela e ao redesenho que vem quando os dados chegam do banco.
   if (d) d.addEventListener('input', ev => { const el = ev.target, e = g.__app && ui().ini; if (e && el.closest('form[data-form="inicio"]')) (e.num = e.num || {})[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
-  g.IN = {encaixa, recomenda, cria, poeNumeros, comeco, tela, cartaoPlano, cartaoNumeros, semTreino, acao: (n, b) => { try { return acao(n, b); } catch (e) { app().toast(e.message); return true; } }, enviar: ev => { try { enviar(ev); } catch (e) { app().toast(e.message); } }};
+  g.IN = {encaixa, recomenda, cria, poeNumeros, numeros, comeco, tela, cartaoPlano, cartaoNumeros, semTreino, acao: (n, b) => { try { return acao(n, b); } catch (e) { app().toast(e.message); return true; } }, enviar: ev => { try { enviar(ev); } catch (e) { app().toast(e.message); } }};
 })(typeof window !== 'undefined' ? window : globalThis);

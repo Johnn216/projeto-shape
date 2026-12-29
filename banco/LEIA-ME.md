@@ -21,8 +21,9 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `009_agendador_de_avisos.sql` | Agendador que chama a função de borda `enviar-avisos` | aplicada em 29/12/2026 |
 | `010_profissionais.sql` | Personal, nutricionista ou consultoria acompanham o aluno com a permissão dele: papéis, convite, vínculo, consentimento, registro de acesso, prescrição e recados | **não aplicada**, espera o sim do Johnn |
 | `011_excluir_conta.sql` | `fn_excluir_minha_conta`: a pessoa apaga a própria conta e tudo que é dela | **não aplicada**, espera o sim do Johnn |
+| `013_area_do_aluno.sql` | Ficha inicial, recados lidos, aviso de novidade e cardápio de antes. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 
-Os campos da 007 e da 008 estão explicados em `CONTRATO.md`; as funções da 010 e da 011, em `PROFISSIONAIS.md`.
+Os campos da 007 e da 008 estão explicados em `CONTRATO.md`; as funções da 010, da 011 e da 013, em `PROFISSIONAIS.md`.
 
 As funções de conta (004 e 005) são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
 dentro delas se quem chama é a conta dona.

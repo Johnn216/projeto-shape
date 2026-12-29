@@ -1,4 +1,4 @@
-# Aluno e profissional no mesmo app (migrações 010 e 011)
+# Aluno e profissional no mesmo app (migrações 010, 011 e 013)
 
 ## Por que tudo passa por função
 
@@ -48,6 +48,12 @@ mostra a `apresentacao` que a própria pessoa declarou.
 | Aluno | `fn_meus_acessos()` | Quem viu o quê, por dia |
 | Aluno e profissional | `fn_prescricoes(p_aluno)`, `fn_equipe_recados(p_aluno)`, `fn_equipe_escrever(p_texto, p_aluno)`, `fn_vinculo_encerrar(p_vinculo)` | Aluno chama sem `p_aluno` |
 | Todos | `fn_excluir_minha_conta(p_senha)` | Apaga a conta (migração 011) |
+| Aluno | `fn_ficha()`, `fn_ficha_salvar(p_respostas)` | Ficha inicial, em partes: `geral`, `treino`, `saude`, `comida`. Vazio apaga. Só guarda para quem tem profissional (013) |
+| Profissional | `fn_ficha_aluno(p_aluno)` | Só as partes liberadas: `treino` com `treino.ver`, `saude` com `saude.ver`, `comida` com `dieta.ver`; `geral` com qualquer uma (013) |
+| Aluno | `fn_aluno_novidades()` | Resposta curta para perguntar ao abrir: recados novos, o que espera resposta e o que vence em 5 dias (013) |
+| Profissional | `fn_prof_recados_novos()` | Recados não lidos por aluno (013) |
+| Aluno e profissional | `fn_equipe_lido(p_ate, p_aluno)` | Marca como lido até a hora do último recado que apareceu na tela (013) |
+| Aluno | `fn_cardapio_guardar(p_id, p_conteudo)`, `fn_cardapios_guardados()` | O cardápio que saiu quando uma dieta entrou. Ficam os cinco últimos (013) |
 
 `conteudo` do treino: o mesmo formato de `tb_plano_guardado.conteudo`. Da dieta: `{"itens": [linhas de tb_cardapio_item sem usuario_id], "metas": {"kcal", "proteina_g"}}`.
 
@@ -56,7 +62,11 @@ mostra a `apresentacao` que a própria pessoa declarou.
 - A área existe se `fn_meus_papeis()` devolver um papel sem suspensão. Sem a migração no banco, a chamada falha e nada muda para ninguém.
 - No aparelho do profissional ficam só os papéis dele (`ps2:papeis:<conta>`). Dado de aluno vive na memória e sai ao fechar a página dele.
 - O mesmo `PR.confere(tipo, conteudo)` (`site/js/prescricao.js`) roda antes de publicar e tem de rodar antes de o aluno aplicar.
-- A mensagem do convite leva `#convite-CODIGO` no endereço, para o app do aluno abrir direto no aceite.
+- A mensagem do convite leva `#convite-CODIGO` no endereço. O app guarda o código por até 7 dias, até a pessoa entrar, e abre o aceite.
+- Lado do aluno: `site/js/aluno.js` (`AL`). Existe se `fn_meus_profissionais()` e `fn_aluno_novidades()` responderem. O que os dois lados usam igual (ficha, conversa, comparação de treinos) está em `site/js/equipe.js` (`EQ`).
+- Quem aplica é o app do aluno: treino por `PL.usaConteudo` (guarda o plano de antes e não troca com treino pela metade); dieta troca o cardápio e as metas e guarda o de antes.
+- Sem internet, a resposta ao profissional, a ficha e o cardápio guardado esperam em `ps2:equipe:saida:<conta>`. Mudar permissão e encerrar exigem internet: só valem quando o banco confirma.
+- O termo está em `AL.TERMO`, com versão. É um RASCUNHO, sem revisão de advogado. Mudou o texto, muda a versão: ela é gravada em cada aceite.
 
 ## Quando o vínculo acaba
 

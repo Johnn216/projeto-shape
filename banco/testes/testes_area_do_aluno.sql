@@ -1,4 +1,4 @@
--- Testes da área do aluno (012): ficha, novidades, recados lidos e cardápio de antes.
+-- Testes da área do aluno (013): ficha, novidades, recados lidos e cardápio de antes.
 -- Cada teste tenta furar uma regra. Termina com um erro de propósito, que desfaz tudo; a mensagem traz uma linha por teste.
 create or replace function pg_temp.sou(p uuid) returns void language sql as $$ select set_config('request.jwt.claims', case when p is null then '' else json_build_object('sub', p, 'role', 'authenticated')::text end, true), set_config('request.jwt.claim.sub', coalesce(p::text, ''), true) $$;
 create or replace function pg_temp.como(p uuid, q text, papel text default 'authenticated') returns text language plpgsql as $$
@@ -69,6 +69,12 @@ begin
   res := res || (case when x = '0' and y = 'Dieta 1' and z = '0' and q = 'false' then 'ok    ' else 'FALHA ' end || '13 só a publicada aparece como pendente, só para o próprio aluno, e sem o conteúdo');
   perform pg_temp.como(ana, format('select public.fn_prescricao_responder(%L, %L)', pid, 'recusada')); x := pg_temp.como(ana, $q$select jsonb_array_length(public.fn_aluno_novidades()->'pendentes')$q$);
   res := res || (case when x = '0' then 'ok    ' else 'FALHA ' end || '14 respondida deixa de ser pendente');
+
+  -- 20 e 21: vencimento
+  pid := pg_temp.como(nut, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', ana, 'dieta', 'Dieta 2', '{"v":2}')); perform pg_temp.como(nut, format('select public.fn_prescricao_publicar(%L, null, %L)', pid, current_date + 3)); q := $q$select jsonb_array_length(public.fn_aluno_novidades()->'vencem')$q$; x := pg_temp.como(ana, q); perform pg_temp.como(ana, format('select public.fn_prescricao_responder(%L, %L)', pid, 'aplicada')); y := pg_temp.como(ana, q); z := pg_temp.como(bia, q);
+  res := res || (case when x = '0' and y = '1' and z = '0' then 'ok    ' else 'FALHA ' end || '20 o aviso de vencimento vale só para o que está em uso, e só para o próprio aluno');
+  update privado.tb_vinculo_permissao set permissao_id = 'saude.ver' where vinculo_id = vn and permissao_id = 'dieta.prescrever'; x := pg_temp.como(ana, q); update privado.tb_vinculo_permissao set permissao_id = 'dieta.prescrever' where vinculo_id = vn and permissao_id = 'saude.ver';
+  res := res || (case when x = '0' then 'ok    ' else 'FALHA ' end || '21 quem não monta mais a dieta não gera aviso de vencimento');
 
   -- 15 e 16: cardápio de antes
   for i in 1..7 loop q := gen_random_uuid()::text; perform pg_temp.como(ana, format('select public.fn_cardapio_guardar(%L, %L)', q, format('{"itens":[],"n":%s}', i))); perform pg_temp.como(ana, format('select public.fn_cardapio_guardar(%L, %L)', q, '{"itens":[],"n":99}')); update privado.tb_cardapio_guardado set guardado_em = now() - make_interval(mins => 10 - i) where cardapio_guardado_id = q::uuid; end loop;

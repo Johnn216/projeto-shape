@@ -1,4 +1,4 @@
--- Desfaz a 012; a 010 continua. Apaga as fichas, a marca de recado lido e os cardápios de antes; nenhuma tabela dos alunos é tocada.
+-- Desfaz a 013; a 010 continua. Apaga as fichas, a marca de recado lido e os cardápios de antes; nenhuma tabela dos alunos é tocada.
 -- Rode antes de desfazer a 010. Para se houver ficha ou cardápio guardado, a não ser com: set shape.perder_dados = 'sim';
 do $$ declare n bigint; begin
   select (select count(*) from privado.tb_ficha) + (select count(*) from privado.tb_cardapio_guardado) into n;

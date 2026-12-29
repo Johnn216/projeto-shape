@@ -49,19 +49,19 @@ psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     desf
 roda "$1" -1 -f migracoes/010_profissionais.sql -f migracoes/011_excluir_conta.sql
 echo "ok     a 010 e a 011 entram de novo depois de desfeitas"
 
-# Área do aluno (012), em cima da 010: o mesmo roteiro.
-roda "$1" -1 -f migracoes/012_area_do_aluno.sql
-psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     a 012 não muda nenhuma tabela, política ou permissão que já existia"
+# Área do aluno (013), em cima da 010: o mesmo roteiro.
+roda "$1" -1 -f migracoes/013_area_do_aluno.sql
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     a 013 não muda nenhuma tabela, política ou permissão que já existia"
 saida=$(psql "$1" -q -f testes/testes_area_do_aluno.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 echo "$saida" | grep -q "RESULTADO:"
 ! echo "$saida" | grep -q "^FALHA"
 psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" > "$tmp/perm"
-roda "$1" -f desfazer/012_area_do_aluno.sql
+roda "$1" -f desfazer/013_area_do_aluno.sql
 psql "$1" -At -c "select count(*) from pg_class where relnamespace = 'privado'::regnamespace and relkind = 'r'" | grep -qx 15
-roda "$1" -1 -f migracoes/012_area_do_aluno.sql
-psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" | diff "$tmp/perm" - && echo "ok     a 012 se desfaz e entra de novo"
+roda "$1" -1 -f migracoes/013_area_do_aluno.sql
+psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" | diff "$tmp/perm" - && echo "ok     a 013 se desfaz e entra de novo"
 # Com ela no lugar, os testes da 010 e da 011 continuam passando.
 saida=$(psql "$1" -q -f testes/testes_profissionais.sql 2>&1 || true)
 echo "$saida" | grep -q "RESULTADO:"
-! echo "$saida" | grep -q "^FALHA" && echo "ok     os testes da 010 e da 011 passam com a 012 no banco"
+! echo "$saida" | grep -q "^FALHA" && echo "ok     os testes da 010 e da 011 passam com a 013 no banco"
