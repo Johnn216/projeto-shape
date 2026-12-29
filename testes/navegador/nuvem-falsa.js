@@ -10,14 +10,14 @@ const cliente = () => {
   }; }};
 };
 function criar(o) {
-  o = Object.assign({faltam: []}, o); const tab = {}, quebra = {}, chamadas = [], fora = new Set();
+  o = Object.assign({faltam: [], recusa: null}, o); const tab = {}, quebra = {}, chamadas = [], fora = new Set();
   const casa = (r, m) => Object.keys(m).every(k => r[k] === m[k]), ops = {
     le: (t, uid) => quebra[t] === 'mudo' ? new Promise(() => {}) : quebra[t] ? {data: null, error: {code: '500', message: 'erro interno'}} : o.faltam.includes(t) ? {data: null, error: {code: 'PGRST205', message: 'tabela ausente'}} : {data: (tab[t] || []).filter(r => r.usuario_id === uid), error: null},
-    grava: (t, uid, rs) => { if (o.faltam.includes(t)) return {error: {code: 'PGRST205', message: 'tabela ausente'}}; const l = tab[t] = tab[t] || []; for (const r of rs) { const pk = o.pk && o.pk[t] || [Object.keys(r).find(k => k === t.replace('tb_', '') + '_id') || Object.keys(r).find(k => /_id$/.test(k) && k !== 'usuario_id') || 'usuario_id'], i = l.findIndex(x => pk.every(k => x[k] === r[k]) && x.usuario_id === uid && (pk.length > 1 || x[pk[0]] === r[pk[0]])); if (i >= 0) l[i] = r; else l.push(r); } return {error: null}; },
+    grava: (t, uid, rs) => { if (o.faltam.includes(t)) return {error: {code: 'PGRST205', message: 'tabela ausente'}}; if (o.recusa && o.recusa(t, rs)) return {error: {code: '23503', message: 'vínculo ausente'}}; const l = tab[t] = tab[t] || []; for (const r of rs) { const pk = o.pk && o.pk[t] || [Object.keys(r).find(k => k === t.replace('tb_', '') + '_id') || Object.keys(r).find(k => /_id$/.test(k) && k !== 'usuario_id') || 'usuario_id'], i = l.findIndex(x => pk.every(k => x[k] === r[k]) && x.usuario_id === uid && (pk.length > 1 || x[pk[0]] === r[pk[0]])); if (i >= 0) l[i] = r; else l.push(r); } return {error: null}; },
     apaga: (t, uid, m) => { tab[t] = (tab[t] || []).filter(r => !(r.usuario_id === uid && casa(r, m))); return {error: null}; },
     rpc: (nome, args) => { chamadas.push([nome, args]); return o.rpc && o.rpc[nome] ? o.rpc[nome](args) : {data: null, error: null}; }
   };
-  return {tab, quebra, chamadas, troca: p => p === '/vendor/supabase.js' ? '(' + cliente + ')();' : p === '/js/config.js' ? "window.CONFIG = {url: 'https://falso.supabase.co', chave: 'publica'};" : null,
+  return {tab, quebra, o, chamadas, troca: p => p === '/vendor/supabase.js' ? '(' + cliente + ')();' : p === '/js/config.js' ? "window.CONFIG = {url: 'https://falso.supabase.co', chave: 'publica'};" : null,
     liga: async (ctx, uid) => { await ctx.exposeFunction('__nuvem', async (op, ...a) => fora.has(ctx) ? {rede: true} : ops[op](...a)); await ctx.addInitScript(u => { if (!sessionStorage.getItem('falso')) { sessionStorage.setItem('falso', '1'); if (!localStorage.getItem('falso:saiu')) localStorage.setItem('falso:uid', u); } }, uid); },
     cai: ctx => fora.add(ctx), volta: ctx => fora.delete(ctx)};
 }

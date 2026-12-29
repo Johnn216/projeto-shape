@@ -230,7 +230,7 @@
   const BLOCO = 500, MAX_RECUSAS = 40, ESPERA = [1, 5, 30, 120, 720];      // linhas por pedido; recusas seguidas antes de parar de testar uma a uma; minutos até tentar de novo
   const presas = () => Object.keys(P).filter(k => P[k].erro);
   // Conflito com outro aparelho costuma se resolver na descida que vem logo depois da primeira recusa: só conta como recusado, e só avisa, se voltar a ser recusado.
-  const CONFLITO = /^2350[35]$/, conta = () => presas().filter(k => !(P[k].n === 1 && CONFLITO.test(P[k].erro.cod))).length;
+  const CONFLITO = /^2350[35]$/, passageira = k => P[k].n === 1 && CONFLITO.test(P[k].erro.cod), conta = () => presas().filter(k => !passageira(k)).length;
   // Pedido sem resposta conta como falta de rede: sem prazo, um só travaria a fila ou a descida até reabrir o app.
   function comPrazo(q, ms) {
     const c = typeof AbortController === 'function' ? new AbortController() : null; let tm;
@@ -346,7 +346,7 @@
     if (conflito ? testada && p.n === 2 : nova) emite('rejeitado', {tabela: t, erro: error.message});
     return testada && p.n === 1 && conflito;
   }
-  const recusados = () => presas().map(kp => { const [tabela, k] = partes(kp); return {tabela, chave: k, linha: C[tabela][k] || null, erro: P[kp].erro.msg, desde: new Date(P[kp].desde).toISOString()}; });
+  const recusados = () => presas().map(kp => { const [tabela, k] = partes(kp); return {tabela, chave: k, linha: C[tabela][k] || null, erro: P[kp].erro.msg, desde: new Date(P[kp].desde).toISOString(), passageira: passageira(kp)}; });
   // Saída para o que não tem conserto: desiste das linhas recusadas (itens de recusados(), ou todas) e volta ao que está no banco. Não se desfaz.
   function descarta(lista) {
     junta();
