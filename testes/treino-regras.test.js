@@ -307,6 +307,15 @@ test('em quilos, drop e aquecimento continuam no degrau do aparelho, e com barra
   assert.deepEqual(leves('polia', 40, true), [20, 40, 32.5, 25, 40]); assert.deepEqual(leves('maquina', 50, true), [25, 50, 40, 30, 50]); assert.deepEqual(leves('halter', 20, true), [10, 20, 16, 12, 20]);
   assert.deepEqual(leves('barra', 60, true), [30, 60, 47.5, 37.5, 60]); assert.deepEqual(leves('barra', 25, true).slice(0, 3), [20, 25, 20], 'a barra vazia pesa 20');
 });
+test('lastro, prancha com peso e ajuda sem máquina: drop e aquecimento caem em peso que se monta', () => {
+  const monta = (reg, un, c, aq) => { const L = v => un === 'lb' ? g.CALC.paraKg(v, 'lb') : v, t = nova(), te = T.prescricao(t.treino_id)[0], ex = exercicio('T ' + reg, 'peso_corporal', {tipo_registro_id: reg}), id = RT.somaExercicio(comeca(null).sessao.sessao_id, ex); assert.equal(RT.medida(ex).id, reg);
+    faz(T.seriesDe(id)[0], Object.assign({carga_kg: L(c)}, reg === 'tempo_carga' ? {repeticoes: null, tempo_segundos: 40} : {})); RT.insereSeries(id, 1, [{tipo_serie_id: 'drop'}, {tipo_serie_id: 'drop'}, {}]);
+    const it = abre({sessao: N.por('tb_sessao', N.por('tb_sessao_exercicio', id).sessao_id)}).itens.find(x => x.se.sessao_exercicio_id === id), px = RT.dica(it, U.hoje(), null);
+    if (aq) return RT.previsto({te: it.te, series: [{tipo_serie_id: 'aquecimento'}]}, 0, Object.assign({}, px, {carga: c})).c; return [1, 2, 3].map(j => { const v = RT.previsto(it, j, px).c; return un === 'lb' ? lbDe(v) : v; }); };
+  assert.deepEqual(monta('corpo_lastro', 'kg', 20), [15, 12.5, 20]); assert.deepEqual(monta('corpo_lastro', 'kg', 2.5), [0, 0, 2.5], 'sem anilha menor, o drop é só o corpo'); assert.deepEqual(monta('corpo_lastro', 'kg', 12), [10, 7.5, 12], 'fora da grade também cai nela'); assert.equal(monta('corpo_lastro', 'kg', 25, true), 12.5, 'aquecimento');
+  assert.deepEqual(monta('tempo_carga', 'kg', 20), [15, 12.5, 20]); assert.deepEqual(monta('corpo_ajuda', 'kg', 20), [25, 30, 20]);
+  emLb(() => { assert.deepEqual(monta('corpo_lastro', 'lb', 45), [35, 30, 45]); assert.deepEqual(monta('corpo_ajuda', 'lb', 40), [50, 60, 40]); });
+});
 test('em libras, ajuda, tempo e distância com carga também andam de degrau em degrau', () => emLb(() => {
   const passa = (reg, eq, lb, v) => { const t = nova(), te = T.prescricao(t.treino_id)[0], ex = exercicio('T ' + reg, eq, {tipo_registro_id: reg}); N.grava('tb_treino_exercicio', Object.assign({}, te, {exercicio_id: ex})); const sid = sessao(g, U.addDias(U.hoje(), -7), N.por('tb_treino_exercicio', te.treino_exercicio_id), Array.from({length: te.series_alvo}, () => [g.CALC.paraKg(lb, 'lb'), te.repeticoes_max, 1]));
     N.linhas('tb_serie').slice().forEach(x => N.grava('tb_serie', Object.assign({}, x, v))); const px = RT.dica(comeca(t.treino_id).itens[0], U.hoje(), t.treino_id); return [lbDe(px.carga), px.texto]; };
