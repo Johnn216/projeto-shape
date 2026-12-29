@@ -174,3 +174,8 @@ test('mesmo treino em dois registros: quem fez dois de propósito fica com os do
   await pag.evaluate(() => { location.hash = 'hoje'; }); await pag.waitForSelector('.trn', {state: 'detached'}); await pag.evaluate(() => { location.hash = 'treino'; }); await pag.waitForSelector('.trn-nome'); assert.equal(await pag.locator('.trn-dup').count(), 0);
   await pag.click('[data-a=tr-escolha]'); assert.equal(await pag.locator('[data-a=tr-abre]').count(), 2); assert.deepEqual(erros, []);
 });
+test('+ drop em cada série: a série normal seguinte volta à carga cheia, na tela e no que fica gravado', async () => {
+  const {pag, erros} = await abre({antes: passado}), n = await pag.evaluate(() => T.prescricao(T.treinos()[0].treino_id)[0].series_alvo), feitas = () => pag.evaluate(() => { const s = N.linhas('tb_sessao').find(x => x.data_sessao === N.U.hoje()); return T.seriesDe(T.exDaSessao(s.sessao_id)[0].sessao_exercicio_id).filter(T.feita).map(x => [x.tipo_serie_id === 'drop', +x.carga_kg]); });
+  for (let i = 0; i < n; i++) { if (i) await pag.click('[data-a=tr-drop]'); await feita(pag); if (i) await feita(pag); }
+  const fs = await feitas(), cheia = fs[0][1]; assert.equal(fs.length, 2 * n - 1); assert.ok(cheia >= 60); fs.forEach(([drop, c], i) => assert.ok(drop ? c < cheia : c === cheia, 'série ' + (i + 1) + ': ' + JSON.stringify(fs))); assert.deepEqual(erros, []);
+});

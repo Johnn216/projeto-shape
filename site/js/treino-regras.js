@@ -149,18 +149,23 @@
   // Carga do treinador (ou a que a pessoa já usou hoje) e as repetições, o tempo ou a distância que fazem sentido com ela.
   function previsto(it, j, px) {
     const te = it.te, x = it.series[j], med = px.med || MEDIDAS.carga_reps, alvo = alvoDe(it, j, px), mn = alvo && alvo.repeticoes_min || te.repeticoes_min, mx = alvo && alvo.repeticoes_max || Math.max(mn, te.repeticoes_max);
-    const antes = it.series.slice(0, j).filter(y => feita(y) && !aquec(y)).pop(), aq = aquec(x), o = {};
+    // Referência é só a última série normal feita hoje: aquecimento e drop têm carga menor de propósito e não dizem nada sobre a próxima.
+    const normais = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)), k = normais.length, i = normais.map(feita).lastIndexOf(true), antes = normais[i], aq = aquec(x), o = {};
     let c = x.carga_kg != null ? +x.carga_kg : null;
     if (c == null && (aq || drop(x)) && alvo && alvo.carga_kg != null) c = +alvo.carga_kg;
     if (c == null && aq) c = px.carga > 0 ? arred(px.carga * 0.5, px.passo > 0 ? px.passo : 1) : px.carga;
-    if (c == null && drop(x)) { const de = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga; c = de > 0 ? Math.max(0, px.passo > 0 ? Math.min(de - px.passo, arred(de * 0.8, px.passo)) : arred(de * 0.8, 1)) : de; }
-    const k = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)).length, u = px.ultima, uj = u && u.series[Math.min(k, u.series.length - 1)], manual = px.tipo === 'manual' && !!u;
+    // Drop: um degrau abaixo da série logo antes dele, feita ou não. Na barra com ajuda, ficar mais leve é ter mais ajuda.
+    if (c == null && drop(x)) {
+      const l = it.series.slice(0, j).map((y, n) => aquec(y) ? -1 : n).reduce((a, n) => Math.max(a, n), -1), de = l < 0 ? px.carga : previsto(it, l, px).c, ps = px.passo > 0 ? px.passo : 0;
+      c = med.id === 'corpo_ajuda' ? de == null ? de : Math.min(LIM.cargaMax, Math.max(de + (ps || 1), arred(de * 1.2, ps || 1))) : de > 0 ? Math.max(0, ps ? Math.min(de - ps, arred(de * 0.8, ps)) : arred(de * 0.8, 1)) : de;
+    }
+    const u = px.ultima, uj = u && u.series[Math.min(k, u.series.length - 1)], manual = px.tipo === 'manual' && !!u;
     // Progressão desligada: cada série repete a dela, a não ser que hoje a pessoa já esteja usando outra carga.
-    if (c == null && manual && uj.carga_kg != null && (!antes || antes.carga_kg == null || +antes.carga_kg === (+(u.series[Math.min(k - 1, u.series.length - 1)] || {}).carga_kg || 0))) c = +uj.carga_kg;
+    if (c == null && manual && uj.carga_kg != null && (!antes || antes.carga_kg == null || +antes.carga_kg === (+(u.series[Math.min(i, u.series.length - 1)] || {}).carga_kg || 0))) c = +uj.carga_kg;
     // Carga diferente em cada série: vale a da posição. Se hoje a pessoa mudou a anterior, a diferença acompanha, sem achatar a subida.
     if (c == null && px.cargas && px.cargas.length) {
-      const da = i => px.cargas[Math.min(i, px.cargas.length - 1)], normais = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)), i = normais.map(y => feita(y) && y.carga_kg != null).lastIndexOf(true);
-      c = Math.max(0, Math.round((da(k) + (i < 0 ? 0 : +normais[i].carga_kg - da(i))) * 100) / 100);
+      const da = n => px.cargas[Math.min(n, px.cargas.length - 1)];
+      c = Math.max(0, Math.round((da(k) + (antes && antes.carga_kg != null ? +antes.carga_kg - da(i) : 0)) * 100) / 100);
     }
     if (c == null) c = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga == null && alvo && alvo.carga_kg != null ? +alvo.carga_kg : px.carga;
     if (!med.r) {

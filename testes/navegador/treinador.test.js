@@ -93,7 +93,9 @@ test('montar por objetivo em 1920 px: título e formulário na mesma coluna; ini
 
 test('dor 8: o treino diz para não fazer e manda procurar um profissional', async () => {
   const {pag, aba, redesenha, fim} = await abre(); await ombroDoi(pag, 8); await aba('treino'); await redesenha();
-  const txt = await pag.textContent('#app'); assert.match(txt, /Não faça hoje/); assert.match(txt, /carregam? a região: não faça\. Procure um médico ou fisioterapeuta/); await fim();
+  const txt = await pag.textContent('#app'); assert.match(txt, /Não faça hoje/); assert.match(txt, /carregam? a região: não faça\. Procure um médico ou fisioterapeuta/);
+  const fechados = await pag.locator('.exr:not(.aberto) .exr-cab .pill').allTextContents(); assert.ok(fechados.length > 0); assert.ok(fechados.every(x => x === 'Não faça'), 'o cartão fechado diz o mesmo que o aberto: ' + fechados);
+  assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await fim();
 });
 
 test('variedade: abrir as rotinas não põe exercício na conta', async () => {
