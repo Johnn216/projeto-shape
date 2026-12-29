@@ -4,6 +4,7 @@ const test = require('node:test'), assert = require('node:assert/strict'), vm = 
 const {ler, carregar, contaNova, sessao} = require('./apoio');
 
 carregar();
+for (const f of ['corpo-desenho', 'corpo-mapa']) vm.runInThisContext(ler('js/' + f + '.js'), {filename: 'site/js/' + f + '.js'});
 if (!globalThis.HT) vm.runInThisContext(ler('js/historico.js'), {filename: 'site/js/historico.js'});
 if (!globalThis.EV) vm.runInThisContext(ler('js/evolucao.js'), {filename: 'site/js/evolucao.js'});
 const H = '2026-12-30';                                                              // quarta-feira
@@ -57,8 +58,26 @@ test('mais feitos: pela quantidade de treinos, depois de séries, só dentro do 
 });
 
 test('mapa do corpo: os 10 grupos do banco estão desenhados e nenhum desenho sobra', () => {
-  const c = novo(), des = Array.from(new Set(Object.keys(c.EV.FRENTE).concat(Object.keys(c.EV.COSTAS)))).sort();
-  assert.deepEqual(des, c.N.linhas('tb_grupo_muscular').map(x => x.grupo_muscular_id).sort());
+  const c = novo(), MC = c.g.MC, des = Object.keys(c.g.CORPO.frente.partes).concat(Object.keys(c.g.CORPO.costas.partes)), grupos = Object.values(MC.PARTES).map(p => p.grupo).filter(Boolean);
+  assert.deepEqual(Array.from(new Set(des)).sort(), Object.keys(MC.PARTES).sort());
+  assert.deepEqual(Array.from(new Set(grupos)).sort(), c.N.linhas('tb_grupo_muscular').map(x => x.grupo_muscular_id).sort());
+});
+
+test('partes: a divisão é só para mostrar, o total do músculo não muda, e aparece a parte que ficou de fora', () => {
+  const c = novo(), id = c.g.CAT.usar('desenvolvimento-com-halteres'), te = {treino_id: c.tr.treino_id, exercicio_id: id, treino_exercicio_id: null};
+  sessao(c.g, '2026-12-29', te, n(4)); const o = c.EV.musculos('sem', H), falta = c.EV.faltou(o);
+  assert.equal(grupo(o, 'ombros').feito, c.T.volume('2026-12-28').find(v => v.id === 'ombros').feito); assert.equal(grupo(o, 'ombros').feito, 4);
+  assert.equal(o.partes['ombro-frente'], 4); assert.ok(!o.partes['ombro-tras']);
+  assert.ok(falta.some(x => x.m === 'ombros' && /trás/i.test(x.nome)), 'o músculo foi treinado, a parte de trás não'); assert.ok(falta.some(x => x.m === 'quadriceps' && x.nome === 'Quadríceps'), 'músculo inteiro sem treino sai com o nome dele');
+  const vazio = novo(); assert.deepEqual(vazio.EV.faltou(vazio.EV.musculos('sem', H)), [], 'sem treino na semana não há cobrança');
+});
+
+test('descanso: conta do último treino em que o músculo foi o principal; ajuda, aquecimento e treino futuro não contam', () => {
+  const c = novo(), ex = cria(c, 'Ex peito', 'barra', [['peito', 1], ['triceps', 0.5]]), costas = cria(c, 'Ex costas', 'barra', [['costas', 1]]);
+  sessao(c.g, '2026-12-20', ex, n(3)); const ult = sessao(c.g, '2026-12-27', ex, n(3)); sessao(c.g, '2026-12-31', costas, n(3)); sessao(c.g, '2026-12-30', costas, []);
+  const o = c.EV.descanso(H), g = id => o.grupos.find(x => x.id === id);
+  assert.deepEqual([g('peito').dias, g('peito').data, g('peito').sessao.sessao_id], [3, '2026-12-27', ult]); assert.equal(g('triceps').dias, Infinity, 'só ajudou'); assert.equal(g('costas').dias, Infinity);
+  assert.equal(c.EV.descanso('2026-12-31').grupos.find(x => x.id === 'costas').dias, 0);
 });
 
 test('treinos por semana: 5 e 6 ficam diferentes, a semana atual fica fora da média', () => {

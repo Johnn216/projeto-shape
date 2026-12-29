@@ -4,23 +4,33 @@
 .ev-seg{--pc:var(--accent)}
 .ev-seg button[aria-pressed=false]{color:var(--muted)}
 
-/* mapa */
-.ev-mapa{display:block;width:100%;max-width:400px;height:auto;margin:2px auto 0}
-.ev-mapa text{font:700 15px var(--body);fill:var(--muted)}
-.ev-corpo{fill:var(--line)}
-.ev-m{cursor:pointer;stroke:var(--line);stroke-width:1.2;stroke-linejoin:round}
-.ev-m.ev-nada{fill:var(--surface)}
-.ev-m.ev-abaixo{fill:var(--accent-soft);fill:color-mix(in srgb,var(--accent) 42%,var(--surface))}
-.ev-m.ev-faixa{fill:var(--accent)}
+/* mapa: o desenho e as cores de base estão em musculos.css */
+.ev-mapa{max-width:460px;margin:2px auto 0;cursor:pointer}
+.ev-m.ev-abaixo{fill:var(--mc-ajuda)}
+.ev-m.ev-faixa,.ev-m.ev-p1{fill:var(--accent)}
+.ev-m.ev-extra{fill:var(--mc-extra)}
+.ev-m.ev-p2{fill:var(--mc-medio)}.ev-m.ev-p3{fill:var(--mc-leve)}
 .ev-r1{fill:var(--accent)}.ev-r2{fill:var(--ink)}
-.ev-m.on{stroke:var(--ink);stroke-width:2.4}
-.ev-sel{text-align:center;font-size:15px;min-height:1.45em}
+.ev-sel{font-size:15px;min-height:1.45em}.ev-det>.ev-sel{text-align:center;color:var(--muted)}
 .ev-leg{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;font-size:13px;color:var(--muted)}
 .ev-leg span{display:inline-flex;align-items:center;gap:6px}
-.ev-q{display:inline-block;flex:none;width:14px;height:14px;border-radius:4px;border:1px solid var(--muted)}
-.ev-q.ev-abaixo{background:var(--accent-soft);background:color-mix(in srgb,var(--accent) 42%,var(--surface))}
-.ev-q.ev-faixa{background:var(--accent)}
+.ev-q{display:inline-block;flex:none;width:14px;height:14px;border-radius:4px;border:1px solid var(--muted);background:var(--mc-n)}
+.ev-q.ev-abaixo{background:var(--mc-ajuda)}
+.ev-q.ev-faixa,.ev-q.ev-p1{background:var(--accent)}
+.ev-q.ev-p2{background:var(--mc-medio)}.ev-q.ev-p3{background:var(--mc-leve)}.ev-q.ev-extra{background:var(--mc-extra)}
 .ev-q.ev-acima,.faixaV i.ev-acima{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,var(--ink) 3px 5px)}
+/* músculo aberto */
+.ev-det{display:flex;flex-direction:column;gap:10px}
+.ev-ab{padding:2px 0 14px;display:flex;flex-direction:column;gap:10px}
+.ev-dc{display:flex;gap:12px;align-items:flex-start}
+.ev-dc .mc-z{width:112px;height:112px}
+.ev-dp{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.ev-ps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.ev-ps li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+.ev-ps i{grid-column:1/-1;height:5px;border-radius:3px;background:var(--accent)}
+.ev-falta{display:flex;flex-direction:column;gap:6px;padding-top:4px}
+.ev-fs{display:flex;flex-wrap:wrap;gap:8px}
+.ev-fs button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:99px;background:var(--surface2);color:var(--ink);font-size:14px;font-weight:600;cursor:pointer}
 
 /* lista de músculos e de exercícios */
 .ev-lista{display:flex;flex-direction:column}
@@ -29,15 +39,14 @@
 .ev-l small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .ev-t{display:flex;align-items:center;gap:8px;min-width:0}
 .ev-t b{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
-.ev-t .num,.ev-mus li .num{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ev-t .num,.ev-de .num,.ev-ps .num{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ev-t .num small{font-weight:400}
 .ev-l .faixaV{display:block}
 .faixaV i.ev-faixa{background:var(--accent)}
 .faixaV i.ev-abaixo{background:var(--accent);opacity:.6}
-.ev-mus ul,.ev-ex{list-style:none;margin:0;padding:0}
-.ev-mus ul{padding:2px 0 12px 22px;display:flex;flex-direction:column;gap:5px;font-size:14px}
-.ev-mus li{display:flex;justify-content:space-between;gap:12px}
-.ev-mus>.nota{padding:0 0 12px 22px}
+.ev-de,.ev-ex{list-style:none;margin:0;padding:0}
+.ev-de{display:flex;flex-direction:column;gap:5px;font-size:14px}
+.ev-de li{display:flex;justify-content:space-between;gap:12px}
 .ev-h3{font:800 20px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;margin-top:6px;padding-top:16px;border-top:1px solid var(--line)}
 .ev-ex li+li{border-top:1px solid var(--line)}
 .ev-ex .ev-l{justify-content:center}

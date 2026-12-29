@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 
 const SEGUNDA = '2026-12-28T10:00:00-03:00';
 let srv, nav;
@@ -21,9 +22,8 @@ async function abre(opc) {
   });
   await pag.clock.install({time: new Date(SEGUNDA)});
   await pag.goto(srv.url);
-  await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click();
+  await pag.waitForSelector(PRIMEIRO);
+  await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'});
   await pag.waitForSelector('#tabs:not([hidden])');
   return {ctx, pag, erros, fora};
 }
@@ -95,6 +95,21 @@ test('a página do exercício abre do plano, do treino, do editor, do histórico
   assert.equal(await pag.locator('#ev-ex').inputValue(), ex.id, 'a Evolução abre no gráfico do exercício'); assert.equal(await pag.evaluate(() => location.hash), '#evolucao');
   assert.deepEqual(erros, []);
   await ctx.close();
+});
+
+test('escolher no corpo: tocar no músculo filtra, a parte afina e a página mostra o que o exercício trabalha', async () => {
+  for (const largura of [320, 390]) {
+    const {ctx, pag, erros} = await abre({tela: {width: largura, height: 740}});
+    await pag.evaluate(() => { window.EX.escolhe({titulo: 'Escolher exercício', aoEscolher() {}}); }); await pag.click('.ex-pg [data-x=corpo]');
+    const p = await pag.locator('.ex-mapa').evaluate(el => { const q = new DOMPoint(392 + 105, 230).matrixTransform(el.getScreenCTM()); return [q.x, q.y]; }); await pag.mouse.click(p[0], p[1]);
+    assert.equal(await pag.inputValue('#ex-m-pg'), 'ombros'); const antes = await pag.locator('.ex-pg .ex-l').count();
+    await pag.click('.ex-ps [data-p="ombro-tras"]'); const nomes = await pag.locator('.ex-pg .ex-p b').allTextContents(); assert.ok(nomes.length && nomes.length < antes && nomes.includes('Face pull') && !nomes.some(n => /^Desenvolvimento/.test(n)), nomes.join());
+    assert.ok(await pag.evaluate(() => Array.from(document.querySelectorAll('.ex-ps button')).every(b => { const r = b.getBoundingClientRect(); return r.height >= 44 && r.right <= innerWidth; })), 'partes inteiras na tela'); assert.ok(await semRolagemLateral(pag));
+    await pag.selectOption('#ex-m-pg', ''); assert.equal(await pag.locator('.ex-ps').count(), 0, 'tirar o músculo tira a parte');
+    await pag.fill('#ex-q-pg', 'supino inclinado com halteres'); await pag.click('.ex-pg [data-x=abre][aria-label="Ver Supino inclinado com halteres"]');
+    assert.match(await pag.getAttribute('.ex-mus .mc', 'aria-label'), /Principal: Peito\. Ajuda: /); assert.match(await pag.textContent('.ex-mus .mc-principal'), /parte de cima/); assert.ok(await semRolagemLateral(pag));
+    assert.deepEqual(erros, []); await ctx.close();
+  }
 });
 
 test('exercício próprio: criar no editor, editar sem perder histórico, duplicar e excluir a cópia', async () => {

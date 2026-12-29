@@ -5,6 +5,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 const {ler} = require('../apoio');
 const {carregaTema} = require('../../ferramentas/gera-tema');
 
@@ -31,10 +32,9 @@ async function abre(o) {
     return r.continue();
   });
   if (o.tema) await pag.addInitScript(t => { try { if (!sessionStorage.getItem('__ini')) { sessionStorage.setItem('__ini', '1'); localStorage.setItem('ps2:tema', t); } } catch (e) { /* segue */ } }, JSON.stringify(o.tema));
-  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"], #tabs:not([hidden])');
-  if (!o.semPerfil && await pag.locator('form[data-form="inicio"]').count()) {
-    await pag.fill('#i-peso', '90'); await pag.fill('#i-meta', '82'); await pag.fill('#i-altura', '175'); await pag.fill('#i-nasc', '1995-03-15');
-    await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.goto(srv.url); await pag.waitForSelector(PRIMEIRO + ', #tabs:not([hidden])');
+  if (!o.semPerfil && await pag.locator(PRIMEIRO).count()) {
+    await monta(pag, {peso_kg: 90, peso_meta_kg: 82, altura_cm: 175, data_nascimento: '1995-03-15'}); await pag.waitForSelector('#tabs:not([hidden])');
   }
   return {ctx, pag, erros};
 }
