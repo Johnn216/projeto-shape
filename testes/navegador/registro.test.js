@@ -143,6 +143,8 @@ for (const w of [320, 360]) test(`em ${w} px nada vaza e todo controle novo tem 
 
 test('celular baixo (360 × 740): "Série feita" da primeira série aparece inteira sem rolar, em qualquer treino, com e sem histórico', async () => {
   for (const antes of [null, passado]) { const {ctx, pag, erros} = await abre({tela: {width: 360, height: 740}, antes, todos: true});
+    // A medida só vale com as fontes do app: com a de reserva o texto quebra em mais linhas.
+    assert.ok(await pag.evaluate(() => Promise.all(Array.from(document.fonts, f => f.load())).then(fs => fs.length > 0 && fs.every(f => f.status === 'loaded'))), 'fontes do app');
     for (let i = 0; i < 3; i++) { await pag.evaluate(k => { Object.assign(__app.E.ui, {treinoSel: T.treinos()[k].treino_id, trDia: N.U.hoje(), trAberto: null}); __app.render(true); __app.main.scrollTop = 0; }, i); await pag.waitForSelector('.sr-ok');
       const [ok, abas, nome, menor] = await pag.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect(); return [b('.sr-ok').bottom, b('#tabs').top, document.querySelector('.trn-nome').textContent, Math.min(...Array.from(document.querySelectorAll('.sr-p button')).map(x => x.getBoundingClientRect().height))]; });
       assert.ok(ok <= abas, nome + (antes ? ' com' : ' sem') + ' histórico: ' + ok + ' passa de ' + abas); assert.ok(menor >= 44, 'toque de ' + menor); }
