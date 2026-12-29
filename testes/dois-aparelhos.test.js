@@ -12,8 +12,11 @@ const logado = () => ({[K_LOGIN]: JSON.stringify({access_token: 'a', refresh_tok
 
 const UNICAS = {tb_checkin_semanal: [['data_inicio_semana']], tb_medicao: [['indicador_id', 'data_medicao']], tb_meta: [['indicador_id', 'vigente_desde']], tb_exercicio: [['nome']], tb_serie: [['sessao_exercicio_id', 'ordem']], tb_sessao_exercicio: [['sessao_id', 'ordem']], tb_treino: [['plano_id', 'ordem']]};
 const ABERTAS = {tb_plano: 'vigente_ate', tb_fase: 'data_fim', tb_ciclo: 'data_fim'};
-const MAES = {tb_sessao: [['treino_id', 'tb_treino'], ['importacao_id', 'tb_importacao', 'leva']], tb_sessao_exercicio: [['sessao_id', 'tb_sessao', 'leva'], ['exercicio_id', 'tb_exercicio']], tb_serie: [['sessao_exercicio_id', 'tb_sessao_exercicio', 'leva']],
+// vínculos: "leva" apaga junto, "solta" esvazia o campo, e sem nada o banco recusa apagar a mãe
+const MAES = {tb_exercicio: [['importacao_id', 'tb_importacao', 'solta']], tb_exercicio_musculo: [['exercicio_id', 'tb_exercicio', 'leva']], tb_sessao: [['treino_id', 'tb_treino'], ['importacao_id', 'tb_importacao', 'leva']],
+  tb_sessao_exercicio: [['sessao_id', 'tb_sessao', 'leva'], ['exercicio_id', 'tb_exercicio'], ['treino_exercicio_id', 'tb_treino_exercicio', 'solta']], tb_serie: [['sessao_exercicio_id', 'tb_sessao_exercicio', 'leva']],
   tb_treino: [['plano_id', 'tb_plano', 'leva']], tb_treino_exercicio: [['treino_id', 'tb_treino', 'leva'], ['exercicio_id', 'tb_exercicio']], tb_medicao: [['importacao_id', 'tb_importacao', 'leva']]};
+const DUAS_CASAS = {tb_medicao: 'valor', tb_serie: 'carga_kg'};      // o banco guarda com duas casas
 const CONFERE = {tb_sessao: r => !(r.concluida_em && r.pausada_em) && !(r.concluida_em && r.iniciada_em && Date.parse(r.iniciada_em) > Date.parse(r.concluida_em))};
 function banco() {
   const B = {tab: {}, falha: null, atraso: null, leituras: [], pk: null}, tab = t => B.tab[t] || (B.tab[t] = {}), ch = (t, r) => B.pk(t).map(c => r[c]).join('|');
@@ -26,21 +29,25 @@ function banco() {
     muda: (t, {onde, valores}) => { const k = Object.keys(tab(t)).find(x => onde.every(([c, v]) => bate(tab(t)[x][c], v))); if (!k) return {data: [], error: null, status: 200}; const e = ops.grava(t, [Object.assign({}, tab(t)[k], valores)]); return e.error ? e : {data: [copia(tab(t)[k])], error: null, status: 200}; },
     grava: (t, rs) => {
       const novo = Object.assign({}, tab(t));
-      for (const r of rs) { for (const [c, m] of MAES[t] || []) if (r[c] != null && !tab(m)[r[c]]) return erro('23503', t + ' sem ' + m); novo[ch(t, r)] = Object.assign({}, novo[ch(t, r)], r); if (CONFERE[t] && !CONFERE[t](novo[ch(t, r)])) return erro('23514', 'campos que não combinam em ' + t); }
+      for (const r of rs) { for (const [c, m] of MAES[t] || []) if (r[c] != null && !tab(m)[r[c]]) return erro('23503', t + ' sem ' + m); const n = novo[ch(t, r)] = Object.assign({}, novo[ch(t, r)], r), c2 = DUAS_CASAS[t]; if (typeof n[c2] === 'number') n[c2] = Math.round(n[c2] * 100) / 100; if (CONFERE[t] && !CONFERE[t](novo[ch(t, r)])) return erro('23514', 'campos que não combinam em ' + t); }
       for (const u of UNICAS[t] || []) { const v = Object.values(novo).map(r => u.map(c => r[c]).join('|')); if (new Set(v).size < v.length) return erro('23505', 'repetido em ' + t, 409); }
       if (ABERTAS[t] && Object.values(novo).filter(r => r[ABERTAS[t]] == null).length > 1) return erro('23505', 'dois abertos em ' + t, 409);
       B.tab[t] = novo; return {data: null, error: null, status: 201};
     },
     apaga: (t, onde) => {
-      const foi = [], some = (t2, k) => { const r = tab(t2)[k]; delete B.tab[t2][k]; Object.keys(MAES).forEach(f => MAES[f].forEach(([c, m, leva]) => { if (m === t2 && leva) Object.keys(tab(f)).forEach(k2 => { if (tab(f)[k2] && tab(f)[k2][c] === r[B.pk(t2)[0]]) some(f, k2); }); })); };
+      const foi = [], antes = Object.assign({}, B.tab), dela = (t2, r, f) => f(Object.keys(MAES).flatMap(x => MAES[x].filter(m => m[1] === t2).flatMap(([c, , como]) => Object.keys(tab(x)).filter(k => tab(x)[k][c] === r[B.pk(t2)[0]]).map(k => [x, k, c, como])))), saiu = [];
+      Object.keys(antes).forEach(x => { B.tab[x] = Object.assign({}, antes[x]); });
+      const some = (t2, k) => { const r = tab(t2)[k]; if (!r) return; delete tab(t2)[k]; saiu.push([t2, r]); dela(t2, r, fs => fs.forEach(([x, k2, c, como]) => { if (como === 'leva') some(x, k2); else if (como === 'solta') tab(x)[k2] = Object.assign({}, tab(x)[k2], {[c]: null}); })); };
       Object.keys(tab(t)).forEach(k => { if (tab(t)[k] && Object.keys(onde).every(c => (tab(t)[k][c] == null ? null : tab(t)[k][c]) === onde[c])) { foi.push(copia(tab(t)[k])); some(t, k); } });
+      if (saiu.some(([t2, r]) => dela(t2, r, fs => fs.length))) { B.tab = antes; return erro('23503', 'em uso: ' + t, 409); }
       return {data: foi, error: null, status: 204};
     }
   };
   // A resposta é o retrato do banco na hora em que o pedido chegou; "atraso" é o tempo que ela leva para voltar.
   B.chama = async (rede, op, t, x) => {
     await espera(1); if (rede.fora) return {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0}; if (B.antes) await B.antes(op, t, rede, x);
-    const f = B.falha && B.falha(op, t); if (f) return f; const r = ops[op](t, x), ms = B.atraso && B.atraso(op, t, rede, x); if (ms) await espera(ms);
+    if (rede.corta) { rede.corta = false; return {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0}; }      // o pedido não chegou ao banco
+    const f = B.falha && B.falha(op, t); if (f) return f; const r = ops[op](t, x); if (B.depois) await B.depois(op, t, rede, x); const ms = B.atraso && B.atraso(op, t, rede, x); if (ms) await espera(ms);
     return rede.fora || (B.perde && B.perde(op, t, rede, x)) ? {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0} : r;
   };
   B.erro = erro; B.linhas = t => Object.values(tab(t)); B.poe = (t, r) => { tab(t)[ch(t, r)] = Object.assign({usuario_id: UID}, r); };
@@ -49,8 +56,10 @@ function banco() {
 // Abas do mesmo aparelho dividem "guardado" e recebem o aviso de gravação uma da outra, como no navegador.
 async function aparelho(B, o) {
   o = o || {}; const guardado = o.guardado || logado(), abas = guardado.__abas || Object.defineProperty(guardado, '__abas', {value: []}).__abas, ouv = {}, docOuv = {}, rede = {fora: !!o.fora, nome: o.nome}, cb = [];
-  const g = {console: {warn() {}, error: console.error, log() {}}, URL, Promise, AbortController, clearTimeout, setTimeout: (f, ms) => setTimeout(f, ms / (o.pressa || 1)).unref(), crypto: globalThis.crypto, location: {hash: '', search: ''}, navigator: {},
-    localStorage: {getItem: k => (k in guardado ? guardado[k] : null), removeItem: k => { if (!(k in guardado)) return; delete guardado[k]; abas.forEach(a => { if (a !== ap && !a.morta) setTimeout(() => a.ouv.storage && a.ouv.storage({key: k}), 1).unref(); }); }, setItem: (k, v) => { guardado[k] = String(v); abas.forEach(a => { if (a !== ap && !a.morta) setTimeout(() => a.ouv.storage && a.ouv.storage({key: k}), 1).unref(); }); }},
+  const g = {console: {warn() {}, error: console.error, log() {}}, URL, Promise, AbortController, clearTimeout, setTimeout: (f, ms) => setTimeout(f, ms / (o.pressa || 1)).unref(), crypto: globalThis.crypto, location: {hash: '', search: ''},
+    // uma aba por vez envia, como no navegador; a aba fechada solta a trava
+    navigator: o.trava ? {locks: {request: async (nome, op, f) => { if (abas.vez && !abas.vez.morta) return f(null); abas.vez = ap; try { return await f({}); } finally { if (abas.vez === ap) abas.vez = null; } }}} : {},
+    localStorage: {getItem: k => (k in guardado ? guardado[k] : null), removeItem: k => { if (!(k in guardado) || ap.morta) return; delete guardado[k]; abas.forEach(a => { if (a !== ap && !a.morta) setTimeout(() => a.ouv.storage && a.ouv.storage({key: k}), 1).unref(); }); }, setItem: (k, v) => { if (ap.morta) return; guardado[k] = String(v); abas.forEach(a => { if (a !== ap && !a.morta) setTimeout(() => a.ouv.storage && a.ouv.storage({key: k}), 1).unref(); }); }},
     document: {visibilityState: 'visible', addEventListener: (t, f) => { docOuv[t] = f; }}, addEventListener: (t, f) => { ouv[t] = f; }};
   const de = t => ({upsert: (rs, op) => op && op.ignoreDuplicates ? {select: () => B.chama(rede, 'cria', t, copia(rs))} : B.chama(rede, 'grava', t, copia(rs)),
     update: valores => { const onde = [], q = {match: m => { onde.push(...Object.entries(m)); return q; }, eq: (c, v) => { onde.push([c, v]); return q; }, is: (c, v) => { onde.push([c, v]); return q; }, select: () => q, then: (ok, no) => B.chama(rede, 'muda', t, {onde, valores: copia(valores)}).then(ok, no)}; return q; }, delete: () => ({match: m => { const q = {is: (c, v) => { m = Object.assign({}, m, {[c]: v}); return q; }, select: () => q, then: (ok, no) => B.chama(rede, 'apaga', t, m).then(ok, no)}; return q; }}), select: () => { let f1 = null, corte = null; const q = {order: () => q, limit: () => q, in: (c, vs) => { f1 = [c, vs]; return q; }, gte: (c, v) => { corte = [c, v]; return q; }, range: (i, f) => q.vai().then(r => r.data ? Object.assign(r, {data: r.data.slice(i, f + 1)}) : r),
@@ -62,7 +71,7 @@ async function aparelho(B, o) {
   N.ouvir(t => ap.eventos.push(t)); await N.iniciar(CFG); if (!o.semBaixar) await N.baixar();
   ap.volta = async () => { rede.fora = false; await ap.calmo(); };
   ap.calmo = async () => { for (let i = 0; i < 40; i++) { await N.baixar(); await N.enviar(); await espera(5); if (!N.pendentes()) return; } };
-  ap.visivel = () => docOuv.visibilitychange({type: 'visibilitychange'}); ap.fecha = () => { ap.morta = true; };
+  ap.visivel = () => docOuv.visibilitychange({type: 'visibilitychange'}); ap.fecha = () => { ap.morta = true; rede.fora = true; };
   return ap;
 }
 const SE = {sessao_id: 's1', treino_id: null, data_sessao: '2026-12-28', concluida_em: null};
@@ -423,13 +432,15 @@ test('rodada 3, falha 1: conferir de novo com a linha já na conta não muda nad
   assert.equal(B.tab.tb_medicao[id].valor, 90, 'não cobre'); assert.equal(a.N.pendentes(), 1); const n = B.leituras.length; await a.N.enviar(); assert.equal(B.leituras.length, n, 'espera a hora de tentar de novo');
 });
 
-test('rodada 3, falha 3: com os dois abertos, o treino começado num aparece no outro sem sair da tela; sem mudança, não baixa de novo', {timeout: 15000}, async () => {
+test('rodada 3, falha 3: com os dois abertos, o treino começado num aparece no outro sem sair da tela; sem mudança, não baixa de novo', {timeout: 60000}, async () => {
   const hoje = (d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))(new Date()), B = cenario(), a = await aparelho(B), b = await aparelho(B, {pressa: 100}), baixou = () => b.eventos.filter(e => e === 'dados').length;      // 15 s viram 150 ms
   a.N.grava('tb_sessao', {sessao_id: ID(1), data_sessao: hoje, concluida_em: null}); a.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: ID(11), sessao_id: ID(1), exercicio_id: 'e1', ordem: 1}); a.N.grava('tb_serie', {serie_id: ID(111), sessao_exercicio_id: ID(11), ordem: 1, concluida_em: null}); await a.calmo();
-  await espera(400); assert.ok(b.N.por('tb_sessao', ID(1)), 'viu o treino'); faz(a, ID(111), 40); await a.calmo(); await espera(400); assert.equal(b.N.por('tb_serie', ID(111)).carga_kg, 40, 'viu a série');
-  const n = baixou(); await espera(500); assert.equal(baixou(), n, 'nada mudou, nada baixa');
-  a.N.apagaArvore('tb_sessao', a.N.por('tb_sessao', ID(1))); await a.calmo(); await espera(400); assert.equal(b.N.por('tb_sessao', ID(1)), null, 'viu que foi apagado');
-  b.g.document.visibilityState = 'hidden'; const lidas = B.leituras.length; await espera(400); assert.equal(B.leituras.length, lidas, 'fora da tela não pergunta');
+  // com a máquina ocupada tudo demora mais: espera acontecer, com prazo, em vez de contar tempo
+  const ate = async (f, oque) => { for (let i = 0; i < 400; i++) { if (f()) return; await espera(25); } assert.fail(oque); };
+  await ate(() => b.N.por('tb_sessao', ID(1)) && b.N.por('tb_serie', ID(111)), 'viu o treino'); faz(a, ID(111), 40); await a.calmo(); await ate(() => b.N.por('tb_serie', ID(111)).carga_kg === 40, 'viu a série');
+  let n = -1; await ate(() => { const igual = n === baixou() && !b.N.pendentes(); n = baixou(); return igual; }, 'sossegou'); await espera(300); n = baixou(); await espera(500); assert.equal(baixou(), n, 'nada mudou, nada baixa');
+  a.N.apagaArvore('tb_sessao', a.N.por('tb_sessao', ID(1))); await a.calmo(); await ate(() => !b.N.por('tb_sessao', ID(1)), 'viu que foi apagado');
+  b.g.document.visibilityState = 'hidden'; await espera(300); const lidas = B.leituras.length; await espera(400); assert.equal(B.leituras.length, lidas, 'fora da tela não pergunta');
 });
 
 test('rodada 3, falhas 5 a 7: trazer os dados do aparelho é uma gravação só, não deixa cópia e o histórico fica guardado', {timeout: 30000}, async () => {
@@ -439,6 +450,88 @@ test('rodada 3, falhas 5 a 7: trazer os dados do aparelho é uma gravação só,
   const a = await aparelho(B, {guardado}); lotado(a); a.eventos.length = 0; assert.ok(a.N.importarLocal() > S * 13); assert.ok(a.eventos.filter(e => e === 'escrita').length <= 1); assert.equal(guardado['ps2:c:local'], undefined);
   await a.calmo(); assert.equal(B.linhas('tb_serie').length, S * 12 + 3); assert.deepEqual(Object.keys(guardado).filter(k => /local/.test(k)), []); assert.equal(a.eventos.includes('cheio'), false);
   const b = await aparelho(B, {guardado, fora: true, semBaixar: true}); assert.equal(b.N.linhas('tb_serie').length, S * 12 + 3, 'abre sem internet com tudo');
+});
+
+// ---------- rodada 4: a pessoa muda, cria, apaga e recria linhas enquanto o próprio aparelho envia ----------
+// Com um aparelho só, a regra é uma: o que está na tela depois do último toque é o que fica no banco e na tela.
+const existe = (a, t, id) => !!a.N.por(t, id), feita = (a, id, kg) => { if (existe(a, 'tb_serie', id)) faz(a, id, kg); };
+// Importação com 2 treinos, 2 exercícios (um novo, um que já existia) e 3 séries cada; "kg" muda a carga e "so" traz só o primeiro treino. Como na de verdade, o id da importação é sorteado e os das outras linhas saem do arquivo: importar de novo dá as mesmas linhas debaixo de outra importação.
+function importa(a, kg, so) {
+  const N = a.N, u = x => N.U.uuidDe('imp:' + x), I = N.U.uuid(), ex = u('e'); if (N.linhas('tb_importacao').length) return;
+  const dias = so ? [1] : [1, 2]; N.gravaLote([['tb_importacao', [{importacao_id: I, origem: 'strong', treinos: dias.length}]], ['tb_exercicio', [{exercicio_id: ex, nome: 'Zercher', importacao_id: I, anotacao: null}]], ['tb_exercicio_musculo', [1, 2].map(m => ({exercicio_id: ex, grupo_muscular_id: 'g' + m, fator_volume: 1}))],
+    ['tb_sessao', dias.map(d => ({sessao_id: u('s' + d), importacao_id: I, data_sessao: '2026-11-0' + d, concluida_em: H0}))], ['tb_sessao_exercicio', dias.flatMap(d => [1, 2].map(j => ({sessao_exercicio_id: u('x' + d + j), sessao_id: u('s' + d), exercicio_id: j === 1 ? ex : 'e1', ordem: j})))],
+    ['tb_serie', dias.flatMap(d => [1, 2].flatMap(j => [1, 2, 3].map(k => ({serie_id: u('r' + d + j + k), sessao_exercicio_id: u('x' + d + j), ordem: k, carga_kg: kg + k, repeticoes: 10, concluida_em: H0}))))]]);
+  muda(a, 'tb_exercicio', 'e2', {importacao_id: I});
+}
+function desfaz(a) {
+  const N = a.N, i = N.linhas('tb_importacao')[0]; if (!i) return; const exs = N.de('tb_exercicio', 'importacao_id', i.importacao_id).map(e => e.exercicio_id); N.apagaArvore('tb_importacao', i);
+  exs.forEach(x => { if (x !== 'e2' && !N.de('tb_sessao_exercicio', 'exercicio_id', x).length) N.apagaArvore('tb_exercicio', N.por('tb_exercicio', x)); });
+}
+const treino = (a, kg) => { a.N.grava('tb_sessao', {sessao_id: ID(1), data_sessao: '2026-12-28', concluida_em: null, observacao: 'de novo'}); a.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: ID(11), sessao_id: ID(1), exercicio_id: 'e2', ordem: 1, treino_exercicio_id: null}); [1, 2].forEach(k => a.N.grava('tb_serie', {serie_id: ID(110 + k), sessao_exercicio_id: ID(11), ordem: k, carga_kg: kg, repeticoes: 10, concluida_em: k === 1 ? H0 : null})); };
+const apagaTreino = a => { const s = a.N.por('tb_sessao', ID(1)); if (s) a.N.apagaArvore('tb_sessao', s); }, daImp = (a, x) => a.N.U.uuidDe('imp:' + x);
+const PASSOS = {
+  'marca': (a, r) => { [111, 112, 114].forEach((i, n) => feita(a, ID(i), 40 + n + r)); feita(a, daImp(a, 'r111'), 70 + r); feita(a, daImp(a, 'r223'), 71 + r); },
+  'corrige': (a, r) => { if (existe(a, 'tb_serie', ID(111))) muda(a, 'tb_serie', ID(111), {carga_kg: 90 + r, rir: 2}); if (existe(a, 'tb_sessao', ID(1))) muda(a, 'tb_sessao', ID(1), {observacao: 'nota ' + r}); muda(a, 'tb_medicao', existe(a, 'tb_medicao', 'm1') ? 'm1' : 'm2', {valor: 80.4567 + r}); },
+  'desmarca': a => { [111, 114].forEach(i => { if (existe(a, 'tb_serie', ID(i))) muda(a, 'tb_serie', ID(i), {concluida_em: null}); }); },
+  'mais série': (a, r) => { if (!existe(a, 'tb_sessao_exercicio', ID(11))) return; const n = a.N.de('tb_serie', 'sessao_exercicio_id', ID(11)).reduce((m, x) => Math.max(m, x.ordem), 0) + 1; a.N.grava('tb_serie', {serie_id: existe(a, 'tb_serie', ID(114)) ? a.N.U.uuid() : ID(114), sessao_exercicio_id: ID(11), ordem: n, carga_kg: 30 + r, repeticoes: 9, concluida_em: r % 2 ? H0 : null}); },
+  'tira série': a => { [114, 112].forEach(i => { const x = a.N.por('tb_serie', ID(i)); if (x) a.N.apaga('tb_serie', x); }); },
+  'troca ordem': a => { const [x, y] = [ID(11), ID(12)].map(i => a.N.por('tb_sessao_exercicio', i)); if (x && y) { muda(a, 'tb_sessao_exercicio', ID(11), {ordem: y.ordem}); muda(a, 'tb_sessao_exercicio', ID(12), {ordem: x.ordem}); } },
+  'apaga treino': apagaTreino, 'apaga e recria treino': (a, r) => { apagaTreino(a); treino(a, 55 + r); }, 'cria treino': (a, r) => { if (!existe(a, 'tb_sessao', ID(1))) treino(a, 65 + r); },
+  'tira da rotina e apaga': a => { const te = a.N.por('tb_treino_exercicio', 'te1'); if (te) a.N.apaga('tb_treino_exercicio', te); apagaTreino(a); },
+  'importa': (a, r) => importa(a, 100 + r), 'desfaz': desfaz, 'desfaz e importa': (a, r) => { desfaz(a); importa(a, 200 + r); }, 'desfaz e importa menos': (a, r) => { desfaz(a); importa(a, 300 + r, true); },
+  'apaga e recria peso': (a, r) => { const m = a.N.linhas('tb_medicao')[0]; a.N.apaga('tb_medicao', m); a.N.grava('tb_medicao', Object.assign({}, m, {valor: 70 + r})); }
+};
+const TELA = ['tb_importacao', 'tb_exercicio', 'tb_exercicio_musculo', 'tb_treino_exercicio', 'tb_sessao', 'tb_sessao_exercicio', 'tb_serie', 'tb_medicao'];
+const foto = o => TELA.flatMap(t => o(t).map(r => t + ' ' + JSON.stringify(Object.entries(r).filter(e => e[1] != null && !/registrada_em/.test(e[0])).sort()))).sort();
+const difere = (x, y) => x.filter(l => !y.includes(l)).slice(0, +process.env.LINHAS || 4).join('\n');
+function bancoCheio() {
+  const B = comTreinoPronto(); B.poe('tb_plano', {plano_id: 'p1', nome: 'P', vigente_desde: '2026-12-01', vigente_ate: null}); B.poe('tb_treino', {treino_id: 't1', plano_id: 'p1', nome: 'A', ordem: 1}); B.poe('tb_treino_exercicio', {treino_exercicio_id: 'te1', treino_id: 't1', exercicio_id: 'e1', ordem: 1});
+  B.tab.tb_sessao_exercicio[ID(11)].treino_exercicio_id = 'te1'; B.tab.tb_sessao_exercicio[ID(12)].treino_exercicio_id = null; return B;
+}
+// Começa com "antes" já na conta, envia "primeiro" e, no pedido n desse envio, faz "segundo". quando: antes ou depois de o banco atender o pedido. fim: a resposta chega, se perde, ou o app é encerrado sem ela; "não chega": o pedido saiu e nem chegou ao banco; "perde a seguinte": esta chega e a da próxima gravação, que já leva a mudança, se perde.
+async function duranteEnvio({antes, primeiro, segundo, n, quando, fim, abas}) {
+  const B = bancoCheio(); let a = await aparelho(B, {nome: 'A'}); if (antes) { antes.forEach(p => PASSOS[p](a, 1)); await a.calmo(); }
+  const b = abas ? await aparelho(B, {nome: 'A', guardado: a.guardado}) : a; let conta = 0, foi = false, tela = null;
+  const mexe = async () => { foi = true; if (abas) await espera(4); segundo.forEach((p, i) => PASSOS[p](b, 10 + i)); tela = foto(t => b.N.linhas(t)); if (abas) await espera(4); };
+  B.antes = async (op, t, rede) => { if (!foi && quando === 'antes' && ++conta === n) { await mexe(); if (fim === 'perde a seguinte') rede.falta = 2; else if (fim === 'não chega') { rede.cai = fim; rede.corta = rede.fora = true; } else if (fim !== 'chega') rede.cai = fim; } };
+  B.atraso = () => 0; B.depois = async (op, t, rede) => { if (!foi && quando === 'depois' && ++conta === n) { await mexe(); if (fim === 'perde a seguinte') rede.falta = 2; else if (fim !== 'chega') rede.cai = fim; } };
+  B.perde = (op, t, rede) => { if (rede.falta && (rede.falta === 2 || op !== 'le') && !--rede.falta) rede.cai = 'perde'; if (!rede.cai) return false; rede.fora = true; return true; };
+  primeiro.forEach(p => PASSOS[p](a, 5)); await a.N.enviar(); if (!foi) return false; B.antes = B.depois = null; for (let i = 0; i < 3 && a.rede.falta; i++) await a.N.enviar(); a.rede.falta = 0;
+  if (a.rede.cai) { const morre = a.rede.cai === 'morre'; a.rede.cai = b.rede.cai = null; if (morre) { await espera(3); a.fecha(); b.fecha(); a = await aparelho(B, {nome: 'A', guardado: a.guardado, fora: true, semBaixar: true}); } a.rede.fora = b.rede.fora = false; }
+  await a.calmo(); if (abas) { await b.calmo(); await a.calmo(); } await a.N.baixar(); const la = foto(t => B.linhas(t).map(r => Object.assign({}, r))), aqui = foto(t => a.N.linhas(t)), onde = JSON.stringify({antes, primeiro, segundo, n, quando, fim, abas});
+  assert.equal(difere(tela, la) + '\n>>\n' + difere(la, tela), '\n>>\n', onde + ': o banco ficou diferente da tela'); assert.equal(difere(aqui, la) + difere(la, aqui), '', onde + ': a tela ficou diferente do banco'); assert.equal(a.N.pendentes(), 0, onde); return true;
+}
+const PRIMEIROS = [[null, ['marca', 'mais série', 'corrige']], [null, ['importa']], [['importa'], ['desfaz']], [['importa'], ['desfaz e importa']], [null, ['tira da rotina e apaga']], [['mais série'], ['troca ordem', 'tira série']], [null, ['apaga e recria treino', 'apaga e recria peso']], [null, ['tira série', 'apaga e recria treino', 'tira série', 'apaga treino']]];
+// Roda um quarto das combinações, um quarto diferente por caso, e todas nos começos que tiram algo antes de apagar o treino; TUDO=1 roda todas.
+for (const [antes, primeiro] of PRIMEIROS) test('rodada 4: ' + primeiro.join(', ') + ', com cada mudança em cada ponto de espera do envio', {timeout: 120000}, async () => {
+  const falhas = []; let quantos = 0, i = PRIMEIROS.findIndex(x => x[1] === primeiro);
+  await Promise.all(Object.keys(PASSOS).flatMap(p => ['antes', 'depois'].flatMap(quando => ['chega', 'perde', 'morre', 'perde a seguinte', 'não chega'].map(async fim => {
+    if (fim === 'não chega' && quando === 'depois') return;
+    if (i++ % 4 && !/^tira/.test(primeiro[0]) && !process.env.TUDO) return;
+    for (let n = 1; n < 60; n++) { try { if (!await duranteEnvio({antes, primeiro, segundo: [p], n, quando, fim})) break; quantos++; } catch (e) { falhas.push(e.message.slice(0, 1200)); quantos++; } }
+  }))));
+  assert.equal(falhas.length, 0, falhas.length + ' de ' + quantos + ' falharam:\n' + falhas.slice(0, +process.env.MOSTRA || 3).join('\n\n')); assert.ok(quantos > 10);
+});
+
+// Sorteio: vários toques em pontos quaisquer do envio e da descida, com respostas perdidas, app encerrado e, às vezes, duas abas. SEMENTES=2000 roda mais; SEMENTE=n começa em n; TRACO=1 mostra os pedidos.
+async function sorteio(semente, abas) {
+  let z = semente * 7919; const R = () => { z |= 0; z = z + 0x6D2B79F5 | 0; let t = Math.imul(z ^ z >>> 15, 1 | z); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }, nomes = Object.keys(PASSOS), pega = xs => xs[Math.floor(R() * xs.length)];
+  const B = bancoCheio(), hist = []; let a = await aparelho(B, {nome: 'A', trava: abas}), b = abas ? await aparelho(B, {nome: 'A', guardado: a.guardado, trava: true}) : a, tela = null, restam = 8 + Math.floor(R() * 6), solto = false, passo = 0;
+  let vez = Promise.resolve(); const toca = () => (vez = vez.then(toque)), toque = async () => { if (solto || restam <= 0) return; restam--; const x = abas && R() < .5 ? b : a, p = pega(nomes); if (abas) await espera(4); if (solto || x.morta) return; hist.push((x === a ? '' : 'b:') + p); PASSOS[p](x, 10 + passo++); tela = foto(t => x.N.linhas(t)); if (abas) await espera(4); };
+  B.antes = async (op, t, rede) => { if (R() < .22) await toca(); if (!solto && op !== 'le' && R() < .06) { rede.corta = true; hist.push('não chegou ' + op + ' ' + t.slice(3)); } }; B.depois = async () => { if (R() < .22) await toca(); }; B.atraso = () => solto ? 0 : Math.floor(R() * 4);
+  if (process.env.TRACO) { const ch0 = B.chama; B.chama = async (r, op, t, x) => { const z = await ch0(r, op, t, x); if (op !== 'le' || x) hist.push('[' + op + ' ' + t.slice(3) + ' ' + (op === 'le' ? x[1].length : op === 'cria' ? x.length : JSON.stringify(x).slice(0, 80)) + (z.error ? ' ERRO ' + z.error.message : ' ' + (z.data || []).length) + ']'); return z; }; }
+  B.perde = (op, t, rede) => { if (solto || R() > .12) return false; hist.push('perdeu ' + op + ' ' + t.slice(3)); return true; };
+  for (let i = 0; i < 40 && restam > 0; i++) {
+    if (R() < .4) await toca(); const vai = [a.N.enviar()]; if (R() < .4) vai.push((abas && R() < .5 ? b : a).N.baixar()); if (abas && R() < .5) vai.push(b.N.enviar()); await Promise.all(vai);
+    if (R() < .12) { await espera(3); a.fecha(); b.fecha(); hist.push('fechou'); a = await aparelho(B, {nome: 'A', guardado: a.guardado, semBaixar: true, trava: abas}); b = abas ? await aparelho(B, {nome: 'A', guardado: a.guardado, semBaixar: true, trava: true}) : a; }
+  }
+  solto = true; await espera(5); await a.calmo(); if (abas) { await b.calmo(); await a.calmo(); } await a.N.baixar(); const la = foto(t => B.linhas(t)), aqui = foto(t => a.N.linhas(t)), t0 = tela || la, onde = 'semente ' + semente + ': ' + hist.join(' > ');
+  assert.equal(difere(t0, la) + '\n>>\n' + difere(la, t0), '\n>>\n', onde + ': o banco ficou diferente da tela'); assert.equal(difere(aqui, la) + difere(la, aqui), '', onde + ': a tela ficou diferente do banco'); assert.equal(a.N.pendentes(), 0, onde + ': fila');
+}
+for (const abas of [false, true]) test('rodada 4: sorteio de toques durante o envio e a descida' + (abas ? ', com duas abas' : ''), {timeout: 300000}, async () => {
+  const ini = +process.env.SEMENTE || 1, quantas = +process.env.SEMENTES || 60, falhas = [];
+  for (let i = ini; i < ini + quantas; i += 20) await Promise.all(Array.from({length: Math.min(20, ini + quantas - i)}, (_, j) => sorteio(i + j, abas).catch(e => falhas.push(e.message.slice(0, 1500)))));
+  assert.equal(falhas.length, 0, falhas.length + ' de ' + quantas + ' falharam:\n' + falhas.slice(0, +process.env.MOSTRA || 3).join('\n\n'));
 });
 
 test('baixarNova: com uma descida em curso, faz outra que começa depois do pedido', {timeout: 15000}, async () => {
