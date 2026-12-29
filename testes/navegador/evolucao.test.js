@@ -33,6 +33,7 @@ const semeia = pag => pag.evaluate(() => {
   window.__app.render(true);
 });
 const vai = async pag => { await pag.click('#tabs a[href="#evolucao"]'); await pag.waitForSelector('[data-ev="musculos"]'); };
+const toca = async (pag, sel, x, y) => { const p = await pag.locator(sel).evaluate((el, [x, y]) => { el.scrollIntoView({block: 'center'}); const q = new DOMPoint(x, y).matrixTransform(el.getScreenCTM()); return [q.x, q.y]; }, [x, y]); await pag.mouse.click(p[0], p[1]); };   // no ponto do desenho, como o dedo
 const txt = (pag, s) => pag.locator(s).textContent(), semVazar = pag => pag.evaluate(() => { const m = document.querySelector('#app'); return document.documentElement.scrollWidth <= innerWidth && m.scrollWidth <= m.clientWidth + 1; });
 
 test('sem treino: a tela abre, explica e o mapa fala que não há treino', async () => {
@@ -48,13 +49,25 @@ test('mapa do corpo em 360 px: cor, texto e lista dizem a mesma coisa, por toque
   const {ctx, pag, erros} = await abre(360, 740); await semeia(pag); await vai(pag);
   const nivel = await pag.evaluate(() => Object.fromEntries(window.EV.musculos('sem').grupos.map(x => [x.id, x.nivel])));
   for (const id of Object.keys(nivel)) { assert.ok(await pag.locator(`.ev-m[data-m="${id}"].ev-${nivel[id]}`).count() >= 1, id); assert.equal(await pag.locator(`[data-a="ev-mus"][data-v="${id}"] .ev-q.ev-${nivel[id]}`).count(), 1, id + ' na lista'); }
-  await pag.locator('.ev-m[data-m="costas"] path').nth(2).click();
-  assert.match(await txt(pag, '.ev-sel'), /^Costas: .*séries, /); assert.equal(await pag.locator('.ev-m.on').getAttribute('data-m'), 'costas');
-  assert.equal(await pag.getAttribute('[data-a="ev-mus"][data-v="costas"]', 'aria-expanded'), 'true'); assert.ok(await pag.locator('.ev-mus ul li').count() >= 1);
+  await toca(pag, '.ev-mapa', 392 + 150, 330);                                                                        // grande dorsal, na vista de costas
+  assert.match(await txt(pag, '.ev-det .ev-sel'), /^Costas: .*séries, /); assert.deepEqual(await pag.locator('.ev-m.on').evaluateAll(xs => Array.from(new Set(xs.map(x => x.dataset.m)))), ['costas']);
+  assert.ok(await pag.locator('.ev-det .ev-ps li').count() >= 2, 'mostra as partes'); assert.ok(await pag.locator('.ev-det .ev-de li').count() >= 1, 'mostra de onde vieram');
+  await toca(pag, '.ev-mapa', 392 + 150, 330); assert.equal(await pag.locator('.ev-m.on').count(), 0, 'tocar de novo fecha');
   await pag.focus('[data-a="ev-mus"][data-v="peito"]'); await pag.keyboard.press('Enter');
-  assert.match(await txt(pag, '.ev-sel'), /^Peito: /); assert.equal(await pag.evaluate(() => document.activeElement.dataset.v), 'peito', 'o foco continua no botão');
-  await pag.click('[data-a="ev-per"][data-v="a1"]'); assert.match(await txt(pag, '.ev-sel'), /séries por semana/); assert.match(await txt(pag, '.ev-lista'), /% do total/);
+  assert.equal(await pag.getAttribute('[data-a="ev-mus"][data-v="peito"]', 'aria-expanded'), 'true'); assert.match(await txt(pag, '.ev-ab .ev-sel'), /^Peito: /); assert.equal(await pag.evaluate(() => document.activeElement.dataset.v), 'peito', 'o foco continua no botão');
+  await pag.click('[data-a="ev-per"][data-v="a1"]'); assert.match(await txt(pag, '.ev-ab .ev-sel'), /séries por semana/); assert.match(await txt(pag, '.ev-lista'), /% do total/);
   assert.ok(await semVazar(pag)); assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('mapa: toque ao lado do músculo vale, o que falta e Ver exercícios levam ao lugar certo, e Descanso conta os dias', async () => {
+  const {ctx, pag, erros} = await abre(360, 740, {modo: 'escuro', cor: 'anilha'}); await semeia(pag); await vai(pag);
+  await toca(pag, '.ev-mapa', 392 + 72, 232); assert.match(await txt(pag, '.ev-det .ev-sel'), /^Ombros: /, 'fora do desenho, a poucos milímetros da parte de trás do ombro');
+  const falta = pag.locator('[data-a="ev-falta"]').first(), m = await falta.getAttribute('data-v'); await falta.click(); assert.equal(await pag.locator('.ev-m.on').first().getAttribute('data-m'), m);
+  await pag.click('.ev-det [data-x=explora]'); await pag.waitForSelector('.ex-pg .ex-l'); assert.equal(await pag.inputValue('#ex-m-pg'), m);
+  await pag.locator('.ex-pg .ex-p').first().click(); await pag.waitForSelector('.ex-mus .mc'); await pag.click('.ex-pg [data-x=volta]'); await pag.click('.ex-pg [data-x=volta]'); await pag.waitForFunction(() => !document.querySelector('.ex-pg').open);
+  await pag.click('[data-a="ev-ver"][data-v="descanso"]'); const dias = await pag.evaluate(() => window.EV.descanso().grupos.filter(x => x.dias === 0).map(x => x.nome)); assert.ok(dias.length);
+  assert.match(await txt(pag, `.ev-l:has(b:text-is("${dias[0]}"))`), /hoje/); assert.match(await pag.getAttribute('.ev-mapa', 'aria-label'), new RegExp(dias[0] + ': hoje')); assert.ok(await semVazar(pag));
+  assert.deepEqual(erros, []); await ctx.close();
 });
 
 test('mais feitos levam ao gráfico do exercício', async () => {

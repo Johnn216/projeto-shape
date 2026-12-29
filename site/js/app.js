@@ -127,7 +127,7 @@
     const AJ = window.AJ;
     return `<section class="hero aj-hero larga"><div class="in"><p class="eyebrow">Do seu jeito</p><h1 class="titulo">Ajustes</h1></div></section>${faixa()}
     <div class="col grade"><div class="coluna">${AJ.aparencia()}${AJ.treino.cartao()}</div>
-    <div class="coluna">${AJ.treino.calculadora()}${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${window.DD.cartao()}${cRecusados()}${cConta()}</div></div>`;
+    <div class="coluna">${AJ.treino.calculadora()}${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${window.DD.cartao()}${cRecusados()}${cConta()}${window.MC.credito()}</div></div>`;
   }
 
   // ---------- moldura ----------
