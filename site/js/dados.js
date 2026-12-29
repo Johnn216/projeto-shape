@@ -76,13 +76,16 @@
       : H ? {ini: col('start_time'), fim: col('end_time'), tit: col('title'), ex: col('exercise_title'), obsT: col('description'), obsE: col('exercise_notes'), sup: col('superset_id'), tipo: col('set_type'), carga: col('weight_kg', 'weight_lbs'), reps: col('reps'), rpe: col('rpe'), tempo: col('duration_seconds')}
         : {ini: col('date'), tit: col('workout name'), ex: col('exercise name'), obsT: col('workout notes'), obsE: col('notes'), sup: () => '', tipo: col('set order'), carga: col('weight (kg)', 'weight (lbs)', 'weight (lb)', 'weight'), reps: col('reps'), rpe: col('rpe'), tempo: col('seconds')};
     const dur = col('duration (sec)', 'workout duration', 'duration'), unL = col('weight unit'), unD = col('distance unit'), metros = col('distance (meters)', 'distancia (m)'), km = col('distance_km', 'distance (km)'), mi = col('distance_miles', 'distance (miles)'), dist = col('distance');
-    const pausa = col('pausa (min)'), deload = col('deload'), esforco = col('esforco'), ordem = col('ordem'), sobraC = col('sobra'), equip = col('equipamento'), grupo = col('grupo muscular'), tx = S ? csv.texto : s => s;
+    const pausa = col('pausa (min)'), minutos = col('duracao (min)'), deload = col('deload'), esforco = col('esforco'), ordem = col('ordem'), sobraC = col('sobra'), equip = col('equipamento'), grupo = col('grupo muscular'), tx = S ? csv.texto : s => s;
     const porChave = new Map(), out = {origem, treinos: [], medidas: [], ignoradas: 0, semUnidade: false}, TS = {}; if (S) N.linhas('tb_tipo_serie').forEach(t => { TS[sem(t.nome)] = t.tipo_serie_id; });
     for (const l of c.linhas) {
       const nome = corta(tx(f.ex(l)).replace(/\s+/g, ' '), 80), tp = sem(f.tipo(l)); if (origem === 'strong' && /^(rest timer|note)$/.test(tp)) continue;
       const ini = dataHora(f.ini(l)); if (!ini || !nome || nome.length < 2) { out.ignoradas++; continue; }
       const titulo = corta(tx(f.tit(l)).replace(/\s+/g, ' '), 60) || 'Treino', k = ini + '|' + titulo; let t = porChave.get(k);
-      if (!t) { const fim = f.fim ? dataHora(f.fim(l)) : soma(ini, duracao(dur(l)));
+      if (!t) { let fim = f.fim ? dataHora(f.fim(l)) : soma(ini, duracao(dur(l)));
+        // O Excel corta os segundos do início e do fim: a coluna Duração devolve o que faltou. Diferença maior é correção à mão, e vale o fim.
+        const seg = S ? ((numero(minutos(l)) || 0) + (numero(pausa(l)) || 0)) * 60 : 0, dif = fim && seg > 0 ? (local(fim) - local(ini)) / 1000 - seg : 0;
+        if (seg > 0 && fim && (fim === ini || Math.abs(dif) > 1.5) && Math.abs(dif) < 61) fim = soma(ini, Math.max(1, Math.round(seg)));
         t = {titulo, inicio: ini, fim: fim && fim > ini ? fim : ini, obs: null, pausa: Math.round((numero(pausa(l)) || 0) * 60), deload: sem(deload(l)) === 'sim', esforco: numero(esforco(l)), exs: [], sups: []}; porChave.set(k, t); out.treinos.push(t); }
       t.obs = t.obs || corta(tx(f.obsT(l)), 600);
       const bloco = S ? ordem(l) + '|' + nome : nome; let e = t.exs.find(x => x.bloco === bloco); if (!e) { e = {bloco, nome, obs: null, sup: null, equip: sem(equip(l)), grupo: sem(grupo(l)), series: []}; t.exs.push(e); }
