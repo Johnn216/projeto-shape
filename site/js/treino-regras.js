@@ -38,6 +38,9 @@
   const umDegrau = (c, b, d, padrao) => naEscala(c, b, (v, s, lb) => degrau(v, s || (lb ? 2 * padrao : padrao), lb, d));
   // Com anilhas, o peso leve não fica abaixo da barra vazia, a não ser que a série já esteja nela.
   function naoMenosQueABarra(c, b, teto) { const nome = {barra: 'barra_kg', smith: 'smith_kg', maquina_anilha: 'maquina_anilha_kg'}[b.equip && b.equip.tipo_equipamento_id], v = nome ? naEscala(+prefs()[nome] || 0, b, (x, s) => arred(x, s || 1)) : 0; return c < v && v < teto ? v : c; }
+  // Peso do corpo e elástico não têm degrau próprio. O que se prende no cinto ou se segura são anilhas: 2,5 kg ou 5 lb, como no treinador.
+  // Na ajuda vale o degrau da máquina, 5 kg ou 10 lb.
+  const passoSolto = med => med.id === 'corpo_ajuda' ? 5 : /^corpo_|^(tempo|distancia)_carga$/.test(med.id) ? 2.5 : 0;
   // Passo dos botões de carga, na unidade da pessoa.
   function passoCarga(ex, p) { const eq = equipDe(ex); if (g.CALC && eq && +eq.incremento_kg > 0) return g.CALC.passo(eq, p); return eq ? 1 : 2.5; }
 
@@ -96,8 +99,8 @@
   const sessoesDe = (exId, antes, serve) => T.historico(exId, antes).map(h => ({data: h.data, deload: h.deload, segura: h.segura, series: h.series.filter(x => !drop(x) && serve(x))})).filter(h => h.series.length);
   function alvosDe(te) { return te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')) : []; }
   function dica(it, d, tid) {
-    const exId = it.se.exercicio_id, ex = linhaEx(exId), med = medida(exId), eq = equipDe(ex), p = prefs(), te = it.te0 || it.te, dia = it.dia || {}, outro = te.treino_exercicio_id && te.exercicio_id !== exId,
-      base = {med, alvos: outro ? alvosDe(te).map(a => Object.assign({}, a, {carga_kg: null})) : alvosDe(te), passo: eq ? +eq.incremento_kg : 2.5, equip: eq, porLado: !!(eq && eq.carga_por_lado)};
+    const exId = it.se.exercicio_id, ex = linhaEx(exId), med = medida(exId), eq = equipDe(ex), p = prefs(), te = it.te0 || it.te, dia = it.dia || {}, outro = te.treino_exercicio_id && te.exercicio_id !== exId, solto = eq && !(+eq.incremento_kg > 0) ? passoSolto(med) : 0,
+      base = {med, alvos: outro ? alvosDe(te).map(a => Object.assign({}, a, {carga_kg: null})) : alvosDe(te), passo: solto || (eq ? +eq.incremento_kg : 2.5), solto: solto > 0, equip: solto ? Object.assign({}, eq, {incremento_kg: solto}) : eq, porLado: !!(eq && eq.carga_por_lado)};
     let px;
     if (med.r && med.id !== 'corpo_ajuda') {
       px = T.proxima(te, d, exId, dia);
@@ -165,8 +168,8 @@
     // Drop: um degrau abaixo da série logo antes dele, feita ou não. Na barra com ajuda, ficar mais leve é ter mais ajuda.
     if (c == null && drop(x)) {
       const l = it.series.slice(0, j).map((y, n) => aquec(y) ? -1 : n).reduce((a, n) => Math.max(a, n), -1), de = l < 0 ? px.carga : previsto(it, l, px).c;
-      if (med.id === 'corpo_ajuda') c = de == null ? de : Math.min(LIM.cargaMax, naEscala(de, px, (v, s, lb) => Math.max(degrau(v, s || 1, lb, 1), arred(v * 1.2, s || 1))));
-      else c = de > 0 ? naoMenosQueABarra(naEscala(de, px, (v, s, lb) => s ? Math.min(degrau(v, s, lb, -1), arred(v * 0.8, s)) : arred(v * 0.8, 1)), px, de) : de;
+      if (med.id === 'corpo_ajuda') c = de == null ? de : Math.min(LIM.cargaMax, naEscala(de, px, (v, s, lb) => Math.max(degrau(v, s || 1, lb || px.solto, 1), arred(v * 1.2, s || 1))));
+      else c = de > 0 ? naoMenosQueABarra(naEscala(de, px, (v, s, lb) => s ? Math.min(degrau(v, s, lb || px.solto, -1), arred(v * 0.8, s)) : arred(v * 0.8, 1)), px, de) : de;
     }
     const u = px.ultima, uj = u && u.series[Math.min(k, u.series.length - 1)], manual = px.tipo === 'manual' && !!u;
     // Progressão desligada: cada série repete a dela, a não ser que hoje a pessoa já esteja usando outra carga.
