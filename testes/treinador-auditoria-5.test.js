@@ -63,5 +63,5 @@ test('5L3: quem se pesa pouco não vê a meta mudar mais de 200 kcal de um dia p
 test('5M5: com dois anos de uso a média de 7 dias não é refeita a cada chamada, e muda na hora com uma pesagem nova', () => {
   conta(ELE); for (let i = 0; i < 730; i++) pesa(dia(i), 75 + (i % 3) * 0.2); const d = dia(729), a = T.peso(d); assert.equal(a.serie, T.peso(d).serie, 'a mesma conta'); a.atual = 0; assert.ok(T.peso(d).atual > 70, 'quem recebe não estraga a conta guardada');
   const lento = i => { const xs = a.serie.slice(Math.max(0, i - 6), i + 1).map(x => x.peso); return xs.reduce((s, x) => s + x, 0) / xs.length; }; [0, 3, 6, 400, 729].forEach(i => assert.ok(Math.abs(a.serie[i].media - lento(i)) < 1e-9));
-  const antes = T.peso(d).atual; pesa(d, 90); assert.ok(T.peso(d).atual > antes + 1); const m = T.medicoes('peso_kg'); m.pop(); assert.equal(T.medicoes('peso_kg').length, m.length + 1, 'a lista devolvida é uma cópia');
+  const antes = T.peso(d).atual; pesa(d, 81); assert.ok(T.peso(d).atual > antes + 0.7); const m = T.medicoes('peso_kg'); m.pop(); assert.equal(T.medicoes('peso_kg').length, m.length + 1, 'a lista devolvida é uma cópia');
 });

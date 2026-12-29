@@ -152,6 +152,16 @@ test('ganho com a meta batida não fala em déficit; peso que voltou depois da m
   await c('[data-a=cp-manter]'); await pag.waitForFunction(() => window.T.fase().tipo_fase_id === 'manutencao'); assert.equal(await pag.evaluate(() => +window.T.fase().peso_meta_kg), 81); await fim();
 });
 
+test('6G1, 6M1 e 6L2 na tela: ganho anotando 70% não pede para comer menos, avisa do peso baixo, e a pesagem absurda pede conferência', async () => {
+  const {pag, larga, redesenha, fim} = await abre({tela: {width: 360, height: 740}});
+  await pag.evaluate(() => { const {N, T} = window, U = N.U, h = U.hoje(), de = U.addDias(h, -45); N.grava('tb_perfil', Object.assign({}, N.linhas('tb_perfil')[0], {altura_cm: 175})); N.linhas('tb_medicao').slice().forEach(m => N.apaga('tb_medicao', m)); N.linhas('tb_meta').slice().forEach(l => N.grava('tb_meta', Object.assign({}, l, {vigente_desde: de}, l.indicador_id === 'kcal' ? {valor: 2300, origem_meta_id: 'algoritmo'} : null)));
+    N.linhas('tb_fase').slice().forEach(l => N.grava('tb_fase', Object.assign({}, l, {tipo_fase_id: 'bulking', peso_inicial_kg: 50, peso_meta_kg: 56, ritmo_min_pct_semana: 0.25, ritmo_max_pct_semana: 0.5, data_inicio: de})));
+    for (let i = 45; i >= 0; i--) { const d = U.addDias(h, -i); if (i) N.grava('tb_refeicao', {refeicao_id: U.uuid(), data_refeicao: d, tipo_refeicao_id: 'almoco', descricao: 'x', kcal: 1610, proteina_g: 90, carboidrato_g: 0, gordura_g: 0}); N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: d, valor: i ? 50 + (i % 3) * 0.1 : 5 * 7, origem_medicao_id: 'manual'}); } });
+  const aj = await pag.evaluate(() => { const a = window.T.ajusteCalorias(window.N.U.hoje()); return a && a.sugerida - a.atual; }); assert.ok(aj === null || aj > 0, 'ajuste ' + aj);
+  for (const [tela, res] of [['hoje', [/Peso abaixo do saudável para a sua altura[^]*ainda não está subindo/]], ['corpo', [/Confira o número: 35(,0)? kg está muito longe das suas outras pesagens/, /Abaixo do saudável/, /Só pela anotação seriam/]]]) { await pag.goto(srv.url + '#' + tela); await redesenha(); await pag.waitForTimeout(200); const x = await pag.textContent('main'); res.forEach(re => assert.match(x, re, tela)); assert.doesNotMatch(x, /undefined|NaN/); assert.ok(await larga() <= 0, tela); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/r6-' + tela + '.png', fullPage: true}); }
+  await fim();
+});
+
 // Dois aparelhos na mesma conta. O celular ficou aberto com dados antigos; o computador criou outra meta.
 async function doisAparelhos() {
   const nuvem = criar(), s = await iniciar(nuvem.troca), dia = d => new Date(Date.parse('2026-12-28T12:00:00Z') - d * 864e5).toISOString().slice(0, 10), u = {usuario_id: 'conta-1'};

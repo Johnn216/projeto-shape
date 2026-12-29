@@ -31,7 +31,8 @@
     const u = ui(), d = u.cpData || h, hj = d === h, ms = T.medicoes('peso_kg'), reg = T.medicao('peso_kg', d), ant = ms.filter(m => m.data_medicao < d).pop(), p = T.peso(h);
     const v = u.cpPeso !== undefined ? u.cpPeso : reg ? +reg.valor : ant ? +ant.valor : null;
     let nota;
-    if (reg && hj && p && Math.abs(reg.valor - p.atual) >= 0.05) nota = `Registrado. ${num(Math.abs(reg.valor - p.atual))} kg ${reg.valor < p.atual ? 'abaixo' : 'acima'} da sua média de 7 dias.`;
+    if (reg && hj && T.pesoEstranho(h)) nota = `Confira o número: ${num(reg.valor)} kg está muito longe das suas outras pesagens. Ele fica na lista, mas não entra na média nem nas sugestões.`;
+    else if (reg && hj && p && Math.abs(reg.valor - p.atual) >= 0.05) nota = `Registrado. ${num(Math.abs(reg.valor - p.atual))} kg ${reg.valor < p.atual ? 'abaixo' : 'acima'} da sua média de 7 dias.`;
     else if (reg) nota = hj ? 'Registrado hoje.' : 'Já há uma pesagem neste dia: salvar troca o valor.';
     else if (ant) nota = `Última pesagem: ${num(ant.valor)} kg em ${fmtData(ant.data_medicao)}. Ajuste e salve.`;
     else nota = 'Em jejum, ao acordar, sempre na mesma balança.';
@@ -49,7 +50,7 @@
     const s = p.serie, dias = diasEntre(s[0].data, s[s.length - 1].data), per = u.cpPer != null ? u.cpPer : dias > 120 ? 90 : 0, de = per ? addDias(h, -per) : s[0].data;
     let jan = s.filter(m => m.data >= de); if (jan.length < 2) jan = s.slice(-2);
     const sem = T.semDeficit(), meta = p.fase && !sem ? +p.fase.peso_meta_kg : null, ops = [[30, '30 dias'], [90, '90 dias'], [0, 'Tudo']].filter(o => !o[0] || dias > o[0] + 5);
-    const desde = p.fase ? p.atual - p.fase.peso_inicial_kg : null, cv = curva(jan, meta), st = p.abaixo && p.status !== 'rapido' && (p.fase || {}).tipo_fase_id !== 'bulking' ? ['warn', 'Abaixo do saudável'] : p.longe ? ['', 'Longe da meta'] : p.bateu ? ['good', 'Meta atingida'] : ST[p.status] || ST.sem_dados, manter = !!p.fase && (sem || p.fase.tipo_fase_id === 'manutencao') && p.status === 'ok' && !p.abaixo;      // sem = a meta salva é baixa demais: nada aqui conta o caminho até ela
+    const desde = p.fase ? p.atual - p.fase.peso_inicial_kg : null, cv = curva(jan, meta), st = p.abaixo && p.status !== 'rapido' && ((p.fase || {}).tipo_fase_id !== 'bulking' || p.status !== 'ok' || p.bateu) ? ['warn', 'Abaixo do saudável'] : p.longe ? ['', 'Longe da meta'] : p.bateu ? ['good', 'Meta atingida'] : ST[p.status] || ST.sem_dados, manter = !!p.fase && (sem || p.fase.tipo_fase_id === 'manutencao') && p.status === 'ok' && !p.abaixo;      // sem = a meta salva é baixa demais: nada aqui conta o caminho até ela
     return `<section class="card"><div class="cab"><h2>Tendência</h2><span class="pill ${st[0]}">${manter ? 'Manutenção' : st[1]}</span></div>
       <div class="val"><span class="big">${num(p.atual)}</span><span class="un">kg · média de 7 dias</span></div>
       <div class="stats"><div class="stat"><b>${p.ritmoKg != null ? sinal(-p.ritmoKg, 2) : '–'}</b><span>kg por semana</span></div><div class="stat"><b>${desde != null ? sinal(desde, 1) : '–'}</b><span>kg desde o início</span></div>${sem ? '' : `<div class="stat"><b>${p.falta != null ? num(p.falta) : '–'}</b><span>kg ${p.fase && p.fase.tipo_fase_id === 'manutencao' ? 'de distância da' : 'até a'} meta</span></div>`}</div>
@@ -67,7 +68,7 @@
   const previaTxt = (v, h) => { const x = v == null ? null : T.previaMeta(v, h); return !x ? 'Digite o peso que você quer, de 30 a 300 kg.' : `${{cutting: 'Emagrecer', manutencao: 'Manter o peso', bulking: 'Ganhar massa'}[x.tipo]}: ${x.kcal ? num(x.kcal, 0) + ' kcal por dia' : 'calorias quando houver altura e nascimento no perfil'}${x.tipo === 'manutencao' ? '' : ', ' + num(x.ritmo[0], 2) + ' a ' + num(x.ritmo[1], 2) + '% do peso por semana'}.${x.limite ? ' ' + x.limite : ''}`; };
   function chegou(h, p) {
     const v = T.virada(h), sp = v && T.semPerder(h); if (!v) return '';
-    return `<p class="nota">${v.longe ? `Você já chegou à meta, e a sua média voltou para ${num(p.atual)} kg. Mude a meta para tentar de novo ou fique nesse peso.` : 'Você chegou à meta. ' + (sp && sp.kcal ? 'As calorias já não pedem déficit; a fase só muda quando você escolher.' : 'A fase e as calorias só mudam quando você escolher.')}</p><div class="acoes"><button type="button" class="btn pri" data-a="cp-manter">${v.longe ? 'Manter ' + kg(v.alvo) + ' kg' : 'Passar para manutenção'}</button></div>`;
+    return `<p class="nota">${v.longe ? `Você já chegou à meta, e a sua média voltou para ${num(p.atual)} kg. Mude a meta para tentar de novo ou fique nesse peso.` : 'Você chegou à meta. ' + (sp && sp.kcal ? 'As calorias já não pedem déficit; a fase só muda quando você escolher.' : 'A fase e as calorias só mudam quando você escolher.')}${T.fase().tipo_fase_id === 'bulking' && metaBaixa(v.alvo) ? ` Para a sua altura, o peso saudável começa em ${kg(T.pesoMinimo())} kg: vale seguir com uma meta maior.` : ''}</p><div class="acoes"><button type="button" class="btn pri" data-a="cp-manter">${v.longe ? 'Manter ' + kg(v.alvo) + ' kg' : 'Passar para manutenção'}</button></div>`;
   }
   function cartaoMeta(h, p) {
     const u = ui(), f = T.fase(); if (!f || !p) return '';
@@ -99,7 +100,7 @@
   function cartaoGasto(h) {
     const gt = T.gasto(h);
     return `<section class="card"><div class="cab"><h2>Gasto diário</h2>${gt.confianca ? `<span class="pill ${gt.confianca === 'alta' ? 'good' : ''}">confiança ${gt.confianca}</span>` : ''}</div>
-      ${gt.tdee ? `<div class="val"><span class="big">${num(gt.tdee, 0)}</span><span class="un">kcal</span></div><p class="nota">Gasto ${BASE[gt.base]}.${gt.base === 'adaptativo' ? ' Você comeu em média ' + num(gt.ingestao, 0) + ' kcal em ' + gt.diasDieta + ' dias registrados.' : ''}${gt.preliminar ? ' Número preliminar: fica confiável com 3 semanas de dieta e pesagens registradas.' : ''}</p>`
+      ${gt.tdee ? `<div class="val"><span class="big">${num(gt.tdee, 0)}</span><span class="un">kcal</span></div><p class="nota">Gasto ${BASE[gt.base]}.${gt.base === 'adaptativo' ? ' Você comeu em média ' + num(gt.ingestao, 0) + ' kcal em ' + gt.diasDieta + ' dias registrados.' + (gt.anotado && gt.tdee - gt.anotado >= T.R.minAjuste ? ' Só pela anotação seriam ' + num(gt.anotado, 0) + ' kcal, mas a balança mostra outra coisa: você come mais do que anota ou menos do que a meta.' : '') : ''}${gt.preliminar ? ' Número preliminar: fica confiável com 3 semanas de dieta e pesagens registradas.' : ''}</p>`
         : `<p class="nota">Faltam dados: registre a dieta em 10 de 14 dias e 8 pesagens (hoje há ${gt.diasDieta} dias de dieta e ${gt.pesagens} pesagens na janela).</p>`}</section>`;
   }
   // ---------- medidas com fita e gordura: tudo opcional ----------
