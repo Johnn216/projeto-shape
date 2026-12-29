@@ -68,7 +68,7 @@
   }
   function resumo(c, de, ate) {
     const ts = c.lista.filter(t => t.data >= de && t.data <= ate), mus = {};
-    ts.forEach(t => t.exs.forEach(e => T.musculos(e.se.exercicio_id).forEach(m => { mus[m.grupo_muscular_id] = (mus[m.grupo_muscular_id] || 0) + e.series.length * m.fator_volume; })));
+    ts.forEach(t => t.exs.forEach(e => T.musculos(e.se.exercicio_id).forEach(m => { mus[m.grupo_muscular_id] = (mus[m.grupo_muscular_id] || 0) + T.contaSeries(e.series) * m.fator_volume; })));
     return {treinos: ts.length, dias: new Set(ts.map(t => t.data)).size, series: soma(ts.map(t => t.series)), volume: soma(ts.map(t => t.volume)), minutos: soma(ts.map(t => t.minutos || 0)),
       recordes: c.recs.filter(r => r.data >= de && r.data <= ate), musculos: mus, maiorSequencia: maiorSequencia(ts.map(t => t.data))};
   }

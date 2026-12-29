@@ -39,6 +39,8 @@
   const seriesDe = seid => N.de('tb_serie', 'sessao_exercicio_id', seid).slice().sort(cmp('ordem'));
   const feita = x => !!x.concluida_em && (x.repeticoes > 0 || x.tempo_segundos > 0 || x.distancia_m > 0);
   const deTrabalho = x => x.tipo_serie_id !== 'aquecimento';
+  // Quantas séries valem para o volume por músculo: a série e os drops dela valem 1. A carga total continua somando os drops.
+  const contaSeries = xs => xs.filter(x => feita(x) && deTrabalho(x) && x.tipo_serie_id !== 'drop').length;
   const seriesDaSessao = sid => [].concat.apply([], exDaSessao(sid).map(e => seriesDe(e.sessao_exercicio_id)));
   const feitasDaSessao = sid => seriesDaSessao(sid).filter(x => feita(x) && deTrabalho(x));
   const e1rm = x => (+x.carga_kg || 0) * (1 + (x.repeticoes || 0) / 30);
@@ -203,7 +205,7 @@
   function volume(seg) {
     const fimS = addDias(seg, 6), feito = {}, plan = {}, p = plano();
     N.linhas('tb_sessao').filter(s => s.data_sessao >= seg && s.data_sessao <= fimS).forEach(s => exDaSessao(s.sessao_id).forEach(se => {
-      const n = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && x.tipo_serie_id !== 'drop').length; if (!n) return;      // a série e os drops dela valem 1
+      const n = contaSeries(seriesDe(se.sessao_exercicio_id)); if (!n) return;
       musculos(se.exercicio_id).forEach(m => { feito[m.grupo_muscular_id] = (feito[m.grupo_muscular_id] || 0) + n * m.fator_volume; }); }));
     if (p) N.de('tb_plano_dia', 'plano_id', p.plano_id).forEach(d => prescricao(d.treino_id).forEach(te => musculos(te.exercicio_id).forEach(m => { plan[m.grupo_muscular_id] = (plan[m.grupo_muscular_id] || 0) + te.series_alvo * m.fator_volume; })));
     return N.linhas('tb_grupo_muscular').slice().sort(cmp('ordem')).map(gm => { const f = feito[gm.grupo_muscular_id] || 0;
@@ -496,6 +498,6 @@
     if (ds.length) { L.push('', 'DOR'); ds.forEach(x => L.push(fmtData(x.data_registro) + ' ' + ((N.por('tb_regiao_corporal', x.regiao_corporal_id) || {}).nome || '') + ': ' + x.intensidade + '/10 (' + x.momento_dor_id + ')')); }
     return L.join('\n');
   }
-  g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, e1rm, melhor,
+  g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
     refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
 })(typeof window !== 'undefined' ? window : globalThis);
