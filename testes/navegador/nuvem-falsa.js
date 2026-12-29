@@ -6,7 +6,7 @@ const cliente = () => {
   window.supabase = {createClient: () => { const ouve = [], uid = localStorage.getItem('falso:uid'); let sess = uid ? {user: {id: uid, email: 'pessoa@exemplo.com'}} : null; return {
     auth: {getSession: async () => ({data: {session: sess}}), onAuthStateChange: f => { ouve.push(f); }, signOut: async () => { localStorage.removeItem('falso:uid'); sess = null; ouve.forEach(f => f('SIGNED_OUT', null)); }},
     rpc: (nome, args) => srv('rpc', nome, args).catch(rede),
-    from: t => ({select: () => { const q = {order: () => q, range: () => srv('le', t, sess.user.id).catch(rede)}; return q; }, upsert: r => srv('grava', t, sess.user.id, r).catch(rede), delete: () => ({match: m => srv('apaga', t, sess.user.id, m).catch(rede)})})
+    from: t => ({select: () => { const q = {order: () => q, range: () => srv('le', t, sess.user.id).catch(rede), in: (c, vs) => srv('le', t, sess.user.id).then(r => r.data ? Object.assign(r, {data: r.data.filter(x => vs.includes(x[c]))}) : r).catch(rede)}; return q; }, upsert: r => srv('grava', t, sess.user.id, r).catch(rede), delete: () => ({match: m => srv('apaga', t, sess.user.id, m).catch(rede)})})
   }; }};
 };
 function criar(o) {

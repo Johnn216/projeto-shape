@@ -1,6 +1,6 @@
 # Contrato de campos do banco (funções novas do treino)
 
-Versão 2, 28/12/2026 (entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
+Versão 3, 29/12/2026 (fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
 Se um campo não servir, avise a frente Banco: não crie campo por conta própria, porque o pacote é um só.
 
 ## Regras gerais
@@ -19,10 +19,20 @@ Se um campo não servir, avise a frente Banco: não crie campo por conta própri
 | `N.pref(tabela)` | A linha de preferência da conta por cima dos padrões. Vale para `tb_preferencia_treino` e `tb_preferencia_programa` |
 | `N.apagaArvore(tabela, linha)` | Apaga a linha e tudo que depende dela (treino feito, plano, importação) com um pedido só ao banco. Devolve quantas linhas saíram, ou `false` se algo em uso impede (exercício que está num treino). `N.apaga` continua apagando uma linha |
 | `N.gravaLote([[tabela, linhas], ...])` | Muitas linhas de várias tabelas de uma vez. Tudo ou nada: devolve `false` e não deixa nada se não couber no aparelho. Avisa a tela uma vez só |
-| `N.recusados()` | O que o banco recusou e está guardado na fila: `[{tabela, chave, erro, desde}]` |
+| `N.recusados()` | O que o banco recusou e está guardado na fila: `[{tabela, chave, linha, erro, desde}]` |
+| `N.descarta(lista)` | Desiste do que foi recusado (itens de `N.recusados()`, ou tudo, sem lista) e volta ao que está no banco. Não se desfaz: peça confirmação |
 | `U.uuidDe(texto)` | uuid sempre igual para o mesmo texto e a mesma conta. Dois aparelhos sem internet geram a mesma linha em vez de duplicar |
 
 A fila não descarta mais gravação recusada pelo banco: guarda, avisa e tenta de novo.
+
+Entre aparelhos e abas:
+- Só sobe a coluna que mudou. Se os dois mudaram o mesmo campo, vale a mudança mais nova onde a tabela guarda a hora (`tb_medicao`, `tb_perfil`, preferências, `tb_plano_guardado`); nas outras, a que chegar por último.
+- `registrada_em` de `tb_medicao` passa a ser a hora da última correção do valor.
+- Treino, exercício ou fechamento apagado em um aparelho e mexido em outro volta inteiro. Sem mexida, some dos dois.
+- Plano, fase ou ciclo aberto nos dois: fica o que começou por último (no empate, o do aparelho que está enviando) e o outro é fechado na véspera.
+- Série ou exercício na mesma posição: o segundo vai para o próximo lugar livre.
+- Voltar para a tela baixa de novo, no mínimo 10 s depois da última descida. `'dados'` sai ao fim de cada descida e quando outra aba grava.
+- `N.estado.rejeitados` não conta o conflito que ainda vai ser resolvido na descida seguinte; `N.recusados()` lista tudo.
 
 ## Tabelas que já existem: campos novos
 
