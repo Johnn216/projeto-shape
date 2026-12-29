@@ -19,8 +19,8 @@ const FILHAS = {tb_sessao: [['tb_sessao_exercicio', 'sessao_id']], tb_sessao_exe
 const MAES = {tb_sessao_exercicio: [['tb_sessao', 'sessao_id'], ['tb_exercicio', 'exercicio_id']], tb_serie: [['tb_sessao_exercicio', 'sessao_exercicio_id']], tb_exercicio_musculo: [['tb_exercicio', 'exercicio_id']]};
 const pk = t => N.TAB[t] || [Object.keys(g.SEMENTE.DOMINIOS[t][0])[0]], ch = (t, r) => pk(t).map(c => r[c]).join('|'), tab = t => B[t] || (B[t] = {});
 const erro = (code, message) => ({data: null, error: {code, message: message || code, details: null}});
-function insere(t, rs) {
-  pedidos.push([t, rs.length]);
+function insere(t, rs, soNovas) {
+  pedidos.push([t, rs.length]); if (soNovas) rs = rs.filter(r => !tab(t)[ch(t, r)]);
   if (semTabela.has(t)) return erro('PGRST205', 'sem tabela');
   const f = falha && falha(t, rs); if (f) return f;
   const novo = Object.assign({}, tab(t));
@@ -30,8 +30,9 @@ function insere(t, rs) {
     novo[ch(t, r)] = Object.assign({}, novo[ch(t, r)], r);
   }
   if (UNICAS[t]) { const v = Object.values(novo).map(r => UNICAS[t].map(c => r[c]).join('|')); if (new Set(v).size < v.length) return erro('23505', 'repetido em ' + t); }
-  B[t] = novo; return {data: null, error: null};
+  B[t] = novo; return {data: soNovas ? rs : null, error: null};
 }
+function muda(t, onde, valores) { const k = Object.keys(tab(t)).find(x => onde.every(([c, v]) => (tab(t)[x][c] == null ? null : tab(t)[x][c]) === v)); if (!k) { pedidos.push([t, 0]); return {data: [], error: null}; } const r = insere(t, [Object.assign({}, tab(t)[k], valores)]); return r.error ? r : {data: [tab(t)[k]], error: null}; }
 function remove(t, onde) {
   pedidos.push([t, 'apaga']); const f = falha && falha(t, null); if (f) return f;
   (function some(t2, cond) { Object.entries(tab(t2)).forEach(([k, r]) => { if (!Object.keys(cond).every(c => (r[c] == null ? null : r[c]) === cond[c])) return; delete B[t2][k]; (FILHAS[t2] || []).forEach(([f2, c]) => some(f2, {[c]: r[c]})); }); })(t, onde);
@@ -40,9 +41,10 @@ function remove(t, onde) {
 const cliente = {
   auth: {getSession: async () => ({data: {session: {access_token: 'x', user: {id: UID, email: 'a@exemplo.invalid'}}}}), onAuthStateChange: () => {}},
   from: t => ({
-    upsert: async (rs, op) => { assert.equal(op.defaultToNull, false); assert.equal(op.onConflict, pk(t).join(',')); return insere(t, JSON.parse(JSON.stringify(rs))); },
+    upsert: (rs, op) => { assert.equal(op.defaultToNull, false); assert.equal(op.onConflict, pk(t).join(',')); if (op.ignoreDuplicates) return {select: async () => insere(t, JSON.parse(JSON.stringify(rs)), true)}; return insere(t, JSON.parse(JSON.stringify(rs))); },
+    update: valores => { const onde = [], q = {match: m => { onde.push(...Object.entries(m)); return q; }, eq: (c, v) => { onde.push([c, v]); return q; }, is: (c, v) => { onde.push([c, v]); return q; }, select: () => q, then: (ok, no) => Promise.resolve(muda(t, onde, JSON.parse(JSON.stringify(valores)))).then(ok, no)}; return q; },
     delete: () => ({match: m => { const q = {is: (c, v) => { m = Object.assign({}, m, {[c]: v}); return q; }, select: () => q, then: (ok, no) => Promise.resolve(remove(t, m)).then(ok, no)}; return q; }}),
-    select: () => { const q = {order: () => q, in: async (c, vs) => { pedidos.push([t, 'le']); const f = falha && falha(t, null); if (f) return f; return semTabela.has(t) ? erro('PGRST205') : {data: JSON.parse(JSON.stringify(Object.values(tab(t)).filter(r => vs.includes(r[c])))), error: null}; }, range: async (a, b) => { if (semTabela.has(t)) return erro('PGRST205'); return {data: JSON.parse(JSON.stringify(Object.values(tab(t)).slice(a, b + 1))), error: null}; }}; return q; }
+    select: () => { let f1 = null; const q = {order: () => q, in: (c, vs) => { f1 = [c, vs]; return q; }, range: async (a, b) => { if (f1) { pedidos.push([t, 'le']); const f = falha && falha(t, null); if (f) return f; } if (semTabela.has(t)) return erro('PGRST205'); return {data: JSON.parse(JSON.stringify(Object.values(tab(t)).filter(r => !f1 || f1[1].includes(r[f1[0]])).slice(a, b + 1))), error: null}; }}; return q; }
   })
 };
 globalThis.supabase = {createClient: () => cliente};
@@ -138,7 +140,7 @@ test('dois aparelhos criaram o mesmo exercício: assume o do banco e leva os fil
 test('linha na fila mantém a coluna que só o banco conhece', async () => {
   await zera();
   B.tb_medicao = {m1: {medicao_id: 'm1', indicador_id: 'peso_kg', data_medicao: '2026-12-01', valor: 80, coluna_nova: 'x', usuario_id: UID}};
-  N.grava('tb_medicao', {medicao_id: 'm1', indicador_id: 'peso_kg', data_medicao: '2026-12-01', valor: 81}); await N.baixar();
+  N.grava('tb_medicao', {medicao_id: 'm1', indicador_id: 'peso_kg', data_medicao: '2026-12-01', valor: 80}); N.grava('tb_medicao', {medicao_id: 'm1', valor: 81}); await N.baixar();
   assert.equal(N.por('tb_medicao', 'm1').valor, 81); assert.equal(N.por('tb_medicao', 'm1').coluna_nova, 'x');
 });
 
