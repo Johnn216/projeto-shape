@@ -10,14 +10,14 @@
   const iOS = () => /^ios/.test((g.PWA || {}).onde || ''), tem = () => 'serviceWorker' in nav && 'PushManager' in g && 'Notification' in g;
   const vale = () => !!chave && N.modo === 'nuvem' && N.tem(TAB), daqui = () => { const r = guarda.get(); return r && r.uid === N.uid ? r : null; };
   const ligado = () => !!daqui() && tem() && g.Notification.permission === 'granted';
-  let ocupado = false;
+  let ocupado = false, limpeza = null;
 
   const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), texto = b => btoa(Array.from(new Uint8Array(b), x => String.fromCharCode(x)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const nomeAparelho = () => { const u = nav.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) || iOS() ? 'iPad' : /Android/.test(u) ? 'Android' : /Windows/.test(u) ? 'Windows' : /Macintosh/.test(u) ? 'Mac' : 'Computador'; };
   const pronto = () => Promise.race([nav.serviceWorker.ready, new Promise((_, nao) => setTimeout(() => nao(new Error('O app ainda está se preparando. Tente de novo em alguns segundos.')), 8000))]);
   const TROCOU = 'A conta mudou neste aparelho. Ligue os avisos de novo.', fica = uid => { if (N.uid !== uid) throw new Error(TROCOU); };      // quem pediu os avisos é a conta que os recebe, mesmo que outra entre na espera
   async function registra(uid) {
-    const reg = await pronto(); let s = await reg.pushManager.getSubscription();
+    await limpeza; const reg = await pronto(); let s = await reg.pushManager.getSubscription();
     if (s && s.options && s.options.applicationServerKey && texto(s.options.applicationServerKey) !== chave) { await s.unsubscribe(); s = null; }      // chave do servidor trocada
     if (!s) s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: bytes(chave)});
     fica(uid); await N.rpc('fn_registrar_aparelho', {p_endereco: s.endpoint, p_p256dh: texto(s.getKey('p256dh')), p_auth: texto(s.getKey('auth')), p_nome: nomeAparelho()});
@@ -34,13 +34,19 @@
       const p = await g.Notification.requestPermission(); if (p !== 'granted') { toast(p === 'denied' ? 'Os avisos estão bloqueados. Libere nas configurações do aparelho.' : 'Sem a permissão, o app não consegue avisar.'); return false; }
       await registra(uid); if (!N.linhas(TAB).length) grava('treino_do_dia', {ativo: true}); toast('Avisos ligados neste aparelho.'); return true;
     } catch (e) { toast(e && e.name === 'AbortError' ? 'O serviço de avisos deste navegador não respondeu.' : e && e.message || 'Não deu para ligar os avisos.'); return false; }
-    finally { ocupado = false; pinta(); }
+    finally { ocupado = false; deOutra(); pinta(); }
   }
   // Cancelar no navegador já basta para parar: mesmo sem internet, o endereço morre e o servidor o apaga na próxima tentativa.
   async function desliga() {
     const r = guarda.get(); guarda.set(null); if (!r) return;
     try { const reg = await nav.serviceWorker.getRegistration(), s = reg && await reg.pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) { /* segue */ }
     if (N.uid === r.uid) await N.rpc('fn_remover_aparelho', {p_endereco: r.endereco}).catch(() => {});
+  }
+  // O login caiu sem despedida (o servidor recusou) e outra conta entrou: o endereço da conta anterior morre aqui, para os lembretes dela não chegarem a quem está agora.
+  // A marca só sai depois de cancelar: se falhar, tenta de novo no próximo 'dados'. No banco, a linha some na primeira tentativa de envio.
+  function deOutra() {
+    const r = guarda.get(); if (!r || !N.uid || N.modo !== 'nuvem' || r.uid === N.uid || ocupado || limpeza || !tem()) return;
+    limpeza = (async () => { try { const reg = await nav.serviceWorker.getRegistration(), s = reg && await reg.pushManager.getSubscription(); if (s) await s.unsubscribe(); const a = guarda.get(); if (a && a.uid === r.uid) guarda.set(null); } catch (e) { /* fica para a próxima */ } finally { limpeza = null; } })();
   }
 
   // ---------- cartão de Ajustes ----------
@@ -67,12 +73,11 @@
   let conferiu = null;
   async function confere() {
     const uid = N.uid; if (!vale() || conferiu === uid) return; conferiu = uid;
-    const r = guarda.get(); if (r && r.uid !== uid) { guarda.set(null); return; }
-    if (!ligado()) return;
+    const r = guarda.get(); if (!ligado()) return;
     N.linhas(TAB).filter(l => l.ativo && l.fuso !== fuso()).forEach(l => grava(l.tipo_aviso_id, {}));
     try { const s = await (await pronto()).pushManager.getSubscription(); if (!s || s.endpoint !== r.endereco || Date.now() - r.em > 864e5) await registra(uid); } catch (e) { conferiu = null; }
   }
-  N.ouvir(t => { if (t === 'dados') { confere(); if (d.activeElement && d.activeElement.dataset.avH) return; pinta(); } });
+  N.ouvir(t => { if (t === 'auth' || t === 'dados') deOutra(); if (t === 'dados') { confere(); if (d.activeElement && d.activeElement.dataset.avH) return; pinta(); } });
   N.antesDeSair(desliga);
   if (nav.serviceWorker) nav.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.tipo === 'ir' && /^[a-z]+$/.test(ev.data.tela || '')) location.hash = ev.data.tela; });
   g.AV = {cartao, liga, desliga};

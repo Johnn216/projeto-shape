@@ -74,6 +74,23 @@ test('avisos: outra conta entra enquanto o pedido espera: nada é ligado nem gra
   await pag.click('[data-av=aqui]'); await pag.evaluate(async () => { await N.sair(); await N.entrar('conta-2@exemplo.com', 'x'); }); await pag.waitForFunction(() => N.uid === 'conta-2' && N.estado.baixou); await pag.evaluate(() => window.__libera()); await pag.waitForTimeout(500);
   assert.equal(chamou(nuvem, 'fn_registrar_aparelho').length, 0); assert.equal(await pag.evaluate(() => N.linhas('tb_aviso').length + N.pendentes()), 0); assert.equal(await pag.evaluate(() => localStorage.getItem('ps2:avisos')), null);
 });
+
+test('avisos: login recusado pelo servidor: os lembretes seguem até outra conta entrar, e aí o endereço da primeira morre', async () => {
+  const {pag, erros, nuvem} = await abre(), sub = () => pag.evaluate(() => JSON.parse(localStorage.getItem('falso:sub') || 'null')), marca = () => pag.evaluate(() => (JSON.parse(localStorage.getItem('ps2:avisos') || 'null') || {}).uid || null);
+  const recusa = async () => { await pag.waitForFunction(() => !N.pendentes()); await pag.evaluate(() => { localStorage.removeItem('sb-falso-auth-token'); dispatchEvent(new StorageEvent('storage', {key: 'sb-falso-auth-token'})); }); await pag.waitForFunction(() => !N.uid); }, entra = async u => { await pag.evaluate(u => N.entrar(u + '@exemplo.com', 'x'), u); await pag.waitForFunction(u => N.uid === u && N.estado.baixou, u); };
+  await pag.click('[data-av=aqui]'); await pag.waitForSelector('[data-av=aqui][aria-checked=true]'); const velho = (await sub()).e;
+  await recusa(); await entra(UID); await pag.waitForTimeout(300); assert.equal((await sub()).e, velho, 'a mesma conta voltou: nada muda'); assert.equal(await marca(), UID);
+  // a primeira tentativa de cancelar falha: a marca fica, e a baixa seguinte tenta de novo
+  await recusa(); await pag.evaluate(() => { const pega = PushManager.prototype.getSubscription; PushManager.prototype.getSubscription = async () => { PushManager.prototype.getSubscription = pega; window.__falhou = true; throw new Error('sem resposta'); }; });
+  await entra('conta-2'); await pag.waitForFunction(() => window.__falhou); await pag.evaluate(() => N.baixar()); await espera(async () => !(await sub()), 'o endereço da conta anterior ser cancelado'); await espera(async () => !(await marca()), 'a marca sair');
+  assert.equal(chamou(nuvem, 'fn_registrar_aparelho').length, 1, 'a conta 2 não herda os lembretes'); assert.equal(await pag.evaluate(() => AV.liga()), true); assert.notEqual((await sub()).e, velho); assert.equal(await marca(), 'conta-2'); assert.deepEqual(erros, []);
+});
+test('avisos: a conta 2 liga os dela enquanto o endereço da conta anterior é cancelado', async () => {
+  const {pag, nuvem} = await abre(); await pag.click('[data-av=aqui]'); await pag.waitForSelector('[data-av=aqui][aria-checked=true]'); await pag.waitForFunction(() => !N.pendentes()); const velho = await pag.evaluate(() => JSON.parse(localStorage.getItem('falso:sub')).e);
+  await pag.evaluate(() => { const pega = PushManager.prototype.getSubscription; PushManager.prototype.getSubscription = async function () { PushManager.prototype.getSubscription = pega; await new Promise(ok => { window.__solta = ok; }); return pega.call(this); }; localStorage.removeItem('sb-falso-auth-token'); dispatchEvent(new StorageEvent('storage', {key: 'sb-falso-auth-token'})); });
+  await pag.evaluate(() => N.entrar('conta-2@exemplo.com', 'x')); await pag.waitForFunction(() => N.uid === 'conta-2' && N.estado.baixou && window.__solta); await pag.evaluate(() => { window.__ligou = AV.liga(); }); await pag.waitForTimeout(300); await pag.evaluate(() => window.__solta()); assert.equal(await pag.evaluate(() => window.__ligou), true);
+  const vivo = await pag.evaluate(() => JSON.parse(localStorage.getItem('falso:sub')).e), ult = chamou(nuvem, 'fn_registrar_aparelho').pop()[1].p_endereco; assert.notEqual(vivo, velho); assert.equal(ult, vivo, 'o endereço registrado é o que está vivo');
+});
 test('convites: a lista pedida por uma conta não aparece na tela da outra', async () => {
   const {pag, nuvem} = await abre({cfg: {pk: {}, rpc: {fn_sou_dono: () => ({data: true, error: null}), fn_convites: () => ({data: [{email: 'convidado@exemplo.com', criado_em: '2026-12-01T00:00:00Z'}], error: null})}}});
   nuvem.demora = (op, a) => op === 'rpc' && a[0] === 'fn_convites' ? 1500 : 0; await pag.evaluate(() => { window.__app.E.ui.conv = null; window.__app.render(true); }); await pag.waitForTimeout(200);
