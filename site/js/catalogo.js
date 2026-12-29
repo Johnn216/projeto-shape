@@ -45,18 +45,22 @@
   // Linha da conta que corresponde ao item: pela chave calculada ou pelo nome (os exercícios que a conta já tinha).
   const naConta = catId => { const x = porId[catId]; if (!x) return null; return N.por('tb_exercicio', idConta(catId)) || N.linhas('tb_exercicio').find(e => sem(e.nome) === sem(x.nome)) || null; };
   // Item do catálogo de um exercício da conta, ou nulo quando é exercício próprio. O campo catalogo_id segura a ligação depois de renomear e na cópia.
-  const doExercicio = exId => { const e = N.por('tb_exercicio', exId); if (!e) return null; daConta(); return porId[e.catalogo_id] || volta[exId] || porNome[sem(e.nome)] || null; };
+  const doExercicio = exId => { const e = N.por('tb_exercicio', exId); daConta(); if (!e) return volta[exId] || null; return porId[e.catalogo_id] || volta[exId] || porNome[sem(e.nome)] || null; };
   // Os campos novos do exercício só existem depois da mudança do banco: antes dela, mandar um deles prenderia a linha na fila.
   const temCampos = () => !!(N.tem && N.tem('tb_tipo_registro'));
   const campos = x => temCampos() ? {catalogo_id: x.id, tipo_registro_id: x.registro} : {};
   const equipDaConta = x => { if (equipNoBanco(x.equip)) return x.equip; const r = EXTRA[x.equip] || []; return /^(carga|tempo_carga|distancia_carga)/.test(x.registro) ? r[1] : r[2] || r[1]; };
+  const nova = (x, id) => Object.assign({exercicio_id: id, nome: x.nome, tipo_equipamento_id: equipDaConta(x), eh_composto: x.composto, dica_execucao: x.execucao, anotacao: null, ativo: true}, campos(x));
+  // A linha do exercício, ou como ela seria: a variação do dia aparece na tela sem entrar na conta. Só para ler, nunca para gravar.
+  const linha = exId => { const e = N.por('tb_exercicio', exId), x = !e && doExercicio(exId); return e || (x ? nova(x, exId) : null); };
+  const idDe = catId => (naConta(catId) || {}).exercicio_id || idConta(catId);
   // Põe o item na conta (se ainda não estiver) e devolve o exercicio_id.
   function usar(catId) {
     const x = porId[catId]; if (!x) return null;
     const ja = naConta(catId);
     if (ja) { if (ja.ativo === false) N.grava('tb_exercicio', Object.assign({}, ja, {ativo: true})); return ja.exercicio_id; }
     const id = idConta(catId);
-    N.grava('tb_exercicio', Object.assign({exercicio_id: id, nome: x.nome, tipo_equipamento_id: equipDaConta(x), eh_composto: x.composto, dica_execucao: x.execucao, anotacao: null, ativo: true}, campos(x)));
+    N.grava('tb_exercicio', nova(x, id));
     x.musculos.forEach(m => N.grava('tb_exercicio_musculo', {exercicio_id: id, grupo_muscular_id: m[0], fator_volume: m[1]}));
     return id;
   }
@@ -109,7 +113,7 @@
   function ficha(ref) {
     if (String(ref).indexOf('cat:') === 0) { const x = porId[ref.slice(4)], na = x && naConta(x.id); if (na && na.ativo !== false) return ficha(na.exercicio_id);
       return x ? {ref, id: null, item: x, nome: x.nome, equip: x.equip, equipNome: nomeEquip(x.equip), principal: x.principal, musculos: x.musculos, composto: x.composto} : null; }
-    const e = N.por('tb_exercicio', ref); if (!e) return null;
+    const e = N.por('tb_exercicio', ref); if (!e) { const y = doExercicio(ref); return y ? ficha('cat:' + y.id) : null; }
     const x = doExercicio(ref), ms = T.musculos(ref).map(m => [m.grupo_muscular_id, +m.fator_volume]).sort((a, b) => b[1] - a[1]), eq = x && !equipNoBanco(x.equip) && equipDaConta(x) === e.tipo_equipamento_id ? x.equip : e.tipo_equipamento_id;
     const cheio = ms.find(m => m[1] === 1);
     return {ref, id: ref, item: x, nome: e.nome, equip: eq, equipNome: nomeEquip(eq), principal: cheio && !(x && x.principal === x.alvo) ? cheio[0] : x ? x.principal : (ms[0] || [''])[0], musculos: ms, composto: !!e.eh_composto, linha: e};
@@ -143,5 +147,5 @@
     return saida;
   }
 
-  g.CAT = {ITENS, FORCA, ALVOS, sem, por: id => porId[id] || null, porNome: n => porNome[sem(n)] || null, idConta, naConta, doExercicio, usar, devolver, apaga, emUso, disponiveis, criar, editar, nomeCopia, ficha, rotulo, nomeMusculo, nomeEquip, busca, filtros, substitutos};
+  g.CAT = {ITENS, FORCA, ALVOS, sem, por: id => porId[id] || null, porNome: n => porNome[sem(n)] || null, idConta, naConta, doExercicio, linha, idDe, usar, devolver, apaga, emUso, disponiveis, criar, editar, nomeCopia, ficha, rotulo, nomeMusculo, nomeEquip, busca, filtros, substitutos};
 })(typeof window !== 'undefined' ? window : globalThis);

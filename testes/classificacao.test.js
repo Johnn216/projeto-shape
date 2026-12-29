@@ -107,6 +107,23 @@ test('classe: sobe, segura, para e cai', () => {
   assert.equal(c([100, 100.4, 100.8, 101.2, 101.6, 102]).classe, 'estavel');  // 1,6% em 4 semanas: anda, mas devagar
 });
 
+test('classe: a porcentagem mostrada é do período que o texto diz; quem subiu e parou há mais de 4 semanas não aparece avançando', () => {
+  const {CL, exercicio, treino, U} = cenario(), dia = d => U.addDias(HOJE, d);
+  const poe = (nome, vs, passo) => { const ex = exercicio(nome, 'barra'); vs.forEach((v, i) => treino(dia(-(vs.length - 1 - i) * passo), [[ex, [[v, 5]]]])); return CL.classe(ex, HOJE); };
+  const sobe = poe('Sobe sempre', [100, 101, 102, 103, 104, 105, 106, 107], 7);
+  assert.deepEqual([sobe.classe, sobe.texto], ['avancando', '+7,0% em 7 semanas.']);                       // 100 → 107, de ponta a ponta
+  assert.equal(poe('Cai sempre', [107, 106, 105, 104, 103, 102, 101, 100], 7).texto, '-6,5% em 7 semanas.');
+  assert.equal(poe('Pouco tempo', [100, 102, 104, 106], 7).texto, '+6,0% em 3 semanas.');
+  // caso da auditoria: sobe por 4 semanas e repete a carga nas seguintes (duas vezes por semana, a última subida há 31 dias)
+  const ex = exercicio('Subiu e parou', 'barra'); [[-55, 100], [-52, 101], [-48, 102.5], [-45, 104], [-41, 105], [-38, 107], [-34, 108.5], [-31, 110], [-27, 110], [-24, 110], [-20, 110], [-17, 110], [-13, 110], [-10, 110], [-6, 110], [-3, 110]].forEach(([d, v]) => treino(dia(d), [[ex, [[v, 5]]]]));
+  const parou = CL.classe(ex, HOJE);
+  assert.ok(parou.variacaoPct >= CL.R.sobePct, 'a tendência das 8 semanas sozinha diria que avança');
+  assert.deepEqual([parou.classe, parou.texto, parou.diasSemMelhora], ['parado', 'Sem melhora de verdade nas últimas 4 semanas.', 31]);
+  // parou há menos de 4 semanas: ainda é avanço, e o número diz de quantas semanas é
+  const cedo = poe('Parou há pouco', [100, 102, 104, 106, 108, 110, 110, 110], 7);
+  assert.deepEqual([cedo.classe, cedo.semanas], ['avancando', 7]); assert.match(cedo.texto, /^\+1\d(,\d)?% em 7 semanas\.$/);
+});
+
 test('classe: oscilação normal não vira platô nem queda', () => {
   const {CL} = cenario(), c = vs => CL.classifica(pontos(vs, 7), HOJE).classe;
   // quem ganha cerca de 1% por semana com dias bons e ruins: a regra antiga (4 sessões, 0,5%) dizia platô em todos

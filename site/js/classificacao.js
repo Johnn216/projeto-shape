@@ -174,7 +174,7 @@
   }
   // Uma classe só por exercício. "pontos" é a melhor série de cada treino: [{data, v, deload}], em ordem.
   function classifica(pontos, data, folga) {
-    const f = folga || 1, ss = pontos.filter(p => p.data <= data), o = {classe: 'sem_dados', motivo: 'nunca', variacaoPct: null, sessoes: ss.length, pausa: null, diasSemTreinar: null, diasSemMelhora: null};
+    const f = folga || 1, ss = pontos.filter(p => p.data <= data), o = {classe: 'sem_dados', motivo: 'nunca', variacaoPct: null, mudouPct: null, semanas: null, sessoes: ss.length, pausa: null, diasSemTreinar: null, diasSemMelhora: null};
     if (!ss.length) return o;
     o.diasSemTreinar = diasEntre(ss[ss.length - 1].data, data);
     if (o.diasSemTreinar > R.semTreinar) { o.motivo = 'sem_treinar'; return o; }
@@ -189,23 +189,29 @@
     ps = ps.filter(p => !p.deload && p.data > addDias(data, -R.janela));
     o.usadas = ps.length;
     if (ps.length < R.minTendencia || diasEntre(ps[0].data, ps[ps.length - 1].data) < R.minDiasTendencia) { o.motivo = 'poucas_sessoes'; return o; }
-    const m = mediana(ps.map(p => p.v)), v4 = m > 0 ? inclinacao(ps) * 28 / m * 100 : 0, melhor = maxDe(ps.map(p => p.v));
+    const m = mediana(ps.map(p => p.v)), inc = inclinacao(ps), v4 = m > 0 ? inc * 28 / m * 100 : 0, melhor = maxDe(ps.map(p => p.v));
     const corte = addDias(data, -R.recente), rec = ps.filter(p => p.data > corte), ant = ps.filter(p => p.data <= corte), refAnt = mediana(ps.slice(0, -2).map(p => p.v));
+    // variacaoPct é o ritmo, que decide a classe. O que a tela mostra é quanto a mesma tendência mudou de ponta a ponta, com o período de onde saiu.
+    const dias = diasEntre(ps[0].data, ps[ps.length - 1].data), inicio = m - inc * dias / 2;
+    o.mudouPct = inc * dias / (inicio > 0 ? inicio : m || 1) * 100; o.semanas = Math.round(dias / 7);
+    // Subiu antes e parou: a tendência das 8 semanas ainda aponta para cima, mas nada das últimas 4 passou o que já tinha feito.
+    const dadosParado = ps.length >= R.minParado && rec.length >= R.minRecente && ant.length >= R.minAntes, melhorAnt = maxDe(ant.map(p => p.v)), melhorRec = maxDe(rec.map(p => p.v));
+    const parouDeSubir = dadosParado && melhorRec <= melhorAnt + EPS && inclinacao(rec) * 28 / m * 100 < R.paradoPct * f;
     o.variacaoPct = v4; o.diasSemMelhora = diasEntre(ps.find(p => p.v >= melhor - EPS).data, data);
     if (v4 <= -R.caiPct * f && ps.slice(-2).every(p => p.v < refAnt)) { o.classe = 'caindo'; o.motivo = 'tendencia'; }
-    else if (v4 >= R.sobePct * f) { o.classe = 'avancando'; o.motivo = 'tendencia'; }
-    else if (ps.length >= R.minParado && rec.length >= R.minRecente && ant.length >= R.minAntes && v4 < R.paradoPct * f && maxDe(rec.map(p => p.v)) <= maxDe(ant.map(p => p.v)) * (1 + R.margemPct * f / 100)) { o.classe = 'parado'; o.motivo = 'sem_melhora'; }
+    else if (v4 >= R.sobePct * f && !parouDeSubir) { o.classe = 'avancando'; o.motivo = 'tendencia'; }
+    else if (parouDeSubir || (dadosParado && v4 < R.paradoPct * f && melhorRec <= melhorAnt * (1 + R.margemPct * f / 100))) { o.classe = 'parado'; o.motivo = 'sem_melhora'; }
     else { o.classe = 'estavel'; o.motivo = 'oscilacao'; }
     return o;
   }
   const folgaDe = tipo => tipo === 'tempo' || tipo === 'distancia' ? R.folgaTempo : 1;
   const pontosDe = exId => guarda('p:' + exId, () => { const tipo = tipoDe(exId); return sessoes(exId).map(s => { const b = s.series.reduce((a, x) => forcaDe(x, tipo) > forcaDe(a, tipo) ? x : a); return {data: s.data, sessao_id: s.sessao_id, v: forcaDe(b, tipo), serie: b, deload: s.deload}; }).filter(p => p.v > 0); });
-  const pct = v => (v > 0 ? '+' : '') + num(v, 1) + '%';
+  const pct = x => { const v = Math.round(x * 10) / 10 || 0; return (v > 0 ? '+' : '') + num(v, 1) + '%'; };   // sem "-0,0%"
   function motivoTxt(c) {
     if (c.classe === 'sem_dados') return c.motivo === 'nunca' ? 'Ainda sem treino.' : c.motivo === 'sem_treinar' ? 'Sem treinar há ' + c.diasSemTreinar + ' dias.' : 'Precisa de ' + R.minTendencia + ' treinos em 2 semanas ou mais para ver a tendência.';
     if (c.classe === 'voltando') return 'De volta depois de ' + c.pausa.dias + ' dias, ' + num(c.pausa.faltaPct, 0) + '% abaixo de antes. É esperado e não conta como queda.';
     if (c.classe === 'parado') return 'Sem melhora de verdade nas últimas 4 semanas.';
-    return pct(c.variacaoPct) + ' em 4 semanas.';
+    return pct(c.mudouPct) + ' em ' + c.semanas + ' semanas.';
   }
   const classe = (exId, data) => { const d = data || U.hoje(); return guarda('c:' + exId + ':' + d, () => {
     const tipo = tipoDe(exId), c = classifica(pontosDe(exId), d, folgaDe(tipo));
