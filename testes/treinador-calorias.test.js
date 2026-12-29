@@ -73,3 +73,30 @@ test('7M1: quem anota mais do que come não é mandado comer mais com o peso já
 test('7L2: a pesagem digitada errada também fica fora da força da barra fixa', () => {
   conta(PESSOAS.mantem); assert.equal(T.pesoRef(), 72, 'sem pesagem, vale o peso inicial'); for (let i = 0; i < 12; i++) N.grava('tb_medicao', pesa(dia(i), 75)); N.grava('tb_medicao', pesa(dia(12), 45)); assert.equal(T.pesoRef(), 75); N.grava('tb_medicao', pesa(dia(13), 74)); assert.equal(T.pesoRef(), 74);
 });
+// 8M1: come o que a tela pede (ou parte), se pesa a cada `cada` dias e anota a comida só em `anota` dos dias. ciclo = água do ciclo menstrual, 0,9 kg para cada lado.
+function semDiario(p, n, o) {
+  conta(p); const z = sorteio(o.seed || 7), ws = [], ajustes = []; let w = p.peso_kg;
+  for (let i = 0; i < n; i++) {
+    const d = dia(i), aj = T.ajusteCalorias(d); ws.push(w); if (aj) { ajustes.push({i, de: aj.atual, para: aj.sugerida, pct: i >= 28 ? (w - ws[i - 28]) / w * 25 : 0, motivo: aj.motivo}); kcalEm(d, aj.sugerida); }
+    const real = T.meta('kcal', d) * (o.come || 1); if (o.anota && i % 10 < o.anota * 10) N.grava('tb_refeicao', come(d, real)); w += (real - basal(p, w) * o.ativ) / kcalPorKg;
+    if (i % (o.cada || 1) === 0) N.grava('tb_medicao', pesa(d, w + 0.4 * z() + (o.ciclo ? 0.9 * Math.sin((i + (o.seed || 7)) / 28 * 2 * Math.PI) : 0)));
+  }
+  return {w, ajustes, ws, gasto: basal(p, w) * o.ativ, pede: T.meta('kcal', dia(n - 1))};
+}
+const ELA = {altura_cm: 163, data_nascimento: '1994-05-10', sexo_biologico_id: 'feminino'}, MANTEM_ELA = Object.assign({peso_kg: 52, peso_meta_kg: 52}, ELA), PERDE_ELA = Object.assign({peso_kg: 56, peso_meta_kg: 51}, ELA), MAGRA = Object.assign({peso_kg: 47, peso_meta_kg: 47}, ELA);
+test('8M1: quem se pesa e quase não anota a comida para de perder peso quando não quer perder', () => {
+  for (const [anota, ativ, cada, ciclo] of [[0, 1.65, 1, false], [0, 1.8, 1, true], [0, 1.8, 3, false], [0.3, 1.8, 3, true]]) {
+    const onde = 'anota ' + anota + ', gasto ' + ativ + ', pesa a cada ' + cada + (ciclo ? ', com ciclo' : ''), o = {anota, ativ, cada, ciclo};
+    const m = semDiario(MANTEM_ELA, 240, o); assert.ok(m.w > 48.3, 'mantém: ' + onde + ' ' + m.w.toFixed(1)); assert.ok(m.ws[210] - m.w < 0.5, 'mantém, no fim: ' + onde); for (const a of m.ajustes) assert.ok(Math.abs(a.para - a.de) <= 200 && (a.para > a.de ? a.pct < 0.1 : a.pct > -0.1), onde + ', ' + txt(a));
+    const e = semDiario(PERDE_ELA, 240, o); assert.ok(e.w > 48.3, 'chegou à meta: ' + onde + ' ' + e.w.toFixed(1)); const b = semDiario(MAGRA, 240, o); assert.ok(b.w > 43 && b.ws[210] - b.w < 0.7, 'magra: ' + onde + ' ' + b.w.toFixed(1));
+  }
+  const semana = semDiario(MANTEM_ELA, 240, {ativ: 1.8, cada: 7}); assert.ok(semana.w > 47.5, 'uma pesagem por semana: ' + semana.w.toFixed(1));
+  const m = semDiario(MANTEM_ELA, 240, {ativ: 1.8}); assert.match(m.ajustes[0].motivo, /calorias da meta e pela variação do peso em \d+ dias/); assert.equal(T.gasto(dia(239)).base, 'balanca');
+});
+test('8M1: a balança sozinha não baixa a dieta de quem não anota, nem sobe com o peso parado', () => {
+  for (const ciclo of [false, true]) for (const cada of [1, 3, 7]) for (const come of [1, 1.2]) for (const seed of [7, 14]) {
+    const onde = [ciclo, cada, come, seed].join(' '), a = semDiario(MANTEM_ELA, 112, {ativ: 1.25, ciclo, cada, come, seed}), k = T.metaLinha('kcal', INI).valor; assert.ok(a.pede >= k, onde + ' ' + a.pede + ' ' + k); assert.ok(a.ajustes.every(x => x.para > x.de || x.para >= k), onde);
+    if (!ciclo && come === 1) assert.equal(semDiario(PESSOAS.mantem, 112, {ativ: 1.5, cada, seed}).ajustes.length, 0, 'parado ' + onde);
+  }
+  conta(MANTEM_ELA); for (let i = 0; i < 60; i += 14) N.grava('tb_medicao', pesa(dia(i), 52 - i * 0.04)); assert.equal(T.gasto(dia(60)).base, 'formula', 'cinco pesagens em dois meses não bastam');
+});

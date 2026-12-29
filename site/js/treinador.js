@@ -341,9 +341,9 @@
   // teto = o maior gasto aceito por esse caminho, em vezes o basal: quem come menos do que a meta e anota certo dá o mesmo sinal, e não pode receber cada vez mais.
   // Limite conhecido: depois da meta de perda, essa pessoa vê calorias acima do que gasta: até 795 se come 80% do pedido, 1.100 com 70% e 1.520 com 60%. Se passar a comer tudo, o app se corrige em cerca de 30 a 50 dias.
   function gastoSeguro(gt, data, dado, teto) {
-    const t = gastoFirme(gt); if (!t || gt.base !== 'adaptativo' || gt.preliminar || gt.kgDia == null) return t;
-    const pediu = media(Array.from({length: gt.janela}, (_, i) => { const d = addDias(data, -1 - i), v = dado && dado(d); if (v != null) return v; const m = metaLinha('kcal', d); return m ? +m.valor : null; }).filter(x => x != null)); if (pediu == null) return t;
-    return Math.max(t, Math.min(pediu - gt.kgDia * R.kcalPorKg, gt.formula ? gt.formula / 1.5 * (teto || R.gastoMax) : t));
+    const t = gastoFirme(gt), x = gt.base === 'formula' && gt.balanca || (gt.base === 'adaptativo' && !gt.preliminar ? gt : null); if (!t || !x || x.kgDia == null) return t;
+    const pediu = media(Array.from({length: x.janela}, (_, i) => { const d = addDias(data, -1 - i), v = dado && dado(d); if (v != null) return v; const m = metaLinha('kcal', d); return m ? +m.valor : null; }).filter(x => x != null)); if (pediu == null) return t;
+    return Math.max(t, Math.min(pediu - x.kgDia * R.kcalPorKg, gt.formula ? gt.formula / 1.5 * (teto || R.gastoMax) : t));
   }
   // Queda que a oscilação da balança não explica, em até 28 dias e só depois que o déficit acabou.
   function caindo(data, desde) {
@@ -407,8 +407,16 @@
   // gastoCru acredita na anotação. gasto, o que o app usa e mostra, também olha a balança (gastoSeguro); `anotado` guarda o número da anotação quando a balança pede mais.
   const gastoCru = data => uma('g:' + data, () => contaGasto(data));
   const gasto = data => Object.assign({}, uma('G:' + data, () => {
-    const gt = gastoCru(data); if (gt.base !== 'adaptativo' || gt.preliminar) return gt; const sp = semPerder(data), t = arred(gastoSeguro(gt, data, sp && sp.pediu, !sp && rumo(fase()) < 0 ? R.gastoMaxPerda : R.gastoMax), 10); return t > gt.tdee ? Object.assign({}, gt, {tdee: t, anotado: gt.tdee}) : gt;
+    const gt = gastoCru(data), sp = semPerder(data);
+    if (gt.base === 'formula' && gt.balanca && (sp || !rumo(fase()))) return Object.assign({}, gt, gt.balanca, {base: 'balanca', confianca: 'média', preliminar: false, tdee: arred(gastoSeguro(gt, data, sp && sp.pediu), 10)});
+    if (gt.base !== 'adaptativo' || gt.preliminar) return gt; const t = arred(gastoSeguro(gt, data, sp && sp.pediu, !sp && rumo(fase()) < 0 ? R.gastoMaxPerda : R.gastoMax), 10); return t > gt.tdee ? Object.assign({}, gt, {tdee: t, anotado: gt.tdee}) : gt;
   }));
+  // Quem se pesa e quase não anota a comida: a balança de 28 a 56 dias diz se o pedido basta. Só serve para subir acima da fórmula e para desfazer essa subida. Abaixo da fórmula não baixa: sem anotação não dá para separar quem gasta pouco de quem come além do pedido. Na queda, desconta metade do erro da conta, para a oscilação não virar comida.
+  function soBalanca(data, J) {
+    if (J < 28) return null; const ms = pesosAte(data).filter(m => m.data_medicao > addDias(data, -1 - J)); if (ms.length < R.minPesagensRitmo) return null;
+    const ps = ms.map(m => [diasEntre(ms[0].data_medicao, m.data_medicao), +m.valor]); if (ps[ps.length - 1][0] < 21) return null;
+    const r = reta(ps); return {janela: J, kgDia: r.b < 0 ? Math.min(0, r.b + r.ep / 2) : r.b, erro: r.ep * R.kcalPorKg};
+  }
   function contaGasto(data) {
     const p = pesoBase(data), fimJ = addDias(data, -1), longa = p && p.diaFase != null ? Math.max(R.janelaPeso, Math.min(R.janelaGasto, p.diaFase - 7)) : R.janelaPeso;
     const le = J => { const ini = addDias(fimJ, 1 - J), kc = []; for (let i = 0; i < J; i++) { const n = nutricao(addDias(ini, i)); if (n.n) kc.push(n.kcal); }
@@ -420,7 +428,7 @@
       const r = reta(ps), tdee = Math.max(tmb || 1200, Math.min(6000, o.ingestao - r.b * R.kcalPorKg));
       return Object.assign(o, {tdee: arred(tdee, 10), base: 'adaptativo', confianca: kc.length >= 12 * J / R.janelaPeso && ps.length >= 11 * J / R.janelaPeso ? 'alta' : 'média', erro: r.ep * R.kcalPorKg, kgDia: r.b, formula: tmb ? arred(tmb * 1.5, 10) : null, preliminar: !!(p && p.diaFase != null && p.diaFase < R.diasPreliminar)});
     }
-    if (tmb) return Object.assign(o, {tdee: arred(tmb * 1.5, 10), base: 'formula', confianca: 'baixa', preliminar: true});
+    if (tmb) return Object.assign(o, {tdee: arred(tmb * 1.5, 10), base: 'formula', formula: arred(tmb * 1.5, 10), confianca: 'baixa', preliminar: true, balanca: soBalanca(data, longa)});
     return Object.assign(o, {tdee: null, base: 'sem_dados', confianca: null, preliminar: true});
   }
   // Com menos de 3 semanas de fase, água e balança ainda enganam: vale a fórmula.
@@ -449,6 +457,8 @@
     if (gt.base === 'adaptativo') {
       const alvoKg = p.atual * meioRitmo(f); sug = tdee + sinal * alvoKg * R.kcalPorKg / 7;
       motivo = 'Gasto estimado de ' + num(tdee, 0) + ' kcal (ingestão média de ' + num(gt.ingestao, 0) + ' kcal e variação do peso em ' + gt.janela + ' dias' + (gt.anotado && gt.tdee - gt.anotado >= R.minAjuste ? '; a balança indica que você come mais do que anota ou menos do que a meta' : '') + (gt.formula && gt.janela < 42 ? ', junto com a fórmula' : '') + ').' + (sinal ? ' A meta mira ' + num(alvoKg, 2) + ' kg por semana.' : '');
+    } else if (gt.base === 'balanca' && !sinal) {
+      sug = tdee; motivo = 'Gasto estimado de ' + num(tdee, 0) + ' kcal, pelas calorias da meta e pela variação do peso em ' + gt.janela + ' dias. Com a comida anotada, a conta fica mais certa.';
     } else if (p.status === 'rapido') { sug = atual - sinal * 150; motivo = indo + 'acima do teto de ' + num(f.ritmo_max_pct_semana, 2) + '%.'; }
     else if (p.status === 'lento') { sug = atual + sinal * 150; motivo = indo + (contra ? 'ao contrário da fase.' : 'abaixo do piso de ' + num(f.ritmo_min_pct_semana, 2) + '%.'); }
     if (sug == null) return null;
