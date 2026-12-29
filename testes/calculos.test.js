@@ -59,6 +59,19 @@ test('carga sugerida em libras cai num peso que existe, e subir sobe de verdade'
   assert.ok(C.sugerida(92.5, BARRA, LB, 102.06) < 102.06, 'reduzir continua reduzindo');
 });
 
+test('manter a carga devolve exatamente a anterior, em quilos e em libras', () => {
+  for (const [e, lb] of [[MAQ, 75], [MAQ, 15], [HALTER, 52.5], [HALTER, 12], [BARRA, 137.5], [eq('polia', 2.5), 42.5], [eq('polia', 2.5), 7.5], [eq('kettlebell', 4), 35], [eq('kettlebell', 4), 53]]) {
+    const kg = C.paraKg(lb, 'lb'); assert.equal(C.sugerida(kg, e, LB, kg), kg, e.tipo_equipamento_id + ' ' + lb + ' lb'); assert.equal(C.deKg(C.sugerida(kg, e, LB, kg), 'lb'), lb);
+  }
+  for (const p of [KG, LB]) for (const e of [BARRA, HALTER, MAQ, LEG, CORPO]) for (let c = 0; c <= 30000; c += 7) assert.equal(C.sugerida(c / 100, e, p, c / 100), c / 100);
+});
+test('fora dos pesos de libras, subir continua subindo e reduzir continua reduzindo', () => {
+  for (const [e, lb] of [[MAQ, 75], [HALTER, 52.5], [HALTER, 12], [BARRA, 137.5]]) {
+    const kg = C.paraKg(lb, 'lb'), s = C.passo(e, LB), sobe = C.deKg(C.sugerida(kg + e.incremento_kg, e, LB, kg), 'lb'), desce = C.deKg(C.sugerida(kg - e.incremento_kg, e, LB, kg), 'lb');
+    assert.ok(sobe > lb && sobe % s === 0, lb + ' subiu para ' + sobe); assert.ok(desce < lb && desce % s === 0, lb + ' desceu para ' + desce);
+  }
+});
+
 // ---------- anilhas ----------
 test('monta a carga com o menor número de anilhas de cada lado', () => {
   const r = C.anilhas(100, BARRA, KG);

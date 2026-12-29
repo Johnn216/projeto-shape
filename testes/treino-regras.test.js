@@ -144,6 +144,21 @@ test('em libras, carga e texto do treinador saem na unidade da pessoa e a carga 
   try { const px = RT.dica(comeca(t.treino_id).itens[0], U.hoje(), t.treino_id); assert.equal(px.tipo, 'subir'); const lb = g.CALC.deKg(px.carga, 'lb'); assert.ok(lb > 45 && lb % 2.5 === 0, 'peso que existe em libras: ' + lb); assert.match(px.texto, new RegExp('com 45 lb\\. Hoje: ' + String(lb).replace('.', ',') + ' lb')); assert.ok(!/kg/.test(px.texto)); } finally { delete globalThis.AJ; }
 });
 
+test('manter a carga: a série já vem com o peso da última vez, em quilos e em libras', () => {
+  for (const un of ['lb', 'kg']) for (const [equip, v] of [['maquina', 75], ['maquina', 15], ['halter', 52.5], ['halter', 12], ['barra', 137.5], ['polia', 42.5]]) {
+    const t = nova(), te = Object.assign({}, T.prescricao(t.treino_id)[0], {exercicio_id: exercicio('Teste ' + equip, equip)}), kg = g.CALC.paraKg(v, un); N.grava('tb_treino_exercicio', te);
+    sessao(g, U.addDias(U.hoje(), -7), te, Array.from({length: te.series_alvo}, () => [kg, te.repeticoes_min, 1]));
+    globalThis.AJ = {treino: {ler: () => g.CALC.normaliza({unidade: un})}};
+    try { const it = comeca(t.treino_id).itens[0], px = RT.dica(it, U.hoje(), t.treino_id), nome = equip + ' ' + v + ' ' + un; assert.deepEqual([px.tipo, px.carga, RT.previsto(it, 0, px).c], ['manter', kg, kg], nome); assert.ok(px.texto.includes('Mantenha ' + g.CALC.txtUn(kg, un) + ' e '), px.texto); } finally { delete globalThis.AJ; }
+  }
+});
+test('manter com carga diferente em cada série: cada uma repete a sua, em libras', () => {
+  const t = nova(), te = T.prescricao(t.treino_id)[0], lbs = [137.5, 122.5, 107.5], kgs = lbs.map(v => g.CALC.paraKg(v, 'lb')); N.grava('tb_exercicio', Object.assign({}, N.por('tb_exercicio', te.exercicio_id), {tipo_equipamento_id: 'barra'}));
+  [12, 10, 8].forEach((r, i) => N.grava('tb_treino_serie', {treino_serie_id: U.uuid(), treino_exercicio_id: te.treino_exercicio_id, ordem: i + 1, tipo_serie_id: 'trabalho', repeticoes_min: r - 2, repeticoes_max: r}));
+  sessao(g, U.addDias(U.hoje(), -7), te, kgs.map((c, i) => [c, 11 - 2 * i, 1])); globalThis.AJ = {treino: {ler: () => g.CALC.normaliza({unidade: 'lb'})}};
+  try { const px = RT.dica(comeca(t.treino_id).itens[0], U.hoje(), t.treino_id); assert.equal(px.tipo, 'manter'); assert.deepEqual(px.cargas, kgs); } finally { delete globalThis.AJ; }
+});
+
 // ---------- 9. tirar, mover, trocar ----------
 test('tirar e desfazer devolve o exercício no lugar, com as séries feitas', () => {
   const t = nova(), e = comeca(t.treino_id), antes = ids(e), seid = antes[1]; faz(T.seriesDe(seid)[0], {carga_kg: 33}); RT.junta(seid); const v = RT.tiraExercicio(seid);
