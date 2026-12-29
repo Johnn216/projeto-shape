@@ -138,6 +138,16 @@ test('meta batida sem toque: Hoje, Dieta, Corpo e Plano mostram manutenção, e 
   await c('form[data-form=metas] [type=submit]'); assert.equal(await pag.evaluate(() => JSON.stringify(window.N.linhas('tb_meta'))), e.metas, 'nada mudou no formulário, nada grava'); await fim();
 });
 
+test('ganho com a meta batida não fala em déficit; peso que voltou depois da meta não é comemorado, e manter vale para o peso de agora', async () => {
+  const {pag, c, larga, redesenha, fim} = await abre({tela: {width: 360, height: 740}});
+  const vive = (tipo, ini, meta, vs) => pag.evaluate(([tipo, ini, meta, vs]) => { const {N} = window, U = N.U, h = U.hoje(), n = vs.length; N.linhas('tb_medicao').slice().forEach(m => N.apaga('tb_medicao', m)); N.linhas('tb_meta').slice().forEach(l => N.grava('tb_meta', Object.assign({}, l, {vigente_desde: U.addDias(h, -n)})));
+    N.linhas('tb_fase').slice().forEach(l => N.grava('tb_fase', Object.assign({}, l, {tipo_fase_id: tipo, peso_inicial_kg: ini, peso_meta_kg: meta, data_inicio: U.addDias(h, -n)}))); vs.forEach((v, i) => N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: U.addDias(h, i + 1 - n), valor: Math.round(v * 10) / 10, origem_medicao_id: 'manual'})); }, [tipo, ini, meta, vs]);
+  const ve = async tela => { await pag.goto(srv.url + '#' + tela); await redesenha(); await pag.waitForTimeout(200); assert.ok(await larga() <= 0, tela); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/r5-' + tela + '-' + (ve.n = (ve.n || 0) + 1) + '.png', fullPage: true}); return pag.textContent('main'); };
+  await vive('bulking', 74, 78, Array.from({length: 40}, (_, i) => Math.min(78.3, 74 + i * 0.15))); let x = await ve('corpo'); assert.match(x, /Você chegou à meta\. A fase e as calorias só mudam quando você escolher/); assert.doesNotMatch(x, /déficit/);
+  await vive('cutting', 82, 76, Array.from({length: 100}, (_, i) => i < 45 ? 82 - i * 0.15 : Math.min(81, 75.4 + (i - 45) * 0.12))); x = await ve('hoje'); assert.match(x, /Peso 5(,0)? kg acima da meta que você atingiu/); assert.doesNotMatch(x, /Meta de peso atingida/); x = await ve('corpo'); assert.match(x, /Longe da meta/); assert.match(x, /voltou para 81(,0)? kg/);
+  await c('[data-a=cp-manter]'); await pag.waitForFunction(() => window.T.fase().tipo_fase_id === 'manutencao'); assert.equal(await pag.evaluate(() => +window.T.fase().peso_meta_kg), 81); await fim();
+});
+
 // Dois aparelhos na mesma conta. O celular ficou aberto com dados antigos; o computador criou outra meta.
 async function doisAparelhos() {
   const nuvem = criar(), s = await iniciar(nuvem.troca), dia = d => new Date(Date.parse('2026-12-28T12:00:00Z') - d * 864e5).toISOString().slice(0, 10), u = {usuario_id: 'conta-1'};
