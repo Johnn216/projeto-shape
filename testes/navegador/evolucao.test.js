@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 
 let srv, nav;
 test.before(async () => { srv = await iniciar(); nav = await chromium.launch(); });
@@ -14,9 +15,8 @@ async function abre(w, h, tema) {
   await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== '127.0.0.1') return r.abort(); return u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); });
   if (tema) await pag.addInitScript(t => localStorage.setItem('ps2:tema', t), JSON.stringify(tema));
   await pag.clock.install({time: new Date('2026-12-30T10:00:00-03:00')});
-  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.goto(srv.url); await pag.waitForSelector(PRIMEIRO);
+  await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForSelector('#tabs:not([hidden])');
   return {ctx, pag, erros};
 }
 // De 5 de janeiro a 30 de dezembro: 6 treinos numa semana, 5 na outra. A carga do 1º exercício sobe com o mês.

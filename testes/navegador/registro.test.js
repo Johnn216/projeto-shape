@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor'), {criar} = require('./nuvem-falsa');
+const {PRIMEIRO, monta} = require('./conta');
 
 const SEGUNDA = '2026-12-28T10:00:00-03:00';
 let srv, nav; const abertos = [], servidores = [];
@@ -15,8 +16,7 @@ async function abre(o) {
   ctx.setDefaultTimeout(9000); let url = srv.url; if (o.nuvem) { const s = await iniciar(o.nuvem.troca); servidores.push(s); url = s.url; await o.nuvem.liga(ctx, 'conta-1'); }
   const pag = await ctx.newPage(), erros = []; pag.on('pageerror', e => erros.push(e.message)); pag.on('console', m => { if (m.type() === 'error' && !/Failed to load|ERR_/.test(m.text())) erros.push(m.text()); });
   if (o.nuvem) await pag.clock.setFixedTime(new Date(SEGUNDA)); else await pag.clock.install({time: new Date(o.agora || SEGUNDA)});
-  await pag.goto(url); await pag.waitForSelector('form[data-form="inicio"]'); await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.goto(url); await pag.waitForSelector(PRIMEIRO); await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForSelector('#tabs:not([hidden])');
   if (o.antes) await pag.evaluate(o.antes, o.todos); await pag.evaluate(() => { location.hash = 'treino'; }); await pag.waitForSelector('.trn-nome, .col h2'); return {ctx, pag, erros, url};
 }
 // Uma semana atrás, os exercícios do primeiro treino (ou de todos) com 60 kg no máximo da faixa.
@@ -179,12 +179,12 @@ const outraConta = pag => pag.evaluate(() => { localStorage.removeItem('sb-falso
 test('sair com o descanso correndo: a próxima série não fica no login nem aparece para a outra conta', async () => {
   const nuvem = criar(), {pag, erros} = await abre({nuvem}); await marca123(pag); await pag.waitForFunction(() => !N.pendentes());
   await pag.evaluate(() => N.sair()); await pag.waitForSelector('form[data-form=login]'); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.equal(await pag.evaluate(() => sessionStorage.getItem('ps2:descanso')), null);
-  await outraConta(pag); await pag.reload(); await pag.waitForSelector('form[data-form="inicio"]'); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.deepEqual(erros, []);
+  await outraConta(pag); await pag.reload(); await pag.waitForSelector(PRIMEIRO); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.deepEqual(erros, []);
 });
 test('descanso guardado: volta para a mesma conta ao recarregar, e nunca para outra', async () => {
   const nuvem = criar(), {pag, erros} = await abre({nuvem}); await marca123(pag); await pag.waitForFunction(() => !N.pendentes());
   await pag.reload(); await pag.waitForSelector('#timer.on'); assert.match(await pag.textContent('#timer'), /123 kg/);
-  await outraConta(pag); await pag.reload(); await pag.waitForSelector('form[data-form="inicio"]'); await pag.waitForTimeout(400); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.equal(await pag.evaluate(() => sessionStorage.getItem('ps2:descanso')), null); assert.deepEqual(erros, []);
+  await outraConta(pag); await pag.reload(); await pag.waitForSelector(PRIMEIRO); await pag.waitForTimeout(400); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.equal(await pag.evaluate(() => sessionStorage.getItem('ps2:descanso')), null); assert.deepEqual(erros, []);
 });
 test('conta encerrada com a página do exercício aberta: ela fecha, e a anotação não vai para ninguém', async () => {
   const nuvem = criar(), {pag, erros} = await abre({nuvem}); await marca123(pag); await pag.waitForFunction(() => !N.pendentes()); await mais(pag);

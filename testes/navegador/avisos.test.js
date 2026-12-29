@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor'), {criar} = require('./nuvem-falsa');
+const {PRIMEIRO, monta} = require('./conta');
 const UID = '11111111-1111-4111-8111-111111111111', CHAVE = 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4'; let nav; const abertos = [], servidores = [];
 test.before(async () => { nav = await chromium.launch(); });
 test.afterEach(async () => { for (const c of abertos.splice(0)) await c.close(); for (const s of servidores.splice(0)) await s.fechar(); });
@@ -20,7 +21,7 @@ async function abre(o) {
   o = Object.assign({perm: 'default', chave: CHAVE}, o); const nuvem = o.nuvem || criar(Object.assign({pk: {tb_aviso: ['usuario_id', 'tipo_aviso_id']}}, o.cfg)), srv = await iniciar(p => p === '/js/config.js' ? `window.CONFIG = {url: 'https://falso.supabase.co', chave: 'publica', avisos: '${o.semChave ? '' : CHAVE}'};` : nuvem.troca(p)); servidores.push(srv);
   const ctx = await (o.nav || nav).newContext(Object.assign({viewport: {width: o.w || 390, height: 844}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', permissions: ['notifications']}, o.ctx)), pag = await ctx.newPage(), erros = []; abertos.push(ctx); pag.on('pageerror', e => erros.push(e.message));
   await ctx.addInitScript(aparelhoFalso, {perm: o.perm, sem: o.sem, responde: o.responde, chave: CHAVE}); await nuvem.liga(ctx, UID);
-  await pag.goto(srv.url + '?sw=1'); await pag.waitForSelector('form[data-form="inicio"]'); await pag.fill('#i-peso', '82'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15'); await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForFunction(() => window.T.perfil());
+  await pag.goto(srv.url + '?sw=1'); await pag.waitForSelector(PRIMEIRO); await monta(pag, {peso_kg: 82, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForFunction(() => window.T.perfil());
   await pag.evaluate(() => { location.hash = 'ajustes'; }); await pag.waitForSelector('#pwa-cartao'); return {ctx, pag, erros, nuvem, srv};
 }
 const espera = async (fn, oque) => { for (let i = 0; i < 100; i++) { if (await fn()) return; await new Promise(r => setTimeout(r, 50)); } assert.fail('não aconteceu: ' + oque); };
