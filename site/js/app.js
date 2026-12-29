@@ -55,7 +55,7 @@
     const tm = s ? N.por('tb_treino', s.treino_id) : t, nome = tm ? tm.nome : s ? s.nome || 'Treino livre' : 'Descanso', f = T.fase(), sem = f ? Math.floor(diasEntre(f.data_inicio, d) / 7) + 1 : 1;
     const nf = s ? T.feitasDaSessao(s.sessao_id).length : 0, pr = T.prontidao(d), al = T.alertas(d), p = T.peso(d), nut = T.nutricao(d), mk = T.meta('kcal', d) || 0, mp = T.meta('proteina_g', d) || 0;
     let cta;
-    if (s && s.concluida_em) { const r = T.resumoSessao(s); cta = `<p class="foco">Treino concluído: ${r.series} séries e ${num(r.volume, 0)} kg de volume.</p><a class="btn" href="#treino">Ver treino</a>`; }
+    if (s && s.concluida_em) { const r = T.resumoSessao(s); cta = `<p class="foco">Treino concluído: ${r.series} ${r.series === 1 ? 'série' : 'séries'}${r.volume > 0 ? ' e ' + window.CALC.txtVolume(r.volume, window.RT.prefs().unidade) + ' de volume' : ''}.</p><a class="btn" href="#treino">Ver treino</a>`; }
     else if (nf) cta = `<p class="foco">${nf} de ${T.seriesDaSessao(s.sessao_id).filter(T.deTrabalho).length} séries feitas.</p><a class="btn pri" href="#treino">Continuar treino</a>`;
     else if (!t) cta = `<p class="foco">Dia de recuperar: bike leve ou caminhada no plano, sem musculação.</p><a class="btn" href="#plano">Ver o plano</a>`;
     else cta = `<p class="foco">${esc(t.foco || '')} · ${T.prescricao(t.treino_id).length} exercícios</p><a class="btn pri" href="#treino">Começar treino</a>`;
