@@ -16,6 +16,12 @@ test('todo programa diz objetivo, para quem é, como avançar, o cardio e as fon
     if (p.equip === 'corpo') assert.deepEqual(p.equipamentos, [], p.id + ' diz que não pede nada');
   }
 });
+test('cada objetivo tem pelo menos quatro programas próprios, um para começar, um para casa e um com equipamento de academia', () => {
+  const {PL, PRG} = carregar(), casa = new Set(['corpo', 'halteres', 'elastico', 'kettlebell']);
+  assert.ok(PL.programas().length >= 70);
+  for (const o of PRG.OBJETIVOS) { const xs = PL.programas().filter(p => p.objetivo === o.id); assert.ok(xs.length >= 4, o.id + ': ' + xs.length); assert.ok(xs.some(p => p.nivel === 'iniciante'), o.id + ': sem começo'); assert.ok(xs.some(p => casa.has(p.equip)), o.id + ': nada para casa'); assert.ok(xs.some(p => p.equip === 'academia' || p.equip === 'barra'), o.id + ': nada para a academia'); }
+});
+
 test('nenhum texto promete resultado, trata lesão ou usa travessão', () => {
   const {PL, PRG} = carregar(), txt = PL.programas().map(p => [p.id, [p.nome, p.descricao, p.para, p.modalidade, p.progressao, p.cardio, p.cuidado].concat(p.conteudo.treinos.map(t => [t.nome, t.foco].concat(t.ex.map(e => e.observacao || '')).join(' '))).join(' ')]).concat(PRG.OBJETIVOS.map(o => [o.id, o.frase]));
   for (const [id, t] of txt) assert.doesNotMatch(t, /garant|cura |curar|reabilita|trata (a|o|sua|dor)|em \d+ semanas você|perca \d|perder \d|ganhe \d|elimina|queima gordura|seca |—|–/i, id);
