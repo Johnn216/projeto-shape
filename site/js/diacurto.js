@@ -52,19 +52,26 @@
   // Quem escolheu 30 minutos vê 30: no treino curto entra o tempo reservado para aquecer.
   const minutos = e => Math.max(5, Math.round((segundos(e) + (e.curto && !e.itens.some(it => it.series.some(feita)) ? R.aquece : 0)) / 300) * 5);
 
+  // Corrida ou outro cardio longo que é a parte principal do dia (abre o treino, ou leva metade dele): é o último a sair. O curto do fim sai antes dos compostos.
+  const ehCardio = (it, dur) => { const m = RT.medida(it.se.exercicio_id); return !m.r && !m.c && dur[it.se.sessao_exercicio_id] >= 120; };
+  function principal(e, dur) { const so = it => segundos({itens: [it]}, dur), total = segundos(e, dur); return e.itens.find((it, i) => ehCardio(it, dur) && so(it) >= total * (i ? 0.5 : 0.25)) || null; }
+  // O tempo escolhido precisa caber pelo menos esse cardio: encurtar a corrida faria a próxima vez partir do tempo menor.
+  function cabeCardio(e, min) { const dur = duracoes(e), p = principal(e, dur); if (!p) return true; const k = p.series.filter(x => normal(x) && !feita(x)).length - R.minimo; return segundos({itens: [Object.assign({}, p, {series: semSeries(p, Math.max(0, k))})]}, dur) <= tetoDe(e, min); }
+  const tetoDe = (e, min) => min * 60 - (e.itens.some(it => it.series.some(feita)) ? 0 : R.aquece);
+
   // ---------- o corte ----------
   // Ordem, do que custa menos para o que custa mais: juntar isolados em supersérie, tirar séries, tirar isolados do músculo que já tem mais volume e só no fim
   // mexer nos exercícios que trabalham vários músculos (compostos). Descanso não encurta: menos descanso derruba as repetições e, com elas, a próxima carga.
   function corta(e, min) {
-    const d = e.sessao.data_sessao, tid = e.sessao.treino_id, dur = duracoes(e), teto = min * 60 - (e.itens.some(it => it.series.some(feita)) ? 0 : R.aquece), aj = T.ajustesDor(tid, d), foco = (N.pref('tb_preferencia_programa') || {}).musculos_foco || [];
+    const d = e.sessao.data_sessao, tid = e.sessao.treino_id, dur = duracoes(e), teto = tetoDe(e, min), dono1 = principal(e, dur), aj = T.ajustesDor(tid, d), foco = (N.pref('tb_preferencia_programa') || {}).musculos_foco || [];
     const L = e.itens.map((it, i) => { const ex = RT.linhaEx(it.se.exercicio_id), med = RT.medida(ex.exercicio_id), ms = T.musculos(ex.exercicio_id), dor = it.te.exercicio_id === it.se.exercicio_id ? (aj[it.te.treino_exercicio_id] || {}).tipo : null;
-      return {it, i, k: chave(it), n: it.series.filter(x => normal(x) && !feita(x)).length, meio: it.series.some(feita), comp: !!ex.eh_composto && (med.r || med.c), cardio: !med.r && !med.c && dur[it.se.sessao_exercicio_id] >= 120, dor: dor === 'parar' || dor === 'pular', grupo: it.se.grupo_superserie != null, livre: ex.tipo_equipamento_id === 'barra',
+      return {it, i, k: chave(it), n: it.series.filter(x => normal(x) && !feita(x)).length, meio: it.series.some(feita), comp: it === dono1 || (!!ex.eh_composto && (med.r || med.c)), cardio: ehCardio(it, dur), dor: dor === 'parar' || dor === 'pular', grupo: it.se.grupo_superserie != null, livre: ex.tipo_equipamento_id === 'barra',
         todos: ms.map(m => m.grupo_muscular_id), dono: ms.filter(m => +m.fator_volume === 1).map(m => m.grupo_muscular_id)}; }).filter(x => x.n > 0);
     // Quanto cada músculo já tem: as séries da semana mais as que os compostos de hoje dão, contra o mínimo da semana.
     const cob = {}; T.volume(segundaDe(d)).forEach(v => { const hj = L.filter(x => x.comp && !x.dor).reduce((n, x) => n + x.n * T.musculos(x.it.se.exercicio_id).filter(m => m.grupo_muscular_id === v.id).reduce((a, m) => a + +m.fator_volume, 0), 0); cob[v.id] = (v.feito + hj) / (v.min || 10); });
     L.forEach(x => { x.cob = x.dono.length ? Math.min.apply(null, x.dono.map(m => cob[m] || 0)) : 9; x.foco = x.dono.some(m => foco.includes(m)); });
     const q = {}; L.forEach(x => { q[x.k] = x.dor ? 0 : x.n; }); if (L.every(x => x.dor)) return null;
-    const saiAntes = (a, b) => b.cardio - a.cardio || a.foco - b.foco || b.cob - a.cob || b.i - a.i, isol = L.filter(x => !x.comp && !x.dor).sort(saiAntes), comp = L.filter(x => x.comp && !x.dor).reverse(), vivos = () => L.filter(x => q[x.k] > 0);
+    const saiAntes = (a, b) => b.cardio - a.cardio || a.foco - b.foco || b.cob - a.cob || b.i - a.i, isol = L.filter(x => !x.comp && !x.dor).sort(saiAntes), comp = L.filter(x => x.comp && !x.dor).reverse().sort((a, b) => a.cardio - b.cardio), vivos = () => L.filter(x => q[x.k] > 0);
     let pares = 0, juntaComp = false;
     function escolha() {
       const c = {min, k: {}, g: {}, o: []}, ordem = e.itens.map(chave); L.forEach(x => { if (q[x.k] < x.n) c.k[x.k] = q[x.k] ? x.n - q[x.k] : true; });
@@ -78,8 +85,8 @@
     const menosPares = () => { for (pares = 0; pares < maxPares() && !cabe(); pares++); return cabe(); };
     if (!menosPares()) {
       const passos = [], desce = (xs, piso) => xs.forEach(x => { for (let i = x.n; i > piso; i--) passos.push(() => { if (q[x.k] > piso) q[x.k]--; }); }), tira = xs => xs.forEach(x => passos.push(() => { if (vivos().length > 1) q[x.k] = 0; }));
-      const coberto = x => x.dono.every(m => comp.some(y => y !== x && q[y.k] > 0 && y.todos.includes(m)));
-      desce(isol, R.minimo); desce(comp, R.composto); tira(isol); desce(comp, R.minimo);
+      const coberto = x => !x.cardio && x.dono.every(m => comp.some(y => y !== x && q[y.k] > 0 && y.todos.includes(m)));
+      desce(isol, R.minimo); desce(comp, R.composto); tira(isol); desce(comp, R.minimo);      // o cardio do fim só sai depois que tirar séries não bastou
       comp.forEach(() => passos.push(() => { const x = comp.find(y => q[y.k] > 0 && coberto(y)); if (x && vivos().length > 1) q[x.k] = 0; }));
       passos.push(() => { juntaComp = true; });      // antes de deixar um músculo sem nada: perna com costas, peito com costas. Barra livre pesada fica sozinha.
       comp.forEach(() => passos.push(() => { const x = comp.find(y => q[y.k] > 0); if (x && vivos().length > 1) q[x.k] = 0; }));
@@ -112,7 +119,7 @@
   // ---------- telas ----------
   // Só no treino da rotina, de hoje, ainda aberto e com musculação: corrida e rounds já são por tempo.
   const serve = (cx, e) => !!(e && cx.hj && cx.tid && !e.sessao.concluida_em && e.itens.some(it => { const m = RT.medida(it.se.exercicio_id); return m.r || m.c; }));
-  const opcoes = e => { const s = segundos(e); return R.opcoes.filter(m => m * 60 < s); }, comecou = e => e.itens.some(it => it.series.some(feita));
+  const opcoes = e => { const s = segundos(e); return R.opcoes.filter(m => m * 60 < s && cabeCardio(e, m)); }, comecou = e => e.itens.some(it => it.series.some(feita));
   // O tempo do treino no alto da tela, que abre a escolha.
   function tempo(cx, bruta, e) { const t = '~' + minutos(e) + ' min', on = !!ui().dcPainel; return serve(cx, bruta) && (e.curto || opcoes(bruta).length) ? `<button type="button" class="lkb dc-t" data-a="tr-dc" aria-expanded="${on}" aria-label="Leva cerca de ${minutos(e)} minutos. Tocar se você tem menos tempo hoje">${t}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` : t; }
   function painel(bruta, e) {
@@ -123,8 +130,8 @@
   const lista = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : xs[0];
   function cartao(cx, bruta, e) {
     if (!serve(cx, bruta)) return ''; const u = ui(), p = u.dcPainel ? painel(bruta, e) : ''; if (!e.curto) return p;
-    const m = mudou(bruta, e), txt = [m.saem.length ? pl(m.saem.length, 'exercício', 'exercícios') + ' a menos' : null, m.series ? pl(m.series, 'série', 'séries') + ' a menos' : null, m.pares.length ? pl(m.pares.length, 'supersérie', 'superséries') : null].filter(Boolean), passa = segundos(e) > e.curto.min * 60 + 60 && !comecou(bruta);
-    return p + `<div class="dc-r"><p class="trn-pr"><span class="pill">${e.curto.min} min</span><span>${txt.length ? txt.join(', ') + '.' : 'O treino já cabe.'}${passa ? ' O mínimo dá uns ' + minutos(e) + ' min.' : ''}</span></p><div class="dc-b"><button type="button" class="lkb" data-a="tr-dc-ver" aria-expanded="${!!u.dcVer}">${u.dcVer ? 'Fechar' : 'Ver o que mudou'}</button><button type="button" class="lkb" data-a="tr-dc-min" data-v="0">Treino todo</button></div>
+    const m = mudou(bruta, e), txt = [m.saem.length ? pl(m.saem.length, 'exercício', 'exercícios') + ' a menos' : null, m.series ? pl(m.series, 'série', 'séries') + ' a menos' : null, m.pares.length ? pl(m.pares.length, 'supersérie', 'superséries') : null].filter(Boolean), sobra = Math.floor((tetoDe(bruta, e.curto.min) - segundos(e)) / 60), semCardio = sobra >= 5 && !comecou(bruta) && bruta.itens.some(it => ehCardio(it, duracoes(bruta)) && !e.itens.some(y => y.se.sessao_exercicio_id === it.se.sessao_exercicio_id)), passa = segundos(e) > e.curto.min * 60 + 60 && !comecou(bruta);
+    return p + `<div class="dc-r"><p class="trn-pr"><span class="pill">${e.curto.min} min</span><span>${txt.length ? txt.join(', ') + '.' : 'O treino já cabe.'}${passa ? ' O mínimo dá uns ' + minutos(e) + ' min.' : ''}${semCardio ? ' Sobram uns ' + sobra + ' min para um cardio curto.' : ''}</span></p><div class="dc-b"><button type="button" class="lkb" data-a="tr-dc-ver" aria-expanded="${!!u.dcVer}">${u.dcVer ? 'Fechar' : 'Ver o que mudou'}</button><button type="button" class="lkb" data-a="tr-dc-min" data-v="0">Treino todo</button></div>
       ${u.dcVer ? `<ul class="dc-l">${m.saem.length ? `<li><b>Fora hoje:</b> ${esc(lista(m.saem))}</li>` : ''}${m.menos.map(x => `<li><b>${esc(x.nome)}:</b> de ${x.de} para ${pl(x.para, 'série', 'séries')}</li>`).join('')}${m.pares.map(x => `<li><b>Em supersérie:</b> ${esc(lista(x))}</li>`).join('')}<li>O descanso é o mesmo${comecou(bruta) ? '' : ', e há 3 minutos para aquecer'}.</li></ul>` : ''}</div>`;
   }
   // No meio do treino, perto do botão de concluir.
@@ -149,5 +156,5 @@
     return false;
   }
 
-  g.DC = {R, vale: e => vale(e), corta, com: vale, guarda: (s, c) => poe(chaveDe(s), c), escolhida, segundos, minutos, mudou, mexe, tempo, cartao, botao, resumo, notaFim, acao};
+  g.DC = {R, vale: e => vale(e), corta, opcoes, com: vale, guarda: (s, c) => poe(chaveDe(s), c), escolhida, segundos, minutos, mudou, mexe, tempo, cartao, botao, resumo, notaFim, acao};
 })(typeof window !== 'undefined' ? window : globalThis);

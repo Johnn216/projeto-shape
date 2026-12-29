@@ -15,9 +15,10 @@ const faz = (x, v, d) => N.grava('tb_serie', Object.assign({}, x, {carga_kg: 40,
 test('20, 30 e 45 minutos: cabe no tempo, guarda composto e o que sai são os isolados primeiro, em todos os planos prontos', () => {
   let vistos = 0;
   for (const m of PL.programas()) { contaNova(); PL.usaConteudo(m.conteudo); for (const t of T.treinos()) { const e = RT.rascunho(H, t.treino_id); for (const min of [20, 30, 45]) {
-    if (DC.segundos(e) <= min * 60) continue; vistos++; const c = DC.corta(e, min), v = DC.com(e, c), rot = m.nome + ' / ' + t.nome + ' / ' + min;
+    if (!DC.opcoes(e).includes(min)) continue; vistos++; const c = DC.corta(e, min), v = DC.com(e, c), rot = m.nome + ' / ' + t.nome + ' / ' + min;
     assert.ok(DC.segundos(v) <= min * 60 - DC.R.aquece, rot + ': ' + Math.round(DC.segundos(v) / 60) + ' min'); assert.ok(v.itens.length >= 1, rot);
-    assert.ok(DC.segundos(v) >= (min * 60 - DC.R.aquece) * 0.75, rot + ' usa só ' + Math.round(DC.segundos(v) / 60) + ' min');
+    const cardioFora = e.itens.some(it => !RT.medida(it.se.exercicio_id).r && !v.itens.some(y => y.se.sessao_exercicio_id === it.se.sessao_exercicio_id));
+    if (!cardioFora) assert.ok(DC.segundos(v) >= (min * 60 - DC.R.aquece) * 0.75, rot + ' usa só ' + Math.round(DC.segundos(v) / 60) + ' min');
     const saiu = e.itens.filter(it => !v.itens.some(y => y.se.sessao_exercicio_id === it.se.sessao_exercicio_id)); if (saiu.some(comp)) assert.ok(v.itens.filter(it => !comp(it)).every(it => it.series.length <= 3), rot + ': saiu composto com isolado cheio');
     if (e.itens.some(comp)) assert.ok(v.itens.some(comp), rot + ': ficou sem composto'); v.itens.forEach(it => assert.ok(it.series.length >= Math.min(2, e.itens.find(y => y.se.sessao_exercicio_id === it.se.sessao_exercicio_id).series.length), rot + ': 1 série só')); } } }
   assert.ok(vistos > 10, 'casos: ' + vistos);
@@ -26,6 +27,14 @@ test('20, 30 e 45 minutos: cabe no tempo, guarda composto e o que sai são os is
 test('corpo todo em 20 minutos ainda treina perna, empurrar e puxar', () => {
   contaNova(); PL.usaConteudo(PL.programa('corpo3').conteudo); const e = RT.rascunho(H, T.treinos()[0].treino_id), v = DC.com(e, DC.corta(e, 20)), ms = new Set([].concat.apply([], v.itens.map(it => T.musculos(it.se.exercicio_id).filter(m => +m.fator_volume === 1).map(m => m.grupo_muscular_id))));
   assert.ok(ms.has('peito') && ms.has('costas') && (ms.has('quadriceps') || ms.has('gluteos') || ms.has('posterior')), Array.from(ms).join());
+});
+
+test('dia de corrida com força: a corrida fica e a força encolhe; tempo em que a corrida não cabe nem é oferecido', () => {
+  const dia = (id, i) => { contaNova(); const p = PL.programas().find(x => x.nome === id); assert.ok(p, id); PL.usaConteudo(p.conteudo); return RT.rascunho(H, T.treinos().find(t => t.nome === i).treino_id); }, corre = it => !RT.medida(it.se.exercicio_id).r && !RT.medida(it.se.exercicio_id).c;
+  let e = dia('Meia maratona: corrida e força', 'Leve e força'); assert.deepEqual(DC.opcoes(e), [45]); let v = DC.com(e, DC.corta(e, 45)); assert.equal(v.itens[0].se.exercicio_id, e.itens[0].se.exercicio_id); assert.ok(corre(v.itens[0]) && v.itens.length > 1);
+  e = dia('Dos 20 minutos aos 5 km', 'Corrida leve e força'); v = DC.com(e, DC.corta(e, 30)); assert.ok(v.itens.some(corre) && v.itens.length > 1);
+  assert.deepEqual(DC.opcoes(dia('Emagrecer: três dias de força, dois de cardio', 'Cardio longo')), [], 'cardio longo não vira só abdominal');
+  e = dia('Emagrecer: força e tiros', 'Inferior e cardio leve'); v = DC.com(e, DC.corta(e, 45)); assert.ok(!v.itens.some(corre)); assert.equal(v.itens.length, e.itens.length - 1, 'no dia de força, sai o cardio do fim e a força fica inteira');
 });
 
 test('45 minutos num treino pouco maior: junta isolados de músculos que não se cruzam antes de tirar série', () => {

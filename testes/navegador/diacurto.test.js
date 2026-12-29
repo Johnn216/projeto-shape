@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {monta} = require('./conta');
 
 let srv, nav; const abertos = [];
 test.before(async () => { srv = await iniciar(p => p === '/js/config.js' ? 'window.CONFIG = {};' : null); nav = await chromium.launch(); });
@@ -12,8 +13,7 @@ test.after(async () => { await nav.close(); await srv.fechar(); });
 async function abre(w, h) {
   const ctx = await nav.newContext({viewport: {width: w || 390, height: h || 844}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce'}); abertos.push(ctx); ctx.setDefaultTimeout(9000);
   const pag = await ctx.newPage(), erros = []; pag.on('pageerror', e => erros.push(e.message)); await pag.clock.install({time: new Date('2026-12-28T10:00:00-03:00')});
-  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]'); await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.goto(srv.url); await monta(pag);
   await pag.evaluate(() => { const U = N.U, d = U.addDias(U.hoje(), -7), tr = T.treinos()[0], sid = U.uuid(); N.grava('tb_sessao', {sessao_id: sid, treino_id: tr.treino_id, data_sessao: d, iniciada_em: d + 'T10:00:00Z', concluida_em: d + 'T11:00:00Z'});
     T.prescricao(tr.treino_id).forEach((te, i) => { const seid = U.uuid(); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: i + 1}); for (let k = 1; k <= te.series_alvo; k++) N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: seid, ordem: k, tipo_serie_id: 'trabalho', carga_kg: 60, repeticoes: te.repeticoes_max - 1, rir: 2, concluida_em: d + 'T10:30:00Z'}); }); location.hash = 'treino'; });
   await pag.waitForSelector('.sr-p'); return {pag, erros};
@@ -49,4 +49,10 @@ test('no meio do treino: "Preciso acabar antes" corta só o que falta, e subir o
 for (const [w, h] of [[320, 568], [360, 740], [390, 844], [1280, 800]]) test(`em ${w} × ${h} a escolha e o resumo cabem na largura, com alvo de toque`, async () => {
   const {pag, erros} = await abre(w, h), confere = async onde => { const r = await pag.evaluate(() => ({larg: document.documentElement.scrollWidth - innerWidth, baixos: [...document.querySelectorAll('.dc-p button, .dc-r button, .dc-t')].filter(b => b.getBoundingClientRect().height < 43.5).length, cortados: [...document.querySelectorAll('.dc-p button')].filter(b => b.getBoundingClientRect().right > b.parentNode.getBoundingClientRect().right + 1 || b.scrollWidth > b.clientWidth).length})); assert.deepEqual([r.larg <= 0, r.baixos, r.cortados], [true, 0, 0], onde); };
   await confere('fechado'); await pag.click('.trn-sub [data-a=tr-dc]'); await confere('escolha'); await escolhe(pag, 45); await confere('resumo'); await pag.click('[data-a=tr-dc-ver]'); await confere('lista'); assert.deepEqual(erros, []);
+});
+
+test('dia de força com cardio no fim: em 45 minutos o cardio sai, e a tela diz quanto tempo sobra para um curto', async () => {
+  const {pag, erros} = await abre(320, 568); await pag.evaluate(() => { PL.usaConteudo(PL.programas().find(p => p.nome === 'Emagrecer: força e tiros').conteudo); const t = T.treinos().find(x => x.nome === 'Inferior e cardio leve'); __app.E.ui.treinoSel = t.treino_id; __app.render(true); });
+  await pag.waitForFunction(() => /Inferior e cardio/.test(document.querySelector('.trn-nome').textContent)); await escolhe(pag, 45);
+  assert.match(await pag.textContent('.dc-r'), /Sobram uns \d+ min para um cardio curto/); assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); assert.deepEqual(erros, []);
 });
