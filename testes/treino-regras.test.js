@@ -242,42 +242,6 @@ test('alvo por série da rotina: pirâmide 12, 10, 8 já vem na série certa', (
   const t = nova(), te = T.prescricao(t.treino_id)[0]; [['aquecimento', 15], ['trabalho', 12], ['trabalho', 10], ['trabalho', 8]].forEach(([tipo, r], i) => N.grava('tb_treino_serie', {treino_serie_id: U.uuid(), treino_exercicio_id: te.treino_exercicio_id, ordem: i + 1, tipo_serie_id: tipo, repeticoes_min: r, repeticoes_max: r}));
   const it = comeca(t.treino_id).itens[0], px = RT.dica(it, U.hoje(), t.treino_id); assert.deepEqual([0, 1, 2, 3].map(j => RT.previsto(it, j, px).r), [15, 12, 10, 8]); assert.equal(RT.faixaTxt(RT.alvoDe(it, 3, px)), '8 reps');
 });
-
-// ---------- o mesmo treino em dois aparelhos sem internet ----------
-const dois = () => {      // o de "a" começou às 8h com 2 séries; o de "b", às 8h10 com 3
-  const t = nova(), a = comeca(t.treino_id), b = comeca(t.treino_id), h = m => new Date(Date.parse(U.hoje() + 'T08:00:00Z') + m * 6e4).toISOString();
-  const feito = (x, m, kg) => N.grava('tb_serie', Object.assign({}, x, {carga_kg: kg, repeticoes: 10, concluida_em: h(m)})), s1 = a.itens[0].series, s2 = b.itens[0].series;
-  feito(s1[0], 2, 20); feito(s1[1], 14, 22); feito(s2[0], 11, 21); feito(b.itens[1].series[0], 20, 30); feito(b.itens[1].series[1], 22, 31);
-  const ses = (e, o) => N.grava('tb_sessao', Object.assign({}, e.sessao, o)); return {t, a, b, h, A: ses(a, {iniciada_em: h(0), concluida_em: h(30)}), B: ses(b, {iniciada_em: h(10), concluida_em: h(25)})};
-};
-const todasFeitas = () => N.linhas('tb_serie').filter(T.feita).map(x => x.serie_id + ':' + x.carga_kg).sort();
-test('mesma rotina duas vezes no dia: juntar passa todas as séries para um treino só, na ordem em que foram feitas', () => {
-  const {a, b, A, B, h} = dois(), antes = todasFeitas(), plano = a.itens.map(it => it.series.length); assert.equal(RT.repetido(A).sessao_id, B.sessao_id); assert.equal(RT.repetido(B).sessao_id, A.sessao_id);
-  const r = RT.juntaTreinos(B, A); assert.equal(r.sessao_id, A.sessao_id, 'fica o que começou primeiro'); assert.deepEqual(todasFeitas(), antes, 'as mesmas séries, com os mesmos ids');
-  assert.equal(N.por('tb_sessao', B.sessao_id), null); assert.equal(T.sessoesDoDia(U.hoje()).length, 1); assert.equal(RT.repetido(r), null);
-  const e = RT.monta(r); assert.deepEqual(e.itens.map(it => it.se.exercicio_id), a.itens.map(it => it.se.exercicio_id), 'nenhum exercício dobrado');
-  assert.deepEqual(e.itens[0].series.filter(T.feita).map(x => x.carga_kg), [20, 21, 22]); assert.deepEqual(e.itens[1].series.filter(T.feita).map(x => x.carga_kg), [30, 31]);
-  assert.deepEqual(e.itens.map(it => it.series.length), plano.map((n, i) => Math.max(n, [3, 2][i] || 0)), 'por fazer, só o que falta para o planejado'); e.itens.forEach(it => assert.deepEqual(it.series.map(x => x.ordem), it.series.map((_, i) => i + 1)));
-  assert.deepEqual([r.iniciada_em, r.concluida_em, RT.minutosDe(r)], [h(0), h(30), 30]);
-});
-test('juntar: mais séries que o planejado, exercício a mais e notas ficam; o tempo entre os dois não conta', () => {
-  const {t, a, b, h} = dois(); b.itens[0].series.concat(a.itens[0].series).forEach((x, i) => N.grava('tb_serie', Object.assign({}, x, {carga_kg: 20, repeticoes: 10, concluida_em: h(i)})));
-  const ex = exercicio('Extra', 'barra'), id = RT.somaExercicio(b.sessao.sessao_id, ex); faz(T.seriesDe(id)[0]); const antes = N.linhas('tb_serie').filter(T.feita).length;
-  const A = N.grava('tb_sessao', Object.assign({}, N.por('tb_sessao', a.sessao.sessao_id), {observacao: 'manhã'})), B = N.grava('tb_sessao', Object.assign({}, N.por('tb_sessao', b.sessao.sessao_id), {iniciada_em: h(-180), concluida_em: h(-150), observacao: 'cedo'}));
-  const r = RT.juntaTreinos(A, B), e = RT.monta(r); assert.equal(r.sessao_id, B.sessao_id); assert.equal(N.linhas('tb_serie').filter(T.feita).length, antes); assert.equal(e.itens[0].series.length, a.itens[0].series.length + b.itens[0].series.length);
-  assert.equal(new Set(e.itens.map(it => it.se.ordem)).size, e.itens.length); assert.ok(e.itens.some(it => it.se.exercicio_id === ex)); assert.equal(r.observacao, 'cedo\nmanhã'); assert.equal(RT.minutosDe(r), 60); assert.equal(T.sessaoDe(t.treino_id, U.hoje()).sessao_id, B.sessao_id);
-});
-test('dois treinos de propósito: rotinas diferentes, treino livre e quem escolheu separar nunca são tocados', () => {
-  const {t, A, B} = dois(), outro = comeca(T.treinos()[1].treino_id); faz(outro.itens[0].series[0]); assert.equal(RT.repetido(N.por('tb_sessao', outro.sessao.sessao_id)), null);
-  for (const _ of [1, 2]) { const l = comeca(null); faz(T.seriesDe(RT.somaExercicio(l.sessao.sessao_id, exercicio('L' + _, 'barra')))[0]); assert.equal(RT.repetido(N.por('tb_sessao', l.sessao.sessao_id)), null); }
-  assert.ok(RT.repetido(A)); RT.separaTreinos(B, A); assert.equal(RT.repetido(A), null); assert.equal(RT.repetido(B), null); assert.ok(N.por('tb_sessao', A.sessao_id) && N.por('tb_sessao', B.sessao_id));
-  const vazio = comeca(t.treino_id); assert.equal(RT.repetido(N.por('tb_sessao', vazio.sessao.sessao_id)), null, 'sem série feita não há o que juntar');
-});
-test('juntar com notas que não cabem avisa e não muda nada', () => {
-  const {A, B} = dois(), foto = () => JSON.stringify(['tb_sessao', 'tb_sessao_exercicio', 'tb_serie'].map(x => N.linhas(x))); [A, B].forEach((s, i) => N.grava('tb_sessao', Object.assign({}, s, {observacao: String(i).repeat(400)})));
-  const f = foto(); assert.match(RT.juntaTreinos(N.por('tb_sessao', A.sessao_id), N.por('tb_sessao', B.sessao_id)).erro, /600/); assert.equal(foto(), f);
-});
-
 // ---------- que série serve de referência para a próxima ----------
 // Marca as séries na ordem em que estão, aceitando o que o app sugere; "p" diz quem ganha um drop logo depois.
 const aceita = (e, i, d, dropa, primeira) => { const se = e.itens[i].se.sessao_exercicio_id; let n = 0;

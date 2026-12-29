@@ -146,6 +146,8 @@
   }
   function empilha(p) { pilha.push(p); history.pushState({ex: pilha.length, marca}, ''); pinta(); }
   const abre = ref => { if (CAT.ficha(ref)) empilha({ref}); };
+  // Saiu ou trocou de conta com a página aberta: fecha tudo, sem entregar o que estava sendo escolhido.
+  N.ouvir(t => { if (t !== 'auth' || !pilha.length) return; const n = pilha.length; depois = null; pilha.length = 0; pinta(); history.go(-n); });
   function volta() { if (pilha.length) history.back(); }
   g.addEventListener && g.addEventListener('popstate', () => { if (!pilha.length) return; const st = history.state || {}, fica = st.marca === marca ? st.ex : 0; if (fica >= pilha.length) return; pilha.length = fica; const d = depois; depois = null; if (d) d(); pinta(); });
 
@@ -168,7 +170,7 @@
   }
   function campo(ev) {
     const el = ev.target, k = el.dataset && el.dataset.xf; if (!k) return;
-    if (k === 'anot') { if (ev.type !== 'change') return; const e = N.por('tb_exercicio', topo().ref) || (CAT.ficha(topo().ref) || {}).linha; if (e) { N.grava('tb_exercicio', Object.assign({}, e, {anotacao: el.value.trim().slice(0, 300) || null})); app().render(true); } return; }
+    if (k === 'anot') { if (ev.type !== 'change' || !topo()) return; const e = N.por('tb_exercicio', topo().ref) || (CAT.ficha(topo().ref) || {}).linha; if (e) { N.grava('tb_exercicio', Object.assign({}, e, {anotacao: el.value.trim().slice(0, 300) || null})); app().render(true); } return; }
     if (k === 'princ') { el.form.querySelectorAll('[data-x=aux]').forEach(b => { b.hidden = b.dataset.g === el.value; if (b.hidden) { b.setAttribute('aria-pressed', false); b.classList.remove('on'); } }); return; }
     const s = el.closest('.ex-sel'); if (!s) return; const l = lugar(s.dataset.ch); if (l[k] === el.value) return;   // sair do campo não redesenha: engoliria o toque na lista
     l[k] = el.value; l.n = PAGINA; const lista = pintaLista(s.dataset.ch); if (lista) lista.scrollTop = 0;
