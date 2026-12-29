@@ -42,13 +42,13 @@ const cliente = {
   from: t => ({
     upsert: async (rs, op) => { assert.equal(op.defaultToNull, false); assert.equal(op.onConflict, pk(t).join(',')); return insere(t, JSON.parse(JSON.stringify(rs))); },
     delete: () => ({match: async o => remove(t, o)}),
-    select: () => { const q = {order: () => q, range: async (a, b) => { if (semTabela.has(t)) return erro('PGRST205'); return {data: JSON.parse(JSON.stringify(Object.values(tab(t)).slice(a, b + 1))), error: null}; }}; return q; }
+    select: () => { const q = {order: () => q, in: async (c, vs) => { pedidos.push([t, 'le']); const f = falha && falha(t, null); if (f) return f; return semTabela.has(t) ? erro('PGRST205') : {data: JSON.parse(JSON.stringify(Object.values(tab(t)).filter(r => vs.includes(r[c])))), error: null}; }, range: async (a, b) => { if (semTabela.has(t)) return erro('PGRST205'); return {data: JSON.parse(JSON.stringify(Object.values(tab(t)).slice(a, b + 1))), error: null}; }}; return q; }
   })
 };
 globalThis.supabase = {createClient: () => cliente};
 const espera = async () => { for (let i = 0; i < 60; i++) await new Promise(ok => giro(ok)); };
 const zera = async () => {
-  N._teste.zera(); B = {}; falha = null; pedidos = []; semTabela = new Set(); avanco = 0; adiados.length = 0;
+  N._teste.zera(); ['c', 'p', 'v'].forEach(x => localStorage.removeItem('ps2:' + x + ':' + UID)); B = {}; falha = null; pedidos = []; semTabela = new Set(); avanco = 0; adiados.length = 0;
   await N.iniciar({url: 'https://x.exemplo.invalid', chave: 'k'}); await N.baixar(); pedidos.length = 0;
 };
 function treino(series) {
@@ -112,7 +112,7 @@ test('tabela que o banco ainda não tem espera calada e entra depois da migraç�
   await zera(); semTabela.add('tb_ciclo');
   N.grava('tb_ciclo', {ciclo_id: 'c1', data_inicio: '2026-12-28'}); await N.enviar(); await N.baixar(); await N.enviar();
   assert.equal(N.pendentes(), 1); assert.equal(N.estado.rejeitados, 0); assert.equal(N.tem('tb_ciclo'), false); assert.ok(N.por('tb_ciclo', 'c1'));
-  semTabela.clear(); await N.baixar(); await N.enviar();
+  semTabela.clear(); avanco += 61 * 60000; await N.baixar(); await N.enviar();
   assert.equal(N.pendentes(), 0); assert.ok(B.tb_ciclo.c1); assert.equal(N.tem('tb_ciclo'), true);
 });
 
