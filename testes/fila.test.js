@@ -34,14 +34,14 @@ function insere(t, rs) {
 }
 function remove(t, onde) {
   pedidos.push([t, 'apaga']); const f = falha && falha(t, null); if (f) return f;
-  (function some(t2, cond) { Object.entries(tab(t2)).forEach(([k, r]) => { if (!Object.keys(cond).every(c => r[c] === cond[c])) return; delete B[t2][k]; (FILHAS[t2] || []).forEach(([f2, c]) => some(f2, {[c]: r[c]})); }); })(t, onde);
+  (function some(t2, cond) { Object.entries(tab(t2)).forEach(([k, r]) => { if (!Object.keys(cond).every(c => (r[c] == null ? null : r[c]) === cond[c])) return; delete B[t2][k]; (FILHAS[t2] || []).forEach(([f2, c]) => some(f2, {[c]: r[c]})); }); })(t, onde);
   return {data: null, error: null};
 }
 const cliente = {
   auth: {getSession: async () => ({data: {session: {access_token: 'x', user: {id: UID, email: 'a@exemplo.invalid'}}}}), onAuthStateChange: () => {}},
   from: t => ({
     upsert: async (rs, op) => { assert.equal(op.defaultToNull, false); assert.equal(op.onConflict, pk(t).join(',')); return insere(t, JSON.parse(JSON.stringify(rs))); },
-    delete: () => ({match: async o => remove(t, o)}),
+    delete: () => ({match: m => { const q = {is: (c, v) => { m = Object.assign({}, m, {[c]: v}); return q; }, select: () => q, then: (ok, no) => Promise.resolve(remove(t, m)).then(ok, no)}; return q; }}),
     select: () => { const q = {order: () => q, in: async (c, vs) => { pedidos.push([t, 'le']); const f = falha && falha(t, null); if (f) return f; return semTabela.has(t) ? erro('PGRST205') : {data: JSON.parse(JSON.stringify(Object.values(tab(t)).filter(r => vs.includes(r[c])))), error: null}; }, range: async (a, b) => { if (semTabela.has(t)) return erro('PGRST205'); return {data: JSON.parse(JSON.stringify(Object.values(tab(t)).slice(a, b + 1))), error: null}; }}; return q; }
   })
 };

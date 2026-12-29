@@ -24,7 +24,7 @@ const FALSO = `(function () {
     upsert(rs, o) { if (sem()) return falta(t); if (antigo() && t === 'tb_refeicao' && rs.some(r => 'alimento_id' in r)) return falta(t, 'alimento_id');
       const pk = o.onConflict.split(','); LOG.push({op: 'upsert', t, rs: copia(rs)});
       rs.forEach(r => { const i = linhas().findIndex(x => pk.every(c => x[c] === r[c])); if (i >= 0) Object.assign(linhas()[i], copia(r)); else linhas().push(copia(r)); }); salva(); return Promise.resolve({error: null}); },
-    delete() { return {match(m) { if (sem()) return falta(t); LOG.push({op: 'delete', t, m: copia(m)}); BD[t] = linhas().filter(x => !Object.keys(m).every(c => x[c] === m[c])); salva(); return Promise.resolve({error: null}); }}; }
+    delete() { return {match(m) { if (sem()) return falta(t); LOG.push({op: 'delete', t, m: copia(m)}); BD[t] = linhas().filter(x => !Object.keys(m).every(c => x[c] === m[c])); salva(); const q = Promise.resolve({error: null}); q.is = () => q; q.select = () => q; return q; }}; }
   }; };
   const sessao = {access_token: 'x', user: {id: UID, email: 'pessoa@exemplo.invalid'}};
   window.supabase = {createClient: () => ({from, rpc: () => Promise.resolve({data: false, error: null}),
