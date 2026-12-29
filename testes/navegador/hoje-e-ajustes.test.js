@@ -61,3 +61,14 @@ test('nenhum campo tem letra menor que 16 px, para o iPhone não aproximar a tel
     await pag.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; })); assert.deepEqual(await pequenos(), [], aba); }
   await pag.evaluate(() => { document.body.querySelector('main').insertAdjacentHTML('beforeend', '<div class="troca"><select id="p1"></select><input id="p2"></div><input class="dt-med" id="p3">'); }); assert.deepEqual(await pequenos(), []); await fim();
 });
+
+test('Hoje: a data do recado do treinador é a do aparelho, também à noite', async () => {
+  const {pag, fim} = await abre(390);
+  await pag.evaluate(() => { const r = window.N.linhas('tb_recado')[0]; window.N.linhas('tb_recado').forEach(x => window.N.grava('tb_recado', Object.assign({}, x, {criado_em: '2026-12-29T01:30:00Z'}))); if (!r) throw new Error('sem recado'); window.__app.render(true); });
+  assert.match(await pag.locator('.recado .eyebrow').first().textContent(), /28\/12$/); await fim();
+});
+
+test('toda tabela que sobe para o banco tem nome em palavras na lista de recusados', async () => {
+  const {pag, fim} = await abre(390);
+  assert.deepEqual(await pag.evaluate(() => Object.keys(window.N.TAB).filter(t => window.__app.descreve({tabela: t, chave: 'x', linha: {}}).startsWith('Registro') || window.__app.descreve({tabela: t, chave: 'x', linha: null}).startsWith('Registro'))), []); await fim();
+});
