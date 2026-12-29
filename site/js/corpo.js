@@ -6,7 +6,7 @@
   const A = () => g.__app, ui = () => A().E.ui, $ = (s, r) => (r || document).querySelector(s);
   const SETA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   const ST = {ok: ['good', 'No ritmo'], lento: ['warn', 'Devagar'], comeco: ['', 'Começo da fase'], rapido: ['warn', 'Rápido demais'], sem_dados: ['', 'Faltam pesagens']};
-  const BASE = {adaptativo: 'calculado pela sua dieta e pelo seu peso', formula: 'estimado pela fórmula de Mifflin-St Jeor', sem_dados: ''};
+  const BASE = {adaptativo: 'calculado pela sua dieta e pelo seu peso', formula: 'estimado pela fórmula de Mifflin-St Jeor', balanca: 'estimado pelas calorias da meta e pelo seu peso, porque há poucas refeições anotadas', sem_dados: ''};
   const sinal = (v, c) => (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v), c);
   const cmp = c => (a, b) => a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0;
   const diaTxt = d => U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d);
