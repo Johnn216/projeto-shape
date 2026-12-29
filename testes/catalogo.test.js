@@ -150,3 +150,9 @@ test('barra livre que desce em cima do corpo pede alguém por perto ou travas de
   assert.equal(deitado.length, 9); assert.equal(agacha.length, 5);
   assert.deepEqual(sem(deitado, /alguém (para acompanhar|por perto)/), []); assert.deepEqual(sem(agacha, /travas de segurança/i), []);
 });
+
+test('auditoria 2L2: supino no chão não fala em banco e a barra hexagonal não raspa nas pernas', () => {
+  const {CAT} = carregar(), chao = CAT.ITENS.filter(x => /^Supino no chão/.test(x.nome)), hexa = CAT.ITENS.find(x => x.nome === 'Levantamento terra com barra hexagonal');
+  assert.equal(chao.length, 2); chao.forEach(x => { assert.doesNotMatch(x.preparo + x.execucao + x.erro, /banco|no peito|do peito/, x.nome); assert.match(x.execucao, /encostar de leve no chão/); });
+  assert.doesNotMatch(hexa.execucao, /raspando/);
+});
