@@ -42,7 +42,7 @@ test('4M1: abaixo do saudável, o app avisa, indica um profissional e não chama
   const seg = U.addDias(U.segundaDe(d), -7), te = T.prescricao(T.treinos()[0].treino_id)[0]; sessao(g, U.addDias(seg, 1), te, [[40, 8, 2]]); const v = T.veredito(seg, d); assert.doesNotMatch(v.texto, /ritmo/); assert.match(v.texto, /abaixo do saudável/); assert.equal(v.peso, -1);
 });
 test('4M1: ganho de peso e calorias digitadas depois da meta não são tocados', () => {
-  conta(Object.assign({}, ELA, {peso_kg: 44, peso_meta_kg: 50}), {kcal: 1900}); assert.equal(T.fase().tipo_fase_id, 'bulking'); pesos(0, igual(44, 20)); assert.equal(T.meta('kcal', dia(19)), 1900); assert.equal(regra(dia(19), /abaixo do saudável/).length, 0);
+  conta(Object.assign({}, ELA, {peso_kg: 44, peso_meta_kg: 50}), {kcal: 1900}); assert.equal(T.fase().tipo_fase_id, 'bulking'); pesos(0, igual(44, 20)); assert.equal(T.meta('kcal', dia(19)), 1900); assert.match(regra(dia(19), /abaixo do saudável/)[0].texto, /médico ou nutricionista/);
   conta(ELA, {kcal: 1450}); pesos(0, igual(46.8, 20)); assert.ok(T.meta('kcal', dia(19)) > 1450);
   N.grava('tb_meta', {meta_id: U.uuid(), indicador_id: 'kcal', valor: 1500, vigente_desde: dia(15), origem_meta_id: 'usuario', motivo: null}); assert.equal(T.meta('kcal', dia(19)), 1500, 'o que a pessoa digitou vale');
 });
