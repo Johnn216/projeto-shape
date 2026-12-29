@@ -212,3 +212,10 @@ test('3 da rodada 4: trocar de conta durante a conferência não leva a meta de 
     await fim();
   }
 });
+test('rodada 5: Cancelar interrompe "Passar para manutenção" que ainda espera a conferência; o toque seguinte vale', async () => {
+  const {nuvem, cel, abertas, calmo, fim} = await doisAparelhos(), p = cel.pag; await p.goto(p.url().split('#')[0] + '#corpo'); await p.waitForSelector('[data-a=cp-manter]'); nuvem.demora = (op, a, ctx) => op === 'le' && ctx === cel.ctx ? 1500 : 0;
+  await p.evaluate(() => { const T = window.T, f = T.confereFase; T.confereFase = async () => { const r = await f(); window.conferiu = r; return r; }; });
+  await p.click('[data-a=cp-manter]'); await p.click('[data-a=cp-meta]'); await p.click('[data-a=cp-meta-nao]'); await aviso(p, /Cancelado: a sua meta continua 76 kg/); await p.waitForFunction(() => window.conferiu === 'igual'); await p.waitForTimeout(200);
+  assert.equal(await p.evaluate(() => window.T.fase().tipo_fase_id), 'cutting'); assert.equal(await p.evaluate(() => window.N.pendentes()), 0); assert.deepEqual(abertas(), ['cutting 76']);
+  nuvem.demora = null; await p.click('[data-a=cp-manter]'); await aviso(p, /Manutenção valendo/); await calmo(p); assert.deepEqual(abertas(), ['manutencao 76']); await fim();
+});

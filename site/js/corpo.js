@@ -159,7 +159,7 @@
       case 'cp-dia': u.cpDia = !u.cpDia; u.cpData = null; u.cpPeso = undefined; a.render(true); return true;
       case 'cp-meta': { u.cpMeta = ''; a.render(true); const el = $('#cp-meta'); if (el) el.focus(); return true; }
       case 'cp-manter': manter(b); return true;
-      case 'cp-meta-nao': u.cpMeta = null; a.render(true); return true;
+      case 'cp-meta-nao': { const esperava = u.cpEsp; u.cpMeta = u.cpEsp = null; a.render(true); if (esperava) a.toast('Cancelado: a sua meta continua ' + metaAgora() + '.'); return true; }      // vale também para um "Passar para manutenção" que ainda espera a conferência
       case 'cp-per': u.cpPer = +b.dataset.v; a.render(true); return true;
       case 'cp-mais': u.cpMais = !u.cpMais; a.render(true); return true;
       case 'cp-med': u.cpMed = !u.cpMed; a.render(true); return true;
