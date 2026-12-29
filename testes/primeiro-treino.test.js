@@ -23,6 +23,21 @@ test('todo programa, em qualquer combinação de dias, fica com um treino por di
     assert.equal(d.length, p.dias, p.id); assert.equal(new Set(d).size, p.dias, p.id); if (meus.length >= p.dias) assert.ok(d.every(x => meus.includes(x)), p.id);
   }
 });
+test('mesmo músculo em dias seguidos: usa a folga que a pessoa tem, e quando não dá o conserto sempre existe (10M3)', () => {
+  const S7 = [0, 1, 2, 3, 4, 5, 6]; let sobrou = 0;
+  for (const p of PL.programas()) for (let m = 1; m < 128; m++) {
+    const meus = S7.filter(i => m & (1 << i)), c = IN.encaixa(p.conteudo, meus); if (!IN.repete(c).length) continue; sobrou++;
+    const f = IN.encaixa(p.conteudo, meus, true); assert.deepEqual(IN.repete(f), [], p.id + ' ' + meus); assert.equal(new Set(dias(f).flat()).size, p.dias);
+    if (meus.length >= p.dias) for (let k = 1; k < 128; k++) { const ds = S7.filter(i => k & (1 << i)); if (ds.length === p.dias && ds.every(d => meus.includes(d))) assert.ok(IN.repete(IN.encaixa(p.conteudo, ds)).length, p.id + ' ' + meus + ': ' + ds + ' serviam'); }
+  }
+  assert.ok(sobrou > 0); const p = PL.programa('maquinas2').conteudo; assert.ok(IN.repete(IN.encaixa(p, [1, 2])).length); assert.deepEqual(IN.repete(IN.encaixa(p, [1, 2, 3])), [], 'com um dia de sobra, escolhe os que dão descanso');
+});
+test('o aviso de dias seguidos segue a mesma régua da avaliação do plano', () => {
+  for (const [id, ds] of [['ab3', [1, 2, 3]], ['ab3', [1, 3, 5]], ['maquinas2', [1, 2]], ['supinf4i', [1, 2, 3, 4]], ['hibrido5', [1, 2, 3, 4, 5]], ['correr1', [1, 2, 3]], ['ppl3', [4, 5, 6]]]) {
+    contaNova(); const c = IN.encaixa(PL.programa(id).conteudo, ds); PL.usaConteudo(c); const av = PL.avalia(PL.rascunho()).avisos.filter(x => /em dias seguidos/.test(x.texto));
+    assert.equal(IN.repete(c).length, av.length, id + ' ' + ds);
+  }
+});
 test('conta nova com programa: só ele entra, com metas, orientações e os exercícios que usa', () => {
   N._teste.zera(); const p = programa('iniciante', 'academia'); IN.cria(NUMEROS, IN.encaixa(p.conteudo, [1, 3, 5]), 3);
   assert.equal(N.linhas('tb_plano').length, 1); assert.equal(T.plano().nome, p.nome); assert.equal(T.treinos().length, p.treinos);

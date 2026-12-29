@@ -13,7 +13,7 @@ async function abre(w, h) {
 }
 const titulo = async (pag, t) => { await pag.waitForFunction(x => { const h = document.querySelector('.in-tit h1'); return h && h.textContent === x; }, t); assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), t + ': passa da largura'); assert.equal(await pag.evaluate(() => document.activeElement.tagName), 'H1', 'o foco vai para o título novo'); };
 const responde = async (pag, obj, nivel, lugar) => { await pag.click(`[data-v="${obj}"]`); await titulo(pag, 'Há quanto treina?'); await pag.click(`[data-v="${nivel}"]`); await titulo(pag, 'Em que dias dá?'); await pag.click('[data-a="in-dias"]'); await titulo(pag, 'Onde vai treinar?'); await pag.click(`[data-v="${lugar}"]`); await titulo(pag, 'Combina com você'); };
-const numeros = async pag => { await pag.waitForSelector('#i-peso'); await pag.fill('#i-peso', '70'); await pag.fill('#i-altura', '170'); await pag.fill('#i-nasc', '1995-06-15'); await pag.click('form[data-form="inicio"] [type=submit]'); };
+const numeros = async (pag, nasc) => { await pag.waitForSelector('#i-peso'); await pag.fill('#i-peso', '70'); await pag.fill('#i-altura', '170'); await pag.fill('#i-nasc', nasc || '1995-06-15'); await pag.click('form[data-form="inicio"] [type=submit]'); };
 
 test('na conta: o que o caminho grava chega ao servidor sem recusa, e outro aparelho já abre no app', async () => {
   const nuvem = criar(), s2 = await iniciar(nuvem.troca), liga = async () => { const ctx = await nav.newContext({viewport: {width: 390, height: 844}, locale: 'pt-BR'}), pag = await ctx.newPage(); await nuvem.liga(ctx, 'nova'); await pag.goto(s2.url); return {ctx, pag}; };
@@ -53,6 +53,21 @@ test('sob medida e lista completa funcionam para quem é novo', async () => {
   const {ctx, pag, erros} = await abre(); await responde(pag, 'emagrecimento', 'iniciante', 'halteres'); await pag.click('[data-a="in-todos"]'); await titulo(pag, 'Todos os programas'); await pag.click('[data-a="in-volta"]');
   await pag.click('[data-a="in-medida"]'); await titulo(pag, 'Seu ponto zero'); await pag.fill('#i-meta', '65'); await numeros(pag); await pag.waitForSelector('#ed-nome');
   assert.deepEqual(await pag.evaluate(() => __app.E.ui.ed.d.treinos.flatMap(t => t.dias).sort()), [1, 3, 5]); assert.ok(await pag.evaluate(() => __app.E.ui.ed.d.treinos.every(t => t.ex.length))); assert.deepEqual(erros, []); await ctx.close();
+});
+test('o cuidado aparece antes de escolher, e dias seguidos têm conserto em um toque (10M2 e 10M3)', async () => {
+  const {ctx, pag, erros} = await abre(360, 740); await pag.click('[data-v="saude"]'); await pag.click('[data-v="iniciante"]'); for (const d of [3, 5, 2]) await pag.click(`[data-dia="${d}"]`); await pag.click('[data-a="in-dias"]'); await pag.click('[data-v="academia"]'); await titulo(pag, 'Combina com você');
+  const um = pag.locator('.in-um'); assert.match(await um.innerText(), /Converse com um médico/); assert.match(await um.innerText(), /seg e ter.*dias seguidos/);
+  await um.locator('[data-a="in-folga"]').click(); assert.equal(await pag.evaluate(() => document.activeElement.dataset.a), 'in-escolhe', 'o foco segue para escolher'); assert.doesNotMatch(await um.innerText(), /dias seguidos/); assert.match(await um.innerText(), /Dias do treino/);
+  await pag.click('.in-um [data-a="in-escolhe"]'); await numeros(pag); await titulo(pag, 'Tudo pronto'); assert.deepEqual(await pag.evaluate(() => PL.avalia(PL.rascunho()).avisos.filter(a => /dias seguidos/.test(a.texto))), []);
+  assert.deepEqual(erros, []); await ctx.close();
+});
+test('60 anos ou mais: a data confere a escolha antes de gravar, oferece o programa da idade e deixa seguir (10M2)', async () => {
+  const {ctx, pag, erros} = await abre(360, 740); await responde(pag, 'forca', 'iniciante', 'academia'); await pag.click('.in-um [data-a="in-escolhe"]'); await numeros(pag, '1955-03-01'); await titulo(pag, 'Antes de começar');
+  assert.equal(await pag.evaluate(() => T.perfil()), null, 'nada gravado ainda'); assert.match(await pag.locator('.in').innerText(), /converse com um médico/i);
+  await pag.click('.in-um [data-a="in-ver"]'); await pag.waitForSelector('.in-ex li'); await pag.click('[data-a="in-volta"]'); await titulo(pag, 'Antes de começar'); await pag.click('.in-um [data-a="in-ver"]'); await pag.waitForSelector('.in-ex li'); await pag.click('[data-a="in-escolhe"]'); await titulo(pag, 'Tudo pronto');
+  assert.ok(await pag.evaluate(() => PL.programas().find(p => p.nome === T.plano().nome).objetivo === 'longevidade' && T.fase() && T.meta('kcal') > 1000), 'os números digitados valem'); assert.equal(await pag.evaluate(() => N.linhas('tb_plano').length), 1);
+  await pag.click('#tabs a[href="#hoje"]'); await pag.click('#tabs a[href="#plano"]'); await pag.click('#in-plano [data-a="in-abre"]'); await responde(pag, 'forca', 'iniciante', 'academia'); await pag.click('.in-um [data-a="in-escolhe"]'); await titulo(pag, 'Antes de começar'); await pag.click('[data-a="in-ciente"]'); await titulo(pag, 'Tudo pronto');
+  assert.deepEqual(erros, []); await ctx.close();
 });
 test('quem já usa o app não cai nas perguntas, abre quando quer e troca sem perder o plano anterior', async () => {
   const {ctx, pag, erros} = await abre(); await monta(pag); assert.equal(await pag.locator(PRIMEIRO).count(), 0); const id = await pag.evaluate(() => T.plano().plano_id);
