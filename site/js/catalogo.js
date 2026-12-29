@@ -8,8 +8,8 @@
   const slug = s => sem(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
   // ---------- nomes ----------
-  // Músculos que a pessoa procura e que não são um dos 10 grupos de volume.
-  const ALVOS = {trapezio: 'Trapézio', lombar: 'Lombar', antebraco: 'Antebraço', manguito: 'Manguito rotador', adutores: 'Adutores', tibial: 'Tibial anterior'};
+  // O que a pessoa procura e não é um dos 10 grupos de volume: outros músculos, fôlego e equilíbrio.
+  const ALVOS = {trapezio: 'Trapézio', lombar: 'Lombar', antebraco: 'Antebraço', manguito: 'Manguito rotador', adutores: 'Adutores', tibial: 'Tibial anterior', folego: 'Fôlego', equilibrio: 'Equilíbrio'};
   // Equipamentos que a conta pode ainda não ter no banco: [nome, o que entra no lugar, o que entra quando não há carga].
   const EXTRA = {kettlebell: ['Kettlebell', 'halter'], elastico: ['Elástico', 'peso_corporal'], anilha: ['Anilha', 'maquina'], suspensao: ['Fita de suspensão', 'peso_corporal'], outro: ['Outro equipamento', 'maquina', 'peso_corporal']};
   // Outras palavras que levam ao grupo na busca.

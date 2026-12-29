@@ -37,13 +37,28 @@ const treinoFeito = pag => pag.evaluate(() => {
 
 test('programa pronto: filtra, mostra a prévia e entra em uso; o plano de antes fica guardado e volta com um toque', async () => {
   const {pag, c, plano, fim} = await abre(), antes = await plano(), n = await treinoFeito(pag);
-  await c('[data-pt=programas]'); assert.ok(await pag.locator('[data-pt=programa]').count() >= 26);
-  await pag.selectOption('#pt-f-equip', 'halteres'); await pag.selectOption('#pt-f-dias', '4'); const nomes = await pag.locator('[data-pt=programa] b').allTextContents(); assert.ok(nomes.length > 0 && nomes.length < 26);
-  await pag.selectOption('#pt-f-nivel', 'iniciante'); await pag.selectOption('#pt-f-equip', 'kettlebell'); await c('[data-pt=limpa]'); assert.ok(await pag.locator('[data-pt=programa]').count() >= 26);
+  await c('[data-pt=programas]'); await c('[data-pt=objetivo][data-id=todos]'); assert.ok(await pag.locator('[data-pt=programa]').count() >= 70);
+  await pag.selectOption('#pt-f-equip', 'halteres'); await pag.selectOption('#pt-f-dias', '4'); const nomes = await pag.locator('[data-pt=programa] b').allTextContents(); assert.ok(nomes.length > 0 && nomes.length < 70);
+  await pag.selectOption('#pt-f-nivel', 'iniciante'); await pag.selectOption('#pt-f-equip', 'kettlebell'); await c('[data-pt=limpa]'); assert.ok(await pag.locator('[data-pt=programa]').count() >= 70);
   await pag.selectOption('#pt-f-equip', 'halteres'); await c('[data-pt=programa]'); const nome = await pag.textContent('.pt-topo h1'); assert.equal(await plano(), antes, 'a prévia não muda nada');
   await c('[data-pt=usar-este]'); await pag.waitForSelector('#pt-guardados'); assert.equal(await plano(), nome); assert.match(await pag.textContent('#pt-guardados'), new RegExp(antes));
   await c('#pt-guardados [data-pt=usar]'); await pag.waitForFunction(x => window.T.plano().nome === x, antes);
   assert.equal(await pag.evaluate(() => window.N.linhas('tb_serie').length), n, 'o histórico continua inteiro'); await fim();
+});
+
+test('programas por objetivo: escolhe o objetivo, vê o que mais combina, lê como seguir e volta para o mesmo ponto', async () => {
+  const {pag, c, fim} = await abre(); await c('[data-pt=programas]');
+  assert.equal(await pag.locator('[data-pt=objetivo]:not([data-id=todos])').count(), 9); assert.equal(await pag.locator('[data-pt=objetivo] .mov').count(), 9, 'cada objetivo tem o seu desenho'); assert.equal(await pag.locator('[data-pt=programa]').count(), 0);
+  await c('[data-pt=objetivo][data-id=corrida]'); assert.equal(await pag.textContent('.pt-topo h1'), 'Correr melhor'); assert.equal(await pag.locator('#pt-combina').count(), 0, 'sem respostas não há sugestão');
+  const total = await pag.locator('[data-pt=programa]').count(); assert.ok(total >= 7 && total < 20); assert.match(await pag.textContent('[data-pt=programa] b'), /Começar a correr do zero|Força para quem corre/);
+  await pag.selectOption('#pt-f-nivel', 'intermediario'); await c('#pt-lista [data-pt=programa] >> text=10 km'); assert.equal(await pag.textContent('.pt-topo h1'), '10 km: corrida e força juntas');
+  assert.equal(await pag.locator('.pt-sem .tem').count(), 5); const seg = await pag.textContent('#pt-seguir'); for (const x of ['Para avançar', 'Cardio', 'Não foi revisado por um profissional']) assert.ok(seg.includes(x), x);
+  assert.ok(await pag.locator('.pt-fontes a[href^="https://"]').count() >= 2);
+  await c('[data-pt=programas]'); assert.equal(await pag.inputValue('#pt-f-nivel'), 'intermediario', 'o filtro fica'); await c('[data-pt=limpa]'); assert.equal(await pag.locator('[data-pt=programa]').count(), total);
+  await pag.evaluate(() => { document.querySelector('main').scrollTop = 500; }); const y = await pag.evaluate(() => document.querySelector('main').scrollTop); await pag.evaluate(() => Array.from(document.querySelectorAll('[data-pt=programa]')).pop().click()); await c('[data-pt=programas]'); assert.equal(await pag.evaluate(() => document.querySelector('main').scrollTop), y, 'volta para o mesmo ponto');
+  await c('[data-pt=objetivos]'); assert.equal(await pag.locator('[data-pt=objetivo]').count(), 10); await c('[data-pt=fecha]'); await pag.waitForSelector('#pt-plano');
+  await pag.evaluate(() => window.N.grava('tb_preferencia_programa', Object.assign({}, window.N.linhas('tb_preferencia_programa')[0] || {}, {nivel: 'iniciante', dias_semana: 3, equipamentos: ['peso_corporal']})));
+  await c('[data-pt=programas]'); await c('[data-pt=objetivo][data-id=luta]'); assert.match(await pag.textContent('#pt-combina'), /Preparação de luta em casa.*Feito para lutar melhor/s); await fim();
 });
 
 test('planos guardados: guardar, pôr em pasta, copiar, editar sem usar e excluir', async () => {
@@ -98,6 +113,6 @@ test('telas de planos cabem em 360, 390 e 1920, no claro e no escuro, com alvo d
   for (const [w, h, tema] of [[360, 740, 'light'], [390, 844, 'dark'], [1920, 1080, 'dark']]) {
     const {pag, c, fim} = await abre({tela: {width: w, height: h}, tema});
     const cabe = async onde => { const v = await pag.evaluate(() => ({w: document.documentElement.scrollWidth - document.documentElement.clientWidth, fora: Array.from(document.querySelectorAll('#app .card *')).filter(e => { const r = e.getBoundingClientRect(), k = e.closest('.card').getBoundingClientRect(); return r.width && !e.closest('.rolagem') && r.right > k.right + 1; }).map(e => e.className || e.tagName).slice(0, 3), baixo: Array.from(document.querySelectorAll('#app [data-pt], #app .ed-l input, #app .ed-l select')).filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 38; }).map(e => e.textContent.slice(0, 20))})); assert.deepEqual(v, {w: 0, fora: [], baixo: []}, `${w}px ${tema}, ${onde}`); };
-    await c('[data-pt=guardar-uso]'); await cabe('plano'); await c('[data-pt=programas]'); await cabe('programas'); await c('[data-pt=programa]', 3); await cabe('prévia'); await c('[data-pt=ajustar]'); await c('[data-a=ed-x-mais]'); if (await pag.locator('[data-a=ed-l-abre]').count()) await c('[data-a=ed-l-abre]'); await c('[data-a=ed-x-junta]'); await cabe('editor'); await c('[data-a=ed-cancelar]'); await fim();
+    await c('[data-pt=guardar-uso]'); await cabe('plano'); await c('[data-pt=programas]'); await cabe('objetivos'); await c('[data-pt=objetivo][data-id=luta]'); await cabe('programas'); await c('[data-pt=programa]', 3); await cabe('prévia'); await c('[data-pt=ajustar]'); await c('[data-a=ed-x-mais]'); if (await pag.locator('[data-a=ed-l-abre]').count()) await c('[data-a=ed-l-abre]'); await c('[data-a=ed-x-junta]'); await cabe('editor'); await c('[data-a=ed-cancelar]'); await fim();
   }
 });
