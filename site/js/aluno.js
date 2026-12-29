@@ -30,12 +30,16 @@
   const guardado = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, poe = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço: pergunta de novo na próxima vez */ } };
   const daConta = () => N.modo === 'nuvem' && N.logado && conta.uid === N.uid, existe = () => daConta() && conta.existe, esperando = () => daConta() && !conta.sabe;
   const ativos = () => existe() ? conta.profs.filter(p => !p.encerrado_em) : [], ligadas = p => p.permissoes.filter(x => x.ligada).map(x => x.id), com = perm => ativos().filter(p => ligadas(p).includes(perm)), quem = perm => (com(perm)[0] || {}).nome || null;
+  // Quem escreveu a dieta em uso, enquanto acompanha: nada no app muda as calorias ou as porções dela sozinho. Editar à mão continua com o aluno.
+  const dietaDe = () => (com('dieta.prescrever').find(p => p.dieta) || {}).nome || null;
   const liberadas = () => Array.from(new Set(ativos().reduce((xs, p) => xs.concat(ligadas(p)), [])));
   // A resposta que chega depois de trocar de conta não entra na tela da outra.
   function pede(nome, args) { const u = app().E.ui, vale = f => x => { if (app().E.ui === u) return f(x); return new Promise(() => {}); }; return N.rpc(nome, args || {}).then(vale(x => x), vale(e => { throw e; })); }
+  const devendo = () => saida().some(x => x.nome === 'fn_prescricao_responder' && x.args.p_resposta === 'aplicada');
   function le() {
-    const c = conta; c.em = Date.now(); return Promise.all([N.rpc('fn_meus_profissionais'), N.rpc('fn_aluno_novidades')]).then(([ps, nv]) => {
-      if (c !== conta || !daConta()) return false; c.mudo = false; c.existe = Array.isArray(ps); c.profs = c.existe ? ps.map(p => Object.assign({}, p, {permissoes: p.permissoes || []})) : []; nv = nv || {}; c.nov = {recados: +nv.recados || 0, pendentes: nv.pendentes || [], vencem: nv.vencem || []};
+    const c = conta, devia = devendo(); c.em = Date.now(); return Promise.all([N.rpc('fn_meus_profissionais'), N.rpc('fn_aluno_novidades')]).then(([ps, nv]) => {
+      if (c !== conta || !daConta()) return false; nv = nv || {}; const de = devia || devendo() ? (c.profs.find(p => p.dieta) || {}).vinculo_id : nv.dieta_de;      // enquanto o banco não sabe que a dieta foi aplicada, vale o que o aparelho sabe
+      c.mudo = false; c.existe = Array.isArray(ps); c.profs = c.existe ? ps.map(p => Object.assign({}, p, {permissoes: p.permissoes || [], dieta: !!de && p.vinculo_id === de})) : []; c.nov = {recados: +nv.recados || 0, pendentes: nv.pendentes || [], vencem: nv.vencem || []};
       poe(K + c.uid, c.existe && c.profs.length ? c.profs : null); escoa(); return true; }, e => { if (c !== conta || !daConta()) return false; c.mudo = REDE.test(e.message); if (!c.mudo) { c.existe = false; c.profs = []; poe(K + c.uid, null); } return false; });
   }
   function descobre() {
@@ -143,8 +147,14 @@
   function cartoes(onde) { if (!existe()) return ''; const n = conta.nov, xs = n.pendentes.filter(p => onde === 'hoje' || p.tipo === onde), v = visto(); return xs.filter(p => !(onde === 'hoje' && p.tipo === 'treino' && g.IN.semTreino())).map(cPend).join('') + (onde === 'hoje' ? (n.recados ? cRecados(n.recados) : '') + n.vencem.filter(p => !v.includes(p.prescricao_id) && !n.pendentes.some(q => q.tipo === p.tipo)).map(cVence).join('') : ''); }
   // Hoje, para quem ainda não tem treino e espera o do profissional.
   function heroi() { const p = existe() && conta.nov.pendentes.find(x => x.tipo === 'treino'), q = quem('treino.prescrever'); return p ? `<p class="foco">O treino que ${esc(primeiro(p.autor_nome))} montou chegou.</p>${b('presc', 'Ver e aplicar', {pri: 1, at: `data-id="${esc(p.prescricao_id)}"`})}` : q ? `<p class="foco">${esc(primeiro(q))} vai montar o seu treino. Assim que publicar, ele aparece aqui.</p><button type="button" class="btn" data-a="in-abre">Escolher um enquanto espero</button>` : ''; }
-  // O treinador propõe mexer nas calorias; com alguém cuidando da dieta, a decisão é dos dois.
-  const avisoMeta = a => { const q = a.acao && a.acao.tipo === 'meta' && a.acao.indicador === 'kcal' && quem('dieta.prescrever'); return q ? `<p class="av">Combine antes com ${esc(primeiro(q))}, que cuida da sua dieta.</p>` : ''; };
+  // O treinador propõe mexer nas calorias. Com a dieta de um profissional em uso, o app só avisa; antes disso, pede para combinar.
+  const deMeta = a => !!(a && a.acao && a.acao.tipo === 'meta' && a.acao.indicador === 'kcal'), travaMeta = a => deMeta(a) && !!dietaDe();
+  const falar = q => com('equipe.conversar').some(p => p.nome === q) ? `<button type="button" class="btn sm" data-a="al-recados">Falar com ${esc(primeiro(q))}</button>` : '';
+  const avisoMeta = a => { if (travaMeta(a)) { const q = dietaDe(); return `<p class="av">${esc(primeiro(q))} montou a sua dieta. Combine a mudança antes: aqui nada muda sozinho.</p>${falar(q) ? `<div class="acoes">${falar(q)}</div>` : ''}`; } const q = deMeta(a) && quem('dieta.prescrever'); return q ? `<p class="av">Combine antes com ${esc(primeiro(q))}, que cuida da sua dieta.</p>` : ''; };
+  // Toque que mudaria a dieta do profissional, venha de que tela vier. true = parou aqui.
+  function barra(nome, el) { const q = dietaDe(); if (!q || !(nome === 'dt-ajustar' || nome === 'dt-meta' || nome === 'aplicar' && deMeta(T.alertas(hoje()).find(x => x.regra === el.dataset.r && x.chave === el.dataset.c)))) return false; toast(primeiro(q) + ' montou a sua dieta. Combine a mudança antes.'); app().render(true); return true; }
+  // No lugar do cartão "Meu cardápio": sem ajustar porções nem montar outro.
+  const cardapioDele = (t, editando) => { const q = dietaDe(); return `<section class="card" id="al-card"><h2>Dieta de ${esc(q)}</h2><p class="nota">Soma ${num(t.kcal, 0)} kcal e ${num(t.p, 0)} g de proteína. Não gosta de algo? Toque em trocar no alimento.</p><div class="acoes"><button type="button" class="btn sm" data-a="dt-editar" aria-pressed="${!!editando}">${editando ? 'Concluir edição' : 'Editar cardápio'}</button>${falar(q)}</div></section>`; };
   const formCodigo = () => `<form data-form="al-codigo" class="linha"><label class="campo" for="al-cod"><span>Código do convite</span><input id="al-cod" type="text" maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" data-al="cod" value="${esc(ui().cod || '')}" placeholder="ABCDE-FGHJK"></label><button class="btn" type="submit">Abrir convite</button></form>`;
   function cartaoAjustes() {
     if (!existe()) return ''; const xs = ativos();
@@ -228,7 +238,7 @@
       let xs = null; if (p.situacao === 'publicada') try { xs = await Promise.race([pede('fn_prescricoes'), new Promise((_, nao) => setTimeout(() => nao(new Error('Sem conexão.')), 6000))]); } catch (e) { if (!REDE.test(e.message)) throw e; }
       if (xs) { u.presc = xs; p = xs.find(x => x.prescricao_id === id) || p; const nova = p.situacao === 'substituida' && xs.find(x => x.tipo === p.tipo && x.situacao === 'publicada' && x.autor_nome === p.autor_nome); if (nova) { u.pid = nova.prescricao_id; u.aplicando = false; pinta(true); return toast('Chegou uma versão mais nova. Confira antes de aplicar.'); } }
       const c = PR.confere(p.tipo, p.conteudo), E = app().E; let guardou;
-      if (p.tipo === 'treino') { guardou = !!PL.usaConteudo(c).anterior; E.virt = {}; E.ui.treinoSel = null; E.ui.ed = null; } else { guardou = !!N.linhas('tb_cardapio_item').length; trocaCardapio(c.itens, c.metas); }
+      if (p.tipo === 'treino') { guardou = !!PL.usaConteudo(c).anterior; E.virt = {}; E.ui.treinoSel = null; E.ui.ed = null; } else { guardou = !!N.linhas('tb_cardapio_item').length; trocaCardapio(c.itens, c.metas); conta.profs.forEach(x => { x.dieta = !x.encerrado_em && x.nome === p.autor_nome; }); poe(K + N.uid, conta.profs); }
       if (p.situacao === 'publicada' && p.resposta !== 'aplicada') respondida(p, 'aplicada'); u.feito = {tipo: p.tipo, titulo: p.titulo, guardou}; u.aplicando = false; vai('aplicado');
     } catch (e) { u.aplicando = false; u.erro = e.message; app().render(true); }
   }
@@ -314,5 +324,8 @@
     d.addEventListener('visibilitychange', () => { if (g.__app) espia(); }); g.addEventListener('online', () => { if (g.__app && daConta()) { if (existe()) escoa(); conta.em = 0; espia(); } });
     setInterval(() => { if (!g.__app || !daConta() || d.visibilityState === 'hidden') return; const u = g.__app.E.ui.al; if (g.__app.E.tab === 'equipe' && u && u.tela === 'recados' && !u.entrada) leRecados(); else espia(); if (saida().length) escoa(); }, 30000);
   }
-  g.AL = {TERMO, existe, esperando, descobre, toma, solta, link, convite, avisoLogin, cartoes, heroi, avisoMeta, cartaoAjustes, tela, volta, acao, campo, enviar, quem, escoa, conta: () => conta};
+  // As telas que propõem calorias novas perguntam aqui antes. Vale também para o ajuste num toque da Dieta, se ele existir.
+  const so = (o, k, v) => { const f = o && o[k]; if (typeof f === 'function') o[k] = function () { return dietaDe() ? v : f.apply(o, arguments); }; };
+  so(T, 'ajusteCalorias', null); so(g.DT, 'emComida', ''); so(g.DT, 'aplicaMeta', true);
+  g.AL = {TERMO, dietaDe, travaMeta, barra, cardapioDele, existe, esperando, descobre, toma, solta, link, convite, avisoLogin, cartoes, heroi, avisoMeta, cartaoAjustes, tela, volta, acao, campo, enviar, quem, escoa, conta: () => conta};
 })(typeof window !== 'undefined' ? window : globalThis);

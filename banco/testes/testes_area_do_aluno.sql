@@ -76,6 +76,10 @@ begin
   update privado.tb_vinculo_permissao set permissao_id = 'saude.ver' where vinculo_id = vn and permissao_id = 'dieta.prescrever'; x := pg_temp.como(ana, q); update privado.tb_vinculo_permissao set permissao_id = 'dieta.prescrever' where vinculo_id = vn and permissao_id = 'saude.ver';
   res := res || (case when x = '0' then 'ok    ' else 'FALHA ' end || '21 quem não monta mais a dieta não gera aviso de vencimento');
 
+  -- 22: de quem é a dieta em uso (o app não mexe nas calorias dela)
+  q := $q$select public.fn_aluno_novidades()->>'dieta_de'$q$; x := pg_temp.como(ana, q); update privado.tb_vinculo_permissao set permissao_id = 'saude.ver' where vinculo_id = vn and permissao_id = 'dieta.prescrever'; y := coalesce(pg_temp.como(ana, q), 'nada'); update privado.tb_vinculo_permissao set permissao_id = 'dieta.prescrever' where vinculo_id = vn and permissao_id = 'saude.ver'; z := coalesce(pg_temp.como(bia, q), 'nada');
+  res := res || (case when x = vn::text and y = 'nada' and z = 'nada' then 'ok    ' else 'FALHA ' end || '22 a dieta aplicada aponta quem a escreveu só enquanto essa pessoa pode montar a dieta');
+
   -- 15 e 16: cardápio de antes
   for i in 1..7 loop q := gen_random_uuid()::text; perform pg_temp.como(ana, format('select public.fn_cardapio_guardar(%L, %L)', q, format('{"itens":[],"n":%s}', i))); perform pg_temp.como(ana, format('select public.fn_cardapio_guardar(%L, %L)', q, '{"itens":[],"n":99}')); update privado.tb_cardapio_guardado set guardado_em = now() - make_interval(mins => 10 - i) where cardapio_guardado_id = q::uuid; end loop;
   x := pg_temp.como(ana, $q$select string_agg(conteudo->>'n', ',') from public.fn_cardapios_guardados()$q$); y := pg_temp.como(bia, 'select count(*) from public.fn_cardapios_guardados()'); z := pg_temp.como(tre, 'select count(*) from public.fn_cardapios_guardados()');

@@ -74,6 +74,9 @@ create function public.fn_aluno_novidades() returns jsonb language sql stable se
       and r.criado_em > coalesce((select l.lido_em from privado.tb_recado_lido l where l.usuario_id = eu.id and l.aluno_id = eu.id), '-infinity')),
     'pendentes', coalesce((select jsonb_agg(jsonb_build_object('prescricao_id', p.prescricao_id, 'tipo', p.tipo, 'titulo', p.titulo, 'autor_nome', p.autor_nome, 'publicada_em', p.publicada_em) order by p.publicada_em desc)
       from privado.tb_prescricao p where p.aluno_id = eu.id and p.situacao = 'publicada' and p.resposta is null), '[]'),
+    -- o vínculo de quem escreveu a última dieta aplicada, enquanto ainda pode prescrever: o app não mexe sozinho nas calorias dela
+    'dieta_de', (select privado.fn_vinculo_com(p.autor_id, p.aluno_id, 'dieta.prescrever') from privado.tb_prescricao p
+      where p.aluno_id = eu.id and p.tipo = 'dieta' and p.resposta = 'aplicada' order by p.respondida_em desc limit 1),
     -- em uso, vencendo em até cinco dias ou vencida, só enquanto quem escreveu ainda acompanha
     'vencem', coalesce((select jsonb_agg(jsonb_build_object('prescricao_id', p.prescricao_id, 'tipo', p.tipo, 'titulo', p.titulo, 'autor_nome', p.autor_nome, 'valida_ate', p.valida_ate) order by p.valida_ate)
       from privado.tb_prescricao p where p.aluno_id = eu.id and p.situacao = 'publicada' and p.resposta = 'aplicada' and p.valida_ate <= current_date + 5 and privado.fn_vinculo_com(p.autor_id, p.aluno_id, p.tipo || '.prescrever') is not null), '[]'))
