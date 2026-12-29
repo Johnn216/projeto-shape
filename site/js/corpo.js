@@ -48,24 +48,28 @@
     if (p.serie.length < 2) return '<section class="card"><h2>Tendência</h2><p class="nota">Com a segunda pesagem aparece a curva. A média de 7 dias é a que conta: o peso do dia sobe e desce com água.</p></section>';
     const s = p.serie, dias = diasEntre(s[0].data, s[s.length - 1].data), per = u.cpPer != null ? u.cpPer : dias > 120 ? 90 : 0, de = per ? addDias(h, -per) : s[0].data;
     let jan = s.filter(m => m.data >= de); if (jan.length < 2) jan = s.slice(-2);
-    const meta = p.fase ? +p.fase.peso_meta_kg : null, ops = [[30, '30 dias'], [90, '90 dias'], [0, 'Tudo']].filter(o => !o[0] || dias > o[0] + 5);
-    const desde = p.fase ? p.atual - p.fase.peso_inicial_kg : null, cv = curva(jan, meta), st = ST[p.status] || ST.sem_dados, manter = !!p.fase && p.fase.tipo_fase_id === 'manutencao' && p.status === 'ok';
+    const sem = T.semDeficit(), meta = p.fase && !sem ? +p.fase.peso_meta_kg : null, ops = [[30, '30 dias'], [90, '90 dias'], [0, 'Tudo']].filter(o => !o[0] || dias > o[0] + 5);
+    const desde = p.fase ? p.atual - p.fase.peso_inicial_kg : null, cv = curva(jan, meta), st = ST[p.status] || ST.sem_dados, manter = !!p.fase && (sem || p.fase.tipo_fase_id === 'manutencao') && p.status === 'ok';      // sem = a meta salva é baixa demais: nada aqui conta o caminho até ela
     return `<section class="card"><div class="cab"><h2>Tendência</h2><span class="pill ${st[0]}">${manter ? 'Manutenção' : st[1]}</span></div>
       <div class="val"><span class="big">${num(p.atual)}</span><span class="un">kg · média de 7 dias</span></div>
-      <div class="stats"><div class="stat"><b>${p.ritmoKg != null ? sinal(-p.ritmoKg, 2) : '–'}</b><span>kg por semana</span></div><div class="stat"><b>${desde != null ? sinal(desde, 1) : '–'}</b><span>kg desde o início</span></div><div class="stat"><b>${p.falta != null ? num(p.falta) : '–'}</b><span>kg ${p.fase && p.fase.tipo_fase_id === 'manutencao' ? 'de distância da' : 'até a'} meta</span></div></div>
+      <div class="stats"><div class="stat"><b>${p.ritmoKg != null ? sinal(-p.ritmoKg, 2) : '–'}</b><span>kg por semana</span></div><div class="stat"><b>${desde != null ? sinal(desde, 1) : '–'}</b><span>kg desde o início</span></div>${sem ? '' : `<div class="stat"><b>${p.falta != null ? num(p.falta) : '–'}</b><span>kg ${p.fase && p.fase.tipo_fase_id === 'manutencao' ? 'de distância da' : 'até a'} meta</span></div>`}</div>
       ${p.ritmoKg == null ? '<p class="nota">O ritmo aparece com 6 pesagens em duas semanas.</p>' : p.previsao ? `<p class="nota">Nesse ritmo, a meta chega por volta de ${fmtData(p.previsao)}.</p>` : ''}
-      ${p.diaFase != null && p.diaFase <= 14 ? '<p class="nota">Nas duas primeiras semanas é normal cair mais rápido: boa parte é água.</p>' : ''}
+      ${p.diaFase != null && p.diaFase <= 14 && !sem ? '<p class="nota">Nas duas primeiras semanas é normal cair mais rápido: boa parte é água.</p>' : ''}
       ${ops.length > 1 ? `<div class="seg crp-per" role="group" aria-label="Período do gráfico">${ops.map(o => `<button type="button" data-a="cp-per" data-v="${o[0]}" aria-pressed="${per === o[0]}">${o[1]}</button>`).join('')}</div>` : ''}
       ${cv.svg}<p class="nota crp-leg"><span class="lg l"></span>média de 7 dias<span class="lg p"></span>pesagem${cv.cabe ? '<span class="lg m"></span>meta' : ''}</p>
-      ${p.fase ? `<div class="regua" role="img" aria-label="${(p.progresso * 100).toFixed(0)}% do caminho até a meta"><i style="width:${(p.progresso * 100).toFixed(1)}%"></i></div><div class="pontas"><span>início ${num(p.fase.peso_inicial_kg)}</span><span>meta ${num(p.fase.peso_meta_kg)} kg</span></div>` : ''}</section>`;
+      ${p.fase && !sem ? `<div class="regua" role="img" aria-label="${(p.progresso * 100).toFixed(0)}% do caminho até a meta"><i style="width:${(p.progresso * 100).toFixed(1)}%"></i></div><div class="pontas"><span>início ${num(p.fase.peso_inicial_kg)}</span><span>meta ${num(p.fase.peso_meta_kg)} kg</span></div>` : ''}</section>`;
   }
   // Meta de peso: a fase (emagrecer, manter, ganhar) sai da distância entre o peso médio e a meta. O que a mudança traz aparece antes de valer.
+  // Meta abaixo do peso saudável para a altura (IMC 18,5): avisa sem julgar e não impede. O Treinador não monta déficit para chegar lá.
+  const metaBaixa = (v, altura) => { const m = T.pesoMinimo(altura); return v >= 30 && m != null && v < m; };
+  const BAIXA = 'Essa meta fica abaixo do peso saudável para a sua altura. Vale conversar com um médico ou nutricionista. Se quiser usar assim mesmo, o app não vai sugerir comer menos.';
+  const avisoBaixa = (id, sim) => `<p class="crp-av" id="${id}" role="status">${sim ? BAIXA : ''}</p>`;
   const previaTxt = (v, h) => { const x = v == null ? null : T.previaMeta(v, h); return !x ? 'Digite o peso que você quer, de 30 a 300 kg.' : `${{cutting: 'Emagrecer', manutencao: 'Manter o peso', bulking: 'Ganhar massa'}[x.tipo]}: ${x.kcal ? num(x.kcal, 0) + ' kcal por dia' : 'calorias quando houver altura e nascimento no perfil'}${x.tipo === 'manutencao' ? '' : ', ' + num(x.ritmo[0], 2) + ' a ' + num(x.ritmo[1], 2) + '% do peso por semana'}.${x.limite ? ' ' + x.limite : ''}`; };
   function cartaoMeta(h, p) {
     const u = ui(), f = T.fase(); if (!f || !p) return '';
-    if (u.cpMeta == null) return `<section class="card"><div class="cab"><h2>Meta de peso</h2><button type="button" class="lkb" data-a="cp-meta">Mudar a meta</button></div><p><b>${kg(+f.peso_meta_kg)} kg</b> · ${esc((N.por('tb_tipo_fase', f.tipo_fase_id) || {}).nome || '')} desde ${fmtData(f.data_inicio)}</p></section>`;
+    if (u.cpMeta == null) return `<section class="card"><div class="cab"><h2>Meta de peso</h2><button type="button" class="lkb" data-a="cp-meta">Mudar a meta</button></div><p><b>${kg(+f.peso_meta_kg)} kg</b> · ${esc((N.por('tb_tipo_fase', f.tipo_fase_id) || {}).nome || '')} desde ${fmtData(f.data_inicio)}</p>${avisoBaixa('cp-meta-b', metaBaixa(+f.peso_meta_kg))}</section>`;
     return `<form class="card" data-form="cp-meta"><h2>Nova meta de peso</h2><label class="campo" for="cp-meta"><span>Quero chegar a, em kg</span><input id="cp-meta" data-cp="meta" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${esc(u.cpMeta)}" placeholder="${esc(kg(+f.peso_meta_kg))}" aria-describedby="cp-meta-p"></label>
-      <p class="nota" id="cp-meta-p" aria-live="polite">${previaTxt(toNum(u.cpMeta), h)}</p><p class="nota">Sua média de agora é ${num(p.atual)} kg. A meta de calorias muda hoje; em Dieta, um toque ajusta as porções do cardápio.</p><div class="acoes"><button class="btn pri" type="submit">Usar esta meta</button><button type="button" class="btn" data-a="cp-meta-nao">Cancelar</button></div></form>`;
+      <p class="nota" id="cp-meta-p" aria-live="polite">${previaTxt(toNum(u.cpMeta), h)}</p>${avisoBaixa('cp-meta-b', metaBaixa(toNum(u.cpMeta)))}<p class="nota">Sua média de agora é ${num(p.atual)} kg. A meta de calorias muda hoje; em Dieta, um toque ajusta as porções do cardápio.</p><div class="acoes"><button class="btn pri" type="submit">Usar esta meta</button><button type="button" class="btn" data-a="cp-meta-nao">Cancelar</button></div></form>`;
   }
   function cartaoPesagens() {
     const u = ui(), todas = T.medicoes('peso_kg'), n = u.cpMais ? 30 : 5, des = u.cpDesfaz;
@@ -152,9 +156,11 @@
     }
     return false;
   }
+  const mostraBaixa = (id, sim) => { const el = $('#' + id), t = sim ? BAIXA : ''; if (el && el.textContent !== t) el.textContent = t; };      // só muda quando precisa, para o leitor de tela não repetir a cada número
   function campo(ev) {
     const el = ev.target, k = el.dataset.cp, a = A(), u = ui();
-    if (k === 'meta') { u.cpMeta = el.value; const t = $('#cp-meta-p'); if (t) t.textContent = previaTxt(toNum(el.value), hoje()); return true; }
+    if (k === 'meta') { u.cpMeta = el.value; const t = $('#cp-meta-p'); if (t) t.textContent = previaTxt(toNum(el.value), hoje()); mostraBaixa('cp-meta-b', metaBaixa(toNum(el.value))); return true; }
+    if (k === 'inicio') { const v = i => toNum(($(i) || {}).value); mostraBaixa('i-meta-b', v('#i-altura') >= 100 && metaBaixa(v('#i-meta'), v('#i-altura'))); return true; }
     if (k === 'peso') { u.cpPeso = toNum(el.value); return true; }
     if (k === 'data' && ev.type === 'change') { const v = el.value || hoje(); u.cpData = v >= hoje() ? null : v; u.cpPeso = undefined; a.render(true); return true; }
     if (k === 'med') { (u.cpMf = u.cpMf || {})[el.dataset.ind] = el.value; return true; }
@@ -178,5 +184,5 @@
     if (f.dataset.form === 'cp-medidas') { salvaMedidas(f); return true; }
     return false;
   }
-  g.CP = {tela, acao, campo, enviar};
+  g.CP = {avisoBaixa, tela, acao, campo, enviar};
 })(typeof window !== 'undefined' ? window : globalThis);

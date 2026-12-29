@@ -159,6 +159,19 @@ test('manter com carga diferente em cada série: cada uma repete a sua, em libra
   try { const px = RT.dica(comeca(t.treino_id).itens[0], U.hoje(), t.treino_id); assert.equal(px.tipo, 'manter'); assert.deepEqual(px.cargas, kgs); } finally { delete globalThis.AJ; }
 });
 
+test('suba a carga: um degrau do aparelho em todas as cargas, em quilos e em libras, e o texto diz o mesmo peso', () => {
+  for (const un of ['lb', 'kg']) for (const equip of ['maquina', 'maquina_anilha', 'barra', 'halter', 'polia']) {
+    const t = nova(), te = Object.assign({}, T.prescricao(t.treino_id)[0], {exercicio_id: exercicio('Teste ' + equip, equip), repeticoes_min: 8, repeticoes_max: 12}); N.grava('tb_treino_exercicio', te);
+    const s = g.CALC.passo(N.por('tb_tipo_equipamento', equip), {unidade: un}), seid = T.exDaSessao(sessao(g, U.addDias(U.hoje(), -7), te, Array.from({length: te.series_alvo}, () => [1, 30, 4])))[0].sessao_exercicio_id, it = comeca(t.treino_id).itens[0];
+    globalThis.AJ = {treino: {ler: () => g.CALC.normaliza({unidade: un})}};
+    try { for (let k = 1; k <= 60; k++) {
+      T.seriesDe(seid).forEach(x => N.grava('tb_serie', Object.assign({}, x, {carga_kg: g.CALC.paraKg(k * s, un)})));
+      const px = RT.dica(it, U.hoje(), t.treino_id), nome = equip + ' ' + k * s + ' ' + un, certo = (k + Math.max(1, Math.round(k * 0.025))) * s; assert.equal(px.tipo, 'subir', nome); assert.equal(g.CALC.deKg(px.carga, un), certo, nome);
+      assert.ok(px.texto.includes('Hoje: ' + g.CALC.txtUn(px.carga, un)), nome + ': ' + px.texto);
+    } } finally { delete globalThis.AJ; }
+  }
+});
+
 // ---------- 9. tirar, mover, trocar ----------
 test('tirar e desfazer devolve o exercício no lugar, com as séries feitas', () => {
   const t = nova(), e = comeca(t.treino_id), antes = ids(e), seid = antes[1]; faz(T.seriesDe(seid)[0], {carga_kg: 33}); RT.junta(seid); const v = RT.tiraExercicio(seid);
@@ -276,4 +289,41 @@ test('barra com ajuda: drop aumenta a ajuda, e a série seguinte volta à de ant
   const t = nova(), te0 = T.prescricao(t.treino_id)[0], ex = exercicio('Barra na máquina de ajuda', 'maquina', {tipo_registro_id: 'corpo_ajuda'}); N.grava('tb_treino_exercicio', Object.assign({}, te0, {exercicio_id: ex})); const te = N.por('tb_treino_exercicio', te0.treino_exercicio_id);
   sessao(g, U.addDias(U.hoje(), -7), te, Array.from({length: te.series_alvo}, () => [20, te.repeticoes_min, 2])); const ss = aceita(comeca(t.treino_id), 0, U.hoje(), () => true);
   assert.ok(cargas(ss, normal).every(c => c === 20)); assert.ok(cargas(ss, RT.drop).every(c => c > 20));
+});
+
+// ---------- pesos que existem na unidade da pessoa ----------
+const emLb = f => { AJ_lb(true); try { return f(); } finally { AJ_lb(false); } }, lbDe = c => g.CALC.deKg(c, 'lb');
+// Uma série feita com a carga dada, um drop logo depois e um aquecimento somado à mão antes: devolve o que o app preenche.
+const leves = (eq, c, antes) => { const t = nova(), te = T.prescricao(t.treino_id)[0], ex = exercicio('Teste ' + eq, eq); N.grava('tb_treino_exercicio', Object.assign({}, te, {exercicio_id: ex})); if (antes) sessao(g, U.addDias(U.hoje(), -7), N.por('tb_treino_exercicio', te.treino_exercicio_id), Array.from({length: te.series_alvo}, () => [c, te.repeticoes_min, 2]));
+  const e = comeca(t.treino_id), id = ids(e)[0]; RT.insereSeries(id, 1, [{tipo_serie_id: 'drop'}, {tipo_serie_id: 'drop'}]); if (!antes) faz(T.seriesDe(id)[0], {carga_kg: c}); RT.insereSeries(id, 0, [{tipo_serie_id: 'aquecimento'}]); const it = abre(e).itens[0], px = RT.dica(it, U.hoje(), t.treino_id); return [0, 1, 2, 3, 4].map(j => RT.previsto(it, j, px).c); };
+test('em libras, drop e aquecimento somado à mão caem num peso que existe', () => emLb(() => {
+  for (const [eq, passo] of [['barra', 5], ['polia', 5], ['halter', 5], ['maquina', 10], ['maquina_anilha', 10], ['kettlebell', 10]]) for (const lb of [50, 70, 90, 140, 230]) for (const antes of [false, true]) {
+    const c = g.CALC.paraKg(lb, 'lb'), [aq, um, d1, d2, dois] = leves(eq, c, antes).map(lbDe), rot = [eq, lb, antes, aq, um, d1, d2, dois].join(' ');
+    assert.equal(um, lb, rot); assert.equal(dois, lb, rot); assert.ok(d1 < um && d2 < d1 && d2 >= 0, rot); for (const v of antes ? [aq, d1, d2] : [d1, d2]) assert.equal(v % passo, 0, rot); if (antes) assert.ok(aq > 0 && aq < lb, rot);
+  }
+  assert.equal(lbDe(leves('polia', g.CALC.paraKg(90, 'lb'))[2]), 70); assert.equal(lbDe(leves('polia', g.CALC.paraKg(45, 'lb'))[2]), 35);
+}));
+test('em quilos, drop e aquecimento continuam no degrau do aparelho, e com barra não descem abaixo dela', () => {
+  assert.deepEqual(leves('polia', 40, true), [20, 40, 32.5, 25, 40]); assert.deepEqual(leves('maquina', 50, true), [25, 50, 40, 30, 50]); assert.deepEqual(leves('halter', 20, true), [10, 20, 16, 12, 20]);
+  assert.deepEqual(leves('barra', 60, true), [30, 60, 47.5, 37.5, 60]); assert.deepEqual(leves('barra', 25, true).slice(0, 3), [20, 25, 20], 'a barra vazia pesa 20');
+});
+test('em libras, ajuda, tempo e distância com carga também andam de degrau em degrau', () => emLb(() => {
+  const passa = (reg, eq, lb, v) => { const t = nova(), te = T.prescricao(t.treino_id)[0], ex = exercicio('T ' + reg, eq, {tipo_registro_id: reg}); N.grava('tb_treino_exercicio', Object.assign({}, te, {exercicio_id: ex})); const sid = sessao(g, U.addDias(U.hoje(), -7), N.por('tb_treino_exercicio', te.treino_exercicio_id), Array.from({length: te.series_alvo}, () => [g.CALC.paraKg(lb, 'lb'), te.repeticoes_max, 1]));
+    N.linhas('tb_serie').slice().forEach(x => N.grava('tb_serie', Object.assign({}, x, v))); const px = RT.dica(comeca(t.treino_id).itens[0], U.hoje(), t.treino_id); return [lbDe(px.carga), px.texto]; };
+  const aj = passa('corpo_ajuda', 'maquina', 60, {}); assert.equal(aj[0], 50); assert.match(aj[1], /50 lb/); assert.equal(passa('tempo_carga', 'halter', 40, {repeticoes: null, tempo_segundos: 60})[0], 45); assert.equal(passa('distancia_carga', 'halter', 40, {repeticoes: null, distancia_m: 40})[0], 45);
+}));
+test('em libras, mudar a carga no meio de uma escada mantém os degraus certos', () => emLb(() => {
+  const t = nova(), te0 = T.prescricao(t.treino_id)[0], L = v => g.CALC.paraKg(v, 'lb'); N.grava('tb_treino_exercicio', Object.assign({}, te0, {series_alvo: 4, exercicio_id: exercicio('Escada', 'polia')})); const te = N.por('tb_treino_exercicio', te0.treino_exercicio_id);
+  sessao(g, U.addDias(U.hoje(), -7), te, [50, 60, 70, 80].map(v => [L(v), te.repeticoes_min, 2])); const e = comeca(t.treino_id); faz(T.seriesDe(ids(e)[0])[0], {carga_kg: L(55)}); const it = abre(e).itens[0], px = RT.dica(it, U.hoje(), t.treino_id);
+  assert.deepEqual([1, 2, 3].map(j => RT.previsto(it, j, px).c), [65, 75, 85].map(L));
+}));
+
+// ---------- repetições decididas pelo treinador (px.reps) ----------
+test('px.reps manda nas repetições enquanto a carga for a sugerida, com a carga igual, maior, menor ou por série', () => {
+  const t = nova(), te0 = T.prescricao(t.treino_id)[0]; N.grava('tb_treino_exercicio', Object.assign({}, te0, {series_alvo: 4, repeticoes_min: 6, repeticoes_max: 10})); const te = N.por('tb_treino_exercicio', te0.treino_exercicio_id); sessao(g, U.addDias(U.hoje(), -7), te, [[20, 9, 1], [20, 8, 1], [20, 8, 1]]);
+  const e = comeca(t.treino_id), it = abre(e).itens[0], dica = RT.dica(it, U.hoje(), t.treino_id), rs = o => { const px = Object.assign({}, dica, o); return abre(e).itens[0].series.map((_, j, xs) => RT.previsto(abre(e).itens[0], j, px).r); };
+  assert.ok(!dica.reps); for (const o of [{carga: 20}, {carga: 22}, {carga: 18}, {carga: 20, folga: 2}, {carga: 22, cargas: [22, 20, 18]}]) assert.deepEqual(rs(Object.assign({reps: [8, 7, 6]}, o)), [8, 7, 6, 6], JSON.stringify(o));
+  const semReps = rs({carga: 20}); assert.deepEqual(rs({carga: 20, reps: []}), semReps, 'sem o campo nada muda');
+  faz(T.seriesDe(ids(e)[0])[0], {carga_kg: 24, repeticoes: 6}); assert.deepEqual(rs({carga: 20, reps: [9, 9, 9]}).slice(1), [6, 6, 6], 'a pessoa subiu a carga: menos repetições, dentro da faixa');
+  RT.insereSeries(ids(e)[0], 1, [{tipo_serie_id: 'drop'}]); assert.equal(rs({carga: 20, reps: [9, 9, 9]})[1], 10, 'o drop não segue a lista');
 });

@@ -17,8 +17,8 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `005_senha_provisoria.sql` | `fn_redefinir_senha`: a conta dona define uma senha provisória para outra pessoa | aplicada em 28/12/2026 |
 | `006_dieta_por_alimento.sql` | Dieta por alimento: `tb_tipo_refeicao`, `tb_cardapio_item`, `tb_preferencia_dieta` e cinco colunas novas e opcionais em `tb_refeicao` | aplicada em 28/12/2026 |
 | `007_treino_completo.sql` | Treino sem rotina, pausa, superséries, tempo e distância, alvo por série, planos guardados, ciclo, preferências e importação desfazível | aplicada em 28/12/2026 |
-| `008_batimentos_e_avisos.sql` | Batimentos do treino e lembretes no aparelho | **ainda não aplicada** |
-| `009_agendador_de_avisos.sql` | Agendador que chama a função de borda `enviar-avisos` | **ainda não aplicada** |
+| `008_batimentos_e_avisos.sql` | Batimentos do treino e lembretes no aparelho | aplicada em 29/12/2026 |
+| `009_agendador_de_avisos.sql` | Agendador que chama a função de borda `enviar-avisos` | aplicada em 29/12/2026 |
 | `010_profissionais.sql` | Personal, nutricionista ou consultoria acompanham o aluno com a permissão dele: papéis, convite, vínculo, consentimento, registro de acesso, prescrição e recados | **não aplicada**, espera o sim do Johnn |
 | `011_excluir_conta.sql` | `fn_excluir_minha_conta`: a pessoa apaga a própria conta e tudo que é dela | **não aplicada**, espera o sim do Johnn |
 
@@ -39,7 +39,8 @@ e as regras antigas só ficaram mais folgadas. Antes de aplicar, rode `testes/im
 querem dizer que a réplica dos testes é fiel ao banco real.
 
 A 009 não faz nada até existirem os segredos `avisos_url` e `avisos_segredo` no cofre do Supabase e a função de borda `enviar-avisos` publicada
-(`funcoes/enviar-avisos`, com os segredos dela). Nenhum segredo entra neste repositório.
+(`funcoes/enviar-avisos`, com os segredos dela). Tudo isso existe no banco real desde 29/12/2026. Trocar as chaves pede trocar juntos os segredos
+da função, o `avisos_segredo` do cofre e a chave pública em `site/js/config.js`; cada aparelho se registra de novo sozinho em até um dia de uso. Nenhum segredo entra neste repositório.
 
 Limite conhecido, anterior ao pacote: apagar direto uma conta que já tem plano é recusado pelo banco, por causa do vínculo entre exercício e treino.
 Apague antes os treinos feitos e os planos da conta.

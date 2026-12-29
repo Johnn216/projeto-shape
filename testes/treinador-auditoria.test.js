@@ -41,7 +41,8 @@ test('G2: quem gasta pouco recebe meta abaixo do gasto, nunca abaixo do basal ne
   contaNova(); let vistos = 0;
   for (const sx of ['feminino', 'masculino']) for (const alt of [145, 155, 165, 180]) for (const pk of [42, 55, 70, 95, 140]) for (const nasc of ['1950-01-01', '1990-01-01', '2006-01-01']) {
     const p = T.pontoZero({sexo_biologico_id: sx, altura_cm: alt, peso_kg: pk, peso_meta_kg: pk - 5, data_nascimento: nasc}, '2026-12-28'), idade = +('2026') - +nasc.slice(0, 4), basal = 10 * pk + 6.25 * alt - 5 * idade + (sx === 'feminino' ? -161 : 5); vistos++;
-    assert.ok(p.metas.kcal < p.gasto, [sx, alt, pk, p.metas.kcal, p.gasto].join(' ')); assert.ok(p.metas.kcal >= basal - 1, 'basal'); assert.ok(p.metas.kcal >= p.gasto * 0.8 - 5, 'déficit');
+    assert.ok(pk - 5 < T.pesoMinimo(alt) ? Math.abs(p.metas.kcal - p.gasto) <= 30 : p.metas.kcal < p.gasto, [sx, alt, pk, p.metas.kcal, p.gasto].join(' '));      // meta abaixo do peso saudável fica na manutenção
+    assert.ok(p.metas.kcal >= basal - 1, 'basal'); assert.ok(p.metas.kcal >= p.gasto * 0.8 - 5, 'déficit');
   }
   assert.equal(vistos, 120);
   const p = T.pontoZero({sexo_biologico_id: 'feminino', altura_cm: 155, peso_kg: 55, peso_meta_kg: 50, data_nascimento: '1990-06-15'}, '2026-12-28'); assert.ok(p.metas.kcal < 1770 && p.metas.kcal >= 1400);
