@@ -6,6 +6,7 @@ const {chromium} = require('playwright'), {iniciar} = require('./servidor'), {cr
 
 const PRO = '00000000-0000-4000-8000-0000000000a1', MARINA = '00000000-0000-4000-8000-0000000000b1', RAFA = '00000000-0000-4000-8000-0000000000b2', ALHEIO = '00000000-0000-4000-8000-0000000000c1';
 const TODAS = ['treino.ver', 'treino.prescrever', 'execucao.ver', 'corpo.ver', 'saude.ver', 'dieta.ver', 'dieta.prescrever', 'refeicao.ver'];
+const CADASTRO = 'form[data-form="inicio"], .in-topo';      // a tela de quem ainda não tem perfil; a segunda é a do primeiro treino guiado (PR 87)
 let nav; test.before(async () => { nav = await chromium.launch(); }); test.after(async () => { await nav.close(); });
 const abertos = []; test.afterEach(async () => { for (const f of abertos.splice(0)) await f(); });      // fecha também quando o teste falha
 const dia = n => { const d = new Date(Date.now() + n * 864e5); return new Intl.DateTimeFormat('en-CA', {timeZone: 'America/Sao_Paulo'}).format(d); };
@@ -44,14 +45,14 @@ const guardado = p => p.evaluate(() => JSON.stringify(Object.assign({}, localSto
 test('banco sem a migração: nada da área nova aparece, e conta nova segue para o cadastro', async () => {
   const a = await abre({antigo: true}, null, true); await a.p.waitForSelector('#tabs:not([hidden])'); await a.p.evaluate(() => { location.hash = 'alunos'; }); await a.p.waitForTimeout(300);
   assert.equal(await a.p.locator('a[href="#alunos"]:visible').count(), 0); assert.equal(await a.p.locator('.pf').count(), 0); assert.equal(await a.p.evaluate(() => window.__app.E.tab), 'hoje'); await a.p.evaluate(() => { location.hash = 'ajustes'; }); await a.p.waitForSelector('.aj-hero'); assert.equal(await a.p.locator('#pf-dona').count(), 0); await a.fim();
-  const b = await abre({antigo: true}); await b.p.waitForSelector('form[data-form="inicio"]'); await b.fim();
+  const b = await abre({antigo: true}); await b.p.waitForSelector(CADASTRO); await b.fim();
 });
 test('quem treina e não atende continua sem ver a área, e papel suspenso também', async () => {
   for (const o of [{papeis: []}, {suspenso: true}]) { const a = await abre(o, null, true); await a.p.waitForSelector('#tabs:not([hidden])'); await a.p.waitForTimeout(300); assert.equal(await a.p.locator('a[href="#alunos"]:visible').count(), 0); assert.ok(!a.nuvem.chamadas.some(c => c[0] === 'fn_prof_alunos')); await a.fim(); }
 });
 test('quem só atende abre nos alunos, sem cadastro de treino, e quem atende e treina tem os dois', async () => {
-  const a = await abre(); await a.p.waitForSelector('.pf-al'); assert.equal(await a.p.locator('form[data-form="inicio"]').count(), 0); assert.deepEqual(await a.p.locator('#tabs a:visible').evaluateAll(x => x.map(y => y.getAttribute('href'))), ['#alunos', '#ajustes']);
-  await a.p.click('#tabs a[href="#ajustes"]'); await a.p.click('[data-a="pf-treinar"]'); await a.p.waitForSelector('form[data-form="inicio"]'); await a.p.click('[data-a="pf-nao-treinar"]'); await a.p.waitForSelector('.pf-al'); await a.fim();
+  const a = await abre(); await a.p.waitForSelector('.pf-al'); assert.equal(await a.p.locator(CADASTRO).count(), 0); assert.deepEqual(await a.p.locator('#tabs a:visible').evaluateAll(x => x.map(y => y.getAttribute('href'))), ['#alunos', '#ajustes']);
+  await a.p.click('#tabs a[href="#ajustes"]'); await a.p.click('[data-a="pf-treinar"]'); await a.p.waitForSelector(CADASTRO); await a.p.click('[data-a="pf-nao-treinar"]'); await a.p.waitForSelector('.pf-al'); await a.fim();
   const b = await abre({}, null, true); await b.p.waitForSelector('#tabs:not([hidden])'); await b.p.click('a[href="#alunos"]:visible'); await b.p.waitForSelector('.pf-al'); await b.p.click('#tabs a[href="#treino"]'); assert.equal(await b.p.evaluate(() => window.__app.E.tab), 'treino'); await b.fim();
 });
 test('treino: monta a partir do plano em uso, salva o rascunho sozinho, publica e nada fica na conta do profissional', async () => {
