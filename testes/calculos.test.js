@@ -72,6 +72,30 @@ test('fora dos pesos de libras, subir continua subindo e reduzir continua reduzi
   }
 });
 
+const APARELHOS = {barra: 2.5, halter: 2, smith: 2.5, maquina: 5, maquina_anilha: 5, polia: 2.5, kettlebell: 4, anilha: 2.5, outro: 2.5};
+test('um degrau: em todas as cargas de cada aparelho, subir vai ao peso seguinte e descer ao anterior', () => {
+  for (const p of [KG, LB]) for (const [id, inc] of Object.entries(APARELHOS)) {
+    const e = eq(id, inc), s = C.passo(e, p), un = p.unidade;
+    for (let k = 0; k * s <= (un === 'lb' ? 700 : 320); k++) {
+      const kg = C.paraKg(k * s, un), n = Math.max(1, Math.round(k * 0.025)), nome = id + ' ' + k * s + ' ' + un;      // carga alta: 2,5%, que pode ser mais de um degrau
+      assert.equal(C.deKg(C.degrau(kg, e, p), un), (k + n) * s, nome + ' subindo');
+      assert.equal(C.deKg(C.degrau(kg, e, p, true), un), Math.max(0, k - 1) * s, nome + ' descendo');
+    }
+  }
+});
+test('um degrau a partir de um peso fora da grade cai na grade, a pelo menos meio degrau', () => {
+  for (const [e, p, v, sobe, desce] of [[MAQ, LB, 75, 80, 70], [HALTER, LB, 52.5, 55, 50], [HALTER, LB, 12, 15, 5], [BARRA, LB, 137.5, 140, 135], [HALTER, KG, 11, 12, 10], [MAQ, KG, 34, 40, 30]]) {
+    const kg = C.paraKg(v, p.unidade); assert.deepEqual([C.degrau(kg, e, p), C.degrau(kg, e, p, true)].map(c => C.deKg(c, p.unidade)), [sobe, desce], v + ' ' + p.unidade);
+  }
+  assert.equal(C.degrau(null, BARRA, LB), null); assert.equal(C.degrau(12, CORPO, LB), 12, 'aparelho sem degrau: nada muda');
+});
+test('a subida calculada em quilos vira um degrau em libras, e a já calculada em libras não anda de novo', () => {
+  const arred = (v, d) => Math.round(v / d) * d, emQuilos = (c, inc) => arred(c + Math.max(inc, arred(c * 0.025, inc)), inc);
+  for (const [id, inc] of Object.entries(APARELHOS)) { const e = eq(id, inc), s = C.passo(e, LB);
+    for (let v = s; v <= 700; v += 2.5) { const kg = C.paraKg(v, 'lb'), certo = C.degrau(kg, e, LB); assert.equal(C.sugerida(emQuilos(kg, inc), e, LB, kg), certo, id + ' ' + v + ' lb'); assert.equal(C.sugerida(certo, e, LB, kg), certo, id + ' ' + v + ' lb, de novo'); }
+  }
+});
+
 // ---------- anilhas ----------
 test('monta a carga com o menor número de anilhas de cada lado', () => {
   const r = C.anilhas(100, BARRA, KG);

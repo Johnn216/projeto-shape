@@ -20,8 +20,8 @@ const agoraReal = Date.now;
 class Relogio extends Date { constructor(...a) { if (a.length) super(...a); else super(agoraReal() + avanco); } static now() { return agoraReal() + avanco; } }
 const tab = t => B[t] || (B[t] = {}), linhasB = t => Object.values(tab(t));
 
-function insere(N, t, rs) {
-  const novo = Object.assign({}, tab(t)), pk = r => (N.TAB[t] || [Object.keys(r)[0]]).map(c => r[c]).join('|');
+function insere(N, t, rs, soNovas) {
+  const novo = Object.assign({}, tab(t)), pk = r => (N.TAB[t] || [Object.keys(r)[0]]).map(c => r[c]).join('|'); if (soNovas) rs = rs.filter(r => !novo[pk(r)]);
   for (const r of rs) {
     const k = pk(r); novo[k] = Object.assign({criado_em: new Date(agoraReal() + avanco + ++criacao).toISOString()}, novo[k], r); const l = novo[k];
     if (t === 'tb_plano' && !l.vigente_ate && Object.values(novo).filter(p => !p.vigente_ate).length > 1) return erro('23505', 'uq_plano_vigente');
@@ -29,8 +29,9 @@ function insere(N, t, rs) {
     for (const c of Object.keys(MAES[t] || {})) if (l[c] != null && !tab(MAES[t][c])[l[c]]) return erro('23503', t + ' sem ' + MAES[t][c]);
   }
   if (UNICAS[t]) { const v = Object.values(novo).map(r => UNICAS[t].map(c => r[c]).join('|')); if (new Set(v).size < v.length) return erro('23505', 'repetido em ' + t); }
-  B[t] = novo; return {data: null, error: null};
+  B[t] = novo; return {data: soNovas ? rs : null, error: null};
 }
+function muda(N, t, onde, valores) { const l = linhasB(t).find(r => onde.every(([c, v]) => (r[c] == null ? null : r[c]) === v)); if (!l) return {data: [], error: null}; const r = insere(N, t, [Object.assign({}, l, valores)]); return r.error ? r : {data: [l], error: null}; }
 function remove(t, onde) {
   const antes = B; B = Object.fromEntries(Object.entries(B).map(([k, v]) => [k, Object.assign({}, v)])); let presa = false;
   (function some(t2, cond) { Object.entries(tab(t2)).forEach(([k, r]) => { if (!Object.keys(cond).every(c => r[c] === cond[c])) return; delete B[t2][k];
@@ -50,9 +51,10 @@ async function aparelho() {
   g.supabase = {createClient: () => ({
     auth: {getSession: async () => ({data: {session: {access_token: 'x', user: {id: UID, email: 'a@exemplo.invalid'}}}}), onAuthStateChange() {}},
     from: t => ({
-      upsert: async rs => a.rede ? insere(N, t, copia(rs)) : fora,
+      upsert: (rs, op) => { const vai = async so => a.rede ? insere(N, t, copia(rs), so) : fora; return op && op.ignoreDuplicates ? {select: () => vai(true)} : vai(); },
+      update: v => { const onde = [], q = {match: m => { onde.push(...Object.entries(m)); return q; }, eq: (c, x) => { onde.push([c, x]); return q; }, is: (c, x) => { onde.push([c, x]); return q; }, select: () => q, then: (ok, no) => Promise.resolve(a.rede ? muda(N, t, onde, copia(v)) : fora).then(ok, no)}; return q; },
       delete: () => ({match: m => { const q = {is: (c, v) => { m = Object.assign({}, m, {[c]: v}); return q; }, select: () => q, then: (ok, no) => Promise.resolve(a.rede ? remove(t, copia(m)) : fora).then(ok, no)}; return q; }}),
-      select: () => { const q = {order: () => q, in: async (c, vs) => a.rede ? {data: copia(linhasB(t).filter(r => vs.includes(r[c]))), error: null} : fora, range: async (i, f) => a.rede ? {data: copia(linhasB(t).slice(i, f + 1)), error: null} : fora}; return q; }
+      select: () => { let f1 = () => true; const q = {order: () => q, in: (c, vs) => { f1 = r => vs.includes(r[c]); return q; }, range: async (i, f) => a.rede ? {data: copia(linhasB(t).filter(f1).slice(i, f + 1)), error: null} : fora}; return q; }
     })})};
   N.ouvir(tipo => { if (tipo === 'dados') g.PL.limparVazios(); });      // o que o app.js faz a cada descida
   await N.iniciar({url: 'https://x.exemplo.invalid', chave: 'k'});

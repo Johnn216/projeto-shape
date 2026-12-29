@@ -305,3 +305,24 @@ test('treino e corpo em tela estreita (360 px), no escuro: nada passa da largura
   assert.deepEqual(erros, []);
   await ctx.close();
 });
+
+test('meta de peso abaixo do saudável: avisa sem impedir, no primeiro acesso e em Corpo', async () => {
+  const {ctx, pag, erros} = await abre({tela: {width: 360, height: 740}}), av = id => pag.locator('#' + id), RE = /abaixo do peso saudável para a sua altura.*médico ou nutricionista/;
+  await aba(pag, 'corpo'); assert.equal((await av('cp-meta-b').textContent()), '', 'meta de 76 kg com 1,78 m não tem aviso');
+  await pag.click('[data-a=cp-meta]'); await pag.fill('#cp-meta', '70'); assert.equal(await av('cp-meta-b').isVisible(), false); assert.match(await pag.textContent('#cp-meta-p'), /Emagrecer/);
+  await pag.fill('#cp-meta', '50'); assert.match(await av('cp-meta-b').textContent(), RE); assert.ok(await av('cp-meta-b').isVisible()); assert.match(await pag.textContent('#cp-meta-p'), /Manter o peso: [\d.]+ kcal por dia/); assert.doesNotMatch(await pag.textContent('#cp-meta-p'), /Emagrecer|por semana/);
+  assert.ok(await semTransbordo(pag)); if (process.env.FOTOS) await pag.locator('form[data-form=cp-meta]').screenshot({path: process.env.FOTOS + '/meta-baixa.png'});
+  await pag.fill('#cp-meta', '3'); assert.equal(await av('cp-meta-b').textContent(), '', 'número pela metade não assusta');
+  const kcal = await pag.evaluate(() => window.T.gasto(window.N.U.hoje()).tdee || window.T.gasto(window.N.U.hoje()).formula);
+  await pag.fill('#cp-meta', '50'); await pag.click('form[data-form=cp-meta] [type=submit]'); await pag.waitForSelector('[data-a=cp-meta]');
+  const r = await pag.evaluate(() => [+window.T.fase().peso_meta_kg, window.T.meta('kcal', window.N.U.hoje())]); assert.equal(r[0], 50, 'a escolha é da pessoa'); assert.ok(r[1] >= kcal - 50, 'sem déficit: ' + r[1] + ' de ' + kcal);
+  assert.match(await av('cp-meta-b').textContent(), RE, 'o cartão segue avisando');
+  // Meta baixa salva por uma versão antiga: fase de emagrecer no banco, sem contagem até a meta na tela.
+  await pag.evaluate(() => { const {N} = window, U = N.U, f = window.T.fase(); N.grava('tb_fase', Object.assign({}, f, {tipo_fase_id: 'cutting', data_inicio: U.addDias(U.hoje(), -30)})); for (let i = 9; i >= 1; i--) N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: U.addDias(U.hoje(), -i), valor: 82.5, origem_medicao_id: 'manual'}); window.__app.render(true); });
+  const tend = pag.locator('section.card', {has: pag.locator('h2', {hasText: 'Tendência'})}), tt = await tend.textContent(); assert.match(tt, /Manutenção/); assert.doesNotMatch(tt, /No ritmo|meta/); assert.equal(await tend.locator('.regua').count(), 0); await aba(pag, 'hoje'); assert.match(await pag.textContent('main'), /Meta de 50 kg/); assert.equal(await pag.locator('main .regua').count(), 0, 'Hoje também não conta o caminho'); await aba(pag, 'corpo'); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/corpo-baixa.png', fullPage: true}); assert.deepEqual(erros, []); await ctx.close();
+  const c2 = await nav.newContext({viewport: {width: 360, height: 740}, locale: 'pt-BR'}), p2 = await c2.newPage(); await c2.route('**/js/config.js', x => x.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'})); await c2.route(/fonts\./, x => x.fulfill({contentType: 'text/css', body: ''}));
+  await p2.goto(srv.url); await p2.waitForSelector('form[data-form=inicio]'); await p2.fill('#i-peso', '60'); await p2.fill('#i-meta', '48'); assert.equal(await p2.locator('#i-meta-b').textContent(), '', 'sem altura não há como saber');
+  await p2.fill('#i-altura', '170'); assert.match(await p2.locator('#i-meta-b').textContent(), RE); if (process.env.FOTOS) await p2.screenshot({path: process.env.FOTOS + '/inicio-baixa.png', fullPage: true});
+  await p2.fill('#i-meta', '58'); assert.equal(await p2.locator('#i-meta-b').isVisible(), false);
+  await p2.fill('#i-meta', '48'); await p2.fill('#i-nasc', '1995-06-15'); await p2.locator('form[data-form=inicio] button').last().click(); await p2.waitForSelector('#tabs:not([hidden])'); assert.equal(await p2.evaluate(() => +window.T.fase().peso_meta_kg), 48); await c2.close();
+});

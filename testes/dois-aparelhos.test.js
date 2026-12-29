@@ -18,8 +18,12 @@ const CONFERE = {tb_sessao: r => !(r.concluida_em && r.pausada_em) && !(r.conclu
 function banco() {
   const B = {tab: {}, falha: null, atraso: null, leituras: [], pk: null}, tab = t => B.tab[t] || (B.tab[t] = {}), ch = (t, r) => B.pk(t).map(c => r[c]).join('|');
   const erro = (code, message, status) => ({data: null, error: Object.assign({message: message || code}, code ? {code} : {}), status: status || 400});
+  const bate = (a, b) => (a == null ? null : a) === b || (typeof a === 'string' && typeof b === 'string' && /^\d{4}-\d\d-\d\dT/.test(a) && Date.parse(a) === Date.parse(b));
   const ops = {
     le: (t, f) => { B.leituras.push(t); return {data: copia(Object.values(tab(t)).filter(r => !f || f[1].includes(r[f[0]]))), error: null, status: 200}; },
+    // linha nova: quem já está lá não é coberto (ON CONFLICT DO NOTHING); devolve só as que entraram
+    cria: (t, rs) => { const livres = rs.filter(r => !tab(t)[ch(t, r)]), e = ops.grava(t, livres); return e.error ? e : {data: copia(livres), error: null, status: 201}; },
+    muda: (t, {onde, valores}) => { const k = Object.keys(tab(t)).find(x => onde.every(([c, v]) => bate(tab(t)[x][c], v))); if (!k) return {data: [], error: null, status: 200}; const e = ops.grava(t, [Object.assign({}, tab(t)[k], valores)]); return e.error ? e : {data: [copia(tab(t)[k])], error: null, status: 200}; },
     grava: (t, rs) => {
       const novo = Object.assign({}, tab(t));
       for (const r of rs) { for (const [c, m] of MAES[t] || []) if (r[c] != null && !tab(m)[r[c]]) return erro('23503', t + ' sem ' + m); novo[ch(t, r)] = Object.assign({}, novo[ch(t, r)], r); if (CONFERE[t] && !CONFERE[t](novo[ch(t, r)])) return erro('23514', 'campos que não combinam em ' + t); }
@@ -35,9 +39,9 @@ function banco() {
   };
   // A resposta é o retrato do banco na hora em que o pedido chegou; "atraso" é o tempo que ela leva para voltar.
   B.chama = async (rede, op, t, x) => {
-    await espera(1); if (rede.fora) return {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0};
+    await espera(1); if (rede.fora) return {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0}; if (B.antes) await B.antes(op, t, rede, x);
     const f = B.falha && B.falha(op, t); if (f) return f; const r = ops[op](t, x), ms = B.atraso && B.atraso(op, t, rede, x); if (ms) await espera(ms);
-    return rede.fora ? {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0} : r;
+    return rede.fora || (B.perde && B.perde(op, t, rede, x)) ? {data: null, error: {message: 'TypeError: Failed to fetch'}, status: 0} : r;
   };
   B.erro = erro; B.linhas = t => Object.values(tab(t)); B.poe = (t, r) => { tab(t)[ch(t, r)] = Object.assign({usuario_id: UID}, r); };
   return B;
@@ -48,7 +52,9 @@ async function aparelho(B, o) {
   const g = {console: {warn() {}, error: console.error, log() {}}, URL, Promise, AbortController, clearTimeout, setTimeout: (f, ms) => setTimeout(f, ms / (o.pressa || 1)).unref(), crypto: globalThis.crypto, location: {hash: '', search: ''}, navigator: {},
     localStorage: {getItem: k => (k in guardado ? guardado[k] : null), removeItem: k => { if (!(k in guardado)) return; delete guardado[k]; abas.forEach(a => { if (a !== ap && !a.morta) setTimeout(() => a.ouv.storage && a.ouv.storage({key: k}), 1).unref(); }); }, setItem: (k, v) => { guardado[k] = String(v); abas.forEach(a => { if (a !== ap && !a.morta) setTimeout(() => a.ouv.storage && a.ouv.storage({key: k}), 1).unref(); }); }},
     document: {visibilityState: 'visible', addEventListener: (t, f) => { docOuv[t] = f; }}, addEventListener: (t, f) => { ouv[t] = f; }};
-  const de = t => ({upsert: rs => B.chama(rede, 'grava', t, copia(rs)), delete: () => ({match: m => { const q = {is: (c, v) => { m = Object.assign({}, m, {[c]: v}); return q; }, select: () => q, then: (ok, no) => B.chama(rede, 'apaga', t, m).then(ok, no)}; return q; }}), select: () => { const q = {order: () => q, in: (c, vs) => B.chama(rede, 'le', t, [c, vs]), range: (i, f) => B.chama(rede, 'le', t).then(r => r.data ? Object.assign(r, {data: r.data.slice(i, f + 1)}) : r)}; return q; }});
+  const de = t => ({upsert: (rs, op) => op && op.ignoreDuplicates ? {select: () => B.chama(rede, 'cria', t, copia(rs))} : B.chama(rede, 'grava', t, copia(rs)),
+    update: valores => { const onde = [], q = {match: m => { onde.push(...Object.entries(m)); return q; }, eq: (c, v) => { onde.push([c, v]); return q; }, is: (c, v) => { onde.push([c, v]); return q; }, select: () => q, then: (ok, no) => B.chama(rede, 'muda', t, {onde, valores: copia(valores)}).then(ok, no)}; return q; }, delete: () => ({match: m => { const q = {is: (c, v) => { m = Object.assign({}, m, {[c]: v}); return q; }, select: () => q, then: (ok, no) => B.chama(rede, 'apaga', t, m).then(ok, no)}; return q; }}), select: () => { let f1 = null, corte = null; const q = {order: () => q, limit: () => q, in: (c, vs) => { f1 = [c, vs]; return q; }, gte: (c, v) => { corte = [c, v]; return q; }, range: (i, f) => q.vai().then(r => r.data ? Object.assign(r, {data: r.data.slice(i, f + 1)}) : r),
+      vai: () => B.chama(rede, 'le', t, f1).then(r => r.data && corte ? Object.assign(r, {data: r.data.filter(x => x[corte[0]] >= corte[1])}) : r), then: (ok, no) => q.vai().then(ok, no)}; return q; }});
   g.supabase = {createClient: () => ({from: de, auth: {getSession: async () => ({data: {session: JSON.parse(guardado[K_LOGIN] || 'null')}}), onAuthStateChange: f => cb.push(f),
     signOut: async () => { await espera(1); if (rede.fora || B.semSaida) return {error: {message: 'Failed to fetch', status: 0}}; delete guardado[K_LOGIN]; cb.forEach(f => f('SIGNED_OUT', null)); return {error: null}; }}})};
   const ap = {g, guardado, rede, ouv, eventos: []}; abas.push(ap);
@@ -291,8 +297,8 @@ test('rodada 2, falha 6: pausar num aparelho e concluir no outro: fica concluíd
     const B = cenario(), a = await aparelho(B), b = await aparelho(B), fim = '2026-12-28T11:00:00.000Z'; a.rede.fora = b.rede.fora = true;
     sessao(a, {pausada_em: '2026-12-28T10:30:00.000Z', observacao: 'de A'}); sessao(b, {concluida_em: fim, pausa_segundos: 60, esforco_percebido: 7});
     for (const x of primeiro === 'pausa' ? [a, b] : [b, a]) await x.volta(); await a.calmo(); await b.calmo();
-    const s = B.tab.tb_sessao.s1; assert.deepEqual([s.concluida_em, s.pausada_em, s.pausa_segundos, s.observacao, s.esforco_percebido], [fim, null, 60, 'de A', 7], primeiro);
-    for (const x of [a, b]) { assert.equal(x.N.recusados().length, 0); assert.equal(x.N.pendentes(), 0); assert.equal(x.N.por('tb_sessao', 's1').pausada_em, null); }
+    const s = B.tab.tb_sessao.s1; assert.deepEqual([s.concluida_em, s.pausada_em || null, s.pausa_segundos, s.observacao, s.esforco_percebido], [fim, null, 60, 'de A', 7], primeiro);
+    for (const x of [a, b]) { assert.equal(x.N.recusados().length, 0); assert.equal(x.N.pendentes(), 0); assert.equal(x.N.por('tb_sessao', 's1').pausada_em || null, null); }
   }
 });
 
@@ -351,4 +357,86 @@ test('rodada 2: série por fazer apagada num aparelho não leva a que o outro j�
   // a que a pessoa viu feita, ou desmarcou antes de apagar, sai
   a.rede.fora = true; a.N.apaga('tb_serie', a.N.por('tb_serie', 'r1')); a.N.grava('tb_serie', Object.assign({}, a.N.por('tb_serie', 'r3'), {concluida_em: null})); a.N.apaga('tb_serie', a.N.por('tb_serie', 'r3'));
   await a.volta(); assert.equal(B.linhas('tb_serie').length, 0); await b.calmo(); assert.equal(b.N.linhas('tb_serie').length, 0);
+});
+
+// ---------- rodada 3: o banco grava, a resposta se perde e o outro aparelho muda no meio ----------
+const ID = n => '00000000-0000-4000-9000-' + String(n).padStart(12, '0'), H0 = '2026-12-28T10:00:00.000Z', muda = (x, t, id, o) => x.N.grava(t, Object.assign({}, x.N.por(t, id), o));
+// Um treino pronto no banco, com ids sorteados como os de verdade: 2 exercícios de 3 séries, tudo por fazer.
+function comTreinoPronto() {
+  const B = banco(); base(B); ['tb_sessao', 'tb_sessao_exercicio', 'tb_serie'].forEach(t => { B.tab[t] = {}; }); B.poe('tb_exercicio', {exercicio_id: 'e2', nome: 'Supino'});
+  B.poe('tb_sessao', {sessao_id: ID(1), data_sessao: '2026-12-28', concluida_em: null, observacao: null});
+  [1, 2].forEach(j => { B.poe('tb_sessao_exercicio', {sessao_exercicio_id: ID(10 + j), sessao_id: ID(1), exercicio_id: 'e' + j, ordem: j, observacao: null}); [1, 2, 3].forEach(k => B.poe('tb_serie', {serie_id: ID(10 * (10 + j) + k), sessao_exercicio_id: ID(10 + j), ordem: k, tipo_serie_id: 'trabalho', carga_kg: 30, repeticoes: null, concluida_em: null})); });
+  return B;
+}
+const faz = (x, id, kg) => muda(x, 'tb_serie', id, {carga_kg: kg, repeticoes: 10, concluida_em: H0});
+// Cada caso: o que A faz, o que B faz logo depois (já vendo o que chegou ao banco) e o que tem de estar no banco no fim. "chegou" diz se o que A mandou tinha entrado antes de B mexer.
+const CASOS = {
+  'criar treino': {vazio: true, A: a => { a.N.grava('tb_sessao', {sessao_id: ID(1), data_sessao: '2026-12-28', concluida_em: null, observacao: null}); a.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: ID(11), sessao_id: ID(1), exercicio_id: 'e1', ordem: 1, observacao: 'nota de A'});
+      [1, 2, 3].forEach(k => a.N.grava('tb_serie', {serie_id: ID(110 + k), sessao_exercicio_id: ID(11), ordem: k, tipo_serie_id: 'trabalho', carga_kg: 30, repeticoes: null, concluida_em: null})); faz(a, ID(111), 40); },
+    B: b => { const v = {}; if (b.N.por('tb_serie', ID(112))) { faz(b, ID(112), 50); faz(b, ID(113), 60); v.series = 1; } if (b.N.por('tb_sessao', ID(1))) { muda(b, 'tb_sessao', ID(1), {observacao: 'de B'}); v.obs = 1; } return v; },
+    fim: (B, v) => { const s = i => B.tab.tb_serie[ID(110 + i)]; assert.equal(s(1).carga_kg, 40); assert.ok(s(1).concluida_em); assert.equal(B.tab.tb_sessao_exercicio[ID(11)].observacao, 'nota de A'); if (v.series) { assert.equal(s(2).carga_kg, 50); assert.ok(s(2).concluida_em, 'série de B'); assert.ok(s(3).concluida_em); } if (v.obs) assert.equal(B.tab.tb_sessao[ID(1)].observacao, 'de B'); }},
+  'mudar': {A: a => { faz(a, ID(111), 40); muda(a, 'tb_sessao', ID(1), {observacao: 'de A'}); }, B: b => { const v = {viu: b.N.por('tb_serie', ID(111)).carga_kg === 40}; if (v.viu) muda(b, 'tb_serie', ID(111), {carga_kg: 45}); muda(b, 'tb_serie', ID(111), {rir: 1}); faz(b, ID(112), 50); muda(b, 'tb_sessao', ID(1), {esforco_percebido: 8}); return v; },
+    fim: (B, v) => { const s = B.tab.tb_serie[ID(111)], x = B.tab.tb_sessao[ID(1)]; assert.equal(s.carga_kg, v.viu ? 45 : 40, 'carga'); assert.ok(s.concluida_em); assert.equal(s.rir, 1); assert.ok(B.tab.tb_serie[ID(112)].concluida_em); assert.deepEqual([x.observacao, x.esforco_percebido], ['de A', 8]); }},
+  'mudar, sair e mudar de novo': {A: a => faz(a, ID(111), 40), A2: a => { muda(a, 'tb_serie', ID(111), {repeticoes: 12}); faz(a, ID(113), 20); }, B: b => { const v = {viu: b.N.por('tb_serie', ID(111)).carga_kg === 40}; if (v.viu) muda(b, 'tb_serie', ID(111), {carga_kg: 45}); return v; },
+    fim: (B, v) => { const s = B.tab.tb_serie[ID(111)]; assert.deepEqual([s.carga_kg, s.repeticoes], [v.viu ? 45 : 40, 12]); assert.ok(B.tab.tb_serie[ID(113)].concluida_em); }},
+  'apagar treino que o outro continuou': {A: a => a.N.apagaArvore('tb_sessao', a.N.por('tb_sessao', ID(1))), Bfora: true, B: b => { faz(b, ID(112), 50); return {}; }, chegou: (B, v) => { assert.ok(B.tab.tb_serie[ID(112)] && B.tab.tb_serie[ID(112)].concluida_em, 'o que B trouxe de volta fica'); assert.equal(B.linhas('tb_serie').length, 6); }},
+  'apagar treino que ninguém mexeu': {A: a => a.N.apagaArvore('tb_sessao', a.N.por('tb_sessao', ID(1))), B: () => ({}), fim: B => { assert.equal(B.linhas('tb_sessao').length + B.linhas('tb_serie').length, 0); }},
+  'apagar e criar de novo com a mesma chave': {A: a => { const m = Object.assign({}, a.N.por('tb_medicao', 'm1')); a.N.apaga('tb_medicao', m); a.N.grava('tb_medicao', Object.assign(m, {valor: 79})); }, B: b => { faz(b, ID(112), 50); return {}; }, fim: B => { assert.equal(B.tab.tb_medicao.m1.valor, 79); assert.ok(B.tab.tb_serie[ID(112)].concluida_em); }},
+  'trocar ordem': {A: a => { muda(a, 'tb_sessao_exercicio', ID(11), {ordem: 2}); muda(a, 'tb_sessao_exercicio', ID(12), {ordem: 1}); }, B: b => { const v = {viu: b.N.por('tb_sessao_exercicio', ID(11)).ordem === 2}; muda(b, 'tb_sessao_exercicio', ID(11), {observacao: 'de B'}); faz(b, ID(112), 50); if (v.viu) muda(b, 'tb_sessao_exercicio', ID(11), {ordem: 5}); return v; },
+    fim: (B, v) => { const x = i => B.tab.tb_sessao_exercicio[ID(i)]; assert.deepEqual([x(11).ordem, x(12).ordem], v.viu ? [5, 1] : [2, 1]); assert.equal(x(11).observacao, 'de B'); assert.ok(B.tab.tb_serie[ID(112)].concluida_em); }},
+  'pôr exercício no meio': {A: a => { muda(a, 'tb_sessao_exercicio', ID(12), {ordem: 3}); a.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: ID(13), sessao_id: ID(1), exercicio_id: 'e1', ordem: 2}); a.N.grava('tb_serie', {serie_id: ID(131), sessao_exercicio_id: ID(13), ordem: 1, carga_kg: 10, concluida_em: H0}); }, B: b => { muda(b, 'tb_sessao_exercicio', ID(12), {observacao: 'de B'}); faz(b, ID(121), 50); return {}; },
+    fim: B => { const x = i => B.tab.tb_sessao_exercicio[ID(i)]; assert.deepEqual([x(11).ordem, x(13).ordem, x(12).ordem], [1, 2, 3]); assert.equal(x(12).observacao, 'de B'); assert.ok(B.tab.tb_serie[ID(131)].concluida_em); assert.ok(B.tab.tb_serie[ID(121)].concluida_em); }}
+};
+const retrato = o => JSON.stringify(['tb_sessao', 'tb_sessao_exercicio', 'tb_serie', 'tb_medicao', 'tb_perfil'].map(t => o(t).map(r => JSON.stringify(Object.entries(r).filter(e => e[1] != null).sort())).sort()));
+// modo "perde": o pedido n de A entra e a resposta não volta; A fica sem rede enquanto B mexe. modo "meio": B mexe logo antes de o pedido n de A chegar. modo "morre": como "perde", e o app é encerrado.
+async function roda(caso, modo, n) {
+  const c = CASOS[caso], B = c.vazio ? (() => { const x = comTreinoPronto(); ['tb_sessao', 'tb_sessao_exercicio', 'tb_serie'].forEach(t => { x.tab[t] = {}; }); return x; })() : comTreinoPronto();
+  let a = await aparelho(B, {nome: 'A'}); const b = await aparelho(B, {nome: 'B'}); let conta = 0, foi = false, v = null, livre = false; const antesDeA = JSON.stringify(B.tab);
+  const vezB = async () => { livre = true; const entrou = JSON.stringify(B.tab) !== antesDeA; if (c.Bfora) { b.rede.fora = true; v = c.B(b); b.rede.fora = false; } else { await b.N.baixar(); v = c.B(b); } await b.calmo(); if (entrou) v.chegou = true; livre = false; };
+  B.antes = async (op, t, rede) => { if (livre || rede.nome !== 'A' || foi || modo !== 'meio' || ++conta !== n) return; foi = true; await vezB(); };
+  B.perde = (op, t, rede) => { if (livre || rede.nome !== 'A' || foi || modo === 'meio' || ++conta !== n) return false; foi = true; rede.fora = true; return true; };
+  c.A(a); await a.N.enviar(); await espera(5);
+  if (modo !== 'meio' && foi) { if (c.A2) { c.A2(a); await a.N.enviar(); } if (modo === 'morre') { await espera(5); a.fecha(); a = await aparelho(B, {nome: 'A', guardado: a.guardado, fora: true, semBaixar: true}); } await vezB(); await a.volta(); } else if (c.A2) c.A2(a);
+  await a.calmo(); if (!v) return false;
+  await b.calmo(); await a.calmo(); await b.calmo(); const onde = `${caso}, ${modo}, pedido ${n}`;
+  try { if (c.fim) c.fim(B, v); if (c.chegou && v.chegou) c.chegou(B, v); } catch (e) { e.message = onde + ': ' + e.message; throw e; }
+  for (const x of [a, b]) { assert.equal(x.N.pendentes(), 0, onde + ': fila vazia'); assert.equal(x.N.recusados().length, 0, onde); assert.equal(retrato(t => x.N.linhas(t)), retrato(t => B.linhas(t)), onde + ': o aparelho mostra o que está no banco'); }
+  return foi;
+}
+for (const caso of Object.keys(CASOS)) test('rodada 3, falha 1: ' + caso + ', com a resposta perdida ou o outro aparelho mexendo em cada pedido', {timeout: 60000}, async () => {
+  for (const modo of ['perde', 'morre', 'meio']) { let n = 1; while (await roda(caso, modo, n)) n++; assert.ok(n > 1, 'nenhum pedido passou por aqui'); }
+});
+
+test('rodada 3, falha 1: a mesma linha criada nos dois aparelhos (catálogo, preferências, importação) junta, sem apagar nada', {timeout: 15000}, async () => {
+  const B = cenario(), a = await aparelho(B), b = await aparelho(B); b.rede.fora = true; const id = a.N.U.uuidDe('cat:x'), se = a.N.U.uuidDe('imp:1'), P = a.g.SEMENTE.PREFERENCIAS.tb_preferencia_treino; assert.equal(id, b.N.U.uuidDe('cat:x'));
+  const cria = x => { x.N.grava('tb_exercicio', {exercicio_id: id, nome: 'Rosca', anotacao: null, progressao_desligada: false, ativo: true}); x.N.gravaLote([['tb_serie', [{serie_id: se, sessao_exercicio_id: 'x1', ordem: 9, carga_kg: 60, repeticoes: 10, concluida_em: H0}]]]); };
+  cria(a); muda(a, 'tb_exercicio', id, {anotacao: 'banco no 4', progressao_desligada: true}); a.N.grava('tb_preferencia_treino', Object.assign({usuario_id: UID}, copia(P), {barra_kg: 15, descanso_padrao_segundos: 150})); await a.calmo(); muda(a, 'tb_serie', se, {carga_kg: 65}); await a.calmo();
+  cria(b); b.N.grava('tb_preferencia_treino', Object.assign({usuario_id: UID}, copia(P), {unidade: 'lb'})); await espera(5); await b.volta(); await b.calmo(); await a.calmo();
+  const e = B.tab.tb_exercicio[id], p = B.tab.tb_preferencia_treino[UID]; assert.deepEqual([e.anotacao, e.progressao_desligada], ['banco no 4', true]); assert.deepEqual([p.barra_kg, p.descanso_padrao_segundos, p.unidade], [15, 150, 'lb']); assert.equal(B.tab.tb_serie[se].carga_kg, 65);
+  assert.equal(a.N.pendentes() + b.N.pendentes(), 0); assert.equal(b.N.por('tb_exercicio', id).anotacao, 'banco no 4');
+});
+
+test('rodada 3, falha 1: conferir de novo com a linha já na conta não muda nada, e linha que não aparece para a conta vira recusa em vez de rodar para sempre', {timeout: 15000}, async () => {
+  const B = cenario(), a = await aparelho(B), id = ID(900); B.poe('tb_medicao', {medicao_id: id, indicador_id: 'cintura_cm', data_medicao: '2026-12-20', valor: 90});
+  B.falha = null; const le = B.chama; B.chama = async (r, op, t, x) => { const z = await le(r, op, t, x); return op === 'le' && t === 'tb_medicao' && z.data ? Object.assign(z, {data: z.data.filter(m => m.medicao_id !== id)}) : z; };
+  a.N.grava('tb_medicao', {medicao_id: id, indicador_id: 'cintura_cm', data_medicao: '2026-12-20', valor: 80}); for (let i = 0; i < 4; i++) await a.N.enviar();
+  assert.equal(B.tab.tb_medicao[id].valor, 90, 'não cobre'); assert.equal(a.N.pendentes(), 1); const n = B.leituras.length; await a.N.enviar(); assert.equal(B.leituras.length, n, 'espera a hora de tentar de novo');
+});
+
+test('rodada 3, falha 3: com os dois abertos, o treino começado num aparece no outro sem sair da tela; sem mudança, não baixa de novo', {timeout: 15000}, async () => {
+  const hoje = (d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'))(new Date()), B = cenario(), a = await aparelho(B), b = await aparelho(B, {pressa: 100}), baixou = () => b.eventos.filter(e => e === 'dados').length;      // 15 s viram 150 ms
+  a.N.grava('tb_sessao', {sessao_id: ID(1), data_sessao: hoje, concluida_em: null}); a.N.grava('tb_sessao_exercicio', {sessao_exercicio_id: ID(11), sessao_id: ID(1), exercicio_id: 'e1', ordem: 1}); a.N.grava('tb_serie', {serie_id: ID(111), sessao_exercicio_id: ID(11), ordem: 1, concluida_em: null}); await a.calmo();
+  await espera(400); assert.ok(b.N.por('tb_sessao', ID(1)), 'viu o treino'); faz(a, ID(111), 40); await a.calmo(); await espera(400); assert.equal(b.N.por('tb_serie', ID(111)).carga_kg, 40, 'viu a série');
+  const n = baixou(); await espera(500); assert.equal(baixou(), n, 'nada mudou, nada baixa');
+  a.N.apagaArvore('tb_sessao', a.N.por('tb_sessao', ID(1))); await a.calmo(); await espera(400); assert.equal(b.N.por('tb_sessao', ID(1)), null, 'viu que foi apagado');
+  b.g.document.visibilityState = 'hidden'; const lidas = B.leituras.length; await espera(400); assert.equal(B.leituras.length, lidas, 'fora da tela não pergunta');
+});
+
+test('rodada 3, falhas 5 a 7: trazer os dados do aparelho é uma gravação só, não deixa cópia e o histórico fica guardado', {timeout: 30000}, async () => {
+  const B = cenario(), S = 500, guardado = logado(), linhas = {tb_perfil: [{usuario_id: 'local', altura_cm: 178}], tb_exercicio: [{exercicio_id: ID(1), usuario_id: 'local', nome: 'Rosca'}], tb_sessao: [], tb_sessao_exercicio: [], tb_serie: []};
+  for (let i = 0; i < S; i++) { linhas.tb_sessao.push({sessao_id: ID(1e4 + i), usuario_id: 'local', data_sessao: '2026-01-01', concluida_em: H0}); linhas.tb_sessao_exercicio.push({sessao_exercicio_id: ID(2e4 + i), usuario_id: 'local', sessao_id: ID(1e4 + i), exercicio_id: ID(1), ordem: 1}); for (let k = 1; k < 13; k++) linhas.tb_serie.push({serie_id: ID(1e5 + i * 20 + k), usuario_id: 'local', sessao_exercicio_id: ID(2e4 + i), ordem: k, carga_kg: 40, repeticoes: 10, concluida_em: H0}); }
+  guardado['ps2:c:local'] = JSON.stringify(linhas); guardado['ps2:c:local:importado'] = 'x'.repeat(5e5);
+  const a = await aparelho(B, {guardado}); lotado(a); a.eventos.length = 0; assert.ok(a.N.importarLocal() > S * 13); assert.ok(a.eventos.filter(e => e === 'escrita').length <= 1); assert.equal(guardado['ps2:c:local'], undefined);
+  await a.calmo(); assert.equal(B.linhas('tb_serie').length, S * 12 + 3); assert.deepEqual(Object.keys(guardado).filter(k => /local/.test(k)), []); assert.equal(a.eventos.includes('cheio'), false);
+  const b = await aparelho(B, {guardado, fora: true, semBaixar: true}); assert.equal(b.N.linhas('tb_serie').length, S * 12 + 3, 'abre sem internet com tudo');
 });

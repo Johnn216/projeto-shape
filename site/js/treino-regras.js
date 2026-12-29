@@ -30,6 +30,14 @@
   // Antes de existir o campo de tempo, os segundos da prancha eram anotados como repetições.
   const segDe = x => +x.tempo_segundos || (x.distancia_m ? 0 : x.repeticoes) || 0;
   const equipDe = ex => (ex && N.por('tb_tipo_equipamento', ex.tipo_equipamento_id)) || null;
+  // Conta com carga feita na unidade da pessoa: em libras, somar ou arredondar quilos dá um peso que não existe na academia.
+  // f recebe a carga e o passo do aparelho nessa unidade. A resposta volta em quilos.
+  function naEscala(c, b, f) { const p = prefs(), lb = !!g.CALC && p.unidade === 'lb', r = lb ? f(g.CALC.deKg(c, 'lb'), g.CALC.passo(b.equip, p), true) : f(c, b.passo > 0 ? b.passo : 0, false); return lb ? g.CALC.paraKg(r, 'lb') : Math.round(r * 100) / 100; }
+  // Um degrau acima (1) ou abaixo (-1). Em libras cai sempre num múltiplo do passo, como as outras sugestões.
+  const degrau = (v, s, lb, d) => Math.max(0, lb ? (d > 0 ? Math.floor(v / s + 1e-6) + 1 : Math.ceil(v / s - 1e-6) - 1) * s : v + d * s);
+  const umDegrau = (c, b, d, padrao) => naEscala(c, b, (v, s, lb) => degrau(v, s || (lb ? 2 * padrao : padrao), lb, d));
+  // Com anilhas, o peso leve não fica abaixo da barra vazia, a não ser que a série já esteja nela.
+  function naoMenosQueABarra(c, b, teto) { const nome = {barra: 'barra_kg', smith: 'smith_kg', maquina_anilha: 'maquina_anilha_kg'}[b.equip && b.equip.tipo_equipamento_id], v = nome ? naEscala(+prefs()[nome] || 0, b, (x, s) => arred(x, s || 1)) : 0; return c < v && v < teto ? v : c; }
   // Passo dos botões de carga, na unidade da pessoa.
   function passoCarga(ex, p) { const eq = equipDe(ex); if (g.CALC && eq && +eq.incremento_kg > 0) return g.CALC.passo(eq, p); return eq ? 1 : 2.5; }
 
@@ -89,7 +97,7 @@
   function alvosDe(te) { return te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')) : []; }
   function dica(it, d, tid) {
     const exId = it.se.exercicio_id, ex = linhaEx(exId), med = medida(exId), eq = equipDe(ex), p = prefs(), te = it.te0 || it.te, dia = it.dia || {}, outro = te.treino_exercicio_id && te.exercicio_id !== exId,
-      base = {med, alvos: outro ? alvosDe(te).map(a => Object.assign({}, a, {carga_kg: null})) : alvosDe(te), passo: eq ? +eq.incremento_kg : 2.5, porLado: !!(eq && eq.carga_por_lado)};
+      base = {med, alvos: outro ? alvosDe(te).map(a => Object.assign({}, a, {carga_kg: null})) : alvosDe(te), passo: eq ? +eq.incremento_kg : 2.5, equip: eq, porLado: !!(eq && eq.carga_por_lado)};
     let px;
     if (med.r && med.id !== 'corpo_ajuda') {
       px = T.proxima(te, d, exId, dia);
@@ -118,27 +126,27 @@
   // Barra fixa e paralela na máquina que ajuda: evoluir é precisar de menos ajuda.
   function ajuda(te, d, exId, b) {
     const mn = te.repeticoes_min, mx = te.repeticoes_max, baixa = h => h.series.some(x => x.repeticoes < mn), todas = sessoesDe(exId, d, x => x.repeticoes > 0), servem = todas.filter(h => !h.deload && !(h.segura && baixa(h)));
-    const h = servem.length ? servem : todas, u = h[h.length - 1] || null, antes = h[h.length - 2], inc = b.passo > 0 ? b.passo : 5, p = prefs(), un = c => g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg';
+    const h = servem.length ? servem : todas, u = h[h.length - 1] || null, antes = h[h.length - 2], p = prefs(), un = c => g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg';
     if (!u) return {tipo: 'primeira', carga: null, ultima: null, titulo: 'Primeira vez', texto: 'Ache a ajuda que permite ' + mx + ' repetições com ' + te.rir_alvo + ' de sobra. Quanto menos ajuda, melhor.'};
     const ref = mediana(u.series.map(x => +x.carga_kg || 0)), topo = u.series.length >= te.series_alvo && u.series.every(x => x.repeticoes >= mx), abaixo = baixa(u);
-    if (topo && ref > 0) { const c = Math.max(0, ref - inc); return {tipo: 'subir', menos: true, carga: c, ultima: u, titulo: 'Menos ajuda', texto: 'Você fechou ' + u.series.length + '×' + mx + ' com ' + un(ref) + ' de ajuda. Hoje: ' + un(c) + '.'}; }
+    if (topo && ref > 0) { const c = umDegrau(ref, b, -1, 5); return {tipo: 'subir', menos: true, carga: c, ultima: u, titulo: 'Menos ajuda', texto: 'Você fechou ' + u.series.length + '×' + mx + ' com ' + un(ref) + ' de ajuda. Hoje: ' + un(c) + '.'}; }
     if (topo) return {tipo: 'subir', carga: 0, ultima: u, titulo: 'Sem ajuda', texto: 'Você já fecha a faixa sem ajuda: busque 1 a 2 repetições a mais por série.'};
-    if (abaixo && antes && baixa(antes) && mediana(antes.series.map(x => +x.carga_kg || 0)) <= ref) { const c = ref + inc; return {tipo: 'reduzir', carga: c, ultima: u, titulo: 'Mais ajuda', texto: 'Duas sessões seguidas abaixo de ' + mn + ' repetições. Hoje: ' + un(c) + ' de ajuda, para voltar à faixa.'}; }
+    if (abaixo && antes && baixa(antes) && mediana(antes.series.map(x => +x.carga_kg || 0)) <= ref) { const c = umDegrau(ref, b, 1, 5); return {tipo: 'reduzir', carga: c, ultima: u, titulo: 'Mais ajuda', texto: 'Duas sessões seguidas abaixo de ' + mn + ' repetições. Hoje: ' + un(c) + ' de ajuda, para voltar à faixa.'}; }
     return {tipo: 'manter', carga: ref, ultima: u, titulo: abaixo ? 'Mesma ajuda' : 'Mesma ajuda, mais repetições', texto: 'Mantenha ' + un(ref) + ' de ajuda e ' + (abaixo ? 'feche pelo menos ' + mn + ' em todas.' : 'busque ' + Math.min(mx, Math.min.apply(null, u.series.map(x => x.repeticoes)) + 1) + ' ou mais em todas as séries.')};
   }
   function porTempo(d, exId, med, b) {
     const h = sessoesDe(exId, d, x => segDe(x) > 0), u = h[h.length - 1] || null, a = b.alvos.find(x => !aquec(x)) || {}, p = prefs();
     if (!u) return {tipo: 'primeira', carga: a.carga_kg != null ? +a.carga_kg : null, tempo: a.tempo_segundos || 30, ultima: null, titulo: 'Primeira vez', texto: 'Comece com ' + tempoUn(a.tempo_segundos || 30) + ' bem feitos' + (med.c ? ' numa carga que deixe segurar até o fim.' : '. O cronômetro ajuda a contar.')};
-    const menor = Math.min.apply(null, u.series.map(segDe)), ref = mediana(u.series.map(x => +x.carga_kg || 0)), inc = b.passo > 0 ? b.passo : 2.5;
-    if (med.c && ref > 0 && menor >= 60) { const c = ref + inc; return {tipo: 'subir', carga: c, tempo: 30, ultima: u, titulo: 'Suba a carga', texto: 'Você segurou ' + tempoUn(menor) + ' em todas. Hoje: ' + (g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg') + ' por pelo menos 30 s.'}; }
+    const menor = Math.min.apply(null, u.series.map(segDe)), ref = mediana(u.series.map(x => +x.carga_kg || 0));
+    if (med.c && ref > 0 && menor >= 60) { const c = umDegrau(ref, b, 1, 2.5); return {tipo: 'subir', carga: c, tempo: 30, ultima: u, titulo: 'Suba a carga', texto: 'Você segurou ' + tempoUn(menor) + ' em todas. Hoje: ' + (g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg') + ' por pelo menos 30 s.'}; }
     return {tipo: 'manter', carga: med.c ? ref : null, tempo: menor + 5, ultima: u, titulo: 'Mais 5 segundos', texto: 'Segure ' + tempoUn(menor + 5) + ' ou mais em todas as séries' + (med.c ? ', com a mesma carga.' : '.')};
   }
   function porDistancia(d, exId, med, b) {
-    const h = sessoesDe(exId, d, x => +x.distancia_m > 0), u = h[h.length - 1] || null, a = b.alvos.find(x => !aquec(x)) || {}, inc = b.passo > 0 ? b.passo : 2.5, p = prefs();
+    const h = sessoesDe(exId, d, x => +x.distancia_m > 0), u = h[h.length - 1] || null, a = b.alvos.find(x => !aquec(x)) || {}, p = prefs();
     if (!u) return {tipo: 'primeira', carga: a.carga_kg != null ? +a.carga_kg : null, dist: a.distancia_m != null ? +a.distancia_m : med.c ? 20 : null, tempo: a.tempo_segundos || null, ultima: null, titulo: 'Primeira vez', texto: med.c ? 'Ache a carga que permite andar a distância toda sem parar.' : 'Anote a distância e o tempo: a próxima vez já vem com os de hoje.'};
     const menor = Math.min.apply(null, u.series.map(x => +x.distancia_m)), ref = mediana(u.series.map(x => +x.carga_kg || 0));
     if (!med.c) { const x = u.series[0]; return {tipo: 'manter', carga: null, dist: +x.distancia_m, tempo: x.tempo_segundos || null, ultima: u, titulo: 'Mesma distância, menos tempo', texto: 'Repita ' + distTxt(+x.distancia_m) + (x.tempo_segundos ? ' em menos de ' + tempoUn(x.tempo_segundos) : '') + ' ou vá um pouco mais longe.'}; }
-    if (menor >= 40) { const c = ref + inc; return {tipo: 'subir', carga: c, dist: 20, ultima: u, titulo: 'Suba a carga', texto: 'Você andou ' + distTxt(menor) + ' em todas. Hoje: ' + (g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg') + ' por pelo menos 20 m.'}; }
+    if (menor >= 40) { const c = umDegrau(ref, b, 1, 2.5); return {tipo: 'subir', carga: c, dist: 20, ultima: u, titulo: 'Suba a carga', texto: 'Você andou ' + distTxt(menor) + ' em todas. Hoje: ' + (g.CALC ? g.CALC.txtUn(c, p.unidade) : kg(c) + ' kg') + ' por pelo menos 20 m.'}; }
     return {tipo: 'manter', carga: ref, dist: menor + 5, ultima: u, titulo: 'Mais 5 metros', texto: 'Mesma carga, ' + distTxt(menor + 5) + ' ou mais em todas as séries.'};
   }
 
@@ -153,19 +161,20 @@
     const normais = it.series.slice(0, j).filter(y => !aquec(y) && !drop(y)), k = normais.length, i = normais.map(feita).lastIndexOf(true), antes = normais[i], aq = aquec(x), o = {};
     let c = x.carga_kg != null ? +x.carga_kg : null;
     if (c == null && (aq || drop(x)) && alvo && alvo.carga_kg != null) c = +alvo.carga_kg;
-    if (c == null && aq) c = px.carga > 0 ? arred(px.carga * 0.5, px.passo > 0 ? px.passo : 1) : px.carga;
+    if (c == null && aq) c = px.carga > 0 ? naoMenosQueABarra(naEscala(px.carga, px, (v, s) => arred(v * 0.5, s || 1)), px, px.carga) : px.carga;
     // Drop: um degrau abaixo da série logo antes dele, feita ou não. Na barra com ajuda, ficar mais leve é ter mais ajuda.
     if (c == null && drop(x)) {
-      const l = it.series.slice(0, j).map((y, n) => aquec(y) ? -1 : n).reduce((a, n) => Math.max(a, n), -1), de = l < 0 ? px.carga : previsto(it, l, px).c, ps = px.passo > 0 ? px.passo : 0;
-      c = med.id === 'corpo_ajuda' ? de == null ? de : Math.min(LIM.cargaMax, Math.max(de + (ps || 1), arred(de * 1.2, ps || 1))) : de > 0 ? Math.max(0, ps ? Math.min(de - ps, arred(de * 0.8, ps)) : arred(de * 0.8, 1)) : de;
+      const l = it.series.slice(0, j).map((y, n) => aquec(y) ? -1 : n).reduce((a, n) => Math.max(a, n), -1), de = l < 0 ? px.carga : previsto(it, l, px).c;
+      if (med.id === 'corpo_ajuda') c = de == null ? de : Math.min(LIM.cargaMax, naEscala(de, px, (v, s, lb) => Math.max(degrau(v, s || 1, lb, 1), arred(v * 1.2, s || 1))));
+      else c = de > 0 ? naoMenosQueABarra(naEscala(de, px, (v, s, lb) => s ? Math.min(degrau(v, s, lb, -1), arred(v * 0.8, s)) : arred(v * 0.8, 1)), px, de) : de;
     }
     const u = px.ultima, uj = u && u.series[Math.min(k, u.series.length - 1)], manual = px.tipo === 'manual' && !!u;
     // Progressão desligada: cada série repete a dela, a não ser que hoje a pessoa já esteja usando outra carga.
     if (c == null && manual && uj.carga_kg != null && (!antes || antes.carga_kg == null || +antes.carga_kg === (+(u.series[Math.min(i, u.series.length - 1)] || {}).carga_kg || 0))) c = +uj.carga_kg;
     // Carga diferente em cada série: vale a da posição. Se hoje a pessoa mudou a anterior, a diferença acompanha, sem achatar a subida.
     if (c == null && px.cargas && px.cargas.length) {
-      const da = n => px.cargas[Math.min(n, px.cargas.length - 1)];
-      c = Math.max(0, Math.round((da(k) + (antes && antes.carga_kg != null ? +antes.carga_kg - da(i) : 0)) * 100) / 100);
+      const da = n => px.cargas[Math.min(n, px.cargas.length - 1)], un = n => prefs().unidade === 'lb' && g.CALC ? g.CALC.deKg(n, 'lb') : n;
+      c = antes && antes.carga_kg != null && +antes.carga_kg !== da(i) ? naEscala(da(k), px, v => Math.max(0, v + un(+antes.carga_kg) - un(da(i)))) : da(k);
     }
     if (c == null) c = antes && antes.carga_kg != null ? +antes.carga_kg : px.carga == null && alvo && alvo.carga_kg != null ? +alvo.carga_kg : px.carga;
     if (!med.r) {
@@ -179,6 +188,9 @@
     if (drop(x)) return {c, r: mx};
     if (!u) return {c, r: mx};
     const ur = uj.repeticoes, cu = +uj.carga_kg || 0, menor = Math.min.apply(null, u.series.map(s => s.repeticoes)), dif = c == null ? 0 : (c - cu) * (med.id === 'corpo_ajuda' ? -1 : 1);
+    // O treinador pode dizer as repetições de cada série (px.reps). Valem enquanto a carga for a que ele sugeriu.
+    const pedida = px.cargas && px.cargas.length ? px.cargas[Math.min(k, px.cargas.length - 1)] : px.carga;
+    if (!manual && px.reps && px.reps.length && c === pedida) return {c, r: Math.max(1, Math.min(LIM.repsMax, px.reps[Math.min(k, px.reps.length - 1)]))};
     let r;
     if (manual) r = ur;
     else if (dif > 0) r = Math.max(mn, ur - 2);                             // ficou mais pesado: menos repetições, sem sair da faixa

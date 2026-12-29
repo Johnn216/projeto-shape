@@ -122,7 +122,7 @@ function aparelho(guardado, o) {
     location: {hash: o.hash || '', search: ''},
     localStorage: {getItem: k => (k in guardado ? guardado[k] : null), setItem: (k, v) => { if (o.cheio) throw new Error('QuotaExceededError'); guardado[k] = String(v); }, removeItem: k => { delete guardado[k]; }},
     document: {visibilityState: 'visible', addEventListener: (t, f) => { docOuv[t] = f; }}, addEventListener: (t, f) => { ouv[t] = f; }};
-  const tabela = t => ({upsert: async linhas => { if (o.semRede) return {error: {message: 'Failed to fetch'}}; auth.envios.push({t, linhas}); return {error: null}; }, delete: () => ({match: async () => ({error: null})})});
+  const tabela = t => ({upsert: linhas => ({select: async () => { if (o.semRede) return {error: {message: 'Failed to fetch'}}; auth.envios.push({t, linhas}); return {data: linhas, error: null}; }}), select: () => { const q = {in: () => q, order: () => q, range: async () => o.semRede ? {error: {message: 'Failed to fetch'}} : {data: [], error: null}}; return q; }, delete: () => ({match: async () => ({error: null})})});
   g.supabase = {createClient: () => ({from: tabela, auth: {
     getSession: () => o.getSession ? o.getSession() : new Promise(ok => { auth.pendurado = ok; }),   // por padrão fica pendurado, como sem rede e com o token vencido
     onAuthStateChange: f => { auth.cb = f; }, signOut: async () => {}}})};

@@ -27,6 +27,12 @@ A fila não descarta mais gravação recusada pelo banco: guarda, avisa e tenta 
 
 Entre aparelhos e abas:
 - Só sobe a coluna que mudou. Se os dois mudaram o mesmo campo, vale a mudança mais nova onde a tabela guarda a hora (`tb_medicao`, `tb_perfil`, preferências, `tb_plano_guardado`); nas outras, a que chegar por último.
+- Repetir um envio é seguro. Linha nova só entra se a chave estiver livre e nunca cobre a que já está no banco; mudança leva só as colunas mudadas, e só se elas ainda estiverem como foram lidas; troca de ordem leva só a ordem e o que o banco exige. Se a resposta de um envio se perde, o aparelho lê o banco antes de mandar de novo.
+- Depois de um envio sem resposta, campo que está diferente no banco foi mudado pelo outro aparelho, e vale o de lá. Exclusão sem resposta só se repete se o que está no banco for igual ao que foi apagado; se não for, tudo volta.
+- Linha com a mesma chave criada nos dois (catálogo, importação, preferências): campo vazio não apaga o preenchido, valor de nascença não desfaz o corrigido, e as notas ficam juntas.
+- Limite: se o outro aparelho devolveu o campo exatamente ao valor de antes, não dá para saber se o envio sem resposta tinha entrado, e a mudança daqui é mandada de novo.
+- Com o app à vista, a cada 15 s (60 s depois de 10 min sem registrar nada) ele pergunta se os treinos de ontem e hoje mudaram, e só baixa se mudaram. Dois aparelhos que começam o mesmo treino dentro desses 15 s, ou sem internet, ainda criam dois registros.
+- Coluna nova obrigatória e sem padrão em `tb_treino`, `tb_treino_exercicio`, `tb_treino_serie`, `tb_sessao_exercicio` ou `tb_serie` precisa entrar em `OBRIGA` (`js/nucleo.js`).
 - `registrada_em` de `tb_medicao` passa a ser a hora da última correção do valor.
 - Treino, exercício ou fechamento apagado em um aparelho e mexido em outro volta inteiro. Sem mexida, some dos dois.
 - Plano, fase ou ciclo aberto nos dois: fica o que começou por último (no empate, o do aparelho que está enviando) e o outro é fechado na véspera.
