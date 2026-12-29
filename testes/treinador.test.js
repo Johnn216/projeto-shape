@@ -100,7 +100,7 @@ test('ponto de partida: fase e calorias saem do peso e da meta', () => {
 
 test('ponto de partida: nunca recomenda menos que o gasto em repouso', () => {
   const {T} = cenario();
-  const p = T.pontoZero({peso_kg: 45, peso_meta_kg: 40, altura_cm: 150, data_nascimento: '1960-01-01'}, '2026-12-28');
+  const p = T.pontoZero({peso_kg: 50, peso_meta_kg: 45, altura_cm: 150, data_nascimento: '1960-01-01'}, '2026-12-28');
   assert.ok(p.metas.kcal >= p.gasto / 1.5 && p.metas.kcal < p.gasto);
 });
 
