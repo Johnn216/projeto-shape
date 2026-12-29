@@ -75,7 +75,7 @@ async function aparelho(B, o) {
     signOut: async () => { await espera(1); if (rede.fora || B.semSaida) return {error: {message: 'Failed to fetch', status: 0}}; delete guardado[K_LOGIN]; cb.forEach(f => f('SIGNED_OUT', null)); return {error: null}; }}})};
   const ap = {g, guardado, rede, ouv, eventos: []}; abas.push(ap);
   rede.conta = () => { const l = JSON.parse(guardado[K_LOGIN] || 'null'); return l && l.user.id; };
-  ap.entra = id => { const l = id && {access_token: 'a', refresh_token: 'r', expires_at: 1, user: {id, email: 'pessoa@exemplo.invalid'}}; if (l) guardado[K_LOGIN] = JSON.stringify(l); else delete guardado[K_LOGIN]; cb.forEach(f => f(l ? 'SIGNED_IN' : 'SIGNED_OUT', l)); };      // null = sai da conta
+  ap.entra = id => { const l = id && {access_token: 'a', refresh_token: 'r', expires_at: 1, user: {id, email: 'pessoa@exemplo.invalid'}}; if (l) guardado[K_LOGIN] = JSON.stringify(l); else delete guardado[K_LOGIN]; if (ouv.storage) ouv.storage({key: K_LOGIN}); cb.forEach(f => f(l ? 'SIGNED_IN' : 'SIGNED_OUT', l)); };      // null = sai da conta
   vm.createContext(g); vm.runInContext(ler('js/semente.js'), g); vm.runInContext(NUCLEO, g); const N = ap.N = g.N; B.pk = t => N.TAB[t] || [Object.keys(g.SEMENTE.DOMINIOS[t][0])[0]];
   N.ouvir(t => ap.eventos.push(t)); await N.iniciar(CFG); if (!o.semBaixar) await N.baixar();
   ap.volta = async () => { rede.fora = false; await ap.calmo(); };
@@ -594,4 +594,22 @@ test('rodada 5: trocar de conta e voltar em cada ponto de espera do envio e da d
     if (e.length) falhas.push([quando, mexe ? 'mexe' : '', ponto, e.join('; ')].join(' ')); a.fecha();
   }
   assert.deepEqual(falhas, []);
+});
+
+test('rodada 6, falha 2: o que uma aba envia enquanto a outra baixa não some da tela nem volta ao valor antigo', {timeout: 15000}, async () => {
+  const B = cenario(), a = await aparelho(B), b = await aparelho(B, {guardado: a.guardado}); a.rede.fora = true; marca(a, 'r2', 42);
+  a.N.grava('tb_importacao', {importacao_id: 'i1', origem: 'strong', importada_em: '2026-12-28T11:00:00+00:00'}); a.N.grava('tb_sessao', Object.assign({}, a.N.por('tb_sessao', 's1'), {importacao_id: 'i1'})); await espera(20); assert.equal(feitas(b), 2, 'a outra aba já mostra');
+  B.atraso = (op, t, rede) => op === 'le' && rede === b.rede ? 80 : 0; const d = b.N.baixar(); await espera(20); a.rede.fora = false; await a.N.enviar(); assert.equal(a.N.pendentes(), 0, 'subiu antes de a descida acabar'); assert.equal(B.tab.tb_serie.r2.carga_kg, 42);
+  await d; assert.equal(feitas(b), 2); assert.equal(b.N.por('tb_serie', 'r2').carga_kg, 42); assert.equal(b.N.linhas('tb_importacao').length, 1); assert.equal(b.N.por('tb_sessao', 's1').importacao_id, 'i1');
+  B.atraso = null; await b.calmo(); await a.calmo(); assert.equal(B.tab.tb_sessao.s1.importacao_id, 'i1', 'o vínculo com a importação continua no banco');
+});
+
+test('rodada 6, falha 6: série marcada num treino que a outra aba acabou de apagar sai junto, sem ficar presa na fila', {timeout: 15000}, async () => {
+  for (const aviso of ['atrasado', 'já chegou']) {
+    const B = cenario(), a = await aparelho(B), b = await aparelho(B, {guardado: a.guardado}), ouve = b.ouv.storage, velha = b.N.por('tb_serie', 'r2'); if (aviso === 'atrasado') b.ouv.storage = () => {};
+    a.N.apagaArvore('tb_sessao', a.N.por('tb_sessao', 's1')); await a.N.enviar(); await a.calmo(); await espera(5); assert.equal(B.linhas('tb_sessao').length, 0);
+    b.N.grava('tb_serie', Object.assign({}, velha, {carga_kg: 40, concluida_em: new Date().toISOString()})); await espera(5); b.ouv.storage = ouve; await b.calmo(); await a.calmo();
+    for (const x of [a, b]) { assert.equal(x.N.pendentes(), 0, aviso); assert.equal(x.N.recusados().length, 0); assert.equal(x.N.linhas('tb_serie').length, 0); }
+    assert.equal(B.linhas('tb_serie').length, 0); a.fecha(); b.fecha();
+  }
 });

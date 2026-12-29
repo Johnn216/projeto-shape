@@ -1,6 +1,6 @@
 # Contrato de campos do banco (funções novas do treino)
 
-Versão 5, 29/12/2026 (rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
+Versão 6, 29/12/2026 (rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
 Se um campo não servir, avise a frente Banco: não crie campo por conta própria, porque o pacote é um só.
 
 ## Regras gerais
@@ -44,7 +44,11 @@ Entre aparelhos e abas:
 - Duas abas na mesma linha: vale a mudança mais nova, mesmo que a outra aba esteja no meio de um envio. Sair numa aba fecha as outras.
 - Trocar de conta no mesmo aparelho: o que estava esperando a internet para uma conta é descartado na troca, mesmo que a mesma pessoa volte logo depois. Quem escreve código que espera a rede no `nucleo.js` compara `vez` (conta as trocas), não só o `uid`.
 - Limite: série marcada e desmarcada com o primeiro pedido preso na internet volta a "feita" se a pessoa fecha o app e o pedido só chega ao banco depois da leitura do app reaberto. O comum é o navegador derrubar o pedido ao fechar, e aí dá certo.
-- Limite: importar e desfazer o mesmo arquivo em duas abas quase ao mesmo tempo pode deixar treinos sem a ligação com a importação. Treinos e séries ficam certos, mas "Desfazer" não alcança mais esses treinos.
+- Cada conta aberta tem a própria ligação com o Supabase (`clienteDa` no `nucleo.js`), que morre na troca de conta: resposta atrasada de entrada, senha nova, renovação, saída, leitura ou envio não muda a conta aberta nem o que está na tela. Só `abre()` põe uma conta no aparelho, e só a última tentativa de entrar vale. Código novo usa `N.rpc`, `N.novaSenha` e as outras funções do núcleo, nunca um cliente do Supabase próprio.
+- `N.rpc` e `N.novaSenha` dão erro ("A conta mudou neste aparelho.") se a conta mudou na espera. A tela não mostra esse resultado para a conta seguinte.
+- O que uma aba envia enquanto a outra baixa continua na tela das duas.
+- Série mexida numa aba no instante em que a outra apaga o treino sai junto com o treino.
+- Limite: dois planos criados quase ao mesmo tempo em duas abas aparecem abertos até a próxima leitura do banco, que deixa aberto só o mais novo.
 - Campos que o banco só aceita combinando (pausa e término, início e término, faixa de repetições): se a junção de dois aparelhos não combinar, o grupo todo vem de um lado só. Na sessão, do lado que concluiu.
 - `N.apaga('tb_serie', linha)` de uma série por fazer só apaga no banco se ela continuar por fazer. Se outro aparelho já a fez, ela volta na descida seguinte. Série que a pessoa viu feita sai como antes. Apagar o exercício ou o treino inteiro continua levando todas as séries.
 - Exercício ou check-in criado nos dois aparelhos: vira um só, campo vazio não apaga o preenchido e as notas ficam juntas. Se não couberem, a do aparelho que chegou depois vira recado.

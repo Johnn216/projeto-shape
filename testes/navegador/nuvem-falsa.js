@@ -3,8 +3,8 @@
 'use strict';
 const cliente = () => {
   const srv = (...a) => window.__nuvem(...a).then(r => { if (r && r.rede) throw new TypeError('Failed to fetch'); return r; }), rede = e => ({data: null, error: {message: e.message}});
-  window.supabase = {createClient: () => { const ouve = [], uid = localStorage.getItem('falso:uid'); let sess = uid ? {user: {id: uid, email: 'pessoa@exemplo.com'}} : null; return {
-    auth: {signInWithPassword: async ({email}) => { const id = email.split('@')[0]; localStorage.setItem('falso:uid', id); sess = {user: {id, email}}; ouve.forEach(f => f('SIGNED_IN', sess)); return {error: null}; }, getSession: async () => ({data: {session: sess}}), onAuthStateChange: f => { ouve.push(f); }, signOut: async () => { localStorage.removeItem('falso:uid'); sess = null; ouve.forEach(f => f('SIGNED_OUT', null)); }},
+  window.supabase = {createClient: () => { const ouve = [], uid = localStorage.getItem('falso:uid'); const nova = (id, email) => ({access_token: 'x', refresh_token: 'r', user: {id, email}}); let sess = uid ? nova(uid, 'pessoa@exemplo.com') : null; return {
+    auth: {signInWithPassword: async ({email}) => { const id = email.split('@')[0]; localStorage.setItem('falso:uid', id); sess = nova(id, email); ouve.forEach(f => f('SIGNED_IN', sess)); return {data: {session: sess}, error: null}; }, getSession: async () => ({data: {session: sess}}), onAuthStateChange: f => { ouve.push(f); }, signOut: async () => { localStorage.removeItem('falso:uid'); sess = null; ouve.forEach(f => f('SIGNED_OUT', null)); }},
     rpc: (nome, args) => srv('rpc', nome, args).catch(rede),
     from: t => ({select: () => { let f = () => true; const e = n => { const a = f; f = x => a(x) && n(x); return q; }, q = {order: () => q, limit: () => q, in: (c, vs) => e(x => vs.includes(x[c])), gte: (c, v) => e(x => x[c] >= v), range: () => srv('le', t, sess.user.id).then(r => r.data ? Object.assign(r, {data: r.data.filter(f)}) : r).catch(rede), then: (ok, no) => q.range().then(ok, no)}; return q; },
       upsert: (r, op) => op && op.ignoreDuplicates ? {select: () => srv('cria', t, sess.user.id, r).catch(rede)} : srv('grava', t, sess.user.id, r).catch(rede),

@@ -124,6 +124,7 @@
   // Linhas que uma exclusão ainda na fila vai tirar do banco: as apagadas e criadas de novo, e as filhas diretas do que foi apagado. O que estiver vivo aqui e for uma delas, ou estiver debaixo de uma, só pode ir depois da exclusão.
   let ameaca = null;
   const ameacas = f => { const o = new Set(); Object.keys(f).forEach(kp => { const x = f[kp], ex = x.tira || x; if (x.tira) o.add(kp); if (ex.leva) ex.leva.forEach(k => o.add(k)); }); return o; }, ameacadas = () => ameaca || (ameaca = ameacas(P));
+  const caidas = new Set();      // o que esta aba tinha e outra aba tirou do guardado
   const faltaC = new Set();      // o que a fila guardada diz e o cache guardado ainda não: precisa ir para o cache antes de sair da fila
   const levadas = new Set();      // linhas com exclusão atendida pelo banco desde o começo da descida em curso
   const mexidas = new Set(), ABA = Math.random().toString(36).slice(2);      // mexidas: o que mudou ou subiu desde o começo da descida em curso
@@ -142,10 +143,17 @@
     Object.keys(SOLTA).forEach(m => { const f = SOLTA[m], c = pkDe(m)[0]; if (!Array.from(mortas).some(kp => kp.startsWith(m + SEP))) return;
       Object.keys(T[f]).forEach(k => { const x = T[f][k], kp = f + SEP + k, p = fila[kp]; if (x[c] == null || !mortas.has(m + SEP + x[c]) || (T[m][x[c]] && p && (!p.b || c in p.b))) return; T[f][k] = Object.assign({}, x, {[c]: null}); if (p && p.r) p.r = T[f][k]; faltaC.add(kp); }); });
   }
+  // Mexeu aqui no que estava debaixo de uma linha que a outra aba já tirou, sem esta saber: vai junto, como em tiraMortas(). O banco nunca aceitaria, e ficaria preso na fila.
+  // Filha sem mãe por outro motivo continua na fila e aparece em recusados(): é a pessoa quem decide.
+  function tiraCaidas(T, fila) {
+    let n = 0; if (caidas.size) ORDEM.forEach(t => { if (SOBE[t]) Object.keys(fila).forEach(kp => { if (!kp.startsWith(t + SEP) || fila[kp].del) return; const k = kp.slice(t.length + 1), x = T[t][k]; if (!x || !SOBE[t].some(([c, m]) => x[c] != null && !T[m][x[c]] && caidas.has(m + SEP + x[c]))) return;
+      sujaP.set(kp, Math.max(sujaP.get(kp) || 0, hora(fila[kp]))); delete fila[kp]; delete T[t][k]; faltaC.add(kp); caidas.add(kp); toca(t); n++; }); });
+    return n > 0;
+  }
   // Outra aba gravou neste mesmo guardado: vale o que está nele, mais o que esta aba mudou e ainda não gravou.
   function junta() {
     if (!uid) return false;
-    const v = ls.get(kV()); if (v === visto) return false;
+    const v = ls.get(kV()); if (v === visto) { if (sujaP.size && tiraCaidas(C, P)) ameaca = null; return false; }
     visto = v; faltaC.clear(); const fila = ls.get(kP()) || {}, o = guardadoDe(uid) || {}, novo = {};
     ORDEM.forEach(t => { novo[t] = {}; (o[t] || []).forEach(r => { novo[t][chave(t, r)] = r; }); });
     Object.keys(fila).forEach(kp => { const [t, k] = partes(kp); if (!novo[t]) return; if (fila[kp].del ? novo[t][k] : fila[kp].r) faltaC.add(kp); if (fila[kp].del) delete novo[t][k]; else if (fila[kp].r) novo[t][k] = fila[kp].r; });
@@ -157,7 +165,10 @@
     tiraMortas(novo, fila);
     // no meio de uma descida, o que a outra aba mudou é mais novo que o retrato que está chegando
     if (descida) Object.keys(P).forEach(kp => { const ex = P[kp].tira || P[kp], la = fila[kp] && (fila[kp].tira || fila[kp]); if (P[kp].tira && !(la && la.del)) levadas.add(kp); if (ex.leva && !(la && la.leva)) ex.leva.forEach(k => levadas.add(k)); });
+    if (descida) Object.keys(P).forEach(kp => { if (!fila[kp]) mexidas.add(kp); });      // subiu pela outra aba: o retrato que está chegando pode ser de antes
     if (descida) ORDEM.forEach(t => new Set(Object.keys(C[t]).concat(Object.keys(novo[t]))).forEach(k => { if (JSON.stringify(C[t][k]) !== JSON.stringify(novo[t][k])) mexidas.add(t + SEP + k); }));
+    ORDEM.forEach(t => Object.keys(C[t] || {}).forEach(k => { if (!novo[t][k]) caidas.add(t + SEP + k); })); caidas.forEach(kp => { const [t, k] = partes(kp); if (novo[t][k]) caidas.delete(kp); });
+    tiraCaidas(novo, fila);
     ORDEM.forEach(t => { C[t] = novo[t]; toca(t); }); P = fila; ameaca = null; adianta();
     return true;
   }
@@ -205,7 +216,7 @@
   const guardaTudo = () => { if (!uid || !(tC || aviso || sujaC.size || sujaP.size)) return; aviso = false; if (sujaP.size && !gravaFila()) emite('cheio'); guardaCache(); };
 
   function carregaLocal() {
-    C = {}; P = ls.get(kP()) || {}; ameaca = null; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); visto = ls.get(kV());
+    C = {}; P = ls.get(kP()) || {}; ameaca = null; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); caidas.clear(); visto = ls.get(kV());
     const o = guardadoDe(uid) || {}; apertado = !!ls.get(kZ()) && !ls.get(kC());
     ORDEM.forEach(t => { C[t] = {}; (o[t] || []).forEach(r => { C[t][chave(t, r)] = r; }); });
     DOM.forEach(t => { C[t] = {}; S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; }); });
@@ -757,38 +768,68 @@
   async function iniciar(cfg) {
     if (cfg && cfg.url && cfg.chave && g.supabase) {
       modo = 'nuvem'; estado.sinc = 'ligando'; cfgN = cfg;
-      sb = g.supabase.createClient(cfg.url, cfg.chave, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
       // Com sessão guardada, abre na hora com os dados do aparelho e a biblioteca confirma ou renova o token por trás.
       // Esperar getSession() sem rede e com o token vencido (ele dura 1 h) leva ~25 s e devolve "sem sessão": a pessoa caía no login na academia.
-      const guardada = sessaoGuardada(cfg), temLink = /[#?&](access_token|code|error|error_code|type)=/.test(g.location ? g.location.hash + g.location.search : '');
+      const guardada = sessaoGuardada(), temLink = /[#?&](access_token|code|error|error_code|type)=/.test(g.location ? g.location.hash + g.location.search : '');
       if (guardada && !temLink) define(guardada);
-      else { const {data} = await sb.auth.getSession(); define((data && data.session) || sessaoGuardada(cfg)); }
-      // Sem rede a biblioteca avisa "sem sessão" sem ter apagado nada: só SIGNED_OUT (saiu ou o servidor recusou o token) derruba o login.
-      sb.auth.onAuthStateChange((ev, s) => { if (s && saiu) return; if (!s && ev !== 'SIGNED_OUT' && sessaoGuardada(cfg)) return; const antes = uid; define(s); if (ev === 'PASSWORD_RECOVERY') emite('recuperacao'); else if (uid !== antes) emite('auth'); });
+      else {
+        const link = avulso({detectSessionInUrl: true}); link.auth.onAuthStateChange((ev, s) => { if (ev !== 'PASSWORD_RECOVERY' || !s || (uid && uid !== s.user.id)) return; if (!uid) abre(s); emite('recuperacao'); });
+        const {data} = await link.auth.getSession(); const agora = sessaoGuardada(), mudou = (agora && agora.user.id) !== (guardada && guardada.user.id);      // outra aba entrou enquanto o link era conferido: vale ela
+        if (data && data.session && !mudou) abre(data.session); else define(agora);
+      }
       g.addEventListener('online', () => { baixar(); });
       g.addEventListener('hashchange', () => { if (Date.now() - Math.max(vistaEm, ultima) > 5000) espia(); });
-      // saiu em outra aba: esta fecha junto. O que não subiu fica guardado, como em sair().
-      const kLogin = 'sb-' + new URL(cfg.url).hostname.split('.')[0] + '-auth-token';
-      g.addEventListener('storage', e => { if (e.key === kLogin && sess && !sessaoGuardada(cfg)) { define(null); return emite('auth'); } if (uid && e.key === kV() && junta()) { estado.rejeitados = conta(); emite('dados'); } });      // outra aba gravou: a tela acompanha
+      // Saiu, entrou ou trocou de conta em outra aba: esta acompanha. O que não subiu fica guardado, como em sair().
+      const acompanha = () => { const s = sessaoGuardada(); if ((s ? s.user.id : null) === uid) { if (s) sess = s; return; } define(s); emite('auth'); };
+      g.addEventListener('pageshow', e => { if (e.persisted) acompanha(); });      // página que o navegador guardou inteira: ela não ouviu o que as outras abas fizeram
+      g.addEventListener('storage', e => { if (e.key === kLogin()) return acompanha(); if (uid && e.key === kV() && junta()) { estado.rejeitados = conta(); emite('dados'); } });      // outra aba gravou: a tela acompanha
     } else { modo = 'local'; uid = 'local'; estado.sinc = 'local'; estado.baixou = true; carregaLocal(); }
     return modo;
   }
   // A sessão que o Supabase guarda neste aparelho, lida direto da chave padrão da biblioteca (sb-<projeto>-auth-token).
-  const sessaoGuardada = cfg => { try { const s = ls.get('sb-' + new URL(cfg.url).hostname.split('.')[0] + '-auth-token'); return s && s.refresh_token && s.user && s.user.id ? s : null; } catch (e) { return null; } };
-  function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { guardaTudo(); vez++; diferenca = null; clearTimeout(tC); tC = null; clearTimeout(tB); descida = null; ultima = 0; uid = novo; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; estado.erro = null; estado.rejeitados = conta(); } }
-  const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
-  async function entrar(email, senha) { saiu = false; const {error} = await sb.auth.signInWithPassword({email, password: senha}); if (error) throw new Error(msgAuth(error)); }
-  async function criarConta(email, senha) {
-    saiu = false;
-    const {data, error} = await sb.auth.signUp({email, password: senha});
-    if (error) throw new Error(msgAuth(error));
-    if (!data.session) await entrar(email, senha);
+  const kLogin = () => 'sb-' + new URL(cfgN.url).hostname.split('.')[0] + '-auth-token';
+  const sessaoGuardada = () => { try { const s = ls.get(kLogin()); return s && s.refresh_token && s.user && s.user.id ? s : null; } catch (e) { return null; } };
+  // Cada conta aberta tem o próprio cliente do Supabase, e ele morre na troca. O app só troca de conta em abre(), sair() e acompanhando outra aba, nunca por uma resposta que chegou:
+  // a biblioteca grava a sessão sozinha quando responde (senha nova, renovação, saída), e uma resposta atrasada punha a conta anterior de volta.
+  // A gaveta é o que ela enxerga como memória do aparelho: só lê, renova ou apaga a sessão da própria conta, e só enquanto o cliente vive.
+  function clienteDa(dono) {
+    const c = {vivo: true}, K = kLogin(), chaveDela = K + ':' + dono, outras = {}, minha = () => { const s = c.vivo ? sessaoGuardada() : null; return !!s && s.user.id === dono; };
+    const gaveta = {
+      getItem: k => k !== chaveDela ? (k in outras ? outras[k] : null) : minha() ? localStorage.getItem(K) : null,
+      setItem: (k, v) => { if (k !== chaveDela) { outras[k] = v; return; } let s = null; try { s = JSON.parse(v); } catch (e) { return; } if (s && s.user && s.user.id === dono && minha()) localStorage.setItem(K, v); },
+      removeItem: k => { if (k !== chaveDela) delete outras[k]; else if (minha()) localStorage.removeItem(K); }
+    };
+    c.sb = g.supabase.createClient(cfgN.url, cfgN.chave, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: chaveDela, storage: gaveta}});
+    // Sem rede a biblioteca avisa "sem sessão" sem ter apagado nada: só SIGNED_OUT com a sessão apagada (o servidor recusou o token) derruba o login.
+    c.sb.auth.onAuthStateChange((ev, s) => { if (!c.vivo) return; if (s) { if (s.user && s.user.id === dono) sess = s; } else if (ev === 'SIGNED_OUT' && !minha()) { define(null); emite('auth'); } });
+    c.morre = () => { c.vivo = false; try { const p = c.sb.auth.dispose && c.sb.auth.dispose(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* já não vale nada */ } };
+    return c;
   }
-  async function recuperar(email) { const {error} = await sb.auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname}); if (error) throw new Error(msgAuth(error)); }
-  async function novaSenha(senha) { const {error} = await sb.auth.updateUser({password: senha}); if (error) throw new Error(msgAuth(error)); }
-  async function rpc(nome, args) {
+  // Cliente de um pedido só, que não guarda nada no aparelho: entrar, criar conta, link do e-mail.
+  let avulsos = 0; const avulso = o => g.supabase.createClient(cfgN.url, cfgN.chave, {auth: Object.assign({persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'ps2-avulso-' + ++avulsos}, o)});
+  // O único lugar que põe uma conta no aparelho.
+  function abre(s) { if (!ls.set(kLogin(), s)) throw new Error('A memória deste aparelho encheu. Libere espaço e entre de novo.'); define(s); }
+  let cliente = null;
+  function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { guardaTudo(); vez++; diferenca = null; clearTimeout(tC); tC = null; clearTimeout(tB); descida = null; ultima = 0; uid = novo; if (cliente) cliente.morre(); cliente = uid ? clienteDa(uid) : null; sb = cliente && cliente.sb; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; estado.erro = null; estado.rejeitados = conta(); } }
+  const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
+  // Só vale a última tentativa: a resposta de uma entrada anterior, ou de antes de outra aba entrar, não abre conta nenhuma.
+  let tentativa = 0;
+  async function entraCom(pede) {
+    const eu = ++tentativa, v = vez, {data, error} = await pede(avulso().auth); if (eu !== tentativa || v !== vez) return true;
+    if (error) throw new Error(msgAuth(error)); if (!data || !data.session) return false;
+    abre(data.session); emite('auth'); return true;
+  }
+  async function entrar(email, senha) { await entraCom(a => a.signInWithPassword({email, password: senha})); }
+  async function criarConta(email, senha) { if (!(await entraCom(a => a.signUp({email, password: senha})))) await entrar(email, senha); }
+  async function recuperar(email) { const {error} = await avulso().auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname}); if (error) throw new Error(msgAuth(error)); }
+  // Pedido feito com a conta aberta: se ela mudou na espera, a resposta não é de quem está na tela.
+  async function comConta(pede) {
     if (modo !== 'nuvem' || !sb || !sess) throw new Error('Disponível só com a conta conectada.');
-    const {data, error} = await sb.rpc(nome, args || {});
+    const v = vez, r = await pede(sb); if (v !== vez) throw new Error('A conta mudou neste aparelho.'); return r;
+  }
+  async function novaSenha(senha) { const {error} = await comConta(c => c.auth.updateUser({password: senha})); if (error) throw new Error(msgAuth(error)); }
+  async function rpc(nome, args) {
+    const {data, error} = await comConta(c => c.rpc(nome, args || {}));
     if (error) throw new Error(ehRede(error) ? 'Sem conexão. Tente de novo.' : error.message || 'Não foi possível concluir.');
     return data;
   }
@@ -796,24 +837,22 @@
   // cliente à parte, que não guarda sessão neste aparelho. Nenhum e-mail é enviado.
   async function criarContaPara(email, senha) {
     await rpc('fn_convidar', {p_email: email});
-    const outro = g.supabase.createClient(cfgN.url, cfgN.chave, {auth: {persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'ps2-conta-nova'}});
+    const outro = avulso();
     const {data, error} = await outro.auth.signUp({email, password: senha});
     if (error) throw new Error(msgAuth(error));
     if (data && data.session) { try { await outro.auth.signOut(); } catch (e) { /* a sessão provisória expira sozinha */ } }
   }
   const despedidas = [];      // o que precisa acontecer ainda com a conta aberta (ex.: desligar os avisos deste aparelho); no máximo 4 s
-  let saiu = false;
   // Sai mesmo sem internet ou com erro no serviço de contas. O que não subiu fica guardado neste aparelho e sobe quando a mesma conta entrar de novo.
   async function sair() {
-    clearTimeout(tE); guardaTudo();
+    clearTimeout(tE); guardaTudo(); const v = vez;
     const semRede = !!g.navigator && g.navigator.onLine === false, limite = ms => new Promise(ok => setTimeout(ok, semRede ? 300 : ms));
     await Promise.race([Promise.allSettled(despedidas.map(f => f())), limite(4000)]);
-    if (!sb) return;
-    saiu = true;
-    const r = semRede ? {error: {}} : await Promise.race([sb.auth.signOut().catch(e => ({error: e || {}})), limite(5000).then(() => ({error: {}}))]);
-    if (!(r && r.error) && !sess) return;      // o aviso da biblioteca já tirou a sessão daqui
-    try { const k = 'sb-' + new URL(cfgN.url).hostname.split('.')[0] + '-auth-token'; [k, k + '-user', k + '-code-verifier'].forEach(x => localStorage.removeItem(x)); } catch (e) { /* segue */ }
-    if (sess) { define(null); emite('auth'); }
+    if (!sb || v !== vez) return;
+    if (!semRede) await Promise.race([sb.auth.signOut().catch(() => {}), limite(5000)]);
+    if (v !== vez) return;      // o aviso da biblioteca, ou outra aba, já fechou esta conta
+    try { const s = sessaoGuardada(), k = kLogin(); if (!s || s.user.id === uid) [k, k + '-user', k + '-code-verifier'].forEach(x => localStorage.removeItem(x)); } catch (e) { /* segue */ }
+    define(null); emite('auth');
   }
 
   // ---------- semente do usuário: catálogo, plano, metas e fase ----------
