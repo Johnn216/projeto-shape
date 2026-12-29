@@ -99,6 +99,7 @@ function base(B) {
   [1, 2, 3].forEach(i => B.poe('tb_serie', {serie_id: 'r' + i, sessao_exercicio_id: 'x1', ordem: i, carga_kg: null, concluida_em: i === 1 ? '2026-12-28T10:00:00+00:00' : null}));
   B.poe('tb_medicao', {medicao_id: 'm1', indicador_id: 'peso_kg', data_medicao: '2026-12-28', valor: 80, registrada_em: '2026-12-28T08:00:00+00:00'});
 }
+const ate = async f => { for (let i = 0; i < 300 && !f(); i++) await espera(10); };      // espera acontecer, sem contar com o relógio de uma máquina ocupada
 const cenario = () => { const B = banco(); base(B); return B; };
 const marca = (a, id, kg) => a.N.grava('tb_serie', Object.assign({}, a.N.por('tb_serie', id), {carga_kg: kg || 40, concluida_em: new Date().toISOString()}));
 const feitas = a => a.N.linhas('tb_serie').filter(r => r.concluida_em).length, feitasNoBanco = B => B.linhas('tb_serie').filter(r => r.concluida_em).length;
@@ -643,7 +644,7 @@ test('rodada 6, falha 6: série marcada num treino que a outra aba acabou de apa
 for (const nova of [true, false]) for (const depois of [false, true]) test('rodada 8: pedido antigo que chega no meio do reenvio sem resposta não desfaz o que a pessoa mudou depois: ' + (nova ? 'linha nova' : 'linha do banco') + (depois ? ', mudada mais uma vez' : ''), {timeout: 15000}, async () => {
   const B = comTreinoPronto(), id = nova ? ID(7) : ID(1); let a = await aparelho(B, {nome: 'A'}), solta, n = 0; const preso = new Promise(ok => { solta = ok; });
   B.antes = async (op, t) => { if (op === 'le' || t !== 'tb_sessao') return; const eu = ++n; if (eu === 1) await preso; if (eu === 2) { solta(); await espera(10); } }; B.perde = (op, t) => op !== 'le' && t === 'tb_sessao' && n === 2;
-  a.N.grava('tb_sessao', nova ? {sessao_id: id, data_sessao: '2026-12-27', concluida_em: null, observacao: 'a'} : Object.assign({}, a.N.por('tb_sessao', id), {observacao: 'a'})); a.N.enviar(); await espera(15); assert.equal(n, 1, 'o primeiro pedido saiu e está preso');
+  a.N.grava('tb_sessao', nova ? {sessao_id: id, data_sessao: '2026-12-27', concluida_em: null, observacao: 'a'} : Object.assign({}, a.N.por('tb_sessao', id), {observacao: 'a'})); a.N.enviar(); await ate(() => n === 1); assert.equal(n, 1, 'o primeiro pedido saiu e está preso');
   a.fecha(); a = await aparelho(B, {nome: 'A', guardado: a.guardado, semBaixar: true}); muda(a, 'tb_sessao', id, {concluida_em: H0, observacao: 'b'}); await a.N.enviar(); assert.equal(n >= 2, true);
   if (depois) muda(a, 'tb_sessao', id, {observacao: 'c'}); await a.calmo(); await a.N.baixar();
   for (const [onde, l] of [['banco', B.tab.tb_sessao[id]], ['tela', a.N.por('tb_sessao', id)]]) { assert.equal(Date.parse(l.concluida_em), Date.parse(H0), onde); assert.equal(l.observacao, depois ? 'c' : 'b', onde); } assert.equal(a.N.pendentes(), 0); a.fecha();
@@ -654,4 +655,37 @@ test('rodada 8: reenvio que entrou sem resposta, com a linha mudada de novo depo
   B.antes = async (op, t, rede) => { if (op !== 'le' && t === 'tb_sessao' && ++n === 1) rede.corta = true; }; B.perde = (op, t) => op !== 'le' && t === 'tb_sessao' && n === 2;
   a.N.grava('tb_sessao', {sessao_id: ID(7), data_sessao: '2026-12-27', concluida_em: null, observacao: 'a'}); await a.N.enviar(); muda(a, 'tb_sessao', ID(7), {observacao: 'b'}); await a.N.enviar(); assert.equal(B.tab.tb_sessao[ID(7)].observacao, 'b');
   muda(a, 'tb_sessao', ID(7), {observacao: 'c'}); await a.calmo(); assert.equal(B.tab.tb_sessao[ID(7)].observacao, 'c'); assert.equal(a.N.por('tb_sessao', ID(7)).observacao, 'c'); a.fecha();
+});
+
+// ---------- rodada 9: fila com mais de 300 linhas, em que a linha fica só no cache ----------
+// A outra aba tem uma marcação ainda por guardar no cache e grava o dela sem ter visto o desta. "esta" mexe em muitas linhas de uma vez.
+async function cobreCache(prepara, mexe) {
+  const B = cenario(); if (prepara) prepara(B); const g = logado(), a = await aparelho(B, {guardado: g, lento: 3, trava: true}), b = await aparelho(B, {guardado: g, lento: 3, trava: true}); await espera(30); a.rede.fora = b.rede.fora = true;
+  marca(b, 'r2', 42); await espera(30); assert.ok(mexe(a), 'coube no aparelho'); b.g.document.visibilityState = 'hidden'; b.visivel(); b.g.document.visibilityState = 'visible'; await espera(40);
+  return {B, a, b, fim: async () => { a.rede.fora = b.rede.fora = false; for (let i = 0; i < 3; i++) for (const x of [b, a]) { await x.N.enviar(); await x.calmo(); await espera(15); } assert.equal(B.tab.tb_serie.r2.carga_kg, 42, 'a marcação da outra aba'); assert.equal(a.N.pendentes() + b.N.pendentes(), 0); }};
+}
+const MUITAS = 420, dia = i => new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10);
+test('rodada 9, falha 1: importação grande não some quando a outra aba grava o cache por cima', {timeout: 30000}, async () => {
+  const {B, a, b, fim} = await cobreCache(null, a => a.N.gravaLote([['tb_importacao', [{importacao_id: 'i1', origem: 'strong', importada_em: '2026-12-28T11:00:00+00:00'}]], ['tb_sessao', Array.from({length: MUITAS}, (_, i) => ({sessao_id: 'n' + i, data_sessao: dia(i), concluida_em: H0, importacao_id: 'i1'}))]]));
+  // quem repõe guarda no cache até 0,9 s depois, e aí a outra aba também vê
+  for (const x of [a, b]) { await ate(() => x.N.linhas('tb_sessao').length === MUITAS + 1); assert.equal(x.N.linhas('tb_sessao').length, MUITAS + 1, 'na tela, ainda sem internet, aba ' + (x === a ? 'daqui' : 'de lá')); }
+  await fim(); assert.equal(B.linhas('tb_sessao').length, MUITAS + 1); for (const x of [a, b]) { assert.equal(x.N.linhas('tb_sessao').length, MUITAS + 1); assert.equal(x.N.linhas('tb_importacao').length, 1); x.fecha(); }
+});
+test('rodada 9, falha 1: muitas linhas do banco mudadas sem internet ficam com o valor novo quando a outra aba grava o cache por cima', {timeout: 30000}, async () => {
+  const {B, a, b, fim} = await cobreCache(B => { for (let i = 0; i < MUITAS; i++) B.poe('tb_sessao', {sessao_id: 'n' + i, data_sessao: dia(i), concluida_em: H0, observacao: 'velha'}); }, a => a.N.gravaLote([['tb_sessao', Array.from({length: MUITAS}, (_, i) => ({sessao_id: 'n' + i, observacao: 'nova ' + i}))]]));
+  const novas = ls => ls.filter(r => r.observacao === 'nova ' + r.sessao_id.slice(1)).length;
+  for (const x of [a, b]) { await ate(() => novas(x.N.linhas('tb_sessao')) === MUITAS); assert.equal(novas(x.N.linhas('tb_sessao')), MUITAS, 'na tela, ainda sem internet, aba ' + (x === a ? 'daqui' : 'de lá')); }
+  await fim(); assert.equal(novas(B.linhas('tb_sessao')), MUITAS); for (const x of [a, b]) { assert.equal(novas(x.N.linhas('tb_sessao')), MUITAS); x.fecha(); }
+});
+test('rodada 9: item da fila sem a linha espera a aba que a tem, e só sai depois de um minuto', {timeout: 15000}, async () => {
+  const B = cenario(), a = await aparelho(B), kP = 'ps2:p:' + UID, kp = 'tb_medicao\u0001m7'; a.fecha(); const P = JSON.parse(a.guardado[kP] || '{}'); P[kp] = {t: 5, i: {}}; a.guardado[kP] = JSON.stringify(P);
+  const b = await aparelho(B, {guardado: a.guardado}); await b.N.enviar(); await b.N.enviar(); assert.equal(b.N.pendentes(), 1, 'ainda espera');
+  const D = vm.runInContext('Date', b.g), agora = D.now; D.now = () => agora() + 61000; await b.N.enviar(); assert.equal(b.N.pendentes(), 0); b.fecha();
+});
+test('rodada 9, falha 2: o que veio do outro aparelho continua na tela ao reabrir sem internet, com o envio ainda na fila', {timeout: 15000}, async () => {
+  const B = cenario(); let a = await aparelho(B); const b = await aparelho(B);
+  a.rede.fora = true; marca(a, 'r2', 35); b.N.grava('tb_serie', Object.assign({}, b.N.por('tb_serie', 'r2'), {repeticoes: 12})); await b.calmo();
+  a.rede.fora = false; B.falha = op => op === 'le' ? null : B.erro('57014'); await a.N.enviar(); await a.N.baixar(); assert.equal(a.N.por('tb_serie', 'r2').repeticoes, 12); await espera(5);
+  a.fecha(); a = await aparelho(B, {guardado: a.guardado, fora: true}); const l = a.N.por('tb_serie', 'r2'); assert.equal(l.repeticoes, 12, 'o do outro aparelho'); assert.equal(l.carga_kg, 35, 'o daqui');
+  B.falha = null; await a.volta(); assert.equal(B.tab.tb_serie.r2.repeticoes, 12); assert.equal(B.tab.tb_serie.r2.carga_kg, 35); assert.ok(B.tab.tb_serie.r2.concluida_em); a.fecha(); b.fecha();
 });

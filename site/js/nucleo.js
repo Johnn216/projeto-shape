@@ -132,7 +132,11 @@
   const poeLinha = (t, k, r) => { if (r) C[t][k] = r; else delete C[t][k]; const kp = t + SEP + k; if (P[kp] && P[kp].r && r) P[kp].r = r; sujaC.add(kp); mexidas.add(kp); toca(t); };
   // sujaP: o que mudou na fila e ainda não foi gravado, com a hora mais nova que esta aba conhece da linha
   const hora = p => (p && p.t) || 0, sujaFila = (kp, p) => sujaP.set(kp, Math.max(sujaP.get(kp) || 0, hora(P[kp]), hora(p)));
-  const ameacador = p => !!p && !!(p.tira || p.leva), poeFila = (kp, p) => { if (ameacador(p) || ameacador(P[kp])) ameaca = null; sujaFila(kp, p); if (p) P[kp] = p; else delete P[kp]; mexidas.add(kp); };
+  const ameacador = p => !!p && !!(p.tira || p.leva), poeFila = (kp, p) => {
+    if (ameacador(p) || ameacador(P[kp])) ameaca = null; sujaFila(kp, p);
+    if (p && p.r) { const [t, k] = partes(kp); if (C[t] && C[t][k]) p.r = C[t][k]; }      // a linha que a fila leva é sempre a de agora
+    if (p) P[kp] = p; else delete P[kp]; mexidas.add(kp);
+  };
   // Cada aba enxerga o que a outra gravou com um pequeno atraso, e nesse meio uma pode gravar a fila por cima da outra. Por isso o carimbo (ps2:v) diz, junto com a fila:
   //   w: até que gravação de cada aba quem gravou por último já tinha visto; p: resumo da fila a que isto se refere (as duas chaves podem ficar com autores diferentes).
   // meus: o que esta aba gravou na fila, com o número da gravação e as últimas versões da linha (v). Se quem gravou por último não a tinha visto, a mudança foi coberta e volta; se tinha, o que falta saiu de propósito (subiu).
@@ -155,6 +159,12 @@
       if (foi && l) Object.keys(l).forEach(c => { if (!igual(l[c], foi[c])) s[c] = foi[c] === undefined ? null : foi[c]; });
       if (!certo || foi) n0.s = Object.assign({}, p.s, s); P[kp] = n0; });
     return n;
+  }
+  // Item da fila que não leva a linha (fila longa): ela só está no cache, que outra aba pode ter gravado por cima sem ter visto esta. O que falta lá sai do que esta aba tem.
+  // Linha ausente volta inteira. Linha de antes da mudança recebe só as colunas mudadas, e só se esta aba conhece a mesma versão. Devolve null se o cache está certo.
+  function repoe(kp, f, guardada) {
+    const [t, k] = partes(kp), p = P[kp], l = C[t] && C[t][k]; if (!l || (p && p.del)) return null; if (!guardada) return l; if (hora(f) !== hora(p)) return null;
+    const era = f.b || f.i || {}; let n = null; Object.keys(era).forEach(c => { if (!igual(l[c], guardada[c]) && igual(guardada[c], era[c])) (n = n || Object.assign({}, guardada))[c] = l[c]; }); return n;
   }
   // A fila é gravada na hora e o cache um pouco depois: ele ainda pode trazer o que estava debaixo de uma linha apagada, e o vínculo com ela.
   // O que foi criado ou ligado de novo está sempre na fila; o que não está saiu junto com a mãe.
@@ -179,7 +189,9 @@
     const v = leV(); if (v.id === visto) { if (sujaP.size && tiraCaidas(C, P)) ameaca = null; return false; }
     visto = v.id; faltaC.clear(); const fila = leFila(), voltaram = cobertas(v, fila), o = guardadoDe(uid) || {}, novo = {};
     ORDEM.forEach(t => { novo[t] = {}; (o[t] || []).forEach(r => { novo[t][chave(t, r)] = r; }); });
-    Object.keys(fila).forEach(kp => { const [t, k] = partes(kp); if (!novo[t]) return; if (fila[kp].del ? novo[t][k] : fila[kp].r && JSON.stringify(fila[kp].r) !== JSON.stringify(novo[t][k])) faltaC.add(kp); if (fila[kp].del) delete novo[t][k]; else if (fila[kp].r) novo[t][k] = fila[kp].r; });
+    let repostas = 0;
+    Object.keys(fila).forEach(kp => { const [t, k] = partes(kp), f = fila[kp]; if (!novo[t]) return; if (f.del) { if (novo[t][k]) faltaC.add(kp); delete novo[t][k]; return; }
+      const l = f.r || repoe(kp, f, novo[t][k]); if (!l) return; if (!f.r) repostas++; if (JSON.stringify(l) !== JSON.stringify(novo[t][k])) faltaC.add(kp); novo[t][k] = l; });
     // mudança que a outra aba fez depois da última que esta conhece: vale a dela, inteira. Tirar da fila o que subiu não pode levar junto a correção feita durante o envio.
     const passou = kp => hora(fila[kp]) > Math.max(hora(P[kp]), sujaP.get(kp) || 0), dela = new Set(Array.from(sujaC).concat(Array.from(sujaP.keys())).filter(passou));
     dela.forEach(kp => { sujaC.delete(kp); sujaP.delete(kp); });
@@ -193,7 +205,7 @@
     ORDEM.forEach(t => Object.keys(C[t] || {}).forEach(k => { if (!novo[t][k]) caidas.add(t + SEP + k); })); caidas.forEach(kp => { const [t, k] = partes(kp); if (novo[t][k]) caidas.delete(kp); });
     tiraCaidas(novo, fila);
     ORDEM.forEach(t => { C[t] = novo[t]; toca(t); }); P = fila; ameaca = null; adianta();
-    if (voltaram) { if (!gravando) salvaPend(); salvaCache(); agenda(700); }
+    if (voltaram) { if (!gravando) salvaPend(); agenda(700); } if (voltaram || repostas) salvaCache();
     return true;
   }
   // Histórico que não cabe por extenso (o navegador dá uns 5 milhões de letras) é guardado por coluna, sem repetir nome de campo nem valor: ocupa cerca de um quarto.
@@ -232,8 +244,8 @@
   function poeCache() {
     clearTimeout(tC); tC = null; junta();
     if (!guardaLinhas()) return false;
-    sujaC.clear(); faltaC.clear(); const ks = Object.keys(P).filter(k => P[k].r);      // fila curta leva a linha junto até subir: o cache também pode ser coberto pela outra aba. A longa (importação) não cabe duas vezes
-    if (ks.length > 300) { ks.forEach(k => { delete P[k].r; }); poeP(); } carimba(); return true;
+    sujaC.clear(); faltaC.clear(); const ks = Object.keys(P).filter(k => P[k].r);      // a fila leva a linha junto até subir: o cache também pode ser coberto pela outra aba. A longa (importação) não cabe duas vezes e fica só com as das últimas mudanças; as outras, repoe() confere
+    if (ks.length > 300) { ks.sort((a, b) => hora(P[b]) - hora(P[a])).slice(150).forEach(k => { delete P[k].r; }); poeP(); } carimba(); return true;
   }
   const guardaCache = () => { if (!poeCache()) emite('cheio'); };
   const salvaCache = () => { clearTimeout(tC); tC = setTimeout(guardaCache, 900); };
@@ -242,7 +254,7 @@
   const guardaTudo = () => { if (!uid || !(tC || aviso || sujaC.size || sujaP.size)) return; aviso = false; if (sujaP.size && !gravaFila()) emite('cheio'); guardaCache(); };
 
   function carregaLocal() {
-    C = {}; P = leFila(); meus.clear(); ameaca = null; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); caidas.clear(); const v0 = leV(); visto = v0.id; W = Object.assign({}, v0.p === resumoP ? v0.w : null);
+    C = {}; P = leFila(); meus.clear(); ameaca = null; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); caidas.clear(); semLinha.clear(); const v0 = leV(); visto = v0.id; W = Object.assign({}, v0.p === resumoP ? v0.w : null);
     const o = guardadoDe(uid) || {}; apertado = !!ls.get(kZ()) && !ls.get(kC());
     ORDEM.forEach(t => { C[t] = {}; (o[t] || []).forEach(r => { C[t][chave(t, r)] = r; }); });
     DOM.forEach(t => { C[t] = {}; S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; }); });
@@ -392,6 +404,7 @@
   // Recurso novo só aparece quando o banco já tem a tabela dele (visto na última descida); na demonstração, sempre.
   const K_TEM = 'ps2:tem', tem = t => modo === 'local' || (ls.get(K_TEM) || []).indexOf(t) >= 0;
   const BLOCO = 500, MAX_RECUSAS = 40, ESPERA = [1, 5, 30, 120, 720];      // linhas por pedido; recusas seguidas antes de parar de testar uma a uma; minutos até tentar de novo
+  const semLinha = new Map();      // itens da fila cuja linha não está em lugar nenhum, e desde quando
   const teimosas = new Map();      // linhas que o banco não reconheceu como tinham sido lidas, e quantas vezes seguidas
   let bloco = BLOCO;      // diminui quando um pedido não termina no prazo e volta a crescer quando a rede melhora
   const presas = () => Object.keys(P).filter(k => P[k].erro);
@@ -513,7 +526,9 @@
         const vivas = itens => { const tem = temTira(); return itens.filter(x => { const p = P[x.k], l = C[t][idDe(x)]; if (!p || p.del || !l) return false; if (!p.tira && !(tem && sob(t, l))) return true; denovo = denovo || 800; return false; }); }, viva = x => vivas([x]).length > 0;
         if (!meus.length || ausentes.has(t)) continue;
         cacheEmDia();
-        let lote = []; meus.forEach(k => { const r = C[t][k.slice(t.length + 1)]; if (r) lote.push({k, m: P[k].t, r, vez: !P[k].erro || P[k].prox <= agora}); else poeFila(k, null); });
+        let lote = []; meus.forEach(k => { const r = C[t][k.slice(t.length + 1)]; if (r) { semLinha.delete(k); lote.push({k, m: P[k].t, r, vez: !P[k].erro || P[k].prox <= agora}); return; }
+          // só a fila chegou até aqui: a aba que mudou a linha ainda pode devolvê-la ao cache, então espera um pouco antes de desistir
+          const desde = semLinha.get(k) || agora; if (agora - desde < 6e4) { semLinha.set(k, desde); denovo = denovo || 5000; } else { semLinha.delete(k); poeFila(k, null); } });
         // Lê como está no banco agora: linha que já existia, linha com envio sem resposta e linha da fila de uma versão anterior. Daí em diante vai só o que mudou aqui.
         const pk = pkDe(t), cp = pk.length > 1 && pk[0] === 'usuario_id' ? pk[1] : pk[0], ler = lote.filter(x => { const p = P[x.k]; return p.b ? x.vez : p.s || p.ja || !p.i; });
         if (ler.length) {
