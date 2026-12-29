@@ -45,6 +45,52 @@
     esporte: {progressao: 'Nos saltos, qualidade antes de quantidade: pare quando a altura cair. Na força, suba a carga ao chegar ao topo das repetições.', cardio: 'O fôlego vem do jogo e do treino do seu esporte. Deixe um dia entre as pernas pesadas e a partida.', cuidado: '', fontes: ['salto', 'acsm']},
     longevidade: {progressao: 'Comece leve, com 3 repetições de sobra. Quando as repetições do topo ficarem fáceis em dois treinos seguidos, suba o menor degrau de carga.', cardio: 'Caminhe até somar 150 minutos na semana, em partes de 10 minutos ou mais, em ritmo em que ainda dá para conversar.', cuidado: 'Converse com um médico antes de começar, ainda mais se já caiu, tem osteoporose ou toma remédio para pressão. Tenha sempre um apoio firme por perto.', fontes: ['idoso', 'oms']}
   };
+  // ---------- como a corrida e o fôlego avançam ----------
+  // "chave-do-catalogo 7x60s": é o começo escrito no programa. vezes = treinos completos para passar ao próximo passo; passos = séries x tempo e, se mudar, o descanso em segundos.
+  // Quem não completa repete o passo (RT.passo). Passo menor que o anterior é semana mais leve, de propósito. Fora daqui, o tempo fica o do programa.
+  const AVANCO = {
+    'corrida-com-pausas-andando 7x60s': {vezes: 3, passos: '7x60s 90, 6x90s 120, 4x3min 120, 3x5min 150, 2x8min 180, 2x10min 180, 1x20min, 1x25min, 1x30min'},
+    'corrida-leve 1x1200s': {vezes: 2, passos: '1x20min, 1x22min, 1x25min'},
+    'corrida-leve 1x1500s': {vezes: 1, passos: '1x25min, 1x27min, 1x30min, 1x22min, 1x32min, 1x35min'},
+    'corrida-leve 1x2700s': {vezes: 1, passos: '1x45min, 1x50min, 1x55min, 1x40min, 1x60min, 1x65min, 1x70min'},
+    'corrida-leve 1x4500s': {vezes: 1, passos: '1x75min, 1x85min, 1x95min, 1x65min, 1x100min, 1x105min, 1x110min'},
+    'corrida-leve 1x1800s': {vezes: 1, passos: '1x30min'},
+    'corrida-em-ritmo-firme 2x600s': {vezes: 2, passos: '2x10min, 2x12min, 2x15min'},
+    'corrida-em-ritmo-firme 1x1500s': {vezes: 3, passos: '1x25min, 1x30min, 1x35min'},
+    'tiros-de-corrida 6x60s': {vezes: 2, passos: '6x60s, 7x60s, 8x60s'},
+    'tiros-de-corrida 6x120s': {vezes: 2, passos: '6x2min, 7x2min, 8x2min'},
+    'tiros-de-corrida 5x240s': {vezes: 3, passos: '5x4min, 6x4min'},
+    'tiros-de-corrida 5x180s': {vezes: 3, passos: '5x3min, 6x3min'},
+    'tiros-no-cardio 6x60s': {vezes: 2, passos: '6x60s, 7x60s, 8x60s, 6x90s, 7x90s, 8x90s'},
+    'tiros-no-cardio 6x40s': {vezes: 4, passos: '6x40s, 7x40s, 8x40s'},
+    'tiros-no-cardio 5x30s': {vezes: 3, passos: '5x30s, 6x30s, 7x30s, 8x30s'},
+    'tiros-no-cardio 10x30s': {vezes: 3, passos: '10x30s, 12x30s'},
+    'tiros-no-cardio 4x240s': {vezes: 3, passos: '4x4min, 5x4min'},
+    'tiros-no-cardio 5x180s': {vezes: 3, passos: '5x3min, 6x3min'},
+    'cardio-leve 1x900s': {vezes: 3, passos: '1x15min, 1x18min, 1x20min, 1x22min, 1x25min'},
+    'cardio-leve 1x1500s': {vezes: 2, passos: '1x25min, 1x28min, 1x30min, 1x35min'},
+    'cardio-leve 1x2700s': {vezes: 2, passos: '1x45min, 1x50min, 1x55min, 1x60min'},
+    'caminhada-ao-ar-livre 1x600s': {vezes: 3, passos: '1x10min, 1x12min, 1x15min, 1x18min, 1x20min'},
+    'caminhada-ao-ar-livre 1x900s': {vezes: 3, passos: '1x15min, 1x18min, 1x20min, 1x25min, 1x30min'},
+    'boxe-sombra 3x120s': {vezes: 4, passos: '3x2min, 4x2min, 3x3min, 4x3min, 5x3min'},
+    'saco-de-pancada 4x180s': {vezes: 3, passos: '4x3min, 5x3min'},
+    'pular-corda 3x120s': {vezes: 3, passos: '3x2min, 3x3min'}
+  };
+  const lePassos = txt => txt.split(', ').map(p => { const m = /^(\d+)x(\d+)(s|min)(?: (\d+))?$/.exec(p); if (!m) throw new Error('Passo inválido: ' + p); return {n: +m[1], s: m[2] * (m[3] === 'min' ? 60 : 1), d: m[4] ? +m[4] : null}; });
+  Object.keys(AVANCO).forEach(k => { AVANCO[k].passos = lePassos(AVANCO[k].passos); });
+  // Aquecimento é aquecimento: a nota começa com essa palavra e o tempo nunca aumenta.
+  const ehAquecimento = nota => /^aquecimento/i.test(nota || '');
+  // Os passos de um exercício de rotina ou de programa: {vezes, passos} ou null. Em supersérie o número de voltas é do circuito, e fica.
+  const avanco = (catId, n, s, nota, grupo) => !ehAquecimento(nota) && grupo == null && AVANCO[catId + ' ' + n + 'x' + s + 's'] || null;
+  const minTxt = s => s < 60 ? s + ' s' : Math.floor(s / 60) + (s % 60 ? ':' + String(s % 60).padStart(2, '0') : '') + ' min';
+  const passoTxt = p => p.n > 1 ? p.n + ' × ' + minTxt(p.s) : minTxt(p.s);
+  // O que a prévia conta: cada exercício que avança, com todos os passos.
+  function avancos(conteudo) {
+    const out = [];
+    conteudo.treinos.forEach(t => t.ex.forEach(e => { const xs = e.series, a = xs && xs.length && avanco(e.catalogo_id, xs.length, xs[0].tempo_segundos, e.observacao, e.grupo_superserie); if (!a || a.passos.length < 2) return;
+      const ja = out.find(o => o.nome === e.nome && o.a === a); if (ja) ja.treinos.push(t.nome); else out.push({nome: e.nome, a, treinos: [t.nome], vezes: a.vezes, passos: a.passos.map(passoTxt)}); }));
+    return out;
+  }
   // Os quatro programas de semente.js.
   const DA_SEMENTE = {
     ppl6: {nivel: 'avancado', equip: 'academia', obj: 'hipertrofia', tambem: [], para: 'Quem já treina há mais de um ano e pode ir seis dias.'},
@@ -244,10 +290,10 @@
       {nome: 'Manter B', foco: 'Quadril, ombros e pegada', dias: [5], ex: ['arranque-com-halter 3x3-5 75 3', 'levantamento-terra-romeno-com-halteres 3x6-8 120 2', 'desenvolvimento-unilateral-com-halter 3x5-8 90 2', 'remada-renegada 2x6-8 75 2', 'caminhada-do-fazendeiro-com-halteres 3x30m 60']}]},
     // ---------- corrida ----------
     {id: 'correr1', nome: 'Começar a correr do zero', nivel: 'iniciante', equip: 'corpo', obj: 'corrida', tambem: ['emagrecimento', 'saude', 'condicionamento'], modalidade: 'Até os 5 km', para: 'Quem não corre nada e quer chegar a 30 minutos sem parar.', descricao: 'Três dias que misturam trote e caminhada, com um pouco de força para as pernas. Comece com 1 minuto de trote por vez.', fontes: ['c25k', 'oms'],
-      progressao: 'Primeira semana: 7 trotes de 1 minuto. Quando ficar confortável, passe para 6 de 1 minuto e meio, depois 4 de 3 minutos, 3 de 5, 2 de 8 e, então, 20 minutos direto. Repetir uma semana é normal.', treinos: [
+      progressao: 'Começa com 7 trotes de 1 minuto e chega a 30 minutos direto em 9 passos. A cada 3 treinos completos o app passa você para o próximo. Não completou? Ele repete o passo, e isso é normal.', treinos: [
       {nome: 'Trote e caminhada', foco: 'Aprender a correr e pernas firmes', dias: [1, 3, 6], ex: ['caminhada-ao-ar-livre 1x5min 15 | Aquecimento, em passo rápido.', 'corrida-com-pausas-andando 7x60s 90 | Trote devagar. No descanso, ande.', 'ponte-de-gluteos 2x12-15 30 2', '+sentar-e-levantar-da-cadeira 2x12-15 45 2', 'prancha 2x20s 30']}]},
     {id: 'correr5', nome: 'Dos 20 minutos aos 5 km', nivel: 'iniciante', equip: 'corpo', obj: 'corrida', tambem: ['condicionamento', 'saude'], modalidade: '5 km', para: 'Quem já trota 20 minutos sem parar e quer completar 5 km.', descricao: 'Uma corrida leve, uma com trechos mais rápidos e uma mais longa, com força em casa em dois dos três dias.', fontes: ['c25k', 'corredor', 'oms'],
-      progressao: 'Some de 2 a 3 minutos por semana na corrida longa, até chegar a 30 ou 35. A cada quatro semanas, faça uma semana com menos corrida. Dor nova pede pausa.', treinos: [
+      progressao: 'O app aumenta a corrida longa de 2 a 3 minutos por semana, até 35, com uma semana mais curta no meio. A corrida leve e os trechos rápidos sobem a cada 2 treinos completos. Dor nova pede pausa.', treinos: [
       {nome: 'Corrida leve e força', foco: 'Ritmo de conversa e pernas', dias: [2], ex: ['corrida-leve 1x20min 60', 'agachamento-livre-sem-peso 3x12-20 45 2', 'ponte-de-gluteos-unilateral 2x10-15 45 2', 'panturrilha-unilateral-sem-peso 3x10-15 45 2', 'prancha 2x30s 30']},
       {nome: 'Trechos rápidos', foco: 'Ritmo', dias: [4], ex: ['corrida-leve 1x10min 60 | Aquecimento.', 'tiros-de-corrida 6x60s 90 | Mais rápido, sem ser no máximo. Trote ou ande no descanso.', 'afundo-para-tras-sem-peso 2x10-12 45 2', 'elevacao-da-ponta-dos-pes 2x15-20 30 2', 'prancha-lateral 2x20s 30 | Os dois lados.']},
       {nome: 'Corrida longa', foco: 'Resistência em ritmo leve', dias: [0], ex: ['corrida-leve 1x25min 60 | Bem devagar. Se precisar, ande um minuto e siga.']}]},
@@ -261,28 +307,28 @@
       {nome: 'Força e saltos', foco: 'Agachamento, panturrilhas e saltos', dias: [2], ex: ['saltitos-no-lugar 3x15-20 60 3', 'agachamento-com-barra 4x3-6 180 2', 'levantamento-terra-romeno-com-barra 3x5-8 150 2', 'panturrilha-em-pe-no-smith 4x6-8 90 2', 'remada-unilateral-com-halter 3x8-10 60 2', 'prancha 3x45s 45']},
       {nome: 'Uma perna só', foco: 'Força unilateral e quadril', dias: [5], ex: ['salto-no-caixote 3x4-5 90 3', 'agachamento-bulgaro-com-halteres 3x5-8 120 2', 'elevacao-pelvica 3x5-8 120 2', 'panturrilha-sentado 3x8-12 60 2', 'supino-reto-com-halteres 3x8-10 75 2', 'prancha-copenhague 2x20s 45 | Os dois lados.']}]},
     {id: 'correr10', nome: '10 km: corrida e força juntas', nivel: 'intermediario', equip: 'corpo', obj: 'corrida', tambem: ['condicionamento'], modalidade: '10 km', para: 'Quem já corre 5 km e quer completar ou melhorar os 10 km.', descricao: 'Três corridas com função diferente e dois treinos de força sem equipamento. A maior parte da corrida é leve.', fontes: ['corredor', 'economia', 'tiros'],
-      progressao: 'Some 5 minutos por semana na corrida longa, até chegar a 70. A cada quatro semanas, corte a corrida em um terço para recuperar. Ande no lugar de correr sempre que uma dor mudar o seu passo.', treinos: [
+      progressao: 'O app aumenta a corrida longa 5 minutos por semana, até 70, com uma semana mais curta no meio para recuperar. Os tiros e o ritmo firme sobem a cada 2 treinos completos. Ande no lugar de correr sempre que uma dor mudar o seu passo.', treinos: [
       {nome: 'Força A', foco: 'Pernas, panturrilhas e tronco', dias: [1], ex: ['agachamento-bulgaro-sem-peso 3x8-12 75 2', 'panturrilha-unilateral-sem-peso 3x12-15 45 1', 'elevacao-pelvica-unilateral 3x10-15 45 2', 'flexao-de-braco 3x8-15 60 2', 'prancha 3x45s 30']},
       {nome: 'Tiros', foco: 'Velocidade', dias: [2], ex: ['corrida-leve 1x10min 60 | Aquecimento.', 'tiros-de-corrida 6x2min 90 | Ritmo de 5 km. Trote no descanso.']},
       {nome: 'Corrida firme', foco: 'Ritmo de prova', dias: [4], ex: ['corrida-leve 1x10min 60 | Aquecimento.', 'corrida-em-ritmo-firme 2x10min 120 | Forte, mas controlado: só frases curtas.']},
       {nome: 'Força B', foco: 'Saltos baixos, quadril e pés', dias: [5], ex: ['saltitos-no-lugar 2x20-30 60 2', 'afundo-para-tras-sem-peso 3x12-15 60 2', 'stiff-unilateral-sem-peso 3x10-12 45 2', 'elevacao-da-ponta-dos-pes 3x15-20 30 2', 'prancha-lateral 3x30s 30 | Os dois lados.']},
       {nome: 'Corrida longa', foco: 'Resistência em ritmo leve', dias: [0], ex: ['corrida-leve 1x45min 60 | No ritmo em que dá para conversar do começo ao fim.']}]},
     {id: 'correr21', nome: 'Meia maratona: corrida e força', nivel: 'avancado', equip: 'academia', obj: 'corrida', tambem: [], modalidade: '21 km', para: 'Quem corre 10 km com folga e mira a meia maratona.', descricao: 'Quatro corridas e dois treinos curtos de força pesada, um deles no mesmo dia de uma corrida leve.', fontes: ['corredor', 'economia', 'tiros'],
-      progressao: 'Some até 10 minutos por semana na corrida longa, até chegar a 1h50. A cada quatro semanas, corte a corrida em um terço. Nas duas semanas antes da prova, corra menos e faça metade das séries de força.', treinos: [
+      progressao: 'O app aumenta a corrida longa de 5 a 10 minutos por semana, até 1h50, com uma semana mais curta no meio. Os tiros e o ritmo firme sobem a cada 3 treinos completos. Nas duas semanas antes da prova, corra menos e faça metade das séries de força.', treinos: [
       {nome: 'Força pesada', foco: 'Pernas e tronco', dias: [1], ex: ['agachamento-com-barra 4x3-5 180 2', 'levantamento-terra-romeno-com-barra 3x5-6 150 2', 'panturrilha-em-pe-no-smith 3x6-8 90 2', 'puxada-frente 3x8-10 75 2', 'prancha 3x45s 45']},
       {nome: 'Tiros', foco: 'Fôlego e velocidade', dias: [2], ex: ['corrida-leve 1x15min 60 | Aquecimento.', 'tiros-de-corrida 5x4min 120 | Forte e igual do primeiro ao último.']},
       {nome: 'Leve e força', foco: 'Corrida leve, saltos e uma perna só', dias: [4], ex: ['corrida-leve 1x30min 180 | Se der, separe a corrida e a força por algumas horas.', 'saltitos-no-lugar 2x20-30 60 2', 'subida-no-banco-com-halteres 3x5-8 90 2', 'elevacao-pelvica 3x5-8 90 2', 'panturrilha-sentado 2x10-12 45 1']},
       {nome: 'Corrida firme', foco: 'Ritmo de prova', dias: [5], ex: ['corrida-leve 1x15min 60 | Aquecimento.', 'corrida-em-ritmo-firme 1x25min 60 | Ritmo que você seguraria por cerca de uma hora.']},
       {nome: 'Corrida longa', foco: 'Resistência em ritmo leve', dias: [0], ex: ['corrida-leve 1x75min 60 | Leve do começo ao fim. Leve água nos dias quentes.']}]},
     // ---------- fôlego ----------
-    {id: 'folego3i', nome: 'Fôlego do zero', nivel: 'iniciante', equip: 'corpo', obj: 'condicionamento', tambem: ['saude', 'emagrecimento'], para: 'Quem cansa ao subir escada e quer mudar isso.', descricao: 'Caminhada, trechos mais fortes e poucos exercícios em casa. Tudo sem salto e sem equipamento.', treinos: [
+    {id: 'folego3i', nome: 'Fôlego do zero', nivel: 'iniciante', equip: 'corpo', obj: 'condicionamento', tambem: ['saude', 'emagrecimento'], para: 'Quem cansa ao subir escada e quer mudar isso.', descricao: 'Caminhada, trechos mais fortes e poucos exercícios em casa. Tudo sem salto e sem equipamento.', progressao: 'O app aumenta a caminhada a cada 3 treinos completos e os trechos fortes a cada 2. Nos outros exercícios, faça mais repetições até o topo da faixa.', treinos: [
       {nome: 'Circuito leve', foco: 'Corpo todo sem salto', dias: [1, 5], ex: ['caminhada-ao-ar-livre 1x10min 30', 'sentar-e-levantar-da-cadeira 3x10-15 20 3', '+flexao-na-parede 3x10-15 20 3', '+ponte-de-gluteos 3x10-15 20 3', '+panturrilha-em-pe-sem-peso 3x12-15 90 3', 'prancha 2x20s 45']},
       {nome: 'Caminhada com trechos fortes', foco: 'Fôlego', dias: [3], ex: ['caminhada-ao-ar-livre 1x10min 30 | Aquecimento.', 'tiros-no-cardio 6x60s 90 | Ande bem rápido ou suba uma ladeira. No descanso, ande devagar.', 'elevacao-de-joelhos-deitado 2x10-15 45 2']}]},
     {id: 'circuito25', nome: 'Circuito de meia hora', nivel: 'intermediario', equip: 'corpo', obj: 'condicionamento', tambem: ['emagrecimento'], para: 'Quem já treina e quer suar em casa em pouco tempo.', descricao: 'Três circuitos em voltas, sem equipamento. Descansa só no fim de cada volta.', treinos: [
       {nome: 'Circuito A', foco: 'Pernas e fôlego', dias: [1], ex: ['agachamento-com-salto 4x8-12 15 3', '+flexao-de-braco 4x8-15 15 2', '+polichinelo 3x30s 15', '+ponte-de-gluteos-unilateral 4x10-12 75 2', 'panturrilha-em-pe-sem-peso 3x20-25 30 1']},
       {nome: 'Circuito B', foco: 'Tronco e fôlego', dias: [3], ex: ['polichinelo 4x40s 15', '+sprawl 3x6-10 15 2', '+flexao-inclinada 3x10-20 15 2', '+super-homem 4x12-15 75 2', 'panturrilha-unilateral-sem-peso 2x15-20 30 1']},
       {nome: 'Circuito C', foco: 'Corpo todo', dias: [5], ex: ['burpee 3x6-10 15 2', '+afundo-para-tras-sem-peso 3x12-16 15 2', '+flexao-em-v 3x6-12 15 2', '+caminhada-do-urso 3x20s 90', 'prancha-lateral 2x30s 30 | Os dois lados.']}]},
-    {id: 'folego3a', nome: 'Fôlego na academia', nivel: 'intermediario', equip: 'academia', obj: 'condicionamento', tambem: ['luta', 'esporte'], para: 'Quem já treina e quer aguentar mais, sem largar a força.', descricao: 'Força no começo e fôlego no fim: tiros longos, circuito com carga e tiros curtos, um em cada dia.', treinos: [
+    {id: 'folego3a', nome: 'Fôlego na academia', nivel: 'intermediario', equip: 'academia', obj: 'condicionamento', tambem: ['luta', 'esporte'], para: 'Quem já treina e quer aguentar mais, sem largar a força.', descricao: 'Força no começo e fôlego no fim: tiros longos, circuito com carga e tiros curtos, um em cada dia.', progressao: 'O app soma tiros a cada 3 treinos completos. No circuito, primeiro complete todas as voltas e depois diminua o descanso em 10 segundos. Na força, suba a carga ao chegar ao topo das repetições.', treinos: [
       {nome: 'Força e tiros longos', foco: 'Pernas, peito e tiros de 4 minutos', dias: [1], ex: ['agachamento-com-barra 4x5-8 120 2', 'supino-reto-com-halteres 4x8-10 90 2', 'remada-baixa-com-triangulo 4x8-10 90 2', 'tiros-no-cardio 4x4min 180 | Forte, no ritmo em que só saem palavras soltas. No descanso, bem leve.']},
       {nome: 'Circuito com carga', foco: 'Corpo todo', dias: [3], ex: ['arremesso-de-bola-na-parede 4x12-15 15 2', '+remada-invertida-na-barra 4x8-12 15 2', '+balanco-com-kettlebell 4x12-15 15 2', '+ondas-com-corda-naval 4x30s 90', 'caminhada-do-fazendeiro-com-halteres 4x30m 60', 'prancha 3x45s 45']},
       {nome: 'Força e tiros curtos', foco: 'Posterior, costas e tiros de 30 segundos', dias: [5], ex: ['levantamento-terra-romeno-com-barra 3x6-10 120 2', 'puxada-frente 4x8-10 90 2', 'desenvolvimento-com-halteres 4x8-10 90 2', 'subida-no-banco-com-halteres 3x8-10 75 2', 'tiros-no-cardio 10x30s 60 | Muito forte, igual do primeiro ao último.']}]},
@@ -354,5 +400,5 @@
     return (bons.length ? bons : xs).sort((a, b) => b.nota - a.nota || (a.programa.id < b.programa.id ? -1 : 1)).slice(0, quantos || 3).map(x => ({programa: x.programa, combina: x.combina, difere: x.difere}));
   }
 
-  g.PRG = {OBJETIVOS, FONTES, PADRAO, DA_SEMENTE, objetivo: obj, ficha, recomenda};
+  g.PRG = {AVANCO, avanco, avancos, ehAquecimento, passoTxt, OBJETIVOS, FONTES, PADRAO, DA_SEMENTE, objetivo: obj, ficha, recomenda};
 })(typeof window !== 'undefined' ? window : globalThis);

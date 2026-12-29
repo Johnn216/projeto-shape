@@ -68,7 +68,7 @@
     const p = RT.pendente(it); return p ? p.serie_id : null;
   }
   const semCarga = (med, ex) => !med.c || med.id === 'corpo_lastro' || (ex.tipo_equipamento_id === 'peso_corporal' && med.id !== 'corpo_ajuda');
-  const estimativaMin = e => { const s = e.itens.reduce((n, it) => n + RT.conta(it).n * ((it.te.descanso_segundos || 90) + 40), 0); return Math.max(5, Math.round(s / 300) * 5); };
+  const estimativaMin = e => { const s = e.itens.reduce((n, it) => n + RT.conta(it).n * ((it.te.descanso_segundos || 90) + RT.segSerie(it, e.sessao.data_sessao)), 0); return Math.max(5, Math.round(s / 300) * 5); };
   // Uma série por extenso: 22,5 kg × 10, 1:30 min, 400 m em 1:50 min.
   function extenso(v, med, un) {
     const c = v.c == null ? null : C.txtUn(v.c, un);
