@@ -2,12 +2,12 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
-const {iniciar} = require('./servidor');
+const {iniciar} = require('./servidor'), {criar} = require('./nuvem-falsa');
 
 const SEGUNDA = '2026-12-28T10:00:00-03:00';
-let srv, nav;
+let srv, nav; const nuvens = [];
 test.before(async () => { srv = await iniciar(); nav = await chromium.launch(); });
-test.after(async () => { await nav.close(); await srv.fechar(); });
+test.after(async () => { await nav.close(); await srv.fechar(); await Promise.all(nuvens.map(s => s.fechar())); });
 
 async function abre(opc) {
   opc = opc || {};
@@ -111,12 +111,12 @@ test('variedade: começar o treino e excluir não deixa exercício na conta', as
   assert.ok(r); assert.ok(await total() > antes); assert.equal(await pag.evaluate(id => window.HT.excluir(id), r), true); assert.equal(await total(), antes); await aba('treino'); await redesenha(); await fim();
 });
 
-test('meta de peso atingida: vira manutenção, avisa na tela Hoje e a nova meta se define em Corpo', async () => {
+test('meta de peso atingida: a tela Hoje oferece manter ou nova meta, e nada muda até o toque', async () => {
   for (const tela of [{width: 360, height: 740}, {width: 390, height: 844}, {width: 1920, height: 1080}]) {
     const {pag, c, larga, redesenha, fim} = await abre({tela});
     await pag.evaluate(() => { const {N} = window, U = N.U, h = U.hoje(); for (let i = 9; i >= 1; i--) N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: U.addDias(h, -i), valor: 75.8, origem_medicao_id: 'manual'});
-      [['tb_fase', 'data_inicio'], ['tb_meta', 'vigente_desde']].forEach(([t, k]) => N.linhas(t).slice().forEach(l => N.grava(t, Object.assign({}, l, {[k]: U.addDias(h, -40)})))); N.linhas('tb_medicao').filter(m => m.indicador_id === 'peso_kg' && m.data_medicao === h).forEach(m => N.grava('tb_medicao', Object.assign({}, m, {valor: 75.7}))); window.T.viraFase(h); }); await redesenha();
-    await pag.goto(srv.url + '#hoje'); await pag.waitForSelector('[data-a=aplicar]'); assert.match(await pag.textContent('main'), /Meta de peso atingida: 76 kg/); const bt = pag.locator('[data-a=aplicar]', {hasText: 'Definir nova meta'}); assert.equal(await bt.count(), 1); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/hoje-' + tela.width + '.png'});
+      [['tb_fase', 'data_inicio'], ['tb_meta', 'vigente_desde']].forEach(([t, k]) => N.linhas(t).slice().forEach(l => N.grava(t, Object.assign({}, l, {[k]: U.addDias(h, -40)})))); N.linhas('tb_medicao').filter(m => m.indicador_id === 'peso_kg' && m.data_medicao === h).forEach(m => N.grava('tb_medicao', Object.assign({}, m, {valor: 75.7}))); }); await redesenha();
+    await pag.goto(srv.url + '#hoje'); await pag.waitForSelector('[data-a=aplicar]'); assert.match(await pag.textContent('main'), /Meta de peso atingida: 76 kg/); const bt = pag.locator('[data-a=aplicar]', {hasText: 'Definir nova meta'}); assert.equal(await bt.count(), 1); assert.equal(await pag.locator('[data-a=aplicar]', {hasText: 'Passar para manutenção'}).count(), 1); assert.equal(await larga(), 0); assert.deepEqual(await pag.evaluate(() => [window.T.fase().tipo_fase_id, window.N.linhas('tb_fase').length]), ['cutting', 1], 'nada muda sozinho'); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/hoje-' + tela.width + '.png'});
     await bt.click(); await pag.waitForSelector('form[data-form=cp-meta]'); assert.equal(await pag.evaluate(() => document.activeElement.id), 'cp-meta');
     await pag.fill('#cp-meta', '72,5'); assert.match(await pag.textContent('#cp-meta-p'), /Emagrecer: [\d.]+ kcal por dia/); assert.ok(await larga() <= 0); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/meta-' + tela.width + '.png'});
     const m = await pag.evaluate(() => ({f: parseFloat(getComputedStyle(document.querySelector('#cp-meta')).fontSize), h: Math.min(...Array.from(document.querySelectorAll('form[data-form=cp-meta] button')).map(b => b.getBoundingClientRect().height))})); assert.ok(m.f >= 16 && m.h >= 44, JSON.stringify(m));
@@ -125,4 +125,33 @@ test('meta de peso atingida: vira manutenção, avisa na tela Hoje e a nova meta
     assert.deepEqual(await pag.evaluate(() => { const f = window.T.fase(); return [f.tipo_fase_id, +f.peso_meta_kg, window.N.linhas('tb_fase').filter(x => !x.data_fim).length]; }), ['cutting', 72.5, 1]); assert.match(await pag.textContent('main'), /Começo da fase/); assert.match(await pag.textContent('main'), /72,5 kg · meta da fase/); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/corpo-' + tela.width + '.png'});
     await fim();
   }
+});
+
+// Dois aparelhos na mesma conta. O celular ficou aberto com dados antigos; o computador criou outra meta.
+async function doisAparelhos() {
+  const nuvem = criar(), s = await iniciar(nuvem.troca), dia = d => new Date(Date.parse('2026-12-28T12:00:00Z') - d * 864e5).toISOString().slice(0, 10), u = {usuario_id: 'conta-1'};
+  nuvens.push(s); nuvem.tab.tb_perfil = [Object.assign({nome_exibicao: null, altura_cm: 178, data_nascimento: '1995-06-15', sexo_biologico_id: 'masculino', criado_em: '2026-10-01T00:00:00Z', atualizado_em: '2026-10-01T00:00:00Z'}, u)];
+  nuvem.tab.tb_fase = [Object.assign({fase_id: 'f0000000-0000-4000-8000-000000000001', tipo_fase_id: 'cutting', data_inicio: dia(60), data_fim: null, peso_inicial_kg: 82, peso_meta_kg: 76, ritmo_min_pct_semana: 0.5, ritmo_max_pct_semana: 1}, u)];
+  nuvem.tab.tb_meta = [['kcal', 1950], ['proteina_g', 150]].map(([indicador_id, valor], i) => Object.assign({meta_id: 'a0000000-0000-4000-8000-00000000000' + i, indicador_id, valor, vigente_desde: dia(60), origem_meta_id: 'algoritmo', motivo: null, criado_em: '2026-10-29T00:00:00Z'}, u));
+  nuvem.tab.tb_medicao = [9, 7, 5, 3, 1].map(i => Object.assign({medicao_id: 'b0000000-0000-4000-8000-00000000000' + i, indicador_id: 'peso_kg', data_medicao: dia(i), valor: 75.6, registrada_em: dia(i) + 'T10:00:00Z'}, u));
+  const abreUm = async tela => { const ctx = await nav.newContext({viewport: tela, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', serviceWorkers: 'block'}), pag = await ctx.newPage(), erros = []; ctx.setDefaultTimeout(9000); pag.on('pageerror', e => erros.push(e.message));
+    await ctx.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort()); await nuvem.liga(ctx, 'conta-1'); await pag.clock.install({time: new Date(SEGUNDA)}); await pag.goto(s.url); await pag.waitForSelector('#h-peso_kg'); await pag.waitForFunction(() => window.N.estado.baixou && !window.N.pendentes()); return {ctx, pag, erros}; };
+  const cel = await abreUm({width: 360, height: 740}), pc = await abreUm({width: 1280, height: 800});
+  const abertas = () => nuvem.tab.tb_fase.filter(f => !f.data_fim).map(f => f.tipo_fase_id + ' ' + +f.peso_meta_kg), kcal = () => nuvem.tab.tb_meta.filter(m => m.indicador_id === 'kcal').sort((a, b) => a.vigente_desde < b.vigente_desde ? 1 : -1)[0].valor;
+  const calmo = async p => { await p.waitForFunction(async () => { await window.N.enviar(); return !window.N.pendentes(); }); };
+  return {nuvem, cel, pc, abertas, kcal, calmo, fim: async () => { assert.deepEqual(cel.erros.concat(pc.erros), []); await cel.ctx.close(); await pc.ctx.close(); }};
+}
+const manter = pag => pag.locator('[data-a=aplicar]', {hasText: 'Passar para manutenção'}), aviso = (pag, re) => pag.waitForFunction(x => new RegExp(x).test(document.body.textContent), re.source);
+test('dois aparelhos: o celular com dados antigos não desfaz a meta criada no computador', async () => {
+  const {nuvem, cel, pc, abertas, kcal, calmo, fim} = await doisAparelhos(); await manter(cel.pag).waitFor();
+  await pc.pag.evaluate(() => { window.T.novaMeta(70, window.N.U.hoje()); }); await calmo(pc.pag); assert.deepEqual(abertas(), ['cutting 70']); const k = kcal();
+  await cel.pag.fill('#h-peso_kg', '75.4'); await cel.pag.evaluate(() => document.activeElement.blur()); await calmo(cel.pag); assert.deepEqual(abertas(), ['cutting 70'], 'pesar não troca a fase'); assert.equal(kcal(), k);
+  nuvem.cai(cel.ctx); await manter(cel.pag).click(); await aviso(cel.pag, /Sem internet para conferir/); assert.equal(await cel.pag.evaluate(() => window.N.pendentes()), 0, 'sem conferir, nada é gravado');
+  nuvem.volta(cel.ctx); await manter(cel.pag).click(); await aviso(cel.pag, /já tinha mudado em outro aparelho: agora é 70 kg/); await calmo(cel.pag); assert.deepEqual(abertas(), ['cutting 70']); assert.equal(kcal(), k); assert.equal(nuvem.tab.tb_fase.length, 2);
+  assert.equal(await cel.pag.evaluate(() => +window.T.fase().peso_meta_kg), 70); assert.equal(await manter(cel.pag).count(), 0); await fim();
+});
+test('dois aparelhos: sem meta nova, um toque passa a conta para manutenção e o outro acompanha', async () => {
+  const {cel, pc, abertas, kcal, calmo, fim} = await doisAparelhos(); await manter(cel.pag).waitFor(); assert.deepEqual(abertas(), ['cutting 76'], 'abrir o app não troca a fase');
+  await manter(cel.pag).click(); await aviso(cel.pag, /Manutenção valendo, com [\d.]+ kcal por dia/); await calmo(cel.pag); assert.deepEqual(abertas(), ['manutencao 76']); assert.ok(kcal() > 1950);
+  await pc.pag.evaluate(() => window.N.baixar()); assert.equal(await pc.pag.evaluate(() => window.T.fase().tipo_fase_id), 'manutencao'); assert.equal(await manter(pc.pag).count(), 0); await fim();
 });

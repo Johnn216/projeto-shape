@@ -67,10 +67,20 @@
   const previaTxt = (v, h) => { const x = v == null ? null : T.previaMeta(v, h); return !x ? 'Digite o peso que você quer, de 30 a 300 kg.' : `${{cutting: 'Emagrecer', manutencao: 'Manter o peso', bulking: 'Ganhar massa'}[x.tipo]}: ${x.kcal ? num(x.kcal, 0) + ' kcal por dia' : 'calorias quando houver altura e nascimento no perfil'}${x.tipo === 'manutencao' ? '' : ', ' + num(x.ritmo[0], 2) + ' a ' + num(x.ritmo[1], 2) + '% do peso por semana'}.${x.limite ? ' ' + x.limite : ''}`; };
   function cartaoMeta(h, p) {
     const u = ui(), f = T.fase(); if (!f || !p) return '';
-    if (u.cpMeta == null) return `<section class="card"><div class="cab"><h2>Meta de peso</h2><button type="button" class="lkb" data-a="cp-meta">Mudar a meta</button></div><p><b>${kg(+f.peso_meta_kg)} kg</b> · ${esc((N.por('tb_tipo_fase', f.tipo_fase_id) || {}).nome || '')} desde ${fmtData(f.data_inicio)}</p>${avisoBaixa('cp-meta-b', metaBaixa(+f.peso_meta_kg))}</section>`;
+    if (u.cpMeta == null) return `<section class="card"><div class="cab"><h2>Meta de peso</h2><button type="button" class="lkb" data-a="cp-meta">Mudar a meta</button></div><p><b>${kg(+f.peso_meta_kg)} kg</b> · ${esc((N.por('tb_tipo_fase', f.tipo_fase_id) || {}).nome || '')} desde ${fmtData(f.data_inicio)}</p>${avisoBaixa('cp-meta-b', metaBaixa(+f.peso_meta_kg))}${T.virada(h) ? '<p class="nota">Você chegou à meta. A dieta só muda quando você escolher.</p><div class="acoes"><button type="button" class="btn pri" data-a="cp-manter">Passar para manutenção</button></div>' : ''}</section>`;
     return `<form class="card" data-form="cp-meta"><h2>Nova meta de peso</h2><label class="campo" for="cp-meta"><span>Quero chegar a, em kg</span><input id="cp-meta" data-cp="meta" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${esc(u.cpMeta)}" placeholder="${esc(kg(+f.peso_meta_kg))}" aria-describedby="cp-meta-p"></label>
       <p class="nota" id="cp-meta-p" aria-live="polite">${previaTxt(toNum(u.cpMeta), h)}</p>${avisoBaixa('cp-meta-b', metaBaixa(toNum(u.cpMeta)))}<p class="nota">Sua média de agora é ${num(p.atual)} kg. A meta de calorias muda hoje; em Dieta, um toque ajusta as porções do cardápio.</p><div class="acoes"><button class="btn pri" type="submit">Usar esta meta</button><button type="button" class="btn" data-a="cp-meta-nao">Cancelar</button></div></form>`;
   }
+  // Meta batida: só o toque troca a fase, e antes o app baixa a conta. Um aparelho com dados antigos não desfaz a meta criada em outro.
+  const metaAgora = () => { const f = T.fase(); return f ? (f.tipo_fase_id === 'manutencao' ? 'manter ' : '') + kg(+f.peso_meta_kg) + ' kg' : ''; };
+  async function comConta(b, faz) {
+    const a = A(), u = ui(); if (u.cpEsp) return; u.cpEsp = true; if (b) b.disabled = true; let r; try { r = await T.confereFase(); } finally { u.cpEsp = false; if (b) b.disabled = false; }
+    if (r === 'mudou') { u.cpMeta = null; a.render(true); return a.toast('A meta já tinha mudado em outro aparelho: agora é ' + metaAgora() + '. Nada foi trocado.'); }
+    faz(r);
+  }
+  const manter = b => comConta(b, r => { const a = A(), h = hoje();
+    if (r === 'sem_rede') return a.toast('Sem internet para conferir a sua meta na conta. Nada mudou: tente de novo com internet.');
+    const ok = T.viraFase(h), k = T.meta('kcal', h); a.render(true); a.toast(ok ? 'Manutenção valendo' + (k ? ', com ' + num(k, 0) + ' kcal por dia.' : '.') : 'Nada mudou: a sua média já não está na meta.'); });
   function cartaoPesagens() {
     const u = ui(), todas = T.medicoes('peso_kg'), n = u.cpMais ? 30 : 5, des = u.cpDesfaz;
     if (!todas.length && !des) return '';
@@ -144,6 +154,7 @@
     switch (nome) {
       case 'cp-dia': u.cpDia = !u.cpDia; u.cpData = null; u.cpPeso = undefined; a.render(true); return true;
       case 'cp-meta': { u.cpMeta = ''; a.render(true); const el = $('#cp-meta'); if (el) el.focus(); return true; }
+      case 'cp-manter': manter(b); return true;
       case 'cp-meta-nao': u.cpMeta = null; a.render(true); return true;
       case 'cp-per': u.cpPer = +b.dataset.v; a.render(true); return true;
       case 'cp-mais': u.cpMais = !u.cpMais; a.render(true); return true;
@@ -177,12 +188,12 @@
       return true;
     }
     if (f.dataset.form === 'cp-meta') {
-      const v = toNum(($('#cp-meta') || {}).value), x = v == null ? null : T.novaMeta(Math.round(v * 10) / 10, h);
-      if (!x) { const el = $('#cp-meta'); if (el) el.focus(); a.toast('Digite um peso de 30 a 300 kg.'); return true; }
-      u.cpMeta = null; a.render(true); a.toast('Meta de ' + kg(Math.round(v * 10) / 10) + ' kg valendo' + (x.kcal ? ', com ' + num(x.kcal, 0) + ' kcal por dia.' : '.')); return true;
+      const n = toNum(($('#cp-meta') || {}).value), v = n == null ? null : Math.round(n * 10) / 10;
+      if (v == null || !T.previaMeta(v, h)) { const el = $('#cp-meta'); if (el) el.focus(); a.toast('Digite um peso de 30 a 300 kg.'); return true; }
+      comConta(f.querySelector('[type=submit]'), () => { const x = T.novaMeta(v, h); u.cpMeta = null; a.render(true); a.toast('Meta de ' + kg(v) + ' kg valendo' + (x && x.kcal ? ', com ' + num(x.kcal, 0) + ' kcal por dia.' : '.')); }); return true;      // sem internet vale mesmo assim: é a escolha mais nova da pessoa
     }
     if (f.dataset.form === 'cp-medidas') { salvaMedidas(f); return true; }
     return false;
   }
-  g.CP = {avisoBaixa, tela, acao, campo, enviar};
+  g.CP = {manter, avisoBaixa, tela, acao, campo, enviar};
 })(typeof window !== 'undefined' ? window : globalThis);
