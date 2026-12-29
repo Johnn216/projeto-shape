@@ -45,3 +45,7 @@
 @media (min-width:700px){.in-ops{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Uma pergunta por vez: coluna única também em tela larga. */
 @media (min-width:1080px){#app .col.in{display:flex;flex-direction:column;columns:auto;width:100%;max-width:760px;margin-left:auto;margin-right:auto}}
+.in-sem{list-style:none;margin:0;padding:0}
+.in-sem li{display:grid;grid-template-columns:auto 76px minmax(0,1fr);align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.in-sem li:first-child{border-top:0}
+.in-sem i{width:18px;height:18px;border-radius:50%;border:5px solid var(--pc)}
+.in-sem b{display:block}.in-sem b::first-letter{text-transform:uppercase}

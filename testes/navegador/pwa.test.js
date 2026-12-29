@@ -129,7 +129,7 @@ test('instalar no Android e no computador: o botão aparece quando o navegador o
 });
 
 test('o estado da instalação muda sem apagar o que a pessoa está digitando', async () => {
-  const t = await abre(); await t.pag.waitForSelector(PRIMEIRO);
+  const t = await abre(); await t.pag.waitForSelector(PRIMEIRO); await t.pag.click('[data-a="in-pula"]');
   await t.pag.fill('#i-peso', '82.5'); await t.pag.fill('#i-meta', '76');
   await t.pag.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => {}; e.userChoice = new Promise(() => {}); window.dispatchEvent(e); window.dispatchEvent(new Event('appinstalled')); });
   await t.pag.locator('#i-meta').blur(); await t.pag.waitForTimeout(200);

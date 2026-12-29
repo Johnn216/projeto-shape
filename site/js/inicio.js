@@ -65,7 +65,7 @@
   }
   const st = () => ui().ini || (ui().ini = comeco());
   function moldura(titulo, sub, corpo) {
-    const e = st(), n = PERGUNTAS.indexOf(e.passo), volta = e.trilha.length || !novo();
+    const e = st(), n = PERGUNTAS.indexOf(e.passo), volta = e.passo !== 'pronto' && (e.trilha.length || !novo());
     return `<div class="col in"><header class="in-topo">${volta ? `<button type="button" class="pt-v" data-a="in-volta" aria-label="Voltar">${VOLTA}</button>` : ''}<p class="eyebrow">${n >= 0 ? 'Pergunta ' + (n + 1) + ' de ' + PERGUNTAS.length : e.passo === 'numeros' ? 'Seus números' : 'Seu treino'}</p>${novo() && e.passo !== 'numeros' ? '<button type="button" class="in-pula" data-a="in-pula">Pular</button>' : ''}</header>
       ${n >= 0 ? `<div class="in-barra" aria-hidden="true">${PERGUNTAS.map((_, i) => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div>` : ''}
       <div class="in-tit"><h1 tabindex="-1">${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}</div>${corpo}</div>`;
@@ -82,7 +82,7 @@
     nivel: e => moldura('Há quanto treina?', 'Define o volume e a dificuldade dos exercícios.', opcoes('nivel', NIVEL, e.r.nivel)),
     dias: e => moldura('Em que dias dá?', 'Marque os dias que cabem na sua semana de verdade. Três já trazem resultado.', `<div class="in-dias" role="group" aria-label="Dias da semana">${SEM.map(w => `<button type="button" data-a="in-dia" data-dia="${w}" aria-pressed="${e.r.dias.includes(w)}" aria-label="${U.DIAS[w]}">${U.DIAS3[w]}</button>`).join('')}</div>
       <button type="button" class="btn pri in-segue" data-a="in-dias"${e.r.dias.length ? '' : ' disabled'}>${e.r.dias.length ? 'Continuar com ' + quantos(e.r.dias.length, 'dia', 'dias') : 'Marque pelo menos um dia'}</button>`),
-    lugar: e => moldura('Onde vai treinar?', 'Só entram programas que dá para fazer com o que você tem.', opcoes('lugar', LUGAR, e.r.lugar)),
+    lugar: e => moldura('Onde vai treinar?', 'Só entram programas que dá para fazer com o que você tem.', opcoes('lugar', LUGAR.map(l => l.slice(0, 3)), e.r.lugar)),
     resultado(e) {
       const o = objetivo(e.r.objetivo), xs = recomenda(e.r, 3), [um, ...mais] = xs, todos = PL.programas().length;
       return moldura(xs.length ? 'Combina com você' : 'Vamos montar um', `${esc(o.nome)}, ${quantos(e.r.dias.length, 'dia', 'dias')} por semana.${xs.length ? '' : ' Nenhum programa pronto serve para essas respostas, mas o app monta um sob medida.'}`,
@@ -101,18 +101,18 @@
         ${[['Como avançar', p.progressao], ['Fora da musculação', p.cardio]].filter(x => x[1]).map(x => `<section class="card pl"><h3>${x[0]}</h3><p>${esc(x[1])}</p></section>`).join('')}`);
     },
     numeros(e) {
-      const pf = T.perfil() || {}, m = T.medicao('peso_kg', hoje()), perde = e.r.objetivo === 'emagrecimento', v = (x, y) => x == null ? (y || '') : esc(x);
-      return moldura('Seu ponto zero', 'Daqui saem as calorias, a proteína e a água do seu dia.', `<form class="card" data-form="inicio"><div class="linha"><label class="campo" for="i-peso"><span>Peso hoje, kg</span><input id="i-peso" type="number" inputmode="decimal" step="any" min="30" max="300" value="${m ? esc(m.valor) : ''}" required></label><label class="campo" for="i-meta"><span>Peso meta, kg</span><input id="i-meta" data-cp="inicio" type="number" inputmode="decimal" step="any" min="30" max="300"${perde ? ' required' : ' placeholder="Manter"'}></label></div>
-        <div class="linha"><label class="campo" for="i-altura"><span>Altura, cm</span><input id="i-altura" data-cp="inicio" type="number" inputmode="decimal" step="any" min="100" max="250" value="${v(pf.altura_cm)}" required></label><label class="campo" for="i-nasc"><span>Nascimento</span><input id="i-nasc" type="date" max="${hoje()}" value="${v(pf.data_nascimento)}" required></label></div>${g.CP.avisoBaixa('i-meta-b')}
+      const pf = T.perfil() || {}, m = T.medicao('peso_kg', hoje()), perde = e.r.objetivo === 'emagrecimento', n = e.num || {}, v = (id, x) => esc(n[id] != null ? n[id] : x == null ? '' : x), sexo = n['i-sexo'] || pf.sexo_biologico_id, alt = toNum(n['i-altura']), baixa = alt >= 100 && toNum(n['i-meta']) >= 30 && toNum(n['i-meta']) < T.pesoMinimo(alt);
+      return moldura('Seu ponto zero', 'Daqui saem as calorias, a proteína e a água do seu dia.', `<form class="card" data-form="inicio"><div class="linha"><label class="campo" for="i-peso"><span>Peso hoje, kg</span><input id="i-peso" type="number" inputmode="decimal" step="any" min="30" max="300" value="${v('i-peso', m && m.valor)}" required></label><label class="campo" for="i-meta"><span>Peso meta, kg</span><input id="i-meta" data-cp="inicio" type="number" inputmode="decimal" step="any" min="30" max="300" value="${v('i-meta')}"${perde ? ' required' : ' placeholder="Manter"'}></label></div>
+        <div class="linha"><label class="campo" for="i-altura"><span>Altura, cm</span><input id="i-altura" data-cp="inicio" type="number" inputmode="decimal" step="any" min="100" max="250" value="${v('i-altura', pf.altura_cm)}" required></label><label class="campo" for="i-nasc"><span>Nascimento</span><input id="i-nasc" type="date" max="${hoje()}" value="${v('i-nasc', pf.data_nascimento)}" required></label></div>${g.CP.avisoBaixa('i-meta-b', baixa)}
         ${perde ? '' : '<p class="nota">Sem peso meta, a dieta fica em manter o peso de hoje. Dá para mudar depois, em Corpo.</p>'}
-        <label class="campo" for="i-sexo"><span>Sexo biológico (entra na fórmula do gasto)</span><select id="i-sexo">${N.linhas('tb_sexo_biologico').map(s => `<option value="${esc(s.sexo_biologico_id)}"${pf.sexo_biologico_id === s.sexo_biologico_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
-        <details class="dica"><summary>Acompanhar dor em alguma região (opcional)</summary><p class="nota">Marque o que costuma incomodar. O app pergunta a nota de dor depois do treino e alivia os exercícios daquela região quando ela sobe.</p>${N.linhas('tb_regiao_corporal').map(r => `<label class="chk" for="ri-${esc(r.regiao_corporal_id)}"><input id="ri-${esc(r.regiao_corporal_id)}" type="checkbox" data-reg-ini="${esc(r.regiao_corporal_id)}"> ${esc(r.nome)}</label>`).join('')}</details>
+        <label class="campo" for="i-sexo"><span>Sexo biológico (entra na fórmula do gasto)</span><select id="i-sexo">${N.linhas('tb_sexo_biologico').map(s => `<option value="${esc(s.sexo_biologico_id)}"${sexo === s.sexo_biologico_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
+        <details class="dica"${Object.keys(n).some(k => k.indexOf('ri-') === 0 && n[k]) ? ' open' : ''}><summary>Acompanhar dor em alguma região (opcional)</summary><p class="nota">Marque o que costuma incomodar. O app pergunta a nota de dor depois do treino e alivia os exercícios daquela região quando ela sobe.</p>${N.linhas('tb_regiao_corporal').map(r => `<label class="chk" for="ri-${esc(r.regiao_corporal_id)}"><input id="ri-${esc(r.regiao_corporal_id)}" type="checkbox"${n['ri-' + r.regiao_corporal_id] ? ' checked' : ''} data-reg-ini="${esc(r.regiao_corporal_id)}"> ${esc(r.nome)}</label>`).join('')}</details>
         <div class="acoes"><button class="btn pri" type="submit">${novo() ? 'Continuar' : 'Salvar'}</button>${novo() ? '<button type="button" class="btn" data-a="in-depois">Preencher depois</button>' : ''}</div></form>`);
     },
     pronto() {
       const h = hoje(), pl = T.plano(), t = T.treinoDoDia(h), um = t || T.treinos()[0], ex = T.prescricao(um.treino_id), min = PL.resumo({treinos: PL.rascunho().treinos.filter(x => x.ref === um.treino_id)}).minutos;
       return moldura('Tudo pronto', esc(pl.nome), `<section class="card in-um t-${app().corDe(um)}"><p class="eyebrow">${t ? 'Hoje é dia de' : 'Seu primeiro treino'}</p><h2>${esc(um.nome)}</h2><p>${um.foco ? esc(um.foco) + ' · ' : ''}${quantos(ex.length, 'exercício', 'exercícios')} · até ${min} min</p><div class="acoes"><button type="button" class="btn pri" data-a="in-treinar" data-t="${esc(um.treino_id)}">Começar agora</button><button type="button" class="btn" data-a="in-hoje">Treinar depois</button></div></section>
-        <section class="card"><h2>Sua semana</h2><div class="semana">${SEM.map(w => { const x = N.por('tb_plano_dia', pl.plano_id, w), tt = x && N.por('tb_treino', x.treino_id); return `<div class="dia t-${app().corDe(tt)}${tt ? ' feito' : ''}${w === U.diaSemana(h) ? ' hoje' : ''}" title="${esc(U.DIAS[w] + ': ' + (tt ? tt.nome : 'descanso'))}"><span>${U.DIAS3[w]}</span><i></i><span class="mini">${esc(tt ? tt.nome : 'livre')}</span></div>`; }).join('')}</div><p class="nota">Trocar de dia, de exercício ou de programa: aba Plano.</p></section>
+        <section class="card"><h2>Sua semana</h2><ul class="in-sem">${SEM.map(w => { const x = N.por('tb_plano_dia', pl.plano_id, w), tt = x && N.por('tb_treino', x.treino_id); return tt ? `<li class="t-${app().corDe(tt)}"><i></i><b>${U.DIAS[w]}</b><span>${esc(tt.nome)}</span></li>` : ''; }).join('')}</ul><p class="nota">Trocar de dia, de exercício ou de programa: aba Plano.</p></section>
         <section class="card"><h2>Na hora do treino</h2><ol class="in-como"><li>Escolha uma carga em que sobrem 2 ou 3 repetições no fim da série.</li><li>Toque em <b>Série feita</b>. O app conta o descanso para você.</li><li>Da próxima vez, ele já diz quanto pôr na barra.</li></ol></section>`);
     }
   };
@@ -129,7 +129,7 @@
   // ---------- ações ----------
   function pinta() { const A = app(); A.render(true); A.main.scrollTop = 0; const h = $('.in-tit h1'); if (h) h.focus({preventScroll: true}); }
   function vai(passo) { const e = st(); e.trilha.push(e.passo); e.passo = passo; pinta(); }
-  function naAba(aba) { const A = app(); if (A.E.tab === aba) { pinta(); return; } location.hash = aba; }
+  function naAba(aba) { const A = app(); A.E.tab = aba; g.location.hash = aba; pinta(); }      // a aba já trocada: a mudança do endereço não redesenha de novo
   function fecha(aba) { ui().ini = null; naAba(aba); }
   // Fim do caminho. x: os números (ou null). Quem é novo ganha a conta agora; os outros só trocam de plano.
   function conclui(x) {
@@ -138,7 +138,7 @@
     if (novo()) cria(x, c, respondeu ? r.dias.length : 0); else if (c) PL.usaConteudo(c);
     if (respondeu) guardaRespostas(r);
     A.E.virt = {}; ui().treinoSel = null;
-    if (c) { e.passo = 'pronto'; e.trilha = []; if (A.E.tab !== 'plano') A.E.tab = 'plano'; try { g.history.replaceState(null, '', '#plano'); } catch (err) {} return pinta(); }
+    if (c) { e.passo = 'pronto'; e.trilha = []; return naAba('plano'); }
     ui().ini = null;
     if (de.tipo === 'medida') { const o = objetivo(r.objetivo), q = Object.assign(g.GE.respostas(), {objetivo: o ? o.base : 'saude', nivel: r.nivel, dias_semana: r.dias.length, equipamentos: equipDe(r.lugar)}), m = g.GE.monta(q, hoje());
       if (!m.treinos.length) { A.toast('Não sobrou nenhum exercício com essas respostas. Monte do zero.'); return zero(r); }
@@ -174,5 +174,7 @@
     const v = id => toNum(($('#' + id) || {}).value), p = v('i-peso'); if (!(p > 0)) return;
     conclui({peso_kg: p, peso_meta_kg: v('i-meta') || p, altura_cm: v('i-altura'), data_nascimento: $('#i-nasc').value || null, sexo_biologico_id: $('#i-sexo').value || null, regioes: Array.from(ev.target.querySelectorAll('[data-reg-ini]:checked')).map(el => el.dataset.regIni)});
   }
+  // O que já foi digitado sobrevive a voltar uma tela e ao redesenho que vem quando os dados chegam do banco.
+  if (d) d.addEventListener('input', ev => { const el = ev.target, e = g.__app && ui().ini; if (e && el.closest('form[data-form="inicio"]')) (e.num = e.num || {})[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
   g.IN = {encaixa, recomenda, cria, poeNumeros, comeco, tela, cartaoPlano, cartaoNumeros, semTreino, acao: (n, b) => { try { return acao(n, b); } catch (e) { app().toast(e.message); return true; } }, enviar: ev => { try { enviar(ev); } catch (e) { app().toast(e.message); } }};
 })(typeof window !== 'undefined' ? window : globalThis);
