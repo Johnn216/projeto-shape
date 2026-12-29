@@ -26,9 +26,9 @@
     return erro('função desconhecida: ' + nome, 'PGRST202');
   }
   window.supabase = {createClient(url, chave, opts) {
-    const a = (opts && opts.auth) || {}, principal = !!a.persistSession;
+    const a = (opts && opts.auth) || {}, principal = !!(a.persistSession || a.detectSessionInUrl);      // o cliente da conta aberta, ou o que confere a sessão ao abrir o app
     F.clientes.push({principal, persistSession: !!a.persistSession, storageKey: a.storageKey || null});
-    const sessao = () => principal && F.logado ? {access_token: 'x', user: {id: F.uid, email: F.email}} : null;
+    const sessao = () => principal && F.logado ? {access_token: 'x', refresh_token: 'r', user: {id: F.uid, email: F.email}} : null;
     return {
       auth: {
         getSession: async () => ({data: {session: sessao()}, error: null}),
@@ -38,7 +38,7 @@
           if (F.falhaCadastro) return {data: {user: null, session: null}, error: {message: F.falhaCadastro, status: 429}};
           if (F.convites.indexOf(email) < 0) return {data: {user: null, session: null}, error: {message: 'Database error saving new user', status: 500}};
           F.contas.push(email); F.senhas[email] = password;
-          return {data: {user: {id: 'novo', email}, session: {access_token: 'y', user: {id: 'novo', email}}}, error: null};
+          return {data: {user: {id: 'novo', email}, session: {access_token: 'y', refresh_token: 'r', user: {id: 'novo', email}}}, error: null};
         },
         signOut: async () => { F.chamadas.push({tipo: 'signOut', principal}); return {error: null}; },
         updateUser: async dados => { F.chamadas.push({tipo: 'updateUser', principal, dados}); return {data: {user: {}}, error: null}; },

@@ -175,7 +175,7 @@ test('mesmo treino em dois registros: os dois abrem, com as séries de cada um, 
 
 // ---------- duas pessoas no mesmo aparelho ----------
 const naTela = pag => pag.evaluate(() => document.body.innerText + document.querySelector('#timer').textContent), marca123 = async pag => { await pag.fill('.sr-p [data-tr=c]', '123'); await pag.fill('.sr-p [data-tr=r]', '10'); await feita(pag); await pag.waitForSelector('#timer.on'); assert.match(await pag.textContent('#timer'), /123 kg/); };
-const outraConta = pag => pag.evaluate(() => { localStorage.setItem('falso:uid', 'conta-2'); });
+const outraConta = pag => pag.evaluate(() => { localStorage.removeItem('sb-falso-auth-token'); localStorage.setItem('falso:uid', 'conta-2'); });
 test('sair com o descanso correndo: a próxima série não fica no login nem aparece para a outra conta', async () => {
   const nuvem = criar(), {pag, erros} = await abre({nuvem}); await marca123(pag); await pag.waitForFunction(() => !N.pendentes());
   await pag.evaluate(() => N.sair()); await pag.waitForSelector('form[data-form=login]'); assert.equal(await pag.locator('#timer.on').count(), 0); assert.doesNotMatch(await naTela(pag), /123/); assert.equal(await pag.evaluate(() => sessionStorage.getItem('ps2:descanso')), null);
