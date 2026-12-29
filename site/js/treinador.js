@@ -33,7 +33,8 @@
   const treinos = () => { const p = plano(); return p ? N.de('tb_treino', 'plano_id', p.plano_id).slice().sort(cmp('ordem')) : []; };
   const treinoDoDia = data => { const p = plano(); if (!p) return null; const d = N.por('tb_plano_dia', p.plano_id, U.diaSemana(data)); return d ? N.por('tb_treino', d.treino_id) : null; };
   const prescricao = tid => N.de('tb_treino_exercicio', 'treino_id', tid).slice().sort(cmp('ordem'));
-  const sessaoDe = (tid, data) => N.de('tb_sessao', 'data_sessao', data).find(s => s.treino_id === tid) || null;
+  // Se houver dois do mesmo dia, vale o que tem série feita.
+  const sessaoDe = (tid, data) => { const xs = N.de('tb_sessao', 'data_sessao', data).filter(s => s.treino_id === tid); return (xs.length > 1 && xs.find(s => seriesDaSessao(s.sessao_id).some(feita))) || xs[0] || null; };
   const sessoesDoDia = data => N.de('tb_sessao', 'data_sessao', data);
   const exDaSessao = sid => N.de('tb_sessao_exercicio', 'sessao_id', sid).slice().sort(cmp('ordem'));
   const seriesDe = seid => N.de('tb_serie', 'sessao_exercicio_id', seid).slice().sort(cmp('ordem'));

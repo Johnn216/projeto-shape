@@ -387,6 +387,59 @@
     return r;
   }
 
+  // ---------- o mesmo treino registrado em dois aparelhos sem internet ----------
+  // Cada um criou o seu, com ids diferentes. Dois treinos de propósito também existem, então o app só oferece: quem junta é a pessoa.
+  const guardada = nome => { let m = []; const k = () => 'ps2:' + nome + ':' + N.uid; return {ler: () => { try { return JSON.parse(localStorage.getItem(k()) || '[]') || []; } catch (e) { return m; } }, poe: xs => { m = xs.slice(-30); try { localStorage.setItem(k(), JSON.stringify(m)); } catch (e) { /* fica na memória */ } }}; };
+  const separados = guardada('separados'), juntados = guardada('juntados'), par = (a, b) => [a.sessao_id, b.sessao_id].sort().join('|');
+  const temFeita = sid => T.seriesDaSessao(sid).some(feita), batimento = s => N.por('tb_batimento_sessao', s.sessao_id);
+  // Já juntado e sem nenhuma série, à espera de sair do banco: não aparece mais. Se outro aparelho puser série nele, volta a aparecer.
+  const juntado = sid => juntados.ler().includes(sid) && !temFeita(sid);
+  function repetido(s) {
+    if (!s || !s.treino_id || !temFeita(s.sessao_id)) return null; const sep = separados.ler();
+    return T.sessoesDoDia(s.data_sessao).find(x => x.sessao_id !== s.sessao_id && x.treino_id === s.treino_id && temFeita(x.sessao_id) && !sep.includes(par(s, x)) && !(batimento(s) && batimento(x))) || null;
+  }
+  const separa2 = (a, b) => separados.poe(separados.ler().concat(par(a, b)));
+  const somaNota = (a, b) => !b || a === b ? a || null : !a ? b : a + '\n' + b;
+  // Passa tudo que foi feito para o treino que começou primeiro. Nenhuma série é apagada nem copiada: a mesma linha muda de treino.
+  // As escolhas são as mesmas em qualquer aparelho, para dois juntarem ao mesmo tempo e chegarem no mesmo resultado. Devolve o treino que fica ou {erro}.
+  function juntaTreinos(a, b) {
+    const quando = s => Date.parse(s.iniciada_em || s.criado_em || '') || Infinity, [fica, sai] = [a, b].sort((x, y) => quando(x) - quando(y) || (x.sessao_id < y.sessao_id ? -1 : 1));
+    const nota = somaNota(fica.observacao, sai.observacao); if (nota && nota.length > 600) return {erro: 'As notas dos dois treinos juntas passam de 600 letras. Encurte uma delas e tente de novo.'};
+    // horário: do começo do primeiro ao fim do último; o tempo entre um e outro, sem treino, entra como pausa
+    const tempo = s => { const fs = T.seriesDaSessao(s.sessao_id).filter(feita).map(x => Date.parse(x.concluida_em)).sort((x, y) => x - y), curso = emCurso(s), ini = s.iniciada_em ? Date.parse(s.iniciada_em) : null;
+      return {curso, ini, fim: s.concluida_em ? Date.parse(s.concluida_em) : curso ? Date.now() : Math.max(ini || 0, fs[fs.length - 1]), pausa: curso ? pausaSeg(s, Date.now()) : s.pausa_segundos || 0}; };
+    const t1 = tempo(fica), t2 = tempo(sai), aberto = t1.curso || t2.curso, vao = t1.ini && t2.ini ? Math.max(0, Math.max(t1.ini, t2.ini) - Math.min(t1.fim, t2.fim)) : 0;
+    const pausa = Math.min(86400, vao ? t1.pausa + t2.pausa + Math.round(vao / 1000) : Math.min(t1.pausa, t2.pausa));
+    const livres = T.exDaSessao(fica.sessao_id); let ordem = livres.reduce((n, x) => Math.max(n, x.ordem), 0);
+    T.exDaSessao(sai.sessao_id).forEach(se => {
+      const dele = T.seriesDe(se.sessao_exercicio_id).filter(feita), k = livres.findIndex(x => x.exercicio_id === se.exercicio_id && (x.treino_exercicio_id || null) === (se.treino_exercicio_id || null)), par0 = livres[k];
+      const meu = par0 ? T.seriesDe(par0.sessao_exercicio_id) : [], obs = par0 && somaNota(par0.observacao, se.observacao);
+      if (par0 && meu.filter(feita).length + dele.length <= LIM.series && !(obs && obs.length > 300)) {
+        livres.splice(k, 1); if (obs && obs !== par0.observacao) N.grava('tb_sessao_exercicio', Object.assign({}, par0, {observacao: obs})); if (!dele.length) return;
+        // feitas na ordem em que aconteceram; por fazer, só o que ainda falta para o planejado
+        const meus = meu.filter(feita), feitas = [], normal = x => !aquec(x) && !drop(x), cedo = (x, y) => Date.parse(x.concluida_em) <= Date.parse(y.concluida_em), outras = dele.slice();
+        while (meus.length || outras.length) feitas.push(!outras.length || (meus.length && cedo(meus[0], outras[0])) ? meus.shift() : outras.shift());
+        const falta = Math.max(0, Math.min(LIM.series - feitas.length, meu.filter(normal).length - feitas.filter(normal).length)), resto = meu.filter(x => !feita(x));
+        while (resto.length && (resto.filter(normal).length > falta || !normal(resto[0]))) N.apaga('tb_serie', resto.shift());
+        feitas.concat(resto).forEach((x, i) => { if (x.sessao_exercicio_id !== par0.sessao_exercicio_id || x.ordem !== i + 1) N.grava('tb_serie', Object.assign({}, x, {sessao_exercicio_id: par0.sessao_exercicio_id, ordem: i + 1})); });
+      } else if (dele.length || se.observacao || !livres.some(x => se.treino_exercicio_id && x.treino_exercicio_id === se.treino_exercicio_id)) N.grava('tb_sessao_exercicio', com(Object.assign({}, se, {sessao_id: fica.sessao_id, ordem: ++ordem}), 'grupo_superserie' in se ? {grupo_superserie: null} : {}));
+    });
+    const bt = batimento(sai); if (bt) N.grava('tb_batimento_sessao', Object.assign({}, bt, {sessao_id: fica.sessao_id}));
+    const o = {iniciada_em: fica.iniciada_em || sai.iniciada_em || null, observacao: nota, esforco_percebido: Math.max(fica.esforco_percebido || 0, sai.esforco_percebido || 0) || null, concluida_em: aberto ? null : new Date(Math.max(t1.fim, t2.fim)).toISOString()};
+    const r = N.grava('tb_sessao', com(Object.assign({}, fica, o), {pausa_segundos: pausa || ('pausa_segundos' in fica ? 0 : null), pausada_em: null, prontidao_aplicada: fica.prontidao_aplicada || sai.prontidao_aplicada, eh_deload: fica.eh_deload || sai.eh_deload}));
+    esquece(fica.sessao_id); esquece(sai.sessao_id); juntados.poe(juntados.ler().filter(x => x !== sai.sessao_id).concat(sai.sessao_id)); limpaJuntados(); return r;
+  }
+  // O treino que ficou vazio só sai depois que as séries mudadas chegaram ao banco e uma descida nova confirmou que ninguém gravou nele.
+  // Apagar antes levaria junto, no banco, o que ainda estava ligado a ele.
+  let limpando = null;
+  function limpaJuntados() {
+    if (limpando || !juntados.ler().length) return limpando || Promise.resolve();
+    const tira = () => { juntados.ler().forEach(sid => { const s = N.por('tb_sessao', sid); if (s && !temFeita(sid)) N.apagaArvore('tb_sessao', s); }); juntados.poe([]); };
+    if (N.modo !== 'nuvem') { tira(); return Promise.resolve(); }
+    if (N.pendentes()) return Promise.resolve();
+    return limpando = N.baixar().then(ok => { if (ok && !N.pendentes()) tira(); }).finally(() => { limpando = null; });
+  }
+
   g.RT = {LIM, MEDIDAS, TIPOS, pronto, com, medida, segDe, equipDe, passoCarga, tempoTxt, tempoUn, leTempo, distTxt, aquec, drop, conta, pendente, pendentes, rotuloSerie, grupoDe, seguinte, retoma, descansoDe, naUnidade, dica, previsto, curto, valores,
-    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, poeNaConta, limpaVariacao, tiraVariacoes, linhaEx, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo};
+    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, poeNaConta, limpaVariacao, tiraVariacoes, linhaEx, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, alvoDe, faixaTxt, feitoComo, repetido, juntaTreinos, separaTreinos: separa2, juntado, limpaJuntados};
 })(typeof window !== 'undefined' ? window : globalThis);

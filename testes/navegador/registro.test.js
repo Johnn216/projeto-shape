@@ -159,3 +159,18 @@ test('tipo de série escolhido: o texto pequeno tem contraste de pelo menos 4,5 
     r.forEach((c, i) => { if (c < 4.5) ruins.push([modo, preto, cor, i, +c.toFixed(2)]); }); }
   assert.deepEqual(ruins, []); assert.deepEqual(erros, []);
 });
+
+// Dois aparelhos sem internet: a mesma rotina começada em cada um, com séries nos dois.
+const emDois = () => { const U = N.U, t = T.treinoDoDia(U.hoje()) || T.treinos()[0]; [['2026-12-28T09:00:00Z', 2], ['2026-12-28T09:30:00Z', 3]].forEach(([ini, q]) => { const e = RT.gravaRascunho(RT.rascunho(U.hoje(), t.treino_id)); N.grava('tb_sessao', Object.assign({}, e.sessao, {iniciada_em: ini}));
+  e.itens[0].series.slice(0, q).forEach((x, i) => N.grava('tb_serie', Object.assign({}, x, {carga_kg: 40 + q, repeticoes: 10, rir: 2, concluida_em: new Date(Date.parse(ini) + (i + 1) * 12e4).toISOString()}))); }); };
+const contagem = pag => pag.evaluate(() => [N.linhas('tb_sessao').length, N.linhas('tb_serie').filter(T.feita).length]);
+test('mesmo treino em dois registros: o app oferece, junta com um toque e guarda todas as séries', async () => {
+  const {pag, erros} = await abre({tela: {width: 320, height: 740}, antes: emDois}); await pag.waitForTimeout(300); assert.ok(await pag.evaluate(() => { const r = document.querySelector('.trn-dup').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight / 2; }), 'a pergunta aparece sem rolar'); assert.match(await pag.textContent('.trn-dup'), /está em dois registros.*(2 séries e o outro.*3 séries|3 séries e o outro.*2 séries)/s); assert.deepEqual(await contagem(pag), [2, 5]);
+  assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= innerWidth && Array.from(document.querySelectorAll('.trn-dup button')).every(b => b.getBoundingClientRect().height >= 44)));
+  await pag.click('[data-a=tr-junta-dois]'); await pag.waitForSelector('.trn-dup', {state: 'detached'}); assert.deepEqual(await contagem(pag), [1, 5]); assert.match(await pag.textContent('.trn-ct'), /^5\//); assert.deepEqual(erros, []);
+});
+test('mesmo treino em dois registros: quem fez dois de propósito fica com os dois, e o app não pergunta de novo', async () => {
+  const {pag, erros} = await abre({antes: emDois}); await pag.click('[data-a=tr-separa-dois]'); await pag.waitForSelector('.trn-dup', {state: 'detached'}); assert.deepEqual(await contagem(pag), [2, 5]);
+  await pag.evaluate(() => { location.hash = 'hoje'; }); await pag.waitForSelector('.trn', {state: 'detached'}); await pag.evaluate(() => { location.hash = 'treino'; }); await pag.waitForSelector('.trn-nome'); assert.equal(await pag.locator('.trn-dup').count(), 0);
+  await pag.click('[data-a=tr-escolha]'); assert.equal(await pag.locator('[data-a=tr-abre]').count(), 2); assert.deepEqual(erros, []);
+});
