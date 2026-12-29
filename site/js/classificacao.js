@@ -6,7 +6,7 @@
   // ---------- parâmetros das regras (um lugar só) ----------
   const R = {
     janela: 56, recente: 28, minTendencia: 4, minDiasTendencia: 14, minParado: 6, minRecente: 3, minAntes: 2,
-    sobePct: 2, caiPct: 3, paradoPct: 1, margemPct: 2.5,   // variação em 4 semanas; a margem é uma repetição a mais, que é oscilação normal
+    sobePct: 2, paradoPct: 1, margemPct: 2.5,   // variação em 4 semanas; a margem é uma repetição a mais, que é oscilação normal
     folgaTempo: 3,                                         // exercício por tempo ou distância oscila mais: os mesmos limites, três vezes maiores
     pausaDias: 14, pausaVezes: 2.5, voltaDias: 28, voltaPct: 97, semTreinar: 21,
     comparaPct: 1, comparaVolumePct: 5,
@@ -23,7 +23,7 @@
   const naUn = v => un() === 'lb' ? v / LB : v, inteiroTxt = v => num(naUn(v), 0) + ' ' + un();   // força estimada e volume, sem casas
 
   // ---------- memória: vale até alguma tabela de treino mudar (N.linhas devolve outra lista a cada mudança) ----------
-  const DEPENDE = ['tb_serie', 'tb_sessao', 'tb_sessao_exercicio', 'tb_exercicio', 'tb_medicao', 'tb_fase', 'tb_perfil'];
+  const DEPENDE = ['tb_serie', 'tb_sessao', 'tb_sessao_exercicio', 'tb_exercicio', 'tb_medicao', 'tb_fase', 'tb_perfil', 'tb_treino_exercicio'].concat(N.tem && N.tem('tb_ciclo') ? ['tb_ciclo'] : []);
   let refs = [], memo = new Map();
   function guarda(chave, f) {
     const agora = DEPENDE.map(t => N.linhas(t));
@@ -172,8 +172,8 @@
     for (let i = iv.length - 1; i >= 0; i--) { const outros = iv.filter((_, j) => j !== i), m = mediana(outros); if (iv[i] >= R.pausaDias && (m == null || iv[i] > m * R.pausaVezes)) return {i: i + 1, dias: iv[i], voltouEm: ss[i + 1].data}; }
     return null;
   }
-  // Uma classe só por exercício. "pontos" é a melhor série de cada treino: [{data, v, deload}], em ordem.
-  function classifica(pontos, data, folga) {
+  // Uma classe só por exercício. "pontos" é a força de cada treino: [{data, v, deload}], em ordem. "quedaPct" vem de T.quedas: só a conta única diz que caiu; a tendência daqui serve para subir e parar.
+  function classifica(pontos, data, folga, quedaPct) {
     const f = folga || 1, ss = pontos.filter(p => p.data <= data), o = {classe: 'sem_dados', motivo: 'nunca', variacaoPct: null, mudouPct: null, semanas: null, sessoes: ss.length, pausa: null, diasSemTreinar: null, diasSemMelhora: null};
     if (!ss.length) return o;
     o.diasSemTreinar = diasEntre(ss[ss.length - 1].data, data);
@@ -187,10 +187,11 @@
       else ps = depois;                                                                              // não recuperou em 4 semanas: conta daqui em diante
     }
     ps = ps.filter(p => !p.deload && p.data > addDias(data, -R.janela));
+    if (ps.some(p => p.anotada === false)) ps = ps.map(p => Object.assign({}, p, {v: p.feito}));      // faltou anotar a sobra em algum: todos pelo que foi feito
     o.usadas = ps.length;
     if (ps.length < R.minTendencia || diasEntre(ps[0].data, ps[ps.length - 1].data) < R.minDiasTendencia) { o.motivo = 'poucas_sessoes'; return o; }
     const m = mediana(ps.map(p => p.v)), inc = inclinacao(ps), v4 = m > 0 ? inc * 28 / m * 100 : 0, melhor = maxDe(ps.map(p => p.v));
-    const corte = addDias(data, -R.recente), rec = ps.filter(p => p.data > corte), ant = ps.filter(p => p.data <= corte), refAnt = mediana(ps.slice(0, -2).map(p => p.v));
+    const corte = addDias(data, -R.recente), rec = ps.filter(p => p.data > corte), ant = ps.filter(p => p.data <= corte);
     // variacaoPct é o ritmo, que decide a classe. O que a tela mostra é quanto a mesma tendência mudou de ponta a ponta, com o período de onde saiu.
     const dias = diasEntre(ps[0].data, ps[ps.length - 1].data), inicio = m - inc * dias / 2;
     o.mudouPct = inc * dias / (inicio > 0 ? inicio : m || 1) * 100; o.semanas = Math.round(dias / 7);
@@ -198,23 +199,26 @@
     const dadosParado = ps.length >= R.minParado && rec.length >= R.minRecente && ant.length >= R.minAntes, melhorAnt = maxDe(ant.map(p => p.v)), melhorRec = maxDe(rec.map(p => p.v));
     const parouDeSubir = dadosParado && melhorRec <= melhorAnt + EPS && inclinacao(rec) * 28 / m * 100 < R.paradoPct * f;
     o.variacaoPct = v4; o.diasSemMelhora = diasEntre(ps.find(p => p.v >= melhor - EPS).data, data);
-    if (v4 <= -R.caiPct * f && ps.slice(-2).every(p => p.v < refAnt)) { o.classe = 'caindo'; o.motivo = 'tendencia'; }
+    if (quedaPct != null) { o.classe = 'caindo'; o.motivo = 'queda'; o.quedaPct = quedaPct; }
     else if (v4 >= R.sobePct * f && !parouDeSubir) { o.classe = 'avancando'; o.motivo = 'tendencia'; }
     else if (parouDeSubir || (dadosParado && v4 < R.paradoPct * f && melhorRec <= melhorAnt * (1 + R.margemPct * f / 100))) { o.classe = 'parado'; o.motivo = 'sem_melhora'; }
     else { o.classe = 'estavel'; o.motivo = 'oscilacao'; }
     return o;
   }
   const folgaDe = tipo => tipo === 'tempo' || tipo === 'distancia' ? R.folgaTempo : 1;
-  const pontosDe = exId => guarda('p:' + exId, () => { const tipo = tipoDe(exId); return sessoes(exId).map(s => { const b = s.series.reduce((a, x) => forcaDe(x, tipo) > forcaDe(a, tipo) ? x : a); return {data: s.data, sessao_id: s.sessao_id, v: forcaDe(b, tipo), serie: b, deload: s.deload}; }).filter(p => p.v > 0); });
+  // A força de cada treino vem da conta única do Treinador. Só entra a sobra que a pessoa anotou: a presumida pelo ciclo diminui toda semana e esconderia quem está subindo.
+  const capsDe = exId => guarda('p:' + exId, () => T.capacidades(exId)), quedasEm = data => guarda('q:' + data, () => T.quedas(data));
+  const pontosDe = exId => { const cs = capsDe(exId); return cs.map(c => ({data: c.data, sessao_id: c.sessao_id, v: c.c, feito: c.feito, anotada: c.anotada, deload: c.leve})); };
   const pct = x => { const v = Math.round(x * 10) / 10 || 0; return (v > 0 ? '+' : '') + num(v, 1) + '%'; };   // sem "-0,0%"
   function motivoTxt(c) {
     if (c.classe === 'sem_dados') return c.motivo === 'nunca' ? 'Ainda sem treino.' : c.motivo === 'sem_treinar' ? 'Sem treinar há ' + c.diasSemTreinar + ' dias.' : 'Precisa de ' + R.minTendencia + ' treinos em 2 semanas ou mais para ver a tendência.';
     if (c.classe === 'voltando') return 'De volta depois de ' + c.pausa.dias + ' dias, ' + num(c.pausa.faltaPct, 0) + '% abaixo de antes. É esperado e não conta como queda.';
     if (c.classe === 'parado') return 'Sem melhora de verdade nas últimas 4 semanas.';
-    return pct(c.mudouPct) + ' em ' + c.semanas + ' semanas.';
+    if (c.classe === 'caindo') return pct(c.quedaPct) + ' nas últimas 2 semanas, contra as 4 anteriores.';
+    return c.mudouPct < 0 ? 'Oscilando, sem mudança clara em ' + c.semanas + ' semanas.' : pct(c.mudouPct) + ' em ' + c.semanas + ' semanas.';
   }
   const classe = (exId, data) => { const d = data || U.hoje(); return guarda('c:' + exId + ':' + d, () => {
-    const tipo = tipoDe(exId), c = classifica(pontosDe(exId), d, folgaDe(tipo));
+    const tipo = tipoDe(exId), c = classifica(pontosDe(exId), d, folgaDe(tipo), quedasEm(d)[exId]);
     return Object.assign({id: exId, nome: (N.por('tb_exercicio', exId) || {}).nome || 'Exercício', tipo}, c, {rotulo: CLASSES[c.classe].nome, tom: CLASSES[c.classe].tom, texto: motivoTxt(c)}); }); };
   const URGENCIA = ['caindo', 'parado', 'voltando', 'avancando', 'estavel', 'sem_dados'];
   // Exercícios treinados nas últimas 8 semanas, com o que pede atenção primeiro.
@@ -231,8 +235,8 @@
       const todas = sessoes(id), i = todas.findIndex(x => x.sessao_id === sid); if (i < 0) return null;
       const tipo = tipoDe(id), f = folgaDe(tipo), ant = todas.slice(0, i).filter(x => !x.deload).pop(), o = {id, nome: (N.por('tb_exercicio', id) || {}).nome, tipo, situacao: 'novo', forcaPct: null, volumePct: null, volume: soma(todas[i].series.map(x => volumeDe(x, tipo))), volumeAntes: null, dataAntes: null};
       if (!ant) return o;
-      const fa = maxDe(ant.series.map(x => forcaDe(x, tipo))), fh = maxDe(todas[i].series.map(x => forcaDe(x, tipo))); o.volumeAntes = soma(ant.series.map(x => volumeDe(x, tipo))); o.dataAntes = ant.data;
-      o.forcaPct = fa > 0 ? (fh - fa) / fa * 100 : 0; o.volumePct = o.volumeAntes > 0 ? (o.volume - o.volumeAntes) / o.volumeAntes * 100 : null;
+      const cs = capsDe(id), ca = cs.find(x => x.sessao_id === ant.sessao_id), ch = cs.find(x => x.sessao_id === sid); o.volumeAntes = soma(ant.series.map(x => volumeDe(x, tipo))); o.dataAntes = ant.data;
+      o.forcaPct = ca && ch ? T.entreTreinos(ca, ch) : 0; o.volumePct = o.volumeAntes > 0 ? (o.volume - o.volumeAntes) / o.volumeAntes * 100 : null;
       const v = o.volumePct || 0;
       o.situacao = o.forcaPct > R.comparaPct * f ? 'melhor' : o.forcaPct < -R.comparaPct * f ? 'pior' : v >= R.comparaVolumePct ? 'melhor' : v <= -R.comparaVolumePct ? 'pior' : 'igual';
       return o;
