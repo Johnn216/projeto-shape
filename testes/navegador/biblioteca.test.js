@@ -84,8 +84,8 @@ test('a página do exercício abre do plano, do treino, do editor, do histórico
   await pag.fill('#ex-anot', 'banco no 4'); await pag.locator('#ex-anot').blur();
   await confere('plano');
   assert.equal(await pag.evaluate(id => window.N.por('tb_exercicio', id).anotacao, ex.id), 'banco no 4');
-  await pag.click('[data-a=ed-abrir]'); await pag.locator(sel).first().click(); await confere('editor'); await pag.click('[data-a=ed-cancelar]');
-  await aba(pag, 'evolucao'); await pag.locator('[data-cl=classes] ' + sel).first().click(); await confere('evolução');
+  await pag.click('[data-a=ed-abrir]'); await pag.locator('[data-a=ed-x-mais]', {hasText: ex.nome}).first().click(); await pag.locator(sel).first().click(); await confere('editor'); await pag.click('[data-a=ed-cancelar]');
+  await aba(pag, 'evolucao'); await pag.click('[data-a=ev-sec][data-v=classes]'); await pag.locator('[data-cl=classes] ' + sel).first().click(); await confere('evolução');
   await pag.evaluate(() => { location.hash = 'historico'; }); await pag.locator('[data-a=ht-abrir]').first().click(); await pag.locator('.ht-det ' + sel).first().click(); await confere('histórico');
   await aba(pag, 'treino');
   await pag.evaluate(id => { const {T} = window; window.__app.E.ui.treinoSel = T.treinos()[0].treino_id; window.__app.render(true); }, ex.id);
