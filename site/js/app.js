@@ -336,7 +336,15 @@
     if (el.dataset.reg) return mexeuDor(el);
     if (el.type === 'range') { const o = $('#' + el.id + '-o'); if (o) o.textContent = el.value; }
   });
-  main.addEventListener('pointerup', ev => { if (ev.target.type === 'range' && ev.target.dataset.reg) mexeuDor(ev.target); });      // tocar no número em que o controle já está também é dar a nota
+  // Tocar no número em que o controle já está também é dar a nota. Rolar a tela com o dedo em cima dele, não: o navegador muda o controle já no toque, então a nota de antes volta.
+  let dedoDor = null; const controleDor = ev => ev.target.type === 'range' && !!ev.target.dataset.reg;
+  main.addEventListener('pointerdown', ev => { if (controleDor(ev)) { const o = $('#' + ev.target.id + '-o'); dedoDor = {el: ev.target, x: ev.clientX, y: ev.clientY, valor: ev.target.value, mexeu: ev.target.dataset.mexeu, txt: o ? o.textContent : ''}; } });
+  const soltaDor = ev => {
+    if (!controleDor(ev)) return; const p = dedoDor, el = ev.target, dy = p ? Math.abs(ev.clientY - p.y) : 0; dedoDor = null;
+    if (!p || p.el !== el || (ev.type === 'pointerup' && !(ev.pointerType === 'touch' && dy > 12 && dy > Math.abs(ev.clientX - p.x)))) { if (ev.type === 'pointerup') mexeuDor(el); return; }
+    const o = $('#' + el.id + '-o'); el.value = p.valor; if (!p.mexeu) delete el.dataset.mexeu; if (o) o.textContent = p.txt;
+  };
+  main.addEventListener('pointerup', soltaDor); main.addEventListener('pointercancel', soltaDor);
   main.addEventListener('change', ev => {
     if (ev.target.dataset.ed && window.ED.campo(ev)) return;
     if (ev.target.dataset.dt && window.DT.campo(ev)) return;
@@ -370,7 +378,7 @@
     if (f === 'checkin') { const sg = segundaDe(h), ck = N.linhas('tb_checkin_semanal').find(x => x.data_inicio_semana === sg), id = ck ? ck.checkin_semanal_id : U.uuid();
       N.grava('tb_checkin_semanal', {checkin_semanal_id: id, data_inicio_semana: sg, observacao: $('#ck-nota').value.trim().slice(0, 600) || null, registrado_em: ck ? ck.registrado_em : U.agora()});
       ev.target.querySelectorAll('[data-dim]').forEach(el => N.grava('tb_checkin_resposta', {checkin_semanal_id: id, dimensao_bem_estar_id: el.dataset.dim, nota: +el.value}));
-      gravaDores(ev.target, 'dia_a_dia', sg); render(true); toast('Check-in salvo.'); }
+      gravaDores(ev.target, 'dia_a_dia', h); render(true); toast('Check-in salvo.'); }
     else if (f === 'metas') { let n = 0; ev.target.querySelectorAll('[data-ind]').forEach(el => { const x = toNum(el.value), at = +(T.metaLinha(el.dataset.ind, h) || {}).valor, i = N.por('tb_indicador', el.dataset.ind); if (x == null || (x === at && (!el.dataset.mexeu || T.meta(el.dataset.ind, h) === at))) return; if (i && (x < i.valor_minimo || x > i.valor_maximo)) return toast(i.nome + ' fora da faixa.'); defineMeta(el.dataset.ind, x, 'usuario', null); n++; }); render(true); toast(n ? 'Metas salvas.' : 'Nada mudou.'); }
     else if (f === 'perfil') { N.grava('tb_perfil', Object.assign({}, T.perfil(), {nome_exibicao: ($('#p-nome').value || '').trim().replace(/\s+/g, ' ').slice(0, 60) || null, altura_cm: v('p-altura'), data_nascimento: $('#p-nasc').value || null, sexo_biologico_id: $('#p-sexo').value || null})); render(true); toast('Perfil salvo.'); }
   });
