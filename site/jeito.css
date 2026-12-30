@@ -3,14 +3,17 @@
 /* ---------- cantos ---------- */
 :root[data-cantos="redondos"]{--radius:16px;--radius-sm:12px;--radius-lg:22px}
 :root[data-cantos="retos"]{--radius:0px;--radius-sm:0px;--radius-lg:0px}
-:root[data-cantos] :is(.card,.tile,.btn,.seg,.pick,.dia,.coach,#toast){border-radius:var(--radius)}
+:root[data-cantos] :is(.card,.tile){border-radius:var(--radius-lg)}
+:root[data-cantos] :is(.btn,.seg,.pick,.dia,.coach,#toast){border-radius:var(--radius)}
 :root[data-cantos] :is(.campo input,.campo select,.campo textarea,.troca input,.troca select,.set input,.set select,.mini input,.mini select,#timer button,#novo button){border-radius:var(--radius-sm)}
-:root[data-cantos="retos"] :is(.pill,.chip,.barra,.barra i,.regua,.nuvem){border-radius:0}
+:root[data-cantos="retos"] :is(.pill,.chip,.barra,.barra i,.regua,.nuvem,.seg button,.in-op,.tile){border-radius:0}
+:root[data-cantos="retos"] #app[data-tela="hoje"]>.hero{border-radius:0}
 :root[data-cantos] .sec:not(.solta)>.sec-c>.card{border-radius:0}
 :root[data-cantos="redondos"] .coach{padding-left:16px}
 
 /* ---------- a cor da pessoa também nos treinos ---------- */
-:root[data-treinos="cor"] :is(.t-push,.t-pull,.t-pernas){--pc:var(--accent)}
+:root[data-treinos="cor"] :is(.t-push,.t-pull,.t-pernas){--pc:var(--accent);--pb:var(--accent);--on-b:var(--on-accent)}
+:root[data-treinos="cor"] #app[data-tela="hoje"]>.hero:is(.t-push,.t-pull,.t-pernas) .btn.pri{color:var(--accent)}
 
 /* ---------- fala ---------- */
 .fala{font-size:16px;line-height:1.4;max-width:min(34ch,calc(100vw - 136px))}
@@ -55,7 +58,7 @@ button.jt-n{cursor:pointer}
 .fc-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px}
 .fc-ct{display:flex;align-items:baseline;gap:12px;font-size:14px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .fc-ct b{font:900 26px/1 var(--display);color:var(--ink)}
-.trn-fc .exr{padding:12px;gap:12px;overflow:visible;border-left-width:1px;border-top:5px solid var(--pc)}
+.trn-fc .exr{padding:12px;gap:12px;overflow:visible}
 .fc-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;margin:0 -6px;text-align:center}
 .fc-nav .nota{font-variant-numeric:tabular-nums}
 .fc-nome{font:900 clamp(24px,7.4vw,34px)/1 var(--display);overflow-wrap:anywhere;text-wrap:balance}
@@ -89,6 +92,5 @@ body.em-foco #timer b{font-size:64px;min-width:112px}
 body.em-foco #timer button{height:52px}
 @media (max-width:1079px) and (max-height:700px){.trn-fc .stp-b,.trn-fc .stp label{height:70px}.trn-fc .stp input{height:46px;font-size:50px}}
 .trn-fc .sr-an-c:empty{display:none}
-.trn-fc .exr.aberto{border-left-color:var(--line)}
 .fc-mais .exr-ms{padding-top:4px}.fc-mais .exr-at{margin-top:4px}
 @media (max-width:350px){.trn-fc .stp{grid-template-columns:58px minmax(0,1fr) 58px}.trn-fc .stp label span{font-size:11px;letter-spacing:.02em;text-align:center}}

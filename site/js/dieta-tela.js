@@ -223,11 +223,11 @@
     const fechar = d === h && nut.n && falta > 10 && !pend && !u.editar ? D.fecharProteina(falta, excluidos()) : [];
     const outros = porTipo[''] || [];
     // Em tela larga a grade vira duas colunas (layout.css): refeições à esquerda, resumo do cardápio e registro avulso à direita.
-    return `<div class="col grade dt"><div class="navdia"><button type="button" class="btn sm" data-a="dieta-dia" data-n="-1" aria-label="Dia anterior">‹</button><b>${d === h ? 'Hoje' : d === U.addDias(h, 1) ? 'Amanhã' : U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d)}</b><button type="button" class="btn sm" data-a="dieta-dia" data-n="1" aria-label="Próximo dia"${d >= limite() ? ' disabled' : ''}>›</button></div>
+    return `<div class="col grade dt"><div class="navdia"><button type="button" class="btn sm" data-a="dieta-dia" data-n="-1" aria-label="Dia anterior">${g.PECAS.icone('antes')}</button><b>${d === h ? 'Hoje' : d === U.addDias(h, 1) ? 'Amanhã' : U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d)}</b><button type="button" class="btn sm" data-a="dieta-dia" data-n="1" aria-label="Próximo dia"${d >= limite() ? ' disabled' : ''}>${g.PECAS.icone('depois')}</button></div>
       <div class="dt-res">${frente ? '<p class="faixa dt-aviso">O que está planejado para este dia. Dá para trocar alimentos desde já.</p>' : resumo(d, nut, m)}${u.editar || frente ? '' : cartaoDia(d)}${pl.length && !u.editar ? g.COMPRAS.atalhos() : ''}</div>
+      ${!itens().length && !u.prefs ? `<div class="coluna dt-monta">${formPrefs(m, true)}</div>` : ''}
       <div class="coluna">${u.editar ? '<p class="faixa dt-aviso">Editando ' + (semanal() ? 'só o cardápio de ' + nomeDia(d) : 'o cardápio') + ': mude quantidades, tire ou adicione alimentos. Nada aqui conta como comido.</p>' : ''}
       ${d === h && !u.editar && !u.prefs ? cartaoAjuste() : ''}
-      ${!itens().length && !u.prefs ? formPrefs(m, true) : ''}
       ${tipos.map(t => cartaoRefeicao(t, d, pl.filter(it => it.tipo_refeicao_id === t), porTipo[t] || [], t === vez)).join('')}</div>
       <div class="coluna dt-lado">${outros.length ? `<section class="card"><h2>Outros registros</h2><div class="dt-lista">${outros.map(r => linhaComida(r, true)).join('')}</div></section>` : ''}
       ${fechar.length ? `<section class="card"><h2>Para fechar a proteína</h2><p class="nota">Faltam ${num(falta, 0)} g. Qualquer uma destas opções resolve; toque para registrar.</p><div class="pk">${fechar.map(f => { const a = D.alimento(f.alimento_id);

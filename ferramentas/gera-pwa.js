@@ -24,7 +24,7 @@ const FUNDO = '#131518', TRACO = '#F5B91A';
 
     // ---- telas: conta de demonstração recém-criada, tema escuro
     const abre = async (viewport, deviceScaleFactor) => {
-      const ctx = await nav.newContext({viewport, deviceScaleFactor, locale: 'pt-BR', colorScheme: 'dark'}), pag = await ctx.newPage();
+      const ctx = await nav.newContext({viewport, deviceScaleFactor, locale: 'pt-BR', colorScheme: 'dark', reducedMotion: 'reduce'}), pag = await ctx.newPage();
       await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== '127.0.0.1') return r.abort(); return u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); });
       await pag.goto(srv.url); await monta(pag);
       await pag.evaluate(() => document.fonts.ready);
