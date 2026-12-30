@@ -45,6 +45,8 @@ revoke all on function privado.fn_avisos_devidos(timestamptz), privado.fn_avisos
 -- ---------- água gole a gole ----------
 -- O app gravava o total do dia em tb_medicao, e o total de um aparelho apagava o do outro. Agora cada toque é uma linha, com código criado no aparelho: reenviar não repete, desfazer apaga só a linha dela.
 -- eh_total: a pessoa escreveu o total do dia. Vale no lugar do que veio antes, e os goles seguintes somam nele.
+-- Ninguém grava medida até o fim desta transação: água que entrasse entre a cópia, mais abaixo, e os gatilhos ficaria fora da soma. Quem estava gravando termina antes; quem chega espera uns instantes, e ler continua livre.
+lock table public.tb_medicao in share row exclusive mode;
 create table public.tb_agua (
   agua_id uuid primary key default gen_random_uuid(),
   usuario_id uuid not null default auth.uid() references auth.users (id) on delete cascade,

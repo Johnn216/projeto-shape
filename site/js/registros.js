@@ -103,7 +103,7 @@
     // passos: "8 mil passos", "passos 7.500"
     const passos = (a, mil) => { poe('passos', Math.round(n(a) * (mil ? 1000 : 1))); }; tira(new RegExp(NUM + '\\s*(mil)?\\s*passos\\b'), (_, a, m) => passos(a, m)); tira(new RegExp('\\bpassos\\b[^\\d;]{0,6}' + NUM + '(\\s*mil\\b)?'), (_, a, m) => passos(a, m));
     // água soma ao que já foi bebido: "500 ml", "2 copos", "1,5 litro de água". Outra bebida não entra.
-    const agua = ml => { if (!(ml > 0 && ml <= 15000)) return false; const x = itens.find(i => i.tipo === 'agua'); if (x) x.ml += Math.round(ml); else itens.push({tipo: 'agua', ml: Math.round(ml)}); }, BEBE = '(?:\\b(?:bebi|tomei|agua)\\b[ :]*(?:mais |de )?)?', OUTRA = '(?!\\s*de (?!agua))(?:\\s*de agua\\b)?';
+    const agua = q => { const ml = Math.round(q); if (!(ml > 0 && ml <= 15000)) return false; const x = itens.find(i => i.tipo === 'agua'); if (x) x.ml += ml; else itens.push({tipo: 'agua', ml}); }, BEBE = '(?:\\b(?:bebi|tomei|agua)\\b[ :]*(?:mais |de )?)?', OUTRA = '(?!\\s*de (?!agua))(?:\\s*de agua\\b)?';
     // Outra bebida sai antes, com a quantidade dela: escrita antes ("2 copos de cerveja") ou depois ("cerveja 500 ml").
     const sobra = []; s = s.replace(new RegExp('(?:(?:' + NUM + '\\s*)?\\b(?:ml|litros?|lt?|copos?|garrafas?|latas?|xicaras?)\\s*(?:de\\s*)?)?\\b(?:' + BEBIDAS + ')\\b(?:[^,;]|,(?=\\d))*?(?=,(?!\\d)|;| e |\\s*$)', 'g'), m => { sobra.push(m.trim()); return ' ; '; });
     tira(new RegExp(BEBE + '(?:' + NUM + '\\s*)?\\b(copo|garraf)\\w*(?!\\w)(?:\\s*de\\s*(\\d+)\\s*ml)?' + OUTRA, 'g'), (_, q, tp, ml) => agua((q ? n(q) : 1) * (ml ? +ml : tp === 'copo' ? copo[0] || COPOS[0] : copo[1] || COPOS[1])));
