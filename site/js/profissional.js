@@ -48,16 +48,17 @@
   const pode = p => { const a = aluno(); return !!a && a.permissoes.includes(p); };
   const AREAS = {'treino.ver': ['o plano em uso', 0], 'execucao.ver': ['os treinos feitos', 60], 'corpo.ver': ['peso e medidas', 180], 'saude.ver': ['dor, sono e bem-estar', 28], 'dieta.ver': ['o cardápio em uso', 0], 'refeicao.ver': ['o que comeu', 14]};
   // Abre a página do aluno e busca, em paralelo, só o que ele liberou.
-  function abre(id) {
-    const u = ui(); u.id = id; u.tela = 'aluno'; u.dados = {}; u.presc = null; u.prErro = null; u.sair = false; pinta(true); busca();
+  function abre(id, tela) {
+    const u = ui(); u.id = id; u.tela = tela || 'aluno'; u.dados = {}; u.presc = null; u.prErro = null; u.sair = false; pinta(true); return busca();
   }
+  // Devolve uma promessa que se cumpre quando tudo chegou ou falhou.
   function busca() {
-    const u = ui(), id = u.id, dados = u.dados, h = hoje(), fica = () => u.id === id && u.dados === dados; let negou = false;
+    const u = ui(), id = u.id, todas = [], dados = u.dados, h = hoje(), fica = () => u.id === id && u.dados === dados; let negou = false;
     const nega = e => { if (NEGADO.test(e.message) && !negou) { negou = true; carrega(true); } };
-    Object.keys(AREAS).filter(pode).forEach(p => { const dias = AREAS[p][1]; pede('fn_aluno_dados', Object.assign({p_aluno: id, p_permissao: p}, dias ? {p_desde: addDias(h, -dias)} : {})).then(r => { if (fica()) { dados[p] = r || {}; if (p === 'execucao.ver') u.feitos = PR.treinosFeitos(r); pinta(); } }, e => { if (fica()) { dados[p] = {erro: e.message}; pinta(); nega(e); } }); });
-    if (FICHA.some(pode)) pede('fn_ficha_aluno', {p_aluno: id}).then(r => { if (fica()) { u.ficha = r || {}; pinta(); } }, e => { if (fica()) { u.ficha = {erro: e.message}; pinta(); nega(e); } });
+    Object.keys(AREAS).filter(pode).forEach(p => { const dias = AREAS[p][1]; todas.push(pede('fn_aluno_dados', Object.assign({p_aluno: id, p_permissao: p}, dias ? {p_desde: addDias(h, -dias)} : {})).then(r => { if (fica()) { dados[p] = r || {}; if (p === 'execucao.ver') u.feitos = PR.treinosFeitos(r); pinta(); } }, e => { if (fica()) { dados[p] = {erro: e.message}; pinta(); nega(e); } })); });
+    if (FICHA.some(pode)) todas.push(pede('fn_ficha_aluno', {p_aluno: id}).then(r => { if (fica()) { u.ficha = r || {}; pinta(); } }, e => { if (fica()) { u.ficha = {erro: e.message}; pinta(); nega(e); } }));
     if (pode('equipe.conversar')) leRecados().catch(e => { if (fica()) nega(e); });
-    return leitura().catch(e => { if (fica()) nega(e); });
+    todas.push(leitura().catch(e => { if (fica()) nega(e); })); return Promise.all(todas);
   }
   // Ler na página conta como lido até o recado mais novo que apareceu.
   function leRecados() {
@@ -87,12 +88,13 @@
   }
   const convites = u => u.convites && u.convites.length ? `<section class="card"><div class="cab"><h2>Convites em aberto</h2><span class="nota">${u.convites.length}</span></div><div class="lista">${u.convites.map(c => `<div class="item"><span class="g"><b>${esc(c.nome || 'Sem nome')}</b><br><span class="nota">${esc(PR.codigo(c.codigo))} · vale até ${fmtData(PR.diaDe(c.expira_em))}</span></span>${b('conv-ver', 'Enviar', {sm: 1, at: `data-id="${esc(c.convite_id)}" aria-label="Enviar o convite de ${esc(c.nome || 'sem nome')}"`})}${b('conv-tira', u.tira === c.convite_id ? 'Confirmar' : 'Cancelar', {sm: 1, perigo: 1, at: `data-id="${esc(c.convite_id)}" aria-label="${u.tira === c.convite_id ? 'Confirmar: cancelar' : 'Cancelar'} o convite de ${esc(c.nome || 'sem nome')}"`})}</div>`).join('')}</div></section>` : '';
   function lista() {
-    const u = ui(); carrega();
+    const u = ui(), aba = u.aba || 'alunos'; carrega(); g.PM.carrega();
     const cab = `<header class="pf-cab"><div class="pf-tit"><h1 tabindex="-1">Meus alunos</h1>${u.alunos && u.alunos.length ? `<p class="nota">${quantos(u.alunos.length, 'aluno', 'alunos')}</p>` : ''}</div>${u.alunos ? b('convidar', 'Convidar aluno', {pri: 1}) : ''}</header>`;
     if (!u.alunos) return `<div class="col pf">${cab}${u.erro ? falhou(u.erro, 'recarrega') : carregando('Buscando seus alunos.')}</div>`;
     const aviso = u.erro ? `<p class="av" role="status">${esc(u.erro)} A lista é das ${new Date(u.lidoEm).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'})}. <button type="button" class="lkb" data-a="pf-recarrega">Atualizar</button></p>` : '';
     if (!u.alunos.length) return `<div class="col pf">${cab}${aviso}${convites(u)}<section class="card"><h2>${u.convites.length ? 'Esperando o aluno aceitar' : 'Comece pelo primeiro aluno'}</h2><ol class="pf-passos"><li>Convide: o app gera um código para mandar pelo WhatsApp.</li><li>A pessoa aceita e escolhe o que você pode ver.</li><li>Ela aparece aqui, e você monta o treino ou a dieta.</li></ol></section></div>`;
-    return `<div class="col pf">${cab}${aviso}${u.alunos.length > 7 ? `<label class="campo" for="pf-q"><span>Buscar aluno</span><input id="pf-q" type="search" autocomplete="off" data-pf="q" value="${esc(u.q || '')}"></label>` : ''}<div id="pf-lista" class="pf-secoes">${corpoLista()}</div>${convites(u)}</div>`;
+    if (aba !== 'alunos') return `<div class="col pf">${cab}${g.PM.abas()}${aviso}${g.PM.corpo()}</div>`;
+    return `<div class="col pf">${cab}${g.PM.abas()}${aviso}${u.alunos.length > 7 ? `<label class="campo" for="pf-q"><span>Buscar aluno</span><input id="pf-q" type="search" autocomplete="off" data-pf="q" value="${esc(u.q || '')}"></label>` : ''}<div id="pf-lista" class="pf-secoes">${corpoLista()}</div>${convites(u)}</div>`;
   }
 
   // ---------- convite ----------
@@ -119,7 +121,7 @@
     return `<section class="card pf-pr" data-tipo="${tipo}"><div class="cab"><h2>${nome}</h2>${p ? `<span class="pill ${st ? st[0] : ''}">${st ? st[1] : 'aguardando o aluno'}</span>` : ''}</div>
       ${p ? `<div><b class="pf-nome">${esc(p.titulo)}</b><p class="nota">${res}</p><p class="nota">Publicado em ${fmtData(PR.diaDe(p.publicada_em))}. <span${n != null && n <= PR.LIM.vence ? ' class="pf-mot"' : ''}>${vale}.</span></p></div>` : r ? '' : `<p class="nota">${f ? 'Nenhuma dieta publicada por você.' : 'Nenhum treino publicado por você.'}</p>`}
       ${r ? `<p class="av">Você tem um rascunho de ${fmtData(PR.diaDe(r.atualizada_em))}, ainda não publicado.</p>` : ''}
-      <div class="acoes">${r ? b('continua', 'Continuar o rascunho', {pri: 1, at}) + b('descarta', u.desc === tipo ? 'Toque de novo para apagar' : 'Apagar rascunho', {perigo: 1, at}) : p ? b('renova', 'Ajustar e renovar', {pri: 1, at}) + (f ? '' : b('comeca', 'Montar outro', {at})) : b('comeca', f ? 'Montar dieta' : 'Montar treino', {pri: 1, at})}</div></section>`;
+      <div class="acoes">${r ? b('continua', 'Continuar o rascunho', {pri: 1, at}) + b('descarta', u.desc === tipo ? 'Toque de novo para apagar' : 'Apagar rascunho', {perigo: 1, at}) : p ? b('renova', 'Ajustar e renovar', {pri: 1, at}) + g.PM.botaoRenova(tipo) + (f ? g.PM.temDietas() ? b('comeca', 'Montar outra', {at}) : '' : b('comeca', 'Montar outro', {at})) : b('comeca', f ? 'Montar dieta' : 'Montar treino', {pri: 1, at})}</div></section>`;
   }
   const resumoTreino = c => { const r = PL.resumo(c); return [quantos(r.treinos, 'treino', 'treinos'), r.dias ? quantos(r.dias, 'dia', 'dias') + ' por semana' : 'sem dia marcado', 'até ' + r.minutos + ' min'].join(' · '); };
   const resumoDieta = c => num(c.metas.kcal, 0) + ' kcal · ' + num(c.metas.proteina_g, 0) + ' g de proteína';
@@ -193,7 +195,7 @@
   const pintaSalvo = t => { const el = $('#pf-salvo'); if (el) el.textContent = t; };
   function abreDoc(tipo, c, o) {
     const u = ui(); o = o || {}; clearTimeout(relogio); u.doc = {tipo, recado: '', vale: PR.LIM.valePadrao, sujo: !!o.sujo, estado: o.estado || ''}; u.tela = tipo; u.desc = null;
-    if (tipo === 'treino') g.ED.abreRascunho(c || vazioT, {de: contexto(), aviso: o.aviso || ''}); else g.PD.abre(c);
+    if (tipo === 'treino') g.ED.abreRascunho(c || vazioT, {de: contexto(), aviso: o.aviso || ''}); else g.PD.abre(c, o.aviso);
     pinta(true);
   }
   function contexto() {
@@ -207,7 +209,7 @@
     return `<section class="card" id="pf-pub"><h2>Publicar para ${n}</h2><label class="campo" for="pf-recado"><span>Recado (opcional)</span><textarea id="pf-recado" maxlength="${PR.LIM.recado}" data-pf="recado" placeholder="O que muda e no que prestar atenção">${esc(x.recado)}</textarea></label>
       <label class="campo" for="pf-vale"><span>Vale por</span><select id="pf-vale" data-pf="vale">${opts(PR.LIM.vale.map(v => [v, v + ' dias']), x.vale)}</select></label>
       <p class="nota">${n} recebe ${f ? 'a dieta' : 'o treino'} no app e escolhe quando aplicar. ${f ? 'O que já foi anotado continua.' : 'O histórico e as cargas continuam.'} Depois do prazo nada some: o app só avisa os dois.</p>
-      <div class="acoes">${b('publicar', x.publicando ? 'Publicando' : 'Publicar para ' + n, {pri: 1, off: !valido || x.publicando})}${b('sai', 'Deixar em rascunho')}${f || !PL.temGuardados() ? '' : b('modelo', 'Guardar nos meus modelos')}</div></section>`;
+      <div class="acoes">${b('publicar', x.publicando ? 'Publicando' : 'Publicar para ' + n, {pri: 1, off: !valido || x.publicando})}${b('sai', 'Deixar em rascunho')}${g.PM.podeGuardar(x.tipo) ? b('modelo', 'Guardar nos meus modelos') : ''}</div></section>`;
   }
   function mudou() { const x = doc(); if (!x) return; x.sujo = true; x.estado = 'Mudanças ainda não salvas'; pintaSalvo(x.estado); clearTimeout(relogio); relogio = setTimeout(() => { salva().catch(() => {}); }, 3000); }
   // Uma gravação por vez, na ordem. Devolve o id do rascunho.
@@ -249,8 +251,8 @@
 
   // ---------- a tela ----------
   function tela() {
-    const u = ui(); if (u.perde) return perde(); if (u.tela !== 'lista' && u.tela !== 'convite' && u.tela !== 'enviado' && !aluno()) { limpa(); esquece(); u.tela = 'lista'; }
-    switch (u.tela) { case 'convite': return convite(); case 'aluno': return pagina(); case 'comeco': return comeco(); case 'treino': return app().E.ui.edAluno ? g.ED.tela() : pagina(); case 'dieta': return g.PD.tela(topoDoc('Dieta'), rodapeDoc); case 'enviado': return enviado(); default: return lista(); }
+    const u = ui(); if (u.perde) return perde(); if (u.tela !== 'lista' && u.tela !== 'convite' && u.tela !== 'enviado' && u.tela !== 'modelo' && !aluno()) { limpa(); esquece(); u.tela = 'lista'; }
+    switch (u.tela) { case 'convite': return convite(); case 'aluno': return pagina(); case 'comeco': return comeco(); case 'treino': return app().E.ui.edAluno ? g.ED.tela() : pagina(); case 'dieta': return g.PD.tela(topoDoc('Dieta'), rodapeDoc); case 'enviado': return enviado(); case 'modelo': case 'abrindo': case 'comecod': return g.PM.tela(u.tela); default: return lista(); }
   }
   const editando = () => ['treino', 'dieta'].includes(ui().tela);
   // Tocar na aba já aberta volta para a lista; com um rascunho aberto, ele é salvo antes.
@@ -277,7 +279,7 @@
       case 'sair': u.sair = true; app().render(true); { const c = $('[data-a="pf-fica"]'); if (c) c.focus(); } return true;
       case 'fica': u.sair = false; app().render(true); return true;
       case 'encerra': { const x = aluno(); if (!x || u.ocupado) return true; u.ocupado = true; Promise.all(x.vinculos.map(v => pede('fn_vinculo_encerrar', {p_vinculo: v}))).then(() => { u.ocupado = false; esquece(); u.tela = 'lista'; u.alunos = u.alunos.filter(y => y !== x); toast('Acompanhamento encerrado.'); pinta(true); carrega(true); }, e => { u.ocupado = false; toast(e.message); carrega(true); }); return true; }
-      case 'comeca': u.tela = 'aluno'; if (ds.t === 'dieta') abreDoc('dieta', null); else { u.tela = 'comeco'; pinta(true); } return true;
+      case 'comeca': u.tela = 'aluno'; if (ds.t === 'dieta') { if (g.PM.temDietas()) { u.tela = 'comecod'; pinta(true); } else abreDoc('dieta', null); } else { u.tela = 'comeco'; pinta(true); } return true;
       case 'continua': { const r = rascunhoDe(ds.t); if (r) { abreDoc(ds.t, r.conteudo, {estado: 'Rascunho salvo'}); doc().id = r.prescricao_id; } return true; }
       case 'renova': { const p = publicadaDe(ds.t); if (p) abreDoc(ds.t, p.conteudo); return true; }
       case 'descarta': { if (u.desc !== ds.t) { u.desc = ds.t; app().render(true); return true; } u.desc = null; const r = rascunhoDe(ds.t); if (r) pede('fn_prescricao_descartar', {p_id: r.prescricao_id}).then(() => { toast('Rascunho apagado.'); leitura().catch(() => {}); carrega(true); }, e => { toast(e.message); leitura().catch(() => {}); }); return true; }
@@ -287,12 +289,11 @@
       case 'perde-nao': u.perde = false; pinta(true); return true;
       case 'perde-sim': volta(); return true;
       case 'publicar': publica(); return true;
-      case 'modelo': try { const m = app().E.ui.edAluno.d, nome = m.nome.trim().length < 2 ? 'Modelo' : m.nome; PL.guardar({nome: PL.nomeLivre(nome, PL.guardados().map(x => x.nome), 80), treinos: m.treinos.map(t => Object.assign({}, t, {ex: t.ex.map(e => Object.assign({}, e, {series: e.series && e.series.map(x => Object.assign({}, x, {carga_kg: null}))}))}))}); toast('Guardado nos seus modelos, sem as cargas.'); } catch (e) { toast(e.message); } return true;
       case 'suspende': pede('fn_dona_suspender', {p_email: ds.email, p_papel: ds.papel, p_suspenso: !!ds.v}).then(() => { app().E.ui.pfDona = null; toast(ds.v ? 'Acesso suspenso.' : 'Acesso devolvido.'); app().render(true); }, e => toast(e.message)); return true;
       case 'treinar': app().E.ui.pfInicio = true; app().render(true); app().main.scrollTop = 0; return true;
       case 'nao-treinar': app().E.ui.pfInicio = false; app().E.tab = 'alunos'; try { location.hash = 'alunos'; } catch (e) { /* segue sem o endereço */ } app().render(true); app().main.scrollTop = 0; return true;
     }
-    return g.PD.acao(a, el);
+    return g.PM.acao(a, el) || g.PD.acao(a, el);
   }
   function campo(ev) {
     const el = ev.target, k = el.dataset.pf, u = ui(), x = doc(); if (!k) return false;
@@ -306,6 +307,7 @@
   }
   function enviar(ev) {
     const f = ev.target.dataset.form, u = ui(), v = id => (($('#' + id) || {}).value || '').trim();
+    if (g.PM.enviar(f)) return;
     if (f === 'pf-convite') { const c = u.conv; if (u.ocupado || !c) return; const nome = c.nome.trim(), em = c.email.trim(); if (!nome) return toast('Digite o nome do aluno.'); u.ocupado = true; app().render(true);
       return void pede('fn_prof_convidar', {p_papel: c.papel, p_nome: nome, p_email: em || null}).then(cod => { u.ocupado = false; c.codigo = cod; c.nome = nome; pinta(true); carrega(true); }, e => { u.ocupado = false; app().render(true); toast(e.message); }); }
     if (f === 'pf-recado') { const t = (u.recTxt || '').trim(), aid = u.id; if (!t || u.mandando) return; u.mandando = true; app().render(true); return void pede('fn_equipe_escrever', {p_texto: t, p_aluno: aid}).then(() => { u.mandando = false; if (u.id !== aid) return; u.recTxt = ''; app().render(true); leRecados().catch(() => {}); }, e => { u.mandando = false; app().render(true); toast(e.message); }); }
@@ -316,5 +318,6 @@
   const voltaAtender = () => `<div class="acoes">${b('nao-treinar', 'Voltar para os alunos', {sm: 1})}</div>`;
   if (d) g.addEventListener('beforeunload', ev => { const x = g.__app && g.__app.E.ui.pf && g.__app.E.ui.pf.doc; if (x && x.sujo) { ev.preventDefault(); ev.returnValue = ''; } });
   if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden' && g.__app && g.__app.E.ui.pf && doc() && doc().sujo && !doc().publicando) salva().catch(() => {}); });      // trocar de app no celular já guarda o rascunho
-  g.PF = {ativo, papeis, esperando, descobre, tela, editando, inicio, acao, campo, enviar, mudou, cartaoDona, cartaoTreinar, voltaAtender, aluno, area};
+  g.PF = {ativo, papeis, esperando, descobre, tela, editando, inicio, acao, campo, enviar, mudou, cartaoDona, cartaoTreinar, voltaAtender, aluno, area,
+    ui, topo, pinta, pede, carrega, leitura, abre, esquece, abreDoc, parteDe, rascunhoDe, publicadaDe, resumoTreino, resumoDieta, VAI};      // a última linha é para profissional-modelos.js (PM)
 })(typeof window !== 'undefined' ? window : globalThis);
