@@ -31,6 +31,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `programas.js`: programas prontos; `planos-tela.js`: planos guardados, programas e arquivo para enviar
 - `alimentos.js`: tabela de alimentos (gerada)
 - `dieta.js`: cardápio e porções
+- `compras.js`: lista de compras e cozinhar para vários dias, a partir do cardápio
 - `dieta-tela.js`: tela da dieta
 - `calculos.js`: anilhas, aquecimento, quilos e libras
 - `ajustes.js`: peças dos Ajustes e preferências do treino
@@ -45,6 +46,8 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `imagem.js`: imagem do treino para compartilhar
 - `batimentos.js`: cinta cardíaca
 - `avisos.js`: notificações
+- `prescricao.js`: conferência do treino e da dieta que um profissional publica e contas com os dados do aluno, sem tela
+- `profissional.js` e `profissional-dieta.js`: área de quem atende (alunos, convite, treino e dieta); só aparece para quem tem papel no banco (`banco/PROFISSIONAIS.md`)
 - `app.js`: demais telas
 - `config.js`: endereço e chave publicável do banco
 
