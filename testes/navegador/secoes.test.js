@@ -27,7 +27,7 @@ const treinou = (pag, n) => pag.evaluate(n => {
 
 test('Hoje, Plano e Ajustes abrem curtos, com tudo fechado, e nada vaza em 320 px', async () => {
   const {pag, vai, fim} = await abre({w: 320, h: 640});
-  for (const [t, max] of [['hoje', 1500], ['plano', 1700], ['ajustes', 1200]]) {
+  for (const [t, max] of [['hoje', 1600], ['plano', 1700], ['ajustes', 1200]]) {
     await vai(t); assert.equal(await pag.locator('details.sec[open]').count(), 0, t);
     const m = await pag.evaluate(() => { const x = document.querySelector('main'); return {alto: x.scrollHeight, lado: x.scrollWidth - x.clientWidth, baixas: Array.from(document.querySelectorAll('.sec > summary')).filter(s => s.getBoundingClientRect().height < 44).length}; });
     assert.ok(m.alto <= max, `${t}: ${m.alto} px`); assert.ok(m.lado <= 0, t); assert.equal(m.baixas, 0, t);
@@ -38,12 +38,13 @@ test('Hoje, Plano e Ajustes abrem curtos, com tudo fechado, e nada vaza em 320 p
 
 test('a seção aberta continua aberta quando a tela se refaz; no Hoje, vale também na próxima visita', async () => {
   const {pag, vai, aberta, toca, redesenha, fim} = await abre();
-  await toca('dia'); await pag.fill('#h-agua_l', '2'); await pag.press('#h-agua_l', 'Tab'); await pag.clock.runFor(400);
-  await pag.waitForFunction(() => /Água 2,0 L/.test(document.querySelector('[data-sec=dia] .sec-v').textContent)); assert.equal(await aberta('dia'), true); await redesenha(); assert.equal(await aberta('dia'), true);
+  // três dias com água anotada: a linha dos últimos 7 dias existe e conta o que faltou
+  await pag.evaluate(() => { const U = window.N.U; [1, 2, 3].forEach(i => window.__app.registra('agua_l', U.addDias(U.hoje(), -i), 2)); window.__app.render(true); });
+  await toca('semana7'); await pag.click('[data-a=rd-agua][data-v="500"]'); assert.equal(await aberta('semana7'), true); await redesenha(); assert.equal(await aberta('semana7'), true);
   await toca('cardio'); await pag.fill('#k-min', '20'); await pag.click('[data-form=cardio] button'); assert.match(await pag.textContent('[data-sec=cardio] .sec-v'), /20 min hoje · 20 de 150/); assert.equal(await aberta('cardio'), true);
   await toca('cardio'); await vai('plano'); await toca('metas'); await pag.fill('#g-passos', '9000'); await pag.click('[data-form=metas] button[type=submit]'); assert.equal(await aberta('metas'), true); assert.equal(await pag.inputValue('#g-passos'), '9000');
   await pag.clock.runFor(1500); await pag.reload(); await pag.waitForSelector('#tabs:not([hidden])'); assert.equal(await aberta('metas'), false);
-  await vai('hoje'); assert.equal(await aberta('dia'), true); assert.equal(await aberta('cardio'), false); await fim();
+  await vai('hoje'); assert.equal(await aberta('semana7'), true); assert.equal(await aberta('cardio'), false); await fim();
 });
 
 test('Plano: semana e treinos primeiro; os exercícios abrem na linha do treino', async () => {

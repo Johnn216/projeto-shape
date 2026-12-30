@@ -23,6 +23,7 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `011_excluir_conta.sql` | `fn_excluir_minha_conta`: a pessoa apaga a própria conta e tudo que é dela | **não aplicada**, espera o sim do Johnn |
 | `012_mudancas.sql` | `fn_mudancas`: o app baixa só o que mudou desde a última vez | **não aplicada** |
 | `013_area_do_aluno.sql` | Ficha inicial, recados lidos, aviso de novidade e cardápio de antes. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
+| `021_registros_do_dia.sql` | Horários de deitar e de acordar, lembretes de água e de dormir. Depende da 008 e da 009; desfazer antes delas | **não aplicada**, espera o sim do Johnn |
 
 Os campos da 007 e da 008 estão explicados em `CONTRATO.md`; as funções da 010, da 011 e da 013, em `PROFISSIONAIS.md`.
 
@@ -79,6 +80,8 @@ BANCO="postgresql://usuario@host:porta/banco" node --test testes/navegador/aluno
 ```
 
 ## Desfazer
+
+A 021 se desfaz com `desfazer/021_registros_do_dia.sql`, que para se houver horário de sono anotado (as horas de sono ficam). Sem ela, o app anota as horas de sono e a água do mesmo jeito; só não guarda a que horas a pessoa deitou nem mostra os três lembretes. A função de borda `enviar-avisos` precisa ser publicada de novo junto: a antiga não conhece os lembretes novos e não os envia.
 
 A 012 se desfaz com `desfazer/012.sql`, sem perder registro: o app volta a baixar a conta inteira.
 

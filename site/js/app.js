@@ -74,7 +74,6 @@
     // Uma coisa a resolver por vez: os números que faltam ou o primeiro aviso. Aviso de atenção nunca espera.
     const numeros = window.IN.cartaoNumeros(), um = al[0] && (!numeros || al[0].grav === 'atencao') ? al[0] : null, mais = al.filter(a => a !== um), graves = mais.filter(a => a.grav === 'atencao').length;
     const boa = pr.nivel === 'boa', conselho = `<p>${esc(window.IN.comCarga() ? pr.conselho : SEM_CARGA[pr.nivel])}</p>${pr.motivos.length ? `<p class="nota">Pesou hoje: ${esc(pr.motivos.join(', '))}.</p>` : ''}`;
-    const anotado = [['sono_h', 'sono', 1, ' h'], ['passos', 'passos', 0, ''], ['agua_l', 'água', 1, ' L']].map(([ind, rot, casas, un]) => { const m = T.medicao(ind, d); return m ? rot + ' ' + num(+m.valor, casas) + un : null; }).filter(Boolean).join(' · ');
     const tituloMeta = p && p.fase ? `${T.semDeficit() ? 'Meta de' : p.fase.tipo_fase_id === 'manutencao' ? 'Manter' : 'Rumo aos'} ${U.kg(+p.fase.peso_meta_kg)} kg` : '';
     return `<section class="hero t-${corDe(tm)}"><div class="in"><p class="eyebrow">${U.DIAS[U.diaSemana(d)]}, ${fmtData(d)} · semana ${sem}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/${(Math.max(3, nome.length) * 0.72).toFixed(2)}))">${esc(nome)}</h1>${cta}</div><div class="anilha"></div></section>${faixa()}
     <div class="col">${window.AL.cartoes('hoje')}${numeros}
@@ -85,9 +84,10 @@
     <div class="tiles">${tile('peso_kg', 'Peso de hoje', 'Em jejum, ao acordar', 'decimal', p ? `<span class="tile-p"><b>Média</b> ${num(p.atual)} kg</span>` : '')}
       <a class="tile" href="#dieta"><span class="rot">Calorias</span><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">${mk ? 'de ' + num(mk, 0) : 'kcal'}</span></div>${barra(nut.kcal, mk, kAc ? 'warn' : kOk ? 'good' : '')}<small>${!mk ? 'Sem meta ainda' : kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, mk - nut.kcal), 0) + ' kcal'}</small>
         <span class="tile-p"><b>Proteína</b> ${num(nut.prot, 0)}${mp ? ' de ' + num(mp, 0) : ''} g</span>${barra(nut.prot, mp, pOk ? 'good' : '')}</a></div>
+    ${window.RD.cartao(d)}
     ${G('', [
       S({id: 'avisos', solta: true, titulo: mais.length === 1 ? 'Mais 1 aviso do treinador' : 'Mais ' + mais.length + ' avisos do treinador', valor: graves ? graves + (graves === 1 ? ' pede atenção' : ' pedem atenção') : (x => x && x.titulo)(mais[0]), corpo: mais.map(cartaoAlerta).join('')}),
-      S({id: 'dia', fica: true, titulo: 'Sono, passos e água', valor: anotado ? anotado.charAt(0).toUpperCase() + anotado.slice(1) : 'Nada anotado hoje', corpo: `<div class="tiles">${tile('sono_h', 'Sono', 'Meta: ' + num(T.meta('sono_h', d) || 7.5) + ' h', 'decimal')}${tile('passos', 'Passos', 'Meta: ' + num(T.meta('passos', d) || 8000, 0), 'numeric')}${tile('agua_l', 'Água', 'Meta: ' + num(T.meta('agua_l', d) || 3) + ' L', 'decimal')}</div>`}),
+      S(window.RD.secao(d)),
       S({id: 'cardio', fica: true, titulo: 'Cardio', valor: (cardioHoje ? num(cardioHoje, 0) + ' min hoje · ' : '') + num(cardioSem, 0) + ' de ' + num(mc, 0) + ' min na semana', corpo: `<p class="nota">${esc(fecha[1])}</p><form class="linha" data-form="cardio"><label class="campo" for="k-tipo"><span>Tipo</span><select id="k-tipo">${N.linhas('tb_tipo_cardio').map(c => `<option value="${esc(c.tipo_cardio_id)}">${esc(c.nome)}${c.baixo_impacto ? '' : ' (alto impacto)'}</option>`).join('')}</select></label><label class="campo" for="k-min"><span>Minutos</span><input id="k-min" type="number" inputmode="numeric" min="1" max="600" required></label><button class="btn pri" type="submit">Registrar</button></form>`}),
       S({id: 'meta', titulo: tituloMeta, valor: p ? 'Sua média está em ' + num(p.atual) + ' kg' : '', corpo: !p || !p.fase ? '' : `${T.semDeficit() ? '' : `<div class="regua"><i style="width:${(p.progresso * 100).toFixed(1)}%"></i></div><div class="pontas"><span>início ${num(p.fase.peso_inicial_kg)}</span><b>${num(p.atual)} kg</b><span>meta ${num(p.fase.peso_meta_kg)}</span></div>`}<a class="lk" href="#corpo">Ver curva</a>`}),
       S({id: 'prontidao', titulo: 'Prontidão', valor: 'Boa para treinar', corpo: boa ? `${conselho}<p class="nota">O que é ${window.AJ.termo('prontidao', 'prontidão')}?</p>${window.GE.botaoProntidao(d, pr)}` : ''}),
@@ -157,6 +157,7 @@
         S({id: 'anilhas', titulo: 'Anilhas, barra e aquecimento', valor: v.anilhas, corpo: AJ.treino.equipamento()})])}</div>
     <div class="coluna">${G('Neste aparelho', [
         S({id: 'lembretes', titulo: 'Avisos', valor: 'Lembretes neste aparelho', corpo: window.AV.cartao()}),
+        S({id: 'atalhos', titulo: 'Anotar sem abrir o app', valor: 'Atalhos, NFC e iPhone', corpo: pf ? window.RD.ajustes() : ''}),
         S({id: 'app', titulo: 'Aplicativo', valor: 'Instalar, uso sem internet e versão', corpo: window.PWA.cartao()})])}
       ${G('Pessoas', [
         S({id: 'equipe', titulo: temEquipe ? 'Sua equipe' : 'Tem um convite?', valor: temEquipe ? 'Quem acompanha você' : 'Código do seu profissional', corpo: equipe}),
@@ -177,7 +178,7 @@
     if (!x.linha) return (NOME_REG[x.tabela] || 'Registro') + ' que você apagou';
     const r = x.linha, nome = NOME_REG[x.tabela] || 'Registro', se = x.tabela === 'tb_serie' ? N.por('tb_sessao_exercicio', r.sessao_exercicio_id) : x.tabela === 'tb_sessao_exercicio' ? r : null, s = x.tabela === 'tb_sessao' ? r : se && N.por('tb_sessao', se.sessao_id), i = r.indicador_id && N.por('tb_indicador', r.indicador_id);
     const ex = (se || r).exercicio_id && x.tabela !== 'tb_exercicio' ? nomeEx((se || r).exercicio_id) : null, tr = s && s.treino_id && N.por('tb_treino', s.treino_id), data = r.data_medicao || r.data_registro || r.data_refeicao || r.data_cardio || (s && s.data_sessao);
-    const valor = x.tabela === 'tb_serie' ? [r.carga_kg > 0 ? window.CALC.txtUn(+r.carga_kg, window.RT.prefs().unidade) : null, r.repeticoes > 0 ? r.repeticoes + ' repetições' : null].filter(Boolean).join(' × ') : r.valor != null ? num(+r.valor, 1) + ' ' + ((i && i.unidade) || '') : r.intensidade != null ? r.intensidade + ' de 10' : null;
+    const valor = x.tabela === 'tb_serie' ? [r.carga_kg > 0 ? window.CALC.txtUn(+r.carga_kg, window.RT.prefs().unidade) : null, r.repeticoes > 0 ? r.repeticoes + ' repetições' : null].filter(Boolean).join(' × ') : /^(deitou|acordou)_min$/.test(r.indicador_id || '') ? window.RD.hhmm(+r.valor) : r.valor != null ? num(+r.valor, 1) + ' ' + ((i && i.unidade) || '') : r.intensidade != null ? r.intensidade + ' de 10' : null;
     return [i ? i.nome : nome, ex || (x.tabela === 'tb_sessao' && ((tr && tr.nome) || r.nome || 'livre')) || r.nome || null, valor, data ? fmtData(data) : null].filter(Boolean).map(t => String(t).trim()).join(' · ');
   }
   function cRecusados() {
@@ -261,6 +262,7 @@
     if (nome.indexOf('ev-') === 0 && window.EV.acao(nome, b)) return;
     if (nome.indexOf('pf-') === 0 && window.PF.acao(nome, b)) return;
     if (nome.indexOf('al-') === 0 && window.AL.acao(nome, b)) return;
+    if (nome.indexOf('rd-') === 0 && window.RD.acao(nome, b)) return;
     switch (nome) {
       case 'treino-curto': E.ui.dcPainel = true; return ir('treino');
       case 't-som': prefs.som = !prefs.som; salvaPrefs(); window.TR.timer.som(); if (E.tab === 'ajustes') render(true); return;   // som do fim do descanso: vale para a barra do cronômetro e para a tela de Ajustes
@@ -299,6 +301,7 @@
     if (ev.target.dataset.evC && window.EV.campo(ev)) return;
     if (ev.target.dataset.pf && window.PF.campo(ev)) return;
     if (ev.target.dataset.al && window.AL.campo(ev)) return;
+    if (ev.target.dataset.rd && window.RD.digita(ev)) return;
     const el = ev.target;
     if (el.type === 'range') { const o = $('#' + el.id + '-o'); if (o) o.textContent = el.value; }
   });
@@ -311,7 +314,7 @@
     if (ev.target.dataset.pf && window.PF.campo(ev)) return;
     if (ev.target.dataset.al && window.AL.campo(ev)) return;
     const el = ev.target;
-    if (el.dataset.h) { if (!registra(el.dataset.h, hoje(), toNum(el.value))) el.value = ''; setTimeout(render, 160); return; }
+    if (el.dataset.h) { window.RD.numero(el); setTimeout(render, 160); return; }
   });
   main.addEventListener('focusout', () => { if (E.sujo) setTimeout(() => { if (E.sujo) render(); }, 80); });
   main.addEventListener('submit', ev => {
@@ -322,6 +325,7 @@
     if (f && f.indexOf('ht-') === 0) return void window.HT.enviar(ev);
     if (f && f.indexOf('pf-') === 0) return void window.PF.enviar(ev);
     if (f && f.indexOf('al-') === 0) return void window.AL.enviar(ev);
+    if (f && f.indexOf('rd-') === 0) return void window.RD.enviar(ev);
     if (f === 'convidar') { const em = ($('#cv-email').value || '').trim().toLowerCase(), se = ($('#cv-senha') || {}).value || ''; if (!em || E.ui.cvOcupado) return; if (se.length < 6) return toast('Digite uma senha provisória de 6 ou mais caracteres, ou toque em Só liberar o e-mail.'); E.ui.cvOcupado = true; return void N.criarContaPara(em, se).then(...seFicou(() => { E.ui.cvOcupado = false; E.ui.cvNova = {email: em, senha: se}; toast('Conta criada para ' + em + '.'); E.ui.conv = null; render(true); }, e => { E.ui.cvOcupado = false; toast(e.message); })); }
     if (f === 'cv-senha') { const em = ev.target.dataset.email, se = ($('#cv-nova') || {}).value || ''; if (se.length < 6) return toast('A senha precisa de 6 ou mais caracteres.'); return void N.rpc('fn_redefinir_senha', {p_email: em, p_senha: se}).then(...seFicou(() => { E.ui.cvSenha = null; E.ui.cvNova = {email: em, senha: se}; toast('Senha nova salva para ' + em + '.'); render(true); })); }
     if (f === 'trocar-senha') { const se = ($('#ct-senha') || {}).value || ''; if (se.length < 6) return toast('A senha precisa de 6 ou mais caracteres.'); return void N.novaSenha(se).then(...seFicou(() => { toast('Senha alterada.'); render(true); })); }
@@ -336,7 +340,7 @@
     else if (f === 'metas') { let n = 0; ev.target.querySelectorAll('[data-ind]').forEach(el => { const x = toNum(el.value), at = +(T.metaLinha(el.dataset.ind, h) || {}).valor, i = N.por('tb_indicador', el.dataset.ind); if (x == null || (x === at && (!el.dataset.mexeu || T.meta(el.dataset.ind, h) === at))) return; if (i && (x < i.valor_minimo || x > i.valor_maximo)) return toast(i.nome + ' fora da faixa.'); defineMeta(el.dataset.ind, x, 'usuario', null); n++; }); render(true); toast(n ? 'Metas salvas.' : 'Nada mudou.'); }
     else if (f === 'perfil') { N.grava('tb_perfil', Object.assign({}, T.perfil(), {altura_cm: v('p-altura'), data_nascimento: $('#p-nasc').value || null, sexo_biologico_id: $('#p-sexo').value || null})); render(true); toast('Perfil salvo.'); }
   });
-  addEventListener('hashchange', () => { if (window.AL.link(location.hash)) { render(true); main.scrollTop = 0; return; } const t = location.hash.slice(1); if (TABS.indexOf(t) >= 0 && t !== E.tab) ir(t); });
+  addEventListener('hashchange', () => { if (window.AL.link(location.hash)) { render(true); main.scrollTop = 0; return; } if (window.RD.link(location.hash)) return; const t = location.hash.slice(1); if (TABS.indexOf(t) >= 0 && t !== E.tab) ir(t); });
   // O banco respondeu quem esta conta é. Quem espera no "Carregando" segue em frente; quem já está numa tela só vê a aba aparecer ou sumir.
   function mudouPapel() { if (!T.perfil() && !E.ui.pfInicio) return render(!N.estado.baixou || window.PF.ativo() || !$('.in-topo')); render(); }
 
@@ -345,7 +349,7 @@
   const contaDoTema = () => { if (window.TEMA) window.TEMA.conta(N.modo === 'nuvem' && N.logado ? N.uid : null); };
   N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { $('#toast').classList.remove('on'); $('#toast').textContent = ''; E.ui = {}; E.virt = {}; window.PF.descobre(); window.AL.descobre(); document.querySelectorAll('dialog[open]').forEach(x => x.close()); contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); else if (N.estado.rejeitados !== E.rej) render(); pintaNuvem(); } });
   (async function () {
-    window.AL.link(location.hash); const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
+    window.AL.link(location.hash); window.RD.link(location.hash); const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
     if (window.PWA) await window.PWA.antigas();
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }
     // Aba da versão anterior que o sw.js recarregou: o endereço não traz a tela em que a pessoa estava. Com treino em andamento, volta para ele.
@@ -356,5 +360,5 @@
     render(true); if (N.modo === 'nuvem' && N.logado) N.baixar();
     setInterval(() => { if (E.tab === 'hoje' && E.dia !== hoje()) { E.dia = hoje(); render(); } }, 60000); E.dia = hoje();
   })();
-  window.__app = {E, render, mudouPapel, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, faixa, descreve, cartaoAlerta, corDe, semana, prefs, salvaPrefs, toast, main};
+  window.__app = {E, render, ir, mudouPapel, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, faixa, descreve, cartaoAlerta, corDe, semana, prefs, salvaPrefs, toast, main};
 })();

@@ -45,6 +45,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `imagem.js`: imagem do treino para compartilhar
 - `batimentos.js`: cinta cardíaca
 - `avisos.js`: notificações
+- `registros.js`: cartão "Seu dia" (água, sono, passos, frase que anota tudo, dias anteriores), últimos 7 dias e os endereços de atalho
 - `prescricao.js`: conferência do treino e da dieta que um profissional publica e contas com os dados do aluno, sem tela
 - `profissional.js` e `profissional-dieta.js`: área de quem atende (alunos, convite, treino e dieta); só aparece para quem tem papel no banco (`banco/PROFISSIONAIS.md`)
 - `app.js`: demais telas
@@ -71,6 +72,7 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 - Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
 - `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
+- Endereços que anotam sem passar por telas, para o ícone, etiqueta NFC ou o app Atalhos: `#agua`, `#agua=500`, `#deitar`, `#acordei`, `#anotar` e `#anotar=frase` (a frase só grava depois do toque).
 - `site/js/imagem.js` desenha o resumo do treino (Story e Post) para compartilhar. Peso, medidas, dor e notas não entram na imagem.
 - `site/js/batimentos.js` lê a cinta cardíaca por Bluetooth (Chrome e Edge, no Android e no PC). No iPhone o botão não aparece.
 - `site/js/avisos.js` liga as notificações (cartão "Avisos" dos Ajustes). O agendador do banco chama a função de borda `banco/funcoes/enviar-avisos`, que cifra e entrega; `site/sw.js` mostra e abre a tela certa. No iPhone só funciona com o app instalado.
