@@ -17,10 +17,13 @@ test.afterEach(async () => { for (const f of abertos.splice(0)) await f(); });  
 test.after(async () => { await nav.close(); });
 
 // Modo demonstração (config vazio servido pelo próprio servidor, porque o service worker busca os arquivos por conta própria).
-// `estado.sw` troca o sw.js no meio do teste, para simular uma publicação nova.
+// `estado.sw` troca o sw.js no meio do teste, para simular uma publicação nova; `estado.arq` troca outros arquivos.
+// Aqui na máquina o sw.js busca a rede primeiro; publicado(versao) é ele como no site, respondendo sempre da cópia guardada.
+const publicado = v => ler('sw.js').replace(VERSAO, v).replace(/const REDE_PRIMEIRO = [^;]+;/, 'const REDE_PRIMEIRO = false;');
 async function abre(o) {
   o = Object.assign({demo: true, sw: false, ua: undefined, antes: null, guardado: null}, o);
-  const estado = {sw: null}, srv = await iniciar(p => p === '/js/config.js' && o.demo ? 'window.CONFIG = {};' : p === '/sw.js' ? estado.sw : null);
+  const estado = {sw: o.publicado ? publicado(VERSAO) : null, arq: {}}, srv = await iniciar(p => p === '/js/config.js' && o.demo ? 'window.CONFIG = {};' : p === '/sw.js' ? estado.sw : estado.arq[p]);
+  Object.assign(estado.arq, o.arq);
   const ctx = await nav.newContext({viewport: {width: 390, height: 844}, locale: 'pt-BR', userAgent: o.ua}), pag = await ctx.newPage(), fora = [], erros = [];
   pag.on('pageerror', e => erros.push(e.message));
   await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname === '127.0.0.1') return r.continue(); fora.push(u.hostname); return r.abort(); });
@@ -89,6 +92,15 @@ test('versão nova: quem acabou de abrir o app e ainda não tocou em nada recebe
   await t.pag.reload();                       // abre o app: o navegador confere o sw.js e baixa a versão nova por trás
   await t.pag.waitForFunction(() => window.PWA && window.PWA._est.versao === 'shape-209901020000', null, {timeout: 15000});
   assert.equal(await t.pag.locator('#novo').isHidden(), true, 'sem faixa: já está na versão nova');
+});
+
+test('troca de versão como no site: a página aberta na versão anterior segue recebendo os arquivos dela, e a nova só os novos (rodada 13)', async () => {
+  const t = await abre({sw: true, publicado: true, arq: {'/tema.css': '/* antiga */'}}); await cadastra(t.pag); await swPronto(t.pag); const tema = p => p.evaluate(() => fetch('tema.css').then(r => r.text()));
+  assert.equal(await tema(t.pag), '/* antiga */'); t.estado.arq['/tema.css'] = '/* nova */'; t.estado.sw = publicado('shape-209901050000');
+  await vai(t.pag, 'ajustes'); await t.pag.click('[data-pwa="buscar"]'); await t.pag.waitForSelector('#novo:not([hidden])');
+  for (let i = 0; i < 100 && (await t.pag.evaluate(() => caches.keys())).length > 1; i++) await t.pag.waitForTimeout(50);
+  assert.deepEqual(await t.pag.evaluate(() => caches.keys()), ['shape-209901050000'], 'a cópia antiga já saiu do aparelho'); assert.equal(await tema(t.pag), '/* antiga */');
+  const nova = await t.ctx.newPage(); await nova.goto(t.url); await nova.waitForFunction(() => window.PWA && window.PWA._est.versao === 'shape-209901050000'); assert.equal(await tema(nova), '/* nova */'); assert.deepEqual(t.erros, []);
 });
 
 test('versão nova aberta em outra aba: a que ficou na anterior recarrega sem perder o que foi anotado, e só uma vez', async () => {
