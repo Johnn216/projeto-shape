@@ -47,6 +47,7 @@ const CASCA = [
   'js/prescricao.js',
   'js/calculos.js',
   'js/ajustes.js',
+  'js/lugares.js',
   'js/treino-regras.js',
   'js/diacurto.js',
   'js/treino.js',

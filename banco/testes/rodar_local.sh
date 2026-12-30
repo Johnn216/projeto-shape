@@ -79,3 +79,20 @@ echo "$saida" | grep -q "RESULTADO:"
 # A 012 fica no fim, para a bancada já ter o banco completo.
 roda "$1" -1 -f migracoes/012_mudancas.sql
 echo "ok     a 012 entra de novo"
+
+# Lugares de treino e cardápio da semana (020), em cima de tudo: passa nos testes dela, não quebra os que já existiam, se desfaz e entra de novo.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes20"
+psql "$1" -At -c "select md5(prosrc) from pg_proc where pronamespace in ('public'::regnamespace, 'privado'::regnamespace) order by 1" > "$tmp/funcoes20"
+roda "$1" -1 -f migracoes/020_lugares_e_cardapio_da_semana.sql
+for t in lugares dieta treino profissionais area_do_aluno; do
+  saida=$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)
+  [ "$t" = lugares ] && { echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true; }
+  echo "$saida" | grep -q "RESULTADO:"
+  ! echo "$saida" | grep -q "^FALHA"
+done
+echo "ok     os testes de dieta, treino, 010, 011 e 013 passam com a 020 no banco"
+roda "$1" -f desfazer/020_lugares_e_cardapio_da_semana.sql
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes20" -
+psql "$1" -At -c "select md5(prosrc) from pg_proc where pronamespace in ('public'::regnamespace, 'privado'::regnamespace) order by 1" | diff "$tmp/funcoes20" - && echo "ok     desfazer a 020 volta ao mesmo ponto"
+roda "$1" -1 -f migracoes/020_lugares_e_cardapio_da_semana.sql
+echo "ok     a 020 entra de novo depois de desfeita"

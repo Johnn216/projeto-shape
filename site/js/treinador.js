@@ -92,7 +92,7 @@
     return N.de('tb_sessao_exercicio', 'exercicio_id', exId).map(se => {
       const s = N.por('tb_sessao', se.sessao_id); if (!s || (antes && s.data_sessao >= antes)) return null;
       const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x));
-      return f.length ? {data: s.data_sessao, sessao_id: s.sessao_id, te: se.treino_exercicio_id || null, deload: !!s.eh_deload, segura: !!s.prontidao_aplicada, series: f} : null;
+      return f.length ? {data: s.data_sessao, sessao_id: s.sessao_id, te: se.treino_exercicio_id || null, lugar: s.lugar_id || null, deload: !!s.eh_deload, segura: !!s.prontidao_aplicada, series: f} : null;
     }).filter(Boolean).sort(cmp('data'));
   }
   // Só as séries contadas em repetições (as de tempo e distância não têm força estimada). Sem os drops, que saem com menos carga de propósito.
@@ -103,11 +103,12 @@
   // Sem a pesagem que parece erro de digitação. A classificação da força usa esta mesma conta.
   const pesoRef = () => { const u = emOrdem('peso_kg').slice(-1)[0], m = u && pesosAte(u.data_medicao).slice(-1)[0], f = fase(); return m ? +m.valor : f && +f.peso_inicial_kg || 70; };
   // Alvo de cada série quando a rotina tem um por série (12, 10 e 8). Vazio = o alvo único do exercício vale para todas.
-  const alvosDaRotina = te => te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')).filter(x => deTrabalho(x) && x.tipo_serie_id !== 'drop' && x.repeticoes_max != null) : [];
+  const alvosDaRotina = te => te && te.treino_exercicio_id && !te.semAlvos ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')).filter(x => deTrabalho(x) && x.tipo_serie_id !== 'drop' && x.repeticoes_max != null) : [];
   const listaE = xs => xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : String(xs[0]);
   // Quanto tirar da carga na volta de uma pausa: conta a última vez que este exercício foi feito, até em semana leve.
-  function retorno(exId, data) {
-    const u = historico(exId, data).pop(); if (!u) return null;
+  // fora = treinos que não contam (feitos num lugar com pouco peso): aí os dias são sem a carga, não sem o exercício.
+  function retorno(exId, data, fora) {
+    const hs = historico(exId, data), u = (fora && fora.size ? hs.filter(x => !fora.has(x.sessao_id)) : hs).pop(); if (!u) return null;
     const dias = diasEntre(u.data, data), c = R.retorno.find(x => dias >= x[0]); return !c ? null : g.GE && g.GE.rodizio(exId, u.data, data) ? {dias, pct: 0, rodizio: true} : {dias, pct: c[1]};
   }
   // Quem voltou de uma pausa há pouco e ainda está abaixo da carga de antes dela: devolve essa carga. Senão, null.
@@ -119,12 +120,14 @@
   // Treino que acabou antes, com carga diferente em cada série (40, 50 e 60 kg): a série que não deu tempo vale a da última vez em que foi feita.
   // Sem isso a última carga feita, menor, tomava o lugar da mais pesada. Devolve só as que faltaram; com a mesma carga em todas não há o que completar.
   function faltaram(antes, feitas) { const p = antes.filter(x => !x.deload && x.series.length > feitas.length).pop(), cs = p ? p.series.map(x => +x.carga_kg || 0) : []; return cs.some(c => c !== cs[0]) ? p.series.slice(feitas.length) : []; }
+  // Treinos com menos peso porque o lugar não tinha mais (js/lugares.js). aqui = o lugar do treino de hoje.
+  const presos = (hs, ex, aqui) => g.LU ? g.LU.presos(hs, ex.tipo_equipamento_id, aqui) : new Set();
   // Dupla progressão com autorregulação: o que fazer hoje neste exercício. "dia" é o modo do treino (T.modo): semana leve, carga segurada e sobra da semana.
   function proxima(te, data, exId, dia) {
     exId = exId || te.exercicio_id; dia = dia || {};
     const ex = (g.CAT ? g.CAT.linha(exId) : N.por('tb_exercicio', exId)) || {}, eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id) || {incremento_kg: 2.5}, as = alvosDaRotina(te), sobra = sobraDe(te, dia);
     const alvo = k => { const a = as.length && as[Math.min(k, as.length - 1)]; return a ? {mn: a.repeticoes_min == null ? a.repeticoes_max : a.repeticoes_min, mx: a.repeticoes_max} : {mn: te.repeticoes_min, mx: te.repeticoes_max}; };
-    const baixa = x => x.series.some((s, k) => s.repeticoes < alvo(k).mn), todas = comReps(exId, data, true), pesadas = todas.filter(x => !x.deload);
+    const baixa = x => x.series.some((s, k) => s.repeticoes < alvo(k).mn), tudo = comReps(exId, data, true), fora = presos(tudo, ex, 'lugar' in dia ? dia.lugar : g.LU ? g.LU.atual() : null), todas = fora.size ? tudo.filter(x => !fora.has(x.sessao_id)) : tudo, pesadas = todas.filter(x => !x.deload);
     // Semana leve não serve de referência. Dia de carga segurada só serve se foi bem: abaixo da faixa num dia ruim não conta contra a pessoa.
     let h = pesadas.filter(x => !(x.segura && baixa(x))); if (!h.length) h = pesadas.length ? pesadas : todas;
     const lastro = registroDe(ex) === 'corpo_lastro' || (ehCorpo(ex) && h.length > 0 && h[h.length - 1].series.some(x => +x.carga_kg > 0)), inc = +eq.incremento_kg || (lastro ? R.passoLastro : 0), mn = te.repeticoes_min, mx = te.repeticoes_max, base = {faixa: [mn, mx], porLado: !!eq.carga_por_lado, ultima: h[h.length - 1] || null, sessoes: todas.length, sobra};
@@ -145,10 +148,10 @@
     const escada = cargas.length > 1 && cargas.some(c => c !== cargas[0]), iguais = !as.length || as.every((a, k) => alvo(k).mx === alvo(0).mx && alvo(k).mn === alvo(0).mn), alvosTxt = listaE(as.map(a => a.repeticoes_max));
     const fim = (o, f) => { if (escada) o.cargas = cargas.map(f || (c => c)); o.aquecimento = ex.eh_composto && te.ordem === 1 && o.carga > 0 && inc > 0 ? R.aquecimento.map(a => [Math.max(inc, arred(o.carga * a[0], inc)), a[1]]) : []; return Object.assign(base, o); };
     if (ex.progressao_desligada) return fim({tipo: 'manual', carga: ref, titulo: 'Última carga', texto: 'A progressão automática está desligada neste exercício. Os números são os da última vez.'});
-    const pausa = retorno(exId, data);
+    const pausa = retorno(exId, data, fora), semIsto = pausa && fora.size && fora.has(tudo[tudo.length - 1].sessao_id) ? ' dias sem esta carga, treinando com menos peso. ' : ' dias sem este exercício. ';
     if (pausa && pausa.rodizio) return fim({tipo: 'manter', volta: pausa, folga: 1, carga: ref, titulo: 'De volta no rodízio', texto: 'Você seguiu treinando este músculo com outro exercício. ' + (escada ? 'Use as mesmas cargas' : ref > 0 ? 'Fique em ' + cTxt(ref) : 'Repita a última vez') + ' e pare com 1 repetição a mais de sobra.'});
-    if (pausa && !(ref > 0 && inc > 0)) return fim({tipo: 'manter', volta: pausa, folga: 2, carga: ref, titulo: 'De volta', texto: pausa.dias + ' dias sem este exercício. Hoje pare com 1 ou 2 repetições a mais de sobra em cada série.'});
-    if (pausa) { const nova = corta(ref, pausa.pct), menos = nova < ref; return fim({tipo: menos ? 'reduzir' : 'manter', volta: pausa, folga: menos ? 0 : 2, carga: nova, titulo: menos ? 'Volte com menos carga' : 'De volta', texto: pausa.dias + ' dias sem este exercício. ' + (!menos ? 'Não há peso menor aqui: fique em ' + cTxt(ref) + ' e pare com 1 ou 2 repetições a mais de sobra.' : escada ? 'Hoje: ' + pausa.pct + '% a menos em cada série. A força volta rápido, e a carga sobe até ' + R.retomada.pct + '% por treino até chegar aonde estava.' : 'Hoje: ' + cTxt(nova) + ', no lugar de ' + kg(ref) + ' kg. A força volta rápido, e a carga sobe até ' + R.retomada.pct + '% por treino até chegar aonde estava.')}, c => corta(c, pausa.pct)); }
+    if (pausa && !(ref > 0 && inc > 0)) return fim({tipo: 'manter', volta: pausa, folga: 2, carga: ref, titulo: 'De volta', texto: pausa.dias + semIsto + 'Hoje pare com 1 ou 2 repetições a mais de sobra em cada série.'});
+    if (pausa) { const nova = corta(ref, pausa.pct), menos = nova < ref; return fim({tipo: menos ? 'reduzir' : 'manter', volta: pausa, folga: menos ? 0 : 2, carga: nova, titulo: menos ? 'Volte com menos carga' : 'De volta', texto: pausa.dias + semIsto + (!menos ? 'Não há peso menor aqui: fique em ' + cTxt(ref) + ' e pare com 1 ou 2 repetições a mais de sobra.' : escada ? 'Hoje: ' + pausa.pct + '% a menos em cada série. A força volta rápido, e a carga sobe até ' + R.retomada.pct + '% por treino até chegar aonde estava.' : 'Hoje: ' + cTxt(nova) + ', no lugar de ' + kg(ref) + ' kg. A força volta rápido, e a carga sobe até ' + R.retomada.pct + '% por treino até chegar aonde estava.')}, c => corta(c, pausa.pct)); }
     if (dia.deload) return fim({tipo: 'manter', leve: true, folga: Math.max(1, sobra - pedida), carga: ref, titulo: 'Semana leve', texto: (escada ? 'Mesmas cargas, com ' : ref > 0 ? 'Mesma carga, ' + kg(ref) + ' kg, com ' : 'Com ') + 'metade das séries e ' + sobra + ' repetições de sobra. É para sair descansado.'});
     const p = h[h.length - 2], pRuim = abaixo && inc > 0 && ref > 0 && p && baixa(p) && mediana(p.series.map(x => +x.carga_kg || 0)) >= ref;
     if (dia.segura && !pRuim) return fim({tipo: 'manter', folga: 1, carga: ref, titulo: 'Segure a carga hoje', texto: (escada ? 'Repita as cargas da última vez e deixe ' : ref > 0 ? 'Fique em ' + kg(ref) + ' kg e deixe ' : 'Deixe ') + sobra + ' repetições de sobra em cada série. A progressão volta no próximo treino.'});
@@ -189,7 +192,7 @@
     return {linha: c, semana, total, leve, deload, acabou, rir: acabou ? null : deload ? R.sobraDeload : sobraDaSemana(c, semana), n: ciclos().indexOf(c)};
   }
   // Como o treino daquele dia é feito. Treino gravado guarda o próprio modo; sem ele, vale a semana do ciclo.
-  function modo(data, s) { const c = ciclo(data), deload = s ? !!s.eh_deload : !!(c && c.deload); return {deload, segura: !!(s && s.prontidao_aplicada), rir: deload ? R.sobraDeload : c && !c.acabou ? c.deload ? c.linha.rir_final : c.rir : null, ciclo: c && !c.acabou ? c : null}; }
+  function modo(data, s) { const c = ciclo(data), deload = s ? !!s.eh_deload : !!(c && c.deload); return {deload, segura: !!(s && s.prontidao_aplicada), rir: deload ? R.sobraDeload : c && !c.acabou ? c.deload ? c.linha.rir_final : c.rir : null, ciclo: c && !c.acabou ? c : null, lugar: !g.LU ? null : s ? g.LU.doTreino(s) : g.LU.atual()}; }
   const sobraDe = (te, m) => Math.min(5, (m.rir != null ? m.rir : te.rir_alvo) + (m.segura && !m.deload ? 1 : 0));
   const fecha = (c, ate, extra) => { if (c.data_inicio > ate) N.apaga('tb_ciclo', c); else N.grava('tb_ciclo', Object.assign({}, c, {data_fim: ate}, extra)); };
   // De segunda a quarta o ciclo começa nesta semana; depois disso, na próxima segunda.
@@ -215,8 +218,8 @@
   // capacidades: uma linha por treino, com a melhor série e a sobra somada (a anotada ou, sem ela, a que a semana pedia). c é a força num número só: com o corpo na barra fixa, sem a ajuda na assistida, segundos ou metros quando não há repetições.
   function capacidades(exId, data, desde) {
     const ex = N.por('tb_exercicio', exId) || {exercicio_id: exId}, tipo = g.CL ? g.CL.tipoDe(exId) : ehCorpo(ex) ? 'corpo' : contaAjuda(ex) ? 'assistido' : 'carga', limite = data ? addDias(data, 1) : null;
-    const ref = tipo === 'corpo' || tipo === 'assistido' ? pesoRef() : 0, h = tipo === 'tempo' || tipo === 'distancia' ? historico(exId, limite) : comReps(exId, limite);
-    return h.filter(x => !desde || x.data > desde).map(x => { const c = tipo === 'tempo' || tipo === 'distancia' ? semReps(x, tipo) : capacidade(x, ex, tipo === 'assistido' ? k => Math.max(1, ref - k) : k => ref + k); return c && c.c > 0 ? Object.assign({data: x.data, sessao_id: x.sessao_id, leve: x.deload || (tipo === 'carga' || tipo === 'corpo') && semAPesada(h, x, exId)}, c) : null; })
+    const ref = tipo === 'corpo' || tipo === 'assistido' ? pesoRef() : 0, h = tipo === 'tempo' || tipo === 'distancia' ? historico(exId, limite) : comReps(exId, limite), fora = tipo === 'carga' ? presos(h, ex, null) : new Set();
+    return h.filter(x => !desde || x.data > desde).map(x => { const c = tipo === 'tempo' || tipo === 'distancia' ? semReps(x, tipo) : capacidade(x, ex, tipo === 'assistido' ? k => Math.max(1, ref - k) : k => ref + k); return c && c.c > 0 ? Object.assign({data: x.data, sessao_id: x.sessao_id, leve: x.deload || fora.has(x.sessao_id) || (tipo === 'carga' || tipo === 'corpo') && semAPesada(h, x, exId)}, c) : null; })
       .filter((x, i, xs) => x && !xs.some((y, j) => y && y.sessao_id === x.sessao_id && (y.c > x.c || (y.c === x.c && j < i))));      // o exercício duas vezes no mesmo treino vale um ponto só
   }
   // Ficou série por fazer e a que faltou era a mais pesada: o melhor do dia não mede a força. Conta como semana leve: não prova queda.
@@ -791,7 +794,7 @@
   const volumeDaSessao = sid => soma(exDaSessao(sid).map(se => contaAjuda(N.por('tb_exercicio', se.exercicio_id) || {}) ? 0 : soma(seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x)).map(x => (+x.carga_kg || 0) * (x.repeticoes || 0)))));
   function resumoSessao(s) {
     const exs = exDaSessao(s.sessao_id), vol = volumeDaSessao(s.sessao_id);
-    const antS = !s.treino_id ? null : N.de('tb_sessao', 'treino_id', s.treino_id).filter(x => x.data_sessao < s.data_sessao && !x.eh_deload && feitasDaSessao(x.sessao_id).length).sort(cmp('data_sessao')).pop();
+    const antS = !s.treino_id ? null : N.de('tb_sessao', 'treino_id', s.treino_id).filter(x => x.data_sessao < s.data_sessao && !x.eh_deload && (x.lugar_id || null) === (s.lugar_id || null) && feitasDaSessao(x.sessao_id).length).sort(cmp('data_sessao')).pop();
     const volAnt = antS && !s.eh_deload ? volumeDaSessao(antS.sessao_id) : null, pres = s.treino_id ? prescricao(s.treino_id) : [];
     const alvo = soma(pres.map(t => g.RT ? g.RT.quantas(t, s.data_sessao, s.eh_deload) : s.eh_deload ? Math.ceil(t.series_alvo / 2) : t.series_alvo)), naFaixa = soma(exs.map(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); return contaSeries(seriesDe(se.sessao_exercicio_id).filter(x => !te || !(x.repeticoes > 0) || x.repeticoes >= te.repeticoes_min)); }));
     const recordes = exs.map(se => { const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && x.carga_kg > 0 && x.repeticoes > 0); if (!f.length) return null; const b = melhor(f), ant = [].concat.apply([], historico(se.exercicio_id, s.data_sessao).map(h => h.series)).filter(x => x.carga_kg > 0);

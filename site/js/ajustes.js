@@ -135,14 +135,17 @@
   // Conta que ainda não tem linha: vale o que já estava ligado ou desligado neste aparelho.
   const doAntigo = () => { const p = app().prefs || {}; return {som: p.som, tela_acesa: p.telaAcesa}; };
   const linha = () => naConta() ? N.por(TAB, N.uid) : guardada();
-  const ler = () => C.normaliza(linha() || doAntigo());
-  function definir(o) {
-    const p = C.normaliza(Object.assign(ler(), o)), semLinha = !linha();
+  // base = a preferência da conta; ler = ela com a barra e as anilhas do lugar onde a pessoa treina agora (js/lugares.js).
+  const base = () => C.normaliza(linha() || doAntigo()), ler = () => g.LU ? g.LU.sobre(base()) : base();
+  function definir(o, daConta) {
+    const l = !daConta && g.LU && g.LU.atual(), doLugar = l ? g.LU.DO_LUGAR.filter(k => k in o) : [];
+    if (doLugar.length) { const p = C.normaliza(Object.assign(ler(), o)), m = {}; doLugar.forEach(k => { m[k] = p[k]; }); g.LU.poe(l, m); o = Object.assign({}, o); doLugar.forEach(k => { delete o[k]; }); if (!Object.keys(o).length) { espelha(); return p; } }
+    const p = C.normaliza(Object.assign(base(), o)), semLinha = !linha(); if ('lugar_id' in o) p.lugar_id = o.lugar_id;
     // Aparelho novo que ainda não baixou a conta grava só o que mudou: o resto da linha, que está no banco, fica como está.
     const muda = semLinha && !(N.modo === 'nuvem' && !N.estado.baixou) ? p : Object.keys(o).reduce((r, k) => { r[k] = p[k]; return r; }, {});
     if (naConta()) N.grava(TAB, Object.assign({usuario_id: N.uid}, muda));
     else { try { localStorage.setItem(KL(), JSON.stringify(p)); } catch (e) { /* sem espaço: vale só até fechar */ } }
-    espelha(); return p;
+    espelha(); return ler();
   }
   // A tela de treino lê som, vibração e tela acesa das preferências do app: elas acompanham a conta.
   let visto = null;                                                      // som e tela acesa como estavam no último acerto com a conta
@@ -207,8 +210,8 @@
   // As anilhas, a barra e o aquecimento que a calculadora e o treino usam.
   function equipamento() {
     const p = ler(), un = p.unidade, meu = p['anilhas_' + un], jogo = Array.from(new Set(JOGO[un].concat(meu))).sort((a, b) => b - a);
-    return `<section class="card aj" data-aj="anilhas"><h2>Anilhas, barra e aquecimento</h2>
-      <div class="aj-g"><p class="rot" id="pt-ra">Anilhas da sua academia, ${un}</p><div class="pt-jogo" role="group" aria-labelledby="pt-ra">${jogo.map(a => `<button type="button" data-pt="anilha" data-v="${a}" aria-pressed="${meu.includes(a)}">${peso(a, un)}</button>`).join('')}</div>
+    return `<section class="card aj" data-aj="anilhas"><h2>Anilhas, barra e aquecimento</h2>${g.LU && g.LU.atual() ? `<p class="nota">Anilhas e barra de “${esc(g.LU.atual().nome)}”, onde você treina agora.</p>` : ''}
+      <div class="aj-g"><p class="rot" id="pt-ra">Anilhas que você tem, ${un}</p><div class="pt-jogo" role="group" aria-labelledby="pt-ra">${jogo.map(a => `<button type="button" data-pt="anilha" data-v="${a}" aria-pressed="${meu.includes(a)}">${peso(a, un)}</button>`).join('')}</div>
         <div class="pt-mais"><label class="campo" for="pt-outra"><span>Outra anilha, ${un}</span><input id="pt-outra" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></label><button type="button" class="btn" data-pt="outra">Incluir</button></div></div>
       <div class="aj-g"><p class="rot">Peso da barra, ${un}</p><div class="linha pt-barras">${Object.keys(NOME_BARRA).map(k => `<label class="campo" for="pt-${k}"><span>${NOME_BARRA[k]}</span><input id="pt-${k}" data-pt="barra" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" maxlength="6" value="${C.txt(p[k], un)}"></label>`).join('')}</div><p class="nota">Quanto a barra soma na carga que você anota. Se você anota só as anilhas, use 0.</p></div>
       <div class="aj-g"><p class="rot">Séries de aquecimento</p>${p.aquecimento.map((a, i) => `<div class="pt-linha${i ? ' seg2' : ''}"><label class="campo" for="pt-aq-p-${i}"><span>% da carga</span><input id="pt-aq-p-${i}" data-pt="aq" data-k="pct" data-i="${i}" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${a.pct}"></label><label class="campo" for="pt-aq-r-${i}"><span>Repetições</span><input id="pt-aq-r-${i}" data-pt="aq" data-k="reps" data-i="${i}" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${a.reps}"></label><button type="button" class="btn" data-pt="aq-menos" data-i="${i}" aria-label="Tirar a série ${i + 1} do aquecimento">Tirar</button></div>`).join('')}
@@ -235,7 +238,7 @@
   d.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('button[data-pt]'); if (!b) return; const p = ler(), v = b.dataset.v, aq = p.aquecimento;
     switch (b.dataset.pt) {
-      case 'unidade': if (v !== p.unidade) { const o = C.trocaUnidade(p, v); conta.txt = null; definir({unidade: o.unidade, barra_kg: o.barra_kg, smith_kg: o.smith_kg, maquina_anilha_kg: o.maquina_anilha_kg}); pinta(); } return;
+      case 'unidade': if (v !== p.unidade) { const o = C.trocaUnidade(base(), v); conta.txt = null; if (g.LU) g.LU.trocaUnidade(p.unidade, v); definir({unidade: o.unidade, barra_kg: o.barra_kg, smith_kg: o.smith_kg, maquina_anilha_kg: o.maquina_anilha_kg}, true); pinta(); } return;
       case 'vibracao': definir({vibracao: !p.vibracao}); return pinta();
       case 'anilha': return poeAnilha(+v);
       case 'outra': { const n = C.leNumero($('#pt-outra').value), x = n == null ? null : Math.round(n * 100) / 100; if (!naFaixa(x, 0.1, C.LIM.anilha)) return toast('Digite o peso da anilha, até ' + C.LIM.anilha + '.'); if (!p['anilhas_' + p.unidade].includes(x)) poeAnilha(x); return; }
@@ -266,5 +269,5 @@
     }
   });
 
-  AJ.treino = {ler, definir, espelha, doAparelho, cartao, calculadora, equipamento, valores, montagem, aquecimento};
+  AJ.treino = {ler, base, definir, espelha, doAparelho, cartao, calculadora, equipamento, valores, montagem, aquecimento};
 })(window);

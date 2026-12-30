@@ -53,12 +53,14 @@ async function abre(modo, tela, bancoAntigo) {
   await pag.goto(srv.url);
   return {ctx, pag, erros, fora};
 }
-async function cadastra(pag) {
+// semana: deixa o cardápio de dias diferentes, que é a escolha inicial. Sem ela, o de sempre, igual todo dia (cardapio-semana.test.js cuida do outro).
+async function cadastra(pag, semana) {
   await pag.waitForSelector(PRIMEIRO);
   await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'});
   await pag.waitForSelector('#tabs:not([hidden])');
   await pag.click('#tabs a[href="#dieta"]');
   await pag.waitForSelector('form[data-form="dt-montar"]');
+  if (!semana) await pag.click('[data-a="dt-var"][data-v="0"]');
 }
 const semTransbordo = pag => pag.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const aviso = (pag, re) => pag.waitForFunction(r => new RegExp(r, 'i').test(document.querySelector('#toast').textContent), re.source);
@@ -225,7 +227,7 @@ test('dieta em tela grande (1920 x 1080): cardápio, busca e preferências sem e
 
 test('dieta com conta na nuvem: o que o app manda gravar cabe nas tabelas, e volta igual ao baixar de novo', async () => {
   const {ctx, pag, erros, fora} = await abre('nuvem');
-  await cadastra(pag);
+  await cadastra(pag, true);
   await pag.locator('form[data-form="dt-montar"] button[type=submit]').click();
   await pag.waitForSelector('.dt-ref');
   await pag.click('.dt-ref[data-tipo="cafe"] [data-a="dt-comi"]');
@@ -239,9 +241,9 @@ test('dieta com conta na nuvem: o que o app manda gravar cabe nas tabelas, e vol
   const linhas = t => log.filter(l => l.op === 'upsert' && l.t === t).flatMap(l => l.rs), chaves = r => Object.keys(r).sort().join(',');
   const itens = linhas('tb_cardapio_item'), prefs = linhas('tb_preferencia_dieta'), refs = linhas('tb_refeicao');
   assert.ok(itens.length >= 10 && prefs.length >= 1 && refs.length >= 4);
-  // as colunas são exatamente as da migração 006
-  itens.forEach(r => assert.equal(chaves(r), 'alimento_id,cardapio_item_id,criado_em,medida_id,ordem,quantidade,tipo_refeicao_id,usuario_id'));
-  prefs.forEach(r => assert.equal(chaves(r), 'alimentos_excluidos,atualizado_em,refeicoes_dia,usuario_id,variacao'));
+  // as colunas são exatamente as das migrações 006 e 020
+  itens.forEach(r => assert.equal(chaves(r), 'alimento_id,cardapio_item_id,criado_em,dia_semana,medida_id,ordem,quantidade,tipo_refeicao_id,usuario_id'));
+  prefs.forEach(r => assert.equal(chaves(r), 'alimentos_excluidos,atualizado_em,gastar_pouco,refeicoes_dia,usuario_id,variacao'));
   refs.forEach(r => assert.equal(chaves(r), 'alimento_id,carboidrato_g,data_refeicao,descricao,gordura_g,gramas,kcal,medida_id,proteina_g,quantidade,refeicao_id,registrada_em,tipo_refeicao_id,usuario_id'));
   const tipos = ['cafe', 'lanche_manha', 'almoco', 'lanche_tarde', 'jantar', 'ceia'], uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   for (const r of itens) {

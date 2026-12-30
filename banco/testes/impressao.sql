@@ -10,7 +10,7 @@ select 'indices', count(*), md5(string_agg(i.indexdef, E'\n' order by i.indexnam
 union all
 select 'politicas', count(*), md5(string_agg(p.tablename || ' ' || p.policyname || ' ' || p.cmd || ' ' || p.roles::text || ' ' || coalesce(p.qual, '') || ' ' || coalesce(p.with_check, ''), E'\n' order by p.tablename collate "C", p.policyname collate "C")) from pg_policies p where p.schemaname = 'public'
 union all
-select 'gatilhos', count(*), md5(string_agg(pg_get_triggerdef(g.oid), E'\n' order by g.tgname collate "C")) from t join pg_trigger g on g.tgrelid = t.oid and not g.tgisinternal
+select 'gatilhos', count(*), md5(string_agg(pg_get_triggerdef(g.oid), E'\n' order by g.tgname collate "C", t.relname collate "C")) from t join pg_trigger g on g.tgrelid = t.oid and not g.tgisinternal
 union all
 select 'visoes', count(*), md5(string_agg(v.viewname || ' ' || v.definition, E'\n' order by v.viewname collate "C")) from pg_views v where v.schemaname = 'public'
 union all

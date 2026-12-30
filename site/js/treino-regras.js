@@ -97,9 +97,9 @@
     return String(txt).replace(/(\d{1,3}(?:\.\d{3})+|\d+)(,\d+)? kg/g, (_, a, b) => { const v = parseFloat(a.replace(/\./g, '') + (b || '').replace(',', '.')); return g.CALC.txtUn(de != null && Math.abs(v - de) < 0.006 ? para : v, 'lb'); });
   }
   const sessoesDe = (exId, antes, serve) => T.historico(exId, antes).map(h => ({data: h.data, deload: h.deload, segura: h.segura, series: h.series.filter(x => !drop(x) && serve(x))})).filter(h => h.series.length);
-  function alvosDe(te) { return te && te.treino_exercicio_id ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')) : []; }
+  function alvosDe(te) { return te && te.treino_exercicio_id && !te.semAlvos ? N.de('tb_treino_serie', 'treino_exercicio_id', te.treino_exercicio_id).slice().sort(cmp('ordem')) : []; }
   function dica(it, d, tid) {
-    const exId = it.se.exercicio_id, ex = linhaEx(exId), med = medida(exId), eq = equipDe(ex), p = prefs(), te = it.te0 || it.te, dia = it.dia || {}, outro = te.treino_exercicio_id && te.exercicio_id !== exId, solto = eq && !(+eq.incremento_kg > 0) ? passoSolto(med) : 0,
+    const exId = it.se.exercicio_id, ex = linhaEx(exId), med = medida(exId), eq = equipDe(ex), p = prefs(), dia = it.dia || {}, te = aqui(it.te0 || it.te, exId, dia), outro = te.treino_exercicio_id && te.exercicio_id !== exId, solto = eq && !(+eq.incremento_kg > 0) ? passoSolto(med) : 0,
       base = {med, alvos: outro ? alvosDe(te).map(a => Object.assign({}, a, {carga_kg: null})) : alvosDe(te), passo: solto || (eq ? +eq.incremento_kg : 2.5), solto: solto > 0, equip: solto ? Object.assign({}, eq, {incremento_kg: solto}) : eq, porLado: !!(eq && eq.carga_por_lado)};
     const f = outro ? null : passo(te, d); let px;
     if (med.r && med.id !== 'corpo_ajuda') {
@@ -113,6 +113,7 @@
       px.mostraAq = !!(ex.eh_composto && te.ordem === 1);
     } else if (f) { base.alvos = alvosDoPasso(f, dia.deload); px = peloPasso(f, dia); }
     else px = comoHoje(ex, d, dia, med, med.r ? ajuda(it.te, d, exId, base) : med.t && !med.m ? porTempo(d, exId, med, base) : porDistancia(d, exId, med, base));
+    if (g.LU && dia.lugar && med.id === 'carga_reps') px = g.LU.limita(Object.assign(px, {med}), te, (g.LU.itemDe(exId)).equip, dia.lugar, p);
     // "Última vez" segue o ajuste da pessoa: em qualquer treino ou só nesta rotina.
     if (g.CALC && p.ultima_vez === 'rotina' && tid) { const u = g.CALC.ultimaVez(exId, tid, d, 'rotina'); if (u) { const s = u.series.filter(x => !drop(x) && (med.r ? x.repeticoes > 0 : true)); if (s.length) px.ultima = {data: u.data, series: s}; } }
     return Object.assign(px, base);
@@ -309,15 +310,21 @@
   const comSobra = (te, dia) => { const r = T.sobraDe(te, dia); return r === te.rir_alvo ? te : Object.assign({}, te, {rir_alvo: r}); };
   // O descanso do passo vale enquanto a pessoa não mudou o da rotina.
   const teDoDia = (te, d, dia) => { const r = comSobra(te, dia), f = passo(te, d); return f && f.p.d && f.passos[0].d === te.descanso_segundos ? Object.assign({}, r, {descanso_segundos: f.p.d}) : r; };
-  const monta = s => { const dia = T.modo(s.data_sessao, s); return {virtual: false, sessao: s, dia, itens: T.exDaSessao(s.sessao_id).map(se => { const series = T.seriesDe(se.sessao_exercicio_id), te0 = (se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id)) || PADRAO_TE(series.length); return {se, series, te0, dia, te: se.exercicio_id === te0.exercicio_id ? teDoDia(te0, s.data_sessao, dia) : comSobra(te0, dia)}; })}; };
+  const aqui = (te, exId, dia) => g.LU && dia.lugar && te.treino_exercicio_id ? g.LU.tePara(te, exId, dia.lugar) : te;
+  const monta = s => { const dia = T.modo(s.data_sessao, s); return {virtual: false, sessao: s, dia, itens: T.exDaSessao(s.sessao_id).map(se => { const series = T.seriesDe(se.sessao_exercicio_id), te0 = (se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id)) || PADRAO_TE(series.length); return {se, series, te0, dia, te: se.exercicio_id === te0.exercicio_id ? teDoDia(te0, s.data_sessao, dia) : comSobra(aqui(te0, se.exercicio_id, dia), dia)}; })}; };
   // Semana leve: metade das séries, arredondando para cima; aquecimento fica, drop sai.
   const metade = n => Math.ceil(n / 2);
   function alvosLeves(as) { let q = metade(as.filter(a => !aquec(a) && !drop(a)).length); return as.filter(a => aquec(a) || (!drop(a) && q-- > 0)); }
+  // O que entra hoje no lugar do exercício da rotina, por dor, variedade ou porque não dá para fazer onde a pessoa treina: {treino_exercicio_id: exercicio_id}.
+  function trocasDoDia(tid, d, lugar, aj) {
+    const out = {}; if (!g.GE) return out; T.prescricao(tid).forEach(te => { const x = g.GE.noLugar(te, d, aj); if (x) out[te.treino_exercicio_id] = x.exercicio_id; });
+    return lugar && g.LU ? Object.assign(out, g.LU.trocas(tid, d, lugar, out)) : out;
+  }
   function rascunho(d, tid) {
     const sid = U.uuid(), s = {sessao_id: sid, treino_id: tid || null, data_sessao: d, iniciada_em: null, concluida_em: null, esforco_percebido: null, observacao: null}; if (!tid) s.nome = 'Treino livre';
-    const dia = T.modo(d), aj = tid && g.GE ? T.ajustesDor(tid, d) : {}; if (dia.deload) s.eh_deload = true;
-    return {virtual: true, sessao: s, dia, itens: tid ? T.prescricao(tid).map(te => { const seid = U.uuid(), sub = g.GE ? g.GE.noLugar(te, d, aj) : null, f = sub ? null : passo(te, d), todos = alvosDe(te), alvos = f ? alvosDoPasso(f, dia.deload) : dia.deload ? alvosLeves(todos) : todos;
-      return {te0: te, dia, te: sub ? comSobra(te, dia) : teDoDia(te, d, dia), se: com({sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: sub ? sub.exercicio_id : te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: te.ordem}, {grupo_superserie: te.grupo_superserie}),
+    const dia = T.modo(d), aj = tid && g.GE ? T.ajustesDor(tid, d) : {}, doDia = tid ? trocasDoDia(tid, d, dia.lugar, aj) : {}; if (dia.deload) s.eh_deload = true; if (dia.lugar) s.lugar_id = dia.lugar.lugar_id;
+    return {virtual: true, sessao: s, dia, itens: tid ? T.prescricao(tid).map(te => { const seid = U.uuid(), sub = doDia[te.treino_exercicio_id] || null, f = sub ? null : passo(te, d), todos = alvosDe(te), alvos = f ? alvosDoPasso(f, dia.deload) : dia.deload ? alvosLeves(todos) : todos;
+      return {te0: te, dia, te: sub ? comSobra(aqui(te, sub, dia), dia) : teDoDia(te, d, dia), se: com({sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: sub || te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: te.ordem}, {grupo_superserie: te.grupo_superserie}),
         series: alvos.length ? alvos.map((a, i) => serieNova(seid, i + 1, {tipo_serie_id: a.tipo_serie_id})) : Array.from({length: dia.deload ? metade(te.series_alvo) : te.series_alvo}, (_, i) => serieNova(seid, i + 1))}; }) : []};
   }
   // Liga ou desliga a semana leve num treino que já existe: só mexe em série por fazer.
@@ -336,12 +343,22 @@
     const ed = JSON.stringify(g.__app ? [g.__app.E.ui.ed, g.__app.E.ui.edAluno] : '');      // rotina aberta no editor, a própria ou a de um aluno, ainda sem salvar
     variacoes().forEach(id => { const e = N.por('tb_exercicio', id); if (e && !e.progressao_desligada && !ed.includes(id) && !['exercicio_id', 'substituto_exercicio_id'].some(c => N.de('tb_exercicio_substituto', c, id).length)) g.CAT.devolver([id]); });
   }
-  function gravaRascunho(e) { N.grava('tb_sessao', Object.assign({criado_em: U.agora()}, e.sessao)); e.itens.forEach(it => { if (it.te0 && it.se.exercicio_id !== it.te0.exercicio_id) { const id = it.se.exercicio_id, falta = !N.por('tb_exercicio', id); if (poeNaConta(id) && falta) anotaVariacao(id); } N.grava('tb_sessao_exercicio', it.se); it.series.forEach(x => N.grava('tb_serie', x)); }); return monta(N.por('tb_sessao', e.sessao.sessao_id)); }
+  const entraHoje = id => { const falta = !N.por('tb_exercicio', id); if (poeNaConta(id) && falta) anotaVariacao(id); };
+  // Mudou de lugar com o treino já aberto: o que ainda não começou se ajusta ao lugar novo; série feita e exercício que a pessoa escolheu ficam como estão.
+  function mudaLugar(sid, lugarId, antes) {
+    const s = N.por('tb_sessao', sid), novo = g.LU.por(lugarId), velho = g.LU.doTreino(s), aj = s.treino_id ? T.ajustesDor(s.treino_id, s.data_sessao) : {}, eram = antes || !s.treino_id ? antes || {} : trocasDoDia(s.treino_id, s.data_sessao, velho, aj), sao = s.treino_id ? trocasDoDia(s.treino_id, s.data_sessao, novo, aj) : {};
+    N.grava('tb_sessao', com(s, {lugar_id: lugarId || null}));
+    T.exDaSessao(sid).forEach(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); if (!te || T.seriesDe(se.sessao_exercicio_id).some(feita)) return;
+      const quer = sao[te.treino_exercicio_id] || te.exercicio_id, doApp = [te.exercicio_id, eram[te.treino_exercicio_id]].includes(se.exercicio_id); if (se.exercicio_id === quer || !(doApp || !g.LU.daPara(novo, se.exercicio_id)) || T.exDaSessao(sid).some(x => x !== se && x.exercicio_id === quer)) return;
+      if (quer !== te.exercicio_id) entraHoje(quer); troca(se.sessao_exercicio_id, quer); });
+    tiraVariacoes();
+  }
+  function gravaRascunho(e) { N.grava('tb_sessao', Object.assign({criado_em: U.agora()}, e.sessao)); e.itens.forEach(it => { if (it.te0 && it.se.exercicio_id !== it.te0.exercicio_id) entraHoje(it.se.exercicio_id); N.grava('tb_sessao_exercicio', it.se); it.series.forEach(x => N.grava('tb_serie', x)); }); return monta(N.por('tb_sessao', e.sessao.sessao_id)); }
 
   // Treino encerrado: a variação do dia que ficou sem nenhuma série volta a ser o exercício da rotina, e o que só ela tinha posto na conta sai.
   function limpaVariacao(sid) {
     const s = N.por('tb_sessao', sid); if (!s || !s.treino_id || !g.GE) return; const aj = T.ajustesDor(s.treino_id, s.data_sessao);
-    T.exDaSessao(sid).forEach(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id), exId = se.exercicio_id; if (!te || te.exercicio_id === exId || aj[te.treino_exercicio_id] || T.seriesDe(se.sessao_exercicio_id).some(feita) || !g.GE.trocaDoDia(te, exId, s.data_sessao, aj)) return;
+    T.exDaSessao(sid).forEach(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id), exId = se.exercicio_id; if (!te || te.exercicio_id === exId || aj[te.treino_exercicio_id] || T.seriesDe(se.sessao_exercicio_id).some(feita) || !g.GE.trocaDoDia(te, exId, s.data_sessao, aj, s)) return;
       N.grava('tb_sessao_exercicio', Object.assign({}, se, {exercicio_id: te.exercicio_id})); });
     tiraVariacoes();
   }
@@ -430,12 +447,12 @@
       if (ant) { ant.n += n; if (ant.te === se.treino_exercicio_id && se.treino_exercicio_id) ant.exercicio_id = se.exercicio_id; } else out.push({exercicio_id: se.exercicio_id, te: se.treino_exercicio_id, n}); });
     return out.filter(x => x.n > 0);
   }
-  // O que mudou só por causa da dor ou da variedade não é mudança de rotina: volta a ser o exercício do plano, com as séries dele.
+  // O que mudou só por causa da dor, da variedade ou do lugar não é mudança de rotina: volta a ser o exercício do plano, com as séries dele.
   function semTrocaDoDia(s, hj) {
-    if (!g.GE || !s.treino_id) return hj; const aj = T.ajustesDor(s.treino_id, s.data_sessao), rot = T.prescricao(s.treino_id), n = te => { const a = alvosDe(te); return a.length ? deRotina(a) : te.series_alvo; };
+    if (!g.GE || !s.treino_id) return hj; const aj = T.ajustesDor(s.treino_id, s.data_sessao), rot = T.prescricao(s.treino_id), n = te => { const a = alvosDe(te); return a.length ? deRotina(a) : te.series_alvo; }, lu = g.LU && g.LU.doTreino(s), semJeito = te => !!lu && !g.LU.daPara(lu, te.exercicio_id);
     const out = hj.map(x => { const te = x.te && rot.find(y => y.treino_exercicio_id === x.te); if (!te) return x;
-      if (aj[te.treino_exercicio_id]) return Object.assign({}, x, {exercicio_id: te.exercicio_id, n: n(te)}); return x.exercicio_id !== te.exercicio_id && g.GE.trocaDoDia(te, x.exercicio_id, s.data_sessao, aj) ? Object.assign({}, x, {exercicio_id: te.exercicio_id}) : x; });
-    rot.forEach((te, i) => { if (aj[te.treino_exercicio_id] && !out.some(x => x.exercicio_id === te.exercicio_id)) { const k = out.findIndex(x => rot.findIndex(y => y.exercicio_id === x.exercicio_id) > i); out.splice(k < 0 ? out.length : k, 0, {exercicio_id: te.exercicio_id, te: te.treino_exercicio_id, n: n(te)}); } });
+      if (aj[te.treino_exercicio_id] || semJeito(te)) return Object.assign({}, x, {exercicio_id: te.exercicio_id, n: n(te)}); return x.exercicio_id !== te.exercicio_id && g.GE.trocaDoDia(te, x.exercicio_id, s.data_sessao, aj, s) ? Object.assign({}, x, {exercicio_id: te.exercicio_id}) : x; });
+    rot.forEach((te, i) => { if ((aj[te.treino_exercicio_id] || semJeito(te)) && !out.some(x => x.exercicio_id === te.exercicio_id)) { const k = out.findIndex(x => rot.findIndex(y => y.exercicio_id === x.exercicio_id) > i); out.splice(k < 0 ? out.length : k, 0, {exercicio_id: te.exercicio_id, te: te.treino_exercicio_id, n: n(te)}); } });
     return out;
   }
   // Quem avança por passos tem o número de séries do passo: a rotina guarda o começo e não muda por isso.
@@ -456,5 +473,5 @@
   }
 
   g.RT = {LIM, MEDIDAS, TIPOS, pronto, com, medida, segDe, equipDe, passoCarga, tempoTxt, tempoUn, leTempo, distTxt, aquec, drop, conta, pendente, pendentes, rotuloSerie, grupoDe, seguinte, retoma, descansoDe, naUnidade, dica, previsto, curto, valores,
-    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, poeNaConta, limpaVariacao, tiraVariacoes, linhaEx, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, passo, quantas, segSerie, alvoDe, faixaTxt, feitoComo};
+    minutosDe, emCurso, retomada, reabre, esquece, termino, horario, monta, rascunho, gravaRascunho, trocasDoDia, mudaLugar, poeNaConta, limpaVariacao, tiraVariacoes, linhaEx, poeDeload, insereSeries, tiraSerie, somaExercicio, tiraExercicio, devolveExercicio, move, troca, junta, separa, mudancas, atualizaRotina, prefs, alvosDe, passo, quantas, segSerie, alvoDe, faixaTxt, feitoComo};
 })(typeof window !== 'undefined' ? window : globalThis);
