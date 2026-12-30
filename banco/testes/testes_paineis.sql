@@ -35,7 +35,7 @@ begin
   res := res || (case when ok then 'ok    ' else 'FALHA ' end || '03 sessão sem identidade não vê nem grava nada');
 
   perform pg_temp.como(dona, $q$select public.fn_dona_profissional('treino@exemplo.invalid', 'treino', 'Pessoa do treino')$q$); perform pg_temp.como(dona, $q$select public.fn_dona_profissional('dieta@exemplo.invalid', 'dieta', 'Pessoa da dieta')$q$); perform pg_temp.como(dona, $q$select public.fn_dona_profissional('outra@exemplo.invalid', 'consultoria', 'Outra pessoa')$q$);
-  cod := pg_temp.como(tre, $q$select public.fn_prof_convidar('treino')$q$); vt := pg_temp.como(ana, format('select public.fn_convite_aceitar(%L, array[%L, %L, %L], %L, true)', cod, 'treino.ver', 'treino.prescrever', 'execucao.ver', 'v1'))::uuid;
+  cod := pg_temp.como(tre, $q$select public.fn_prof_convidar('treino')$q$); vt := pg_temp.como(ana, format('select public.fn_convite_aceitar(%L, array[%L, %L, %L, %L], %L, true)', cod, 'treino.ver', 'treino.prescrever', 'execucao.ver', 'saude.ver', 'v1'))::uuid;
   cod := pg_temp.como(nut, $q$select public.fn_prof_convidar('dieta')$q$); vn := pg_temp.como(ana, format('select public.fn_convite_aceitar(%L, array[%L, %L, %L, %L, %L], %L, true)', cod, 'dieta.ver', 'dieta.prescrever', 'refeicao.ver', 'corpo.ver', 'equipe.conversar', 'v1'))::uuid;
 
   -- 04 a 08: o painel
@@ -58,6 +58,11 @@ begin
   res := res || (case when ok then 'ok    ' else 'FALHA ' end || '10 sem acompanhar a pessoa, ninguém responde por ela');
   ok := pg_temp.como(tre, format(decide, ana, 'kcal', 'talvez')) = 'erro:23514'; foreach q in array array['Dor no ombro', '', 'x', repeat('a', 81), '<b>'] loop ok := ok and pg_temp.como(tre, format(decide, ana, q, 'recusada')) = 'erro:23514'; end loop;
   res := res || (case when ok then 'ok    ' else 'FALHA ' end || '11 texto livre e resposta desconhecida são recusados');
+  perform pg_temp.como(tre, format(decide, ana, 'kcal', 'recusada')); perform pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L, %L, %L], %L)', vt, 'treino.ver', 'treino.prescrever', 'execucao.ver', 'v1')); x := pg_temp.como(tre, 'select decisoes->0->>$$chave$$ || jsonb_array_length(decisoes) from public.fn_prof_painel()');
+  perform pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L, %L, %L, %L], %L)', vt, 'treino.ver', 'treino.prescrever', 'execucao.ver', 'saude.ver', 'v1')); perform pg_temp.como(tre, format('select public.fn_prof_decidir(%L, %L)', ana, 'kcal'));
+  res := res || (case when x = 'kcal1' then 'ok    ' else 'FALHA ' end || '23 sem a permissão de saúde, a resposta que diz onde dói sai do painel (' || coalesce(x, '-') || ')');
+  select count(*) into n from privado.tb_permissao where permissao_id = 'execucao.ver' and descricao like '%pausa%';
+  res := res || (case when n = 1 then 'ok    ' else 'FALHA ' end || '24 a permissão que mostra as pausas diz isso ao aluno');
   perform pg_temp.como(tre, format('select public.fn_prof_decidir(%L, %L)', ana, 'dor:ombro')); x := pg_temp.como(tre, $q$select jsonb_array_length(decisoes) from public.fn_prof_painel()$q$);
   res := res || (case when x = '0' then 'ok    ' else 'FALHA ' end || '12 desfazer traz a decisão de volta');
 

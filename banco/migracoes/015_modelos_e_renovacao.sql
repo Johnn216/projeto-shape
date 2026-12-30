@@ -45,10 +45,11 @@ begin delete from privado.tb_modelo_dieta where modelo_dieta_id = p_id and autor
 -- Só renova o que o aluno já aplicou. Como o conteúdo é o mesmo que ele aceitou, a resposta passa para o documento novo e ele não precisa aplicar de novo.
 -- Pedido repetido não cria outro: se o que está publicado já vale até a data pedida, nada acontece. O rascunho aberto continua como está.
 create function public.fn_prescricao_renovar(p_aluno uuid, p_tipo text, p_valida_ate date) returns date language plpgsql security definer set search_path to '' as $$
-declare v_uid uuid := privado.fn_eu(); v_vinc privado.tb_vinculo%rowtype; v privado.tb_prescricao%rowtype; v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+declare v_uid uuid := privado.fn_eu(); v_porta uuid; v_vinc privado.tb_vinculo%rowtype; v privado.tb_prescricao%rowtype; v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   if p_tipo is null or p_tipo not in ('treino', 'dieta') then raise exception 'Você não tem acesso a isto.' using errcode = '42501'; end if;
-  select * into v_vinc from privado.tb_vinculo where vinculo_id = privado.fn_exige(p_aluno, p_tipo || '.prescrever');
+  v_porta := privado.fn_exige(p_aluno, p_tipo || '.prescrever');
+  select * into v_vinc from privado.tb_vinculo where vinculo_id = v_porta;
   if p_valida_ate is null or p_valida_ate not between v_hoje and v_hoje + 365 then raise exception 'Validade fora do prazo aceito.' using errcode = '22023'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_aluno::text || p_tipo, 0));
   select * into v from privado.tb_prescricao where aluno_id = p_aluno and tipo = p_tipo and autor_id = v_uid and situacao = 'publicada' for update;
