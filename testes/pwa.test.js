@@ -54,18 +54,19 @@ test('casca offline cobre as fontes e tudo que os CSS puxam; nada do app vem de 
 });
 
 // ---------- service worker ----------
-function montaSW(host, rede) {
+function montaSW(host, rede, jaTinha) {      // jaTinha: cópias que já estavam no aparelho, {nome: {arquivo: resposta}}
   const base = 'https://' + host + '/', ouv = {}, armazens = new Map(), feito = {pulou: false, assumiu: false, pedidos: []}, janelas = [];
   const chave = r => { const u = new URL(typeof r === 'string' ? r : r.url, base); return u.origin + u.pathname; };
   const busca = async r => { feito.pedidos.push(r); const resp = await rede(chave(r).slice(base.length - 1)); return Object.assign({ok: true, type: 'basic', redirected: false, clone() { return this; }}, resp); };
   const cache = nome => { if (!armazens.has(nome)) armazens.set(nome, new Map()); const m = armazens.get(nome);
     return {match: async r => m.get(chave(r)), put: async (r, resp) => { m.set(chave(r), resp); },
       addAll: async reqs => { const rs = await Promise.all(reqs.map(busca)); if (rs.some(x => !x.ok)) throw new Error('um arquivo falhou'); reqs.forEach((q, i) => m.set(chave(q), rs[i])); }}; };
+  for (const n in jaTinha || {}) armazens.set(n, new Map(Object.keys(jaTinha[n]).map(a => [base + a, jaTinha[n][a]])));
   const self = {location: new URL(base), addEventListener: (t, f) => { ouv[t] = f; }, skipWaiting: async () => { feito.pulou = true; }, clients: {claim: async () => { feito.assumiu = true; }, matchAll: async () => janelas.slice()}};
   vm.runInNewContext(ler('sw.js'), {self, URL, Response, Request: class { constructor(u, o) { this.url = new URL(u, base).href; Object.assign(this, o); } }, fetch: busca,
     caches: {open: async n => cache(n), keys: async () => Array.from(armazens.keys()), delete: async n => armazens.delete(n)}});
   const evento = async (tipo, extra) => { let p; await ouv[tipo](Object.assign({waitUntil: x => { p = x; }}, extra)); await p; };
-  const pede = async (caminho, extra) => { let resp; ouv.fetch({request: Object.assign({url: new URL(caminho, base).href, method: 'GET', mode: 'no-cors'}, extra), respondWith: p => { resp = p; }}); return resp; };
+  const pede = async (caminho, extra, ids) => { let resp; ouv.fetch({...ids, request: Object.assign({url: new URL(caminho, base).href, method: 'GET', mode: 'no-cors'}, extra), respondWith: p => { resp = p; }}); return resp; };
   return {base, janelas, ouv, armazens, feito, evento, pede, versao: /const VERSAO = '([^']+)'/.exec(ler('sw.js'))[1]};
 }
 const corpo = c => ({body: 'rede:' + c});
@@ -99,6 +100,33 @@ test('service worker: duas janelas novas abrindo juntas esperam a mesma recarga 
   const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c)), passos = []; sw.armazens.set('shape-antiga', new Map()); const pede = n => sw.evento('message', {data: {tipo: 'abri'}, ports: [{postMessage: () => passos.push('resposta ' + n)}]});
   sw.janelas.push({id: 'velha', url: sw.base, navigate: () => new Promise(ok => setTimeout(() => { passos.push('recarregou'); ok(); }, 30))});
   await sw.evento('install'); await sw.evento('activate'); await Promise.all([pede(1), pede(2)]); assert.equal(passos[0], 'recarregou', 'nenhuma abre antes de a antiga recarregar'); assert.equal(passos.length, 3);
+});
+
+// 13D1: quem reabria o app no instante da troca recebia a página da versão anterior e os arquivos da nova, e a tela parava em "Abrindo seu diário".
+const VELHA = 'shape-202601010000', copiaVelha = () => ({[VELHA]: {'': {body: 'velha:/'}, 'js/app.js': {body: 'velha:/js/app.js'}}});
+test('service worker: na troca de versão, cada página recebe só arquivos da versão dela (rodada 13)', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c), copiaVelha()); await sw.evento('install');
+  const app = async id => (await sw.pede('js/app.js', {}, {clientId: id})).body;
+  assert.equal(await app('velha'), 'velha:/js/app.js', 'o navegador manda pedidos à versão nova antes mesmo do activate');
+  await sw.evento('activate'); assert.deepEqual(Array.from(sw.armazens.keys()), [sw.versao], 'a cópia velha sai do aparelho');
+  assert.equal(await app('velha'), 'velha:/js/app.js', 'e a página que nasceu dela continua inteira');
+  assert.equal((await sw.pede('js/novo.js', {}, {clientId: 'velha'})).body, 'rede:/js/novo.js', 'o que a versão velha não tinha segue o caminho de sempre');
+  assert.equal((await sw.pede('', {mode: 'navigate'}, {clientId: '', resultingClientId: 'nova'})).body, 'rede:/'); assert.equal(await app('nova'), 'rede:/js/app.js');
+  assert.equal(await app(''), 'rede:/js/app.js', 'pedido sem página conhecida: versão nova');
+});
+
+test('service worker: a página que abriu inteira na versão anterior durante a troca vai para a nova, uma vez só (rodada 13)', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c), copiaVelha()), foi = [], j = (id, url) => ({id, url, navigate: async u => { foi.push(id + ' ' + u); }}), abri = source => sw.evento('message', {data: {tipo: 'abri'}, source});
+  await sw.evento('install'); await abri(j('velha', sw.base)); assert.deepEqual(foi, ['velha ' + sw.base + '?versao=' + sw.versao]);
+  await abri(j('velha', sw.base + '?versao=' + sw.versao)); assert.equal(foi.length, 1, 'endereço já marcado não recarrega de novo');
+  await sw.pede('', {mode: 'navigate'}, {resultingClientId: 'nova'}); await abri(j('nova', sw.base)); assert.equal(foi.length, 1, 'página da própria versão fica');
+});
+
+test('service worker: sem troca em curso, em prévia, com cópia mais nova ou em navegador que não diz qual página nasceu, tudo como antes (rodada 13)', async () => {
+  const dela = async (host, tinha, antes) => { const sw = montaSW(host, async c => corpo(c), tinha); await sw.evento('install'); if (antes) await antes(sw); return (await sw.pede('js/app.js', {}, {clientId: 'x'})).body; }, site = 'projeto-shape.netlify.app';
+  assert.equal(await dela(site), 'rede:/js/app.js'); assert.equal(await dela('deploy-preview-7--' + site, copiaVelha()), 'rede:/js/app.js');
+  assert.equal(await dela(site, {'shape-209901010000': {'js/app.js': {body: 'futura'}}}), 'rede:/js/app.js', 'a versão em uso nunca entrega arquivo da que ainda está baixando');
+  assert.equal(await dela(site, copiaVelha(), sw => sw.pede('', {mode: 'navigate'})), 'rede:/js/app.js', 'iPhone antes do iOS 16');
 });
 
 test('service worker: se um arquivo da casca falha, a versão nova não instala (a anterior continua valendo)', async () => {
