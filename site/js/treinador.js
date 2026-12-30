@@ -201,11 +201,13 @@
     if (pausa && !(ref > 0 && inc > 0)) return fim({tipo: 'manter', volta: pausa, folga: 2, carga: ref, titulo: 'De volta', texto: pausa.dias + semIsto + 'Hoje pare com 1 ou 2 repetições a mais de sobra em cada série.'});
     if (pausa) { const nova = corta(ref, pausa.pct), menos = nova < ref; return fim({tipo: menos ? 'reduzir' : 'manter', volta: pausa, folga: menos ? 0 : 2, carga: nova, titulo: menos ? 'Volte com menos carga' : 'De volta', texto: pausa.dias + semIsto + (!menos ? 'Não há peso menor aqui: fique em ' + cTxt(ref) + ' e pare com 1 ou 2 repetições a mais de sobra.' : escada ? 'Hoje: ' + pausa.pct + '% a menos em cada série. A força volta rápido, e a carga sobe até ' + R.retomada.pct + '% por treino até chegar aonde estava.' : 'Hoje: ' + cTxt(nova) + ', no lugar de ' + kg(ref) + ' kg. A força volta rápido, e a carga sobe até ' + R.retomada.pct + '% por treino até chegar aonde estava.')}, c => corta(c, pausa.pct)); }
     if (dia.deload) return fim({tipo: 'manter', leve: true, folga: Math.max(1, sobra - pedida), carga: ref, titulo: 'Semana leve', texto: (escada ? 'Mesmas cargas, com ' : ref > 0 ? 'Mesma carga, ' + kg(ref) + ' kg, com ' : 'Com ') + 'metade das séries e ' + sobra + ' repetições de sobra. É para sair descansado.'});
-    const p = h[h.length - 2], pRuim = abaixo && inc > 0 && ref > 0 && p && baixa(p) && mediana(p.series.map(x => +x.carga_kg || 0)) >= ref;
+    // Compara só o que foi feito nos dois treinos: com a carga subindo a cada série, a mediana já completada com as que faltaram fica sempre acima, e a carga nunca baixava (13M1).
+    const p = h[h.length - 2], pRuim = abaixo && inc > 0 && ref > 0 && p && baixa(p) && mediana(p.series.map(x => +x.carga_kg || 0)) >= mediana(real.series.map(x => +x.carga_kg || 0));
     if (dia.segura && !pRuim) return fim({tipo: 'manter', folga: 1, carga: ref, titulo: 'Segure a carga hoje', texto: (escada ? 'Repita as cargas da última vez e deixe ' : ref > 0 ? 'Fique em ' + kg(ref) + ' kg e deixe ' : 'Deixe ') + sobra + ' repetições de sobra em cada série. A progressão volta no próximo treino.'});
     const antes = inc > 0 && ref > 0 && !abaixo && u.series.length >= nAlvo && (topo || (rir != null && rir >= pedida)) ? antesDaPausa(todas, ref, data) : null;
     if (antes) { const nova = Math.max(Math.min(antes, maisUm(ref)), Math.min(antes, arred(ref + Math.min((antes - ref) / 2, ref * R.retomada.pct / 100), inc))), f = nova / ref;
-      return fim({tipo: 'subir', retomada: antes, carga: nova, titulo: 'Retomando a carga', texto: 'Antes da pausa eram ' + kg(antes) + ' kg. Hoje: ' + (escada ? 'um pouco mais em cada série' : kg(nova) + ' kg') + ', e assim por diante até chegar lá.'}, c => c > 0 ? Math.max(arred(c * f, inc), maisUm(c) <= c * f ? maisUm(c) : c) : c); }
+      // Nenhuma série sobe mais que um degrau ou os 10% da retomada: o salto da série do meio, num aparelho de degrau grande, levava a mais pesada além da carga de antes (13M2).
+      return fim({tipo: 'subir', retomada: antes, carga: nova, titulo: 'Retomando a carga', texto: 'Antes da pausa eram ' + kg(antes) + ' kg. Hoje: ' + (escada ? 'um pouco mais em cada série' : kg(nova) + ' kg') + ', e assim por diante até chegar lá.'}, c => c > 0 ? Math.min(Math.max(maisUm(c), arred(c * (1 + R.retomada.pct / 100), inc)), Math.max(arred(c * f, inc), maisUm(c) <= c * f ? maisUm(c) : c)) : c); }
     // Dentro do ciclo a sobra cai 1 e as repetições sobem 1: é o mesmo esforço, sem pedir força nova. Por isso o ciclo seguinte recomeça 1 repetição acima do anterior, a não ser que a pessoa tenha anotado menos sobra do que o combinado.
     const recomeca = folga => reps.map((r, k) => Math.max(Math.min(r, alvo(k).mn), Math.min(Math.max(r, alvo(k).mx), r - folga + (rir == null || rir >= pedida ? 1 : 0))));
     const sobrou = !abaixo && rir != null && inc > 0 && pedida < 4 && rir >= Math.max(3.5, pedida + R.proximaFolga), calma = dia.rir != null && sobra > pedida, mais = rir >= 3.5 ? 3 : Math.max(1, Math.min(3, Math.round((rir || 0) - sobra)));      // sobrou mais do que o pedido: a diferença vira repetição
@@ -214,7 +216,7 @@
     if ((topo || sobrou) && inc > 0 && ref > 0 && !tenta && !cargas.every((_, k) => aguenta(k))) return fim(calma ? {tipo: 'manter', folga: sobra - pedida, reps: recomeca(sobra - pedida), carga: ref, titulo: 'Mesma carga, com folga', texto: 'Fique em ' + cTxt(ref) + ' e pare com ' + sobra + ' repetições de sobra. As repetições sobem nas próximas semanas do ciclo.'}
       : Math.min.apply(null, reps) >= R.repsTeto ? {tipo: 'manter', carga: ref, titulo: 'Mesma carga', texto: 'O próximo peso ainda é um salto grande, e mais de ' + R.repsTeto + ' repetições já não compensa. Fique em ' + cTxt(ref) + ', descendo mais devagar, ou troque por um exercício com degraus menores.'}
       : {tipo: 'subir', mais, carga: ref, titulo: 'Mais repetições', texto: (escada ? 'O próximo peso ainda é um salto grande. Fique com as mesmas cargas' : 'O próximo peso, ' + kg(maisUm(ref)) + ' kg, ainda é um salto grande. Fique em ' + cTxt(ref)) + ' e faça ' + (mais === 1 ? '1 repetição' : mais + ' repetições') + ' a mais por série: a carga sobe quando você aguentar.'});
-    if (topo && inc > 0) return fim({tipo: 'subir', carga: maisUm(ref), titulo: 'Suba a carga', texto: escada ? 'Você fechou ' + (iguais ? 'todas as séries' : alvosTxt) + '. Hoje: um degrau a mais em cada série.'
+    if (topo && inc > 0) return fim({tipo: 'subir', carga: maisUm(ref), titulo: 'Suba a carga', texto: escada ? 'Você ' + (resto.length ? 'chegou ' + (iguais ? 'a ' + alvo(0).mx : 'ao alvo') + ' nas séries que fez' : 'fechou ' + (iguais ? 'todas as séries' : alvosTxt)) + '. Hoje: um degrau a mais em cada série.'
       : 'Você fechou ' + (iguais ? u.series.length + '×' + alvo(0).mx : alvosTxt) + ' com ' + cTxt(ref) + '. Hoje: ' + kg(maisUm(ref)) + ' kg' + (iguais ? ', de ' + alvo(0).mn + ' a ' + alvo(0).mx + ' repetições.' : ', com os mesmos alvos.')}, maisUm);
     if (topo) return fim({tipo: 'subir', carga: ref, titulo: 'Mais repetições', texto: 'Topo da faixa batido e não há carga para subir: busque 1 a 2 repetições a mais por série.'});
     if (sobrou) return fim({tipo: 'subir', carga: maisUm(ref), titulo: 'Sobrou demais', texto: 'Média de ' + num(rir, 0) + ' repetições de sobra na última sessão. Hoje: ' + (escada ? 'um degrau a mais em cada série.' : kg(maisUm(ref)) + ' kg.')}, maisUm);
@@ -468,7 +470,7 @@
       if (!sinal || o.bateu) o.status = indo < 0 && !o.bateu && firme(-1) && o.ritmoPct - folga > f.ritmo_max_pct_semana ? 'rapido' : 'ok';
       else {      // com o déficit no limite, a dieta rende menos que o piso da fase: não se cobra mais do que ela pede, e a oscilação da balança não conta contra
         const e = esperado(data, b, sinal); o.segue = e.segue; o.dieta = e; o.piso = e.pct > 0 ? Math.min(f.ritmo_min_pct_semana, e.pct) : +f.ritmo_min_pct_semana;
-        o.status = pct + folga < o.piso ? (o.diaFase > 14 ? 'lento' : 'comeco') : (pct - folga > f.ritmo_max_pct_semana && firme(sinal) && !o.baixa) ? 'rapido' : 'ok';
+        o.status = pct + folga < o.piso ? (o.diaFase > 14 ? 'lento' : 'comeco') : (pct - folga > f.ritmo_max_pct_semana && firme(sinal) && !o.baixa && !(sinal > 0 && o.abaixo)) ? 'rapido' : 'ok';      // quem está abaixo do peso saudável precisa ganhar: subir depressa não é erro
       }
       const falta = (atual - f.peso_meta_kg) * -sinal;
       if (sinal !== 0 && !o.bateu && falta > 0 && ritmoKg * -sinal > 0.05) o.previsao = addDias(data, Math.round(falta / Math.abs(ritmoKg) * 7));
@@ -540,7 +542,9 @@
     const gt = gasto(data), t = rumo(fase()) < 0 && (gt.base === 'adaptativo' ? gastoAjuste(gt) : gt.tdee); return Math.max(b || 0, t ? t * (1 - R.deficitMaxPct / 100) : 0);
   }
   const meioRitmo = f => (+f.ritmo_min_pct_semana + +f.ritmo_max_pct_semana) / 200;
-  function ajusteCalorias(data) {
+  // Abaixo do peso saudável o app nunca manda comer menos, em nenhuma fase.
+  function ajusteCalorias(data) { const a = contaAjuste(data); return a && a.sugerida < a.atual && peso(data).abaixo ? null : a; }
+  function contaAjuste(data) {
     const f = fase(), p = peso(data), ml = metaLinha('kcal', data); if (!f || !p || !ml) return null;
     if (p.bateu || (semPerder(data) || {}).kcal) return null;      // meta batida ou peso baixo demais: a dieta já está segurada na manutenção e espera a escolha da pessoa
     const atual = +ml.valor, sinal = rumo(f), gt = gasto(data), volta = gt.base === 'balanca' && !sinal && !p.baixa, tmb = basal(p.atual, data), recente = diasEntre(ml.vigente_desde, data) < R.diasEntreAjustes, ruido = Math.max(R.minAjuste, Math.min(R.passoKcal, 2 * (gt.erro || 0)));      // diferença menor que o erro da conta não é motivo para mexer na dieta

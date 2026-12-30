@@ -157,3 +157,21 @@ test('treino encurtado: guia só o que ficou para hoje, e o que não coube conti
   for (let i = 0; i < 90 && !await pag.locator('[data-gu=concluir]').count(); i++) await anda(pag, 16);
   assert.equal(await pag.locator('[data-gu=concluir]').count(), 1, 'o que ficou para hoje foi feito: oferece concluir'); assert.equal((await feitas(pag)).length, n.ex); assert.equal(await pag.evaluate(() => window.N.linhas('tb_serie').length), n.series); assert.deepEqual(erros, []); await ctx.close();
 });
+
+// Falha 14M1 da auditoria: a tela dizia "Não faça hoje" e o guiado conduzia o mesmo exercício.
+const comDor = (pag, regiao, n) => pag.evaluate(([r, n]) => { window.N.grava('tb_regiao_monitorada', {regiao_corporal_id: r, ativo: true, observacao: null}); window.__app.registraDor(r, 'repouso', window.N.U.hoje(), n); window.__app.render(true); }, [regiao, n]);
+const fila = pag => pag.evaluate(() => Array.from(new Set(window.GU._st().passos.filter(p => p.grava).map(p => p.nome))));
+
+test('dor forte: o que a tela manda não fazer vem desmarcado, com o aviso, e o guiado não conduz', async () => {
+  const {ctx, pag, erros} = await abre({programa: 'circuito25', treino: 1}); await comDor(pag, 'joelho_direito', 8); await pag.waitForSelector('.exr .pill.warn, .exr-av');
+  await pag.click('.gu-ent'); const linhas = pag.locator('.gu-bl li'), mal = linhas.filter({hasText: 'Não faça hoje: joelho direito com dor 8 de 10'}); assert.deepEqual(await mal.locator('b').allTextContents(), ['Polichinelo', 'Sprawl']);
+  for (const l of await linhas.all()) assert.equal(await l.locator('input').isChecked(), !await l.locator('.gu-dor').count()); assert.ok(await semTransbordo(pag));
+  await pag.click('[data-gu=comeca]'); assert.deepEqual(await fila(pag), ['Flexão inclinada', 'Super-homem', 'Panturrilha unilateral sem peso']);
+  await pag.click('[data-gu=sair]'); await pag.click('[data-gu=para]'); await pag.click('.gu-ent'); await pag.locator('.gu-bl li', {hasText: 'Sprawl'}).locator('input').check(); await pag.click('[data-gu=comeca]');      // marcou de propósito: a escolha é da pessoa
+  assert.deepEqual(await fila(pag), ['Sprawl', 'Flexão inclinada', 'Super-homem', 'Panturrilha unilateral sem peso']); assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('dor forte no treino inteiro: sem botão do guiado; com dor leve, ele continua lá', async () => {
+  const {ctx, pag, erros} = await abre({programa: 'correr10'}); await comDor(pag, 'tendao_aquiles_direito', 2); assert.equal(await pag.locator('.gu-ent').count(), 1);
+  await comDor(pag, 'tendao_aquiles_direito', 8); await pag.waitForSelector('.exr-av'); assert.equal(await pag.locator('.gu-ent').count(), 0); assert.deepEqual(erros, []); await ctx.close();
+});

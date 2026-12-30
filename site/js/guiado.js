@@ -27,6 +27,18 @@
     const inteiro = out.length > 0 && out.some(b => b.tempo) && out.every(b => b.serve && (b.tempo || b.leve));
     return {inteiro, blocos: inteiro ? out : out.filter(b => b.tempo && b.serve)};
   }
+  // Dor que manda parar ou pular (a tela de treino avisa no exercício): {sessao_exercicio_id: aviso}. O exercício já trocado por outro não conta.
+  function dores(e) {
+    const s = e.sessao, aj = s.treino_id ? T.ajustesDor(s.treino_id, s.data_sessao) : {}, out = {};
+    e.itens.forEach(it => { const x = it.te && it.te.exercicio_id === it.se.exercicio_id && aj[it.te.treino_exercicio_id]; if (x && (x.tipo === 'parar' || x.tipo === 'pular')) out[it.se.sessao_exercicio_id] = x.texto; }); return out;
+  }
+  const semDor = (e, dor) => Object.assign({}, e, {itens: e.itens.filter(it => !dor[it.se.sessao_exercicio_id])});
+  // Os blocos com o exercício que dói à parte, mesmo no meio de uma supersérie: ele só entra se a pessoa marcar.
+  function separa(b, dor) {
+    const out = []; b.blocos.forEach(q => { const mal = q.itens.filter(it => dor[it.se.sessao_exercicio_id]), bem = q.itens.filter(it => !mal.includes(it));
+      if (bem.some(it => RT.pendente(it) && (b.inteiro || porTempo(it)))) out.push(mal.length ? Object.assign({}, q, {itens: bem}) : q); mal.filter(RT.pendente).forEach(it => out.push(Object.assign({}, q, {itens: [it], dor: dor[it.se.sessao_exercicio_id]}))); });
+    return {inteiro: b.inteiro, blocos: out};
+  }
   // Transforma as séries que faltam numa fila de passos: {tipo: 'prep' | 'work' | 'rest', seg, ...}. A ordem e o descanso são os da tela de treino (RT.seguinte).
   // o: {ids: sessao_exercicio_id a guiar, cargas: {seid: kg}, rasc: números digitados e ainda não marcados, descanso: segundos}
   function passos(e, d, tid, o) {
@@ -193,14 +205,14 @@
   // O corte de "tenho 30 minutos" (js/diacurto.js): guia só o que ficou para hoje. Quem grava o rascunho usa sempre o treino inteiro.
   const curto = e => g.DC ? g.DC.vale(e) : e;
   function preparo(sid) {
-    const k = noRascunho(sid), s = N.por('tb_sessao', sid), e = k ? app().E.virt[k] : s && RT.monta(s); if (!e) return; const v = curto(e), b = blocos(v); if (!b.blocos.length) return; cfg = {e, v, bl: b.blocos, inteiro: b.inteiro, cargas: {}, sim: []};
-    const vez = RT.retoma(v), at = b.blocos.findIndex(q => q.itens.some(it => vez && it === vez.it)); cfg.sim = b.blocos.map((q, i) => b.inteiro || i === Math.max(0, at)); pintaPreparo();
+    const k = noRascunho(sid), s = N.por('tb_sessao', sid), e = k ? app().E.virt[k] : s && RT.monta(s); if (!e) return; const v = curto(e), dor = dores(v), b = separa(blocos(v), dor); if (!b.blocos.length) return; cfg = {e, v, bl: b.blocos, inteiro: b.inteiro, cargas: {}, sim: []};
+    const vez = RT.retoma(semDor(v, dor)), at = b.blocos.findIndex(q => q.itens.some(it => vez && it === vez.it)); cfg.sim = b.blocos.map((q, i) => !q.dor && (b.inteiro || i === Math.max(0, at))); pintaPreparo();
   }
   function pintaPreparo() {
-    const p = plano(), faltam = p.falta, reps = p.passos.some(x => x.r), varios = cfg.bl.length > 1, y = tela ? tela.scrollTop : 0;
+    const p = plano(), faltam = p.falta, reps = p.passos.some(x => x.r), varios = cfg.bl.length > 1 || cfg.bl.some(b => b.dor), y = tela ? tela.scrollTop : 0;
     abre('preparo', `${cab('Treino guiado', p.passos.length ? minutos(total(p.passos)) + ', com descanso' : 'Escolha o que guiar')}
       <p>Toque em Começar e deixe o celular onde dê para ver e ouvir. Cada série é marcada sozinha quando acaba.</p>
-      <ul class="gu-bl">${cfg.bl.map((b, i) => `<li><label for="gu-b${i}">${varios ? `<input type="checkbox" id="gu-b${i}" data-gu-b="${i}"${cfg.sim[i] ? ' checked' : ''}>` : ''}<span>${resumoBloco(b)}</span></label></li>`).join('')}</ul>
+      <ul class="gu-bl">${cfg.bl.map((b, i) => `<li><label for="gu-b${i}">${varios ? `<input type="checkbox" id="gu-b${i}" data-gu-b="${i}"${cfg.sim[i] ? ' checked' : ''}>` : ''}<span>${resumoBloco(b)}${b.dor ? `<small class="gu-dor">${esc(b.dor)}</small>` : ''}</span></label></li>`).join('')}</ul>
       ${Array.from(new Set(faltam.concat(Object.keys(cfg.cargas)))).map((id, i) => `<label class="campo" for="gu-c${i}"><span>${esc(nomeEx(cfg.e.itens.find(it => it.se.sessao_exercicio_id === id).se.exercicio_id))}: carga, ${un() === 'lb' ? 'lb' : 'kg'}</span><input id="gu-c${i}" data-gu-c="${esc(id)}" type="text" inputmode="decimal" autocomplete="off" value="${cfg.cargas[id] == null ? '' : esc(C.txt(cfg.cargas[id], un()))}"></label>`).join('')}
       ${reps ? '<p class="nota">Nos exercícios de repetição, o tempo é uma folga para completar. O número entra como previsto, e no descanso dá para corrigir.</p>' : ''}
       ${opcoes()}<div class="gu-pe"><button type="button" class="btn pri" data-gu="comeca"${p.passos.length ? '' : ' disabled'}>${IC.play}Começar</button></div>`);
@@ -355,7 +367,7 @@
   // Treino inteiro por tempo: o botão fica sempre no topo. No meio da musculação, só quando chega a vez de um exercício por tempo.
   function entrada(e, cx) {
     if (!RT.pronto() || !e || e.sessao.concluida_em || !cx.hj) return ''; if (!e.itens.length) return botaoRounds(); if (!e.itens.some(it => porTempo(it) && RT.pendente(it))) return '';
-    const b = blocos(e), vez = RT.retoma(e), at = vez && b.blocos.find(q => q.itens.includes(vez.it)); if (!b.blocos.length || (!b.inteiro && !at)) return '';
+    const dor = dores(e), b = separa(blocos(e), dor), vez = RT.retoma(semDor(e, dor)), at = vez && b.blocos.find(q => q.itens.includes(vez.it)); if (b.blocos.every(q => q.dor) || (!b.inteiro && !at)) return '';      // só o que dói: não há o que guiar
     const nomes = b.inteiro ? 'O celular conduz e marca as séries' : at.itens.map(it => nomeEx(it.se.exercicio_id)).join(' e ') + ', sem tocar no celular';
     return `<button type="button" class="gu-ent" data-gu="abre" data-s="${esc(e.sessao.sessao_id)}">${IC.play}<span><b>${e.itens.some(it => it.series.some(feita)) ? 'Continuar guiado' : 'Treino guiado'}</b><small>${esc(nomes)}</small></span></button>`;
   }

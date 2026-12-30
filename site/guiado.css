@@ -26,6 +26,7 @@
 .gu-bl b{font-size:17px;line-height:1.2}
 .gu-bl b:not(:first-child){margin-top:8px}
 .gu-bl small{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gu-bl .gu-dor{color:var(--warn);font-weight:600}
 .gu-ops{display:flex;flex-direction:column;gap:12px}
 .gu-op{display:flex;align-items:center;justify-content:space-between;gap:14px}
 .gu-op span{display:flex;flex-direction:column;gap:1px;min-width:0}
