@@ -31,15 +31,17 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `programas.js`: programas prontos; `planos-tela.js`: planos guardados, programas e arquivo para enviar
 - `alimentos.js`: tabela de alimentos (gerada)
 - `dieta.js`: cardápio e porções
+- `compras.js`: lista de compras e cozinhar para vários dias, a partir do cardápio
 - `dieta-tela.js`: tela da dieta
 - `calculos.js`: anilhas, aquecimento, quilos e libras
 - `ajustes.js`: peças dos Ajustes, preferências do treino, seções que abrem no toque (`AJ.secao`, `AJ.grupo`) e palavras explicadas (`AJ.termo`)
 - `treino-regras.js`: regras do treino em andamento (tipos de série, superséries, medidas, troca de exercício, atualizar a rotina), sem tela
 - `treino.js`: tela de treino, descanso e cronômetro da série
+- `guiado.js`: treino guiado sem as mãos e cronômetro de rounds, com sino e voz do aparelho
 - `corpo.js`: tela Corpo
 - `dados.js`: planilhas e importação do Strong e do Hevy
 - `historico.js`: lista de treinos, calendário e relatórios
-- `evolucao.js`: mapa do corpo, treinos por semana e gráfico de cada exercício
+- `evolucao.js`: resposta "você está avançando?" e, em seções, mapa do corpo, treinos por semana, gráfico de cada exercício, força e check-in
 - `pwa.js`: instalação, versão nova e uso sem internet
 - `imagem.js`: imagem do treino para compartilhar
 - `batimentos.js`: cinta cardíaca
