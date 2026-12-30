@@ -13,6 +13,7 @@ Sem a migração no banco, a área não aparece e nada quebra. Depende da 010 (`
 - Pausa (doença, dor, viagem): vale para todos os desafios da pessoa, pode começar até 3 dias atrás, tira os dias da conta. O motivo não é perguntado nem guardado.
 
 - Fôlego feito no treino e atividade anotada no mesmo dia: atividades diferentes somam; a mesma, nos dois lugares, conta uma vez, pela maior. Quem é par de quem está em `privado.fn_desafio_folego`, igual a `TIPOS_CARDIO` do `treinador.js` (um teste confere). Exercício próprio com tempo não diz o que é: na dúvida, conta uma vez.
+- Prancha, isometria e caminhada com carga têm tempo, mas não são fôlego: não entram nos 20 minutos. A lista segue `CAT.folego`, do `catalogo.js` (um teste confere os exercícios da biblioteca).
 - Registro com data de dias atrás conta no dia dele, enquanto a tela do app deixar anotar.
 
 ## Quem vê o quê
@@ -44,5 +45,5 @@ Limites: 50 pessoas por desafio, 10 desafios em andamento por pessoa, 12 semanas
 
 ## Testar e desfazer
 
-`banco/testes/testes_desafios.sql` (58 testes) roda no `rodar_local.sh`. As telas: `testes/navegador/desafios.test.js`, que aceita `BANCO=postgresql://...`.
+`banco/testes/testes_desafios.sql` (64 testes) roda no `rodar_local.sh`. As telas: `testes/navegador/desafios.test.js`, que aceita `BANCO=postgresql://...`.
 `banco/desfazer/016_desafios.sql` recusa se houver desafio gravado; para apagar mesmo assim, `set shape.perder_dados = 'sim'` antes.

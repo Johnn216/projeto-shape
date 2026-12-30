@@ -123,20 +123,22 @@ create trigger tg_desafio_vazio after delete on privado.tb_desafio_participante 
 create function privado.fn_desafio_hoje() returns date language sql stable set search_path to '' as $$ select (now() at time zone 'America/Sao_Paulo')::date $$;
 
 -- Que atividade anotada à mão pode ser a mesma que um exercício de fôlego feito dentro do treino. É a lista TIPOS_CARDIO do treinador.js: mudou lá, muda aqui.
+-- 'nenhum' é fôlego sem par entre as atividades. Nulo não é fôlego (prancha, isometria, caminhada com carga), igual a CAT.folego do catalogo.js: não conta nos 20 minutos.
 -- p_chave: a chave do exercício na biblioteca do app. Exercício próprio não tem chave: na dúvida pode ser qualquer uma, para o mesmo minuto não contar duas vezes.
 create function privado.fn_desafio_folego(p_chave text) returns text language sql immutable set search_path to '' as $$
   select case
     when p_chave is null then 'qualquer'
     when p_chave ~ '^corrida-com-pausas' then 'corrida_caminhada'
     when p_chave ~ '^(corrida|tiros-de-corrida|tiros-na-subida)' then 'corrida'
-    when p_chave ~ '^caminhada' then 'caminhada'
+    when p_chave ~ '^caminhada-(na-esteira|ao-ar-livre)$' then 'caminhada'
     when p_chave ~ '^bicicleta' then 'bike'
     when p_chave ~ '^eliptico' then 'eliptico'
     when p_chave ~ '^escada' then 'escada'
     when p_chave ~ '^(boxe-sombra|saco-de-pancada)' then 'luta_em_pe'
     when p_chave ~ '^rounds-de-luta' then 'luta'
     when p_chave ~ '^(cardio-leve|tiros-no-cardio)$' then 'qualquer'
-    else 'nenhum' end
+    when p_chave ~ '^(pular-corda|polichinelo|ondas-com-corda-naval|remo-na-maquina)$' then 'nenhum'
+    else null end
 $$;
 
 -- Os dias que contam de cada pessoa. Vale o dia com treino concluído de pelo menos 5 séries (sem o aquecimento) ou 20 minutos de cardio, somando
@@ -145,19 +147,20 @@ $$;
 create function privado.fn_desafio_dias(p_usuarios uuid[], p_de date, p_ate date) returns table (usuario_id uuid, dia date, minutos integer, tipos text[])
 language sql stable security definer set search_path to '' as $$
   with item as (
-    select s.usuario_id, s.data_sessao as dia, s.sessao_id, ex.catalogo_id as chave, x.series, x.tempo, x.pesos,
+    select s.usuario_id, s.data_sessao as dia, s.sessao_id, privado.fn_desafio_folego(ex.catalogo_id) as grupo, x.series, x.tempo, x.pesos,
       case when s.iniciada_em is null then null else least(240, greatest(0, extract(epoch from s.concluida_em - s.iniciada_em) - coalesce(s.pausa_segundos, 0)) / 60) end as relogio
     from public.tb_sessao s join public.tb_sessao_exercicio e on e.sessao_id = s.sessao_id join public.tb_exercicio ex on ex.exercicio_id = e.exercicio_id cross join lateral (
       select count(*) filter (where r.tipo_serie_id <> 'aquecimento') as series, coalesce(sum(r.tempo_segundos), 0) / 60.0 as tempo, coalesce(bool_or(r.repeticoes > 0), false) as pesos
       from public.tb_serie r where r.sessao_exercicio_id = e.sessao_exercicio_id and r.concluida_em is not null) x
     where s.usuario_id = any (p_usuarios) and s.data_sessao between p_de and p_ate and s.concluida_em is not null and s.importacao_id is null
   ), feito as (
-    select i.usuario_id, i.dia, i.sessao_id, sum(i.series) as series, sum(i.tempo) as tempo, bool_or(i.pesos) as pesos, greatest(sum(i.tempo), coalesce(max(i.relogio), sum(i.series) * 3)) as minutos
+    select i.usuario_id, i.dia, i.sessao_id, sum(i.series) as series, sum(i.tempo) as total, coalesce(sum(i.tempo) filter (where i.grupo is not null), 0) as tempo,
+      bool_or(i.pesos) or coalesce(sum(i.tempo) filter (where i.grupo is not null), 0) = 0 as pesos, greatest(sum(i.tempo), coalesce(max(i.relogio), sum(i.series) * 3)) as minutos
     from item i group by i.usuario_id, i.dia, i.sessao_id having sum(i.series) > 0
   ), treino as (select f.usuario_id, f.dia, sum(f.series) as series, sum(f.tempo) as tempo, sum(f.minutos) as minutos, bool_or(f.pesos) as pesos, bool_or(not f.pesos) as folego from feito f group by f.usuario_id, f.dia),
   -- O fôlego de cada treino, por atividade. No treino só de fôlego, o descanso entre os tiros também é da atividade: quem anota a corrida à mão anota o tempo todo.
-  parte as (select i.usuario_id, i.dia, privado.fn_desafio_folego(i.chave) as grupo, sum(case when f.pesos then i.tempo else f.minutos * i.tempo / f.tempo end) as minutos
-    from item i join feito f on f.sessao_id = i.sessao_id where i.tempo > 0 group by 1, 2, 3),
+  parte as (select i.usuario_id, i.dia, i.grupo, sum(case when f.pesos then i.tempo else f.minutos * i.tempo / f.total end) as minutos
+    from item i join feito f on f.sessao_id = i.sessao_id where i.tempo > 0 and i.grupo is not null group by 1, 2, 3),
   mao as (select c.usuario_id, c.data_cardio as dia, c.tipo_cardio_id as tipo, t.nome, sum(c.duracao_min) as minutos from public.tb_cardio c join public.tb_tipo_cardio t on t.tipo_cardio_id = c.tipo_cardio_id
     where c.usuario_id = any (p_usuarios) and c.data_cardio between p_de and p_ate group by 1, 2, 3, 4),
   -- Primeiro casa a atividade igual; o que sobra casa com quem serve para duas (corrida com pausas, rounds de luta) e, por último, com quem serve para qualquer uma.
