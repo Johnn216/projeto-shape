@@ -60,7 +60,7 @@
   // Conta nova. x: os números, ou null se ficaram para depois. c: o programa escolhido, ou null. Não nasce mais com um plano que ninguém escolheu
   // nem com exercícios soltos: só entra o que o programa usa. As contas que já existem não passam por aqui.
   // O plano tem algum exercício com carga? Quem só corre, luta ou treina com o peso do corpo não ouve falar de quilos nem de barra.
-  const comCarga = () => { const ts = T.treinos(); return !ts.length || ts.some(t => T.prescricao(t.treino_id).some(te => g.RT.medida(te.exercicio_id).c)); };
+  const comCarga = () => { const ts = T.treinos(); return !ts.length || ts.some(t => T.prescricao(t.treino_id).some(te => PL.medida(te.exercicio_id).c)); };
   function cria(x, c, diasSemana) {
     const metas = Object.assign({}, S.PADRAO.metas, {treinos_semana: diasSemana || 3}); delete metas.kcal; delete metas.proteina_g; if (x) delete metas.agua_l;
     if (x) poeNumeros(x); else N.grava('tb_perfil', {usuario_id: N.uid, nome_exibicao: null, altura_cm: null, data_nascimento: null, sexo_biologico_id: null});

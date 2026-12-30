@@ -130,8 +130,10 @@ span.sr-ck{cursor:auto}
 .sr-rec{font-size:14px;font-variant-numeric:tabular-nums}
 .sr-n{display:grid;gap:8px}
 /* Sobra: os cinco botões nunca ficam com menos de 44 px. Se o rótulo não couber ao lado (fonte maior, tela estreita), ele sobe para a linha de cima. */
-.sr-rir{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.sr-rir{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
 .sr-rir span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+/* a palavra e os números na mesma linha, cada um com 44 px de toque; só em 320 px os números descem */
+.sr-rir .termo{display:inline-flex;align-items:center;min-width:44px;min-height:44px}.sr-rir .termo::after{content:none}
 .sr-rg{flex:1 1 220px;display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));min-width:0}
 .sr-rg button,.nota10 button{position:relative;height:44px;padding:0;border-radius:var(--radius-sm,6px);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:800 19px/1 var(--display);cursor:pointer;font-variant-numeric:tabular-nums;touch-action:manipulation}
 .sr-rg button{border-radius:0;margin-left:-1px}

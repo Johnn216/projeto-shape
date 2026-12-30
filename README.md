@@ -33,7 +33,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `dieta.js`: cardápio e porções
 - `dieta-tela.js`: tela da dieta
 - `calculos.js`: anilhas, aquecimento, quilos e libras
-- `ajustes.js`: peças dos Ajustes e preferências do treino
+- `ajustes.js`: peças dos Ajustes, preferências do treino, seções que abrem no toque (`AJ.secao`, `AJ.grupo`) e palavras explicadas (`AJ.termo`)
 - `treino-regras.js`: regras do treino em andamento (tipos de série, superséries, medidas, troca de exercício, atualizar a rotina), sem tela
 - `treino.js`: tela de treino, descanso e cronômetro da série
 - `corpo.js`: tela Corpo
@@ -88,7 +88,7 @@ npm test                          # regras do treinador, plano e estrutura do si
 npm run test:navegador            # o app inteiro no navegador, em tela de celular e em 1920 x 1080
 ```
 
-Os testes de navegador rodam no modo demonstração e barram qualquer pedido para fora da máquina, então nunca gravam nada no banco.
+Os testes de navegador rodam no modo demonstração e barram qualquer pedido para fora da máquina, então nunca gravam nada no banco. As seções de Hoje, Plano e Ajustes nascem fechadas; o servidor de teste entrega todas abertas, e `secoes.test.js` testa o app como vai ao ar.
 
 Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo pull request. Tela nova? Acrescente um passo em `testes/navegador/app.test.js`.
 
