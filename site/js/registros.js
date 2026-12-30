@@ -275,7 +275,7 @@
     switch (nome) {
       case 'rd-agua': bebe(dia, +v); a.render(true); { const n2 = $(`[data-a="rd-agua"][data-v="${v}"]`); if (n2) n2.focus({preventScroll: true}); } return true;
       case 'rd-copos': u.rdCopos = u.rdCopos ? null : {}; a.render(true); return true;
-      case 'rd-dia': { const x = addDias(dia, +b.dataset.n); u.rdDia = x >= h ? null : x; u.rdHoras = null; a.render(true); return true; }
+      case 'rd-dia': { const x = addDias(dia, +b.dataset.n); u.rdDia = x >= h ? null : x; u.rdHoras = null; a.render(true); const n2 = $(`[data-a="rd-dia"][data-n="${b.dataset.n}"]:not([disabled])`) || $('[data-a="rd-dia"]:not([disabled])'); if (n2) n2.focus({preventScroll: true}); return true; }
       case 'rd-ver': { u.rdDia = v === h ? null : v; u.rdHoras = null; a.render(true); const c = $('#rd-dia'); if (c) c.scrollIntoView({block: 'start'}); return true; }
       case 'rd-desfaz': desfaz(); return true;
       case 'rd-deitei': deita(); a.render(true); a.toast('Boa noite. Ao acordar, toque em Acordei.'); return true;
