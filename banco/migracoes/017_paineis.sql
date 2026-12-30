@@ -76,7 +76,8 @@ end $$;
 
 -- Aprovar um ajuste: publica uma versão nova do que o aluno já usa, com o conteúdo ajustado, sem passar pelo rascunho aberto.
 -- p_base é a prescrição de onde a conta saiu. Se ela já não é a que está em uso, nada é publicado. O mesmo pedido duas vezes devolve o que a primeira publicou.
-create function public.fn_prescricao_ajustar(p_aluno uuid, p_tipo text, p_base uuid, p_conteudo jsonb, p_recado text, p_valida_ate date, p_chave text) returns uuid
+-- p_titulo: o nome da dieta leva as calorias, que mudam junto. Sem ele, fica o nome de antes.
+create function public.fn_prescricao_ajustar(p_aluno uuid, p_tipo text, p_base uuid, p_conteudo jsonb, p_recado text, p_valida_ate date, p_chave text, p_titulo text default null) returns uuid
 language plpgsql security definer set search_path to '' as $$
 declare v_uid uuid := privado.fn_eu(); v_vinc privado.tb_vinculo%rowtype; v privado.tb_prescricao%rowtype; v_nova uuid; v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
@@ -90,7 +91,7 @@ begin
   if v.resposta is distinct from 'aplicada' then raise exception 'O aluno não está usando esta versão. Ajuste e publique de novo.' using errcode = 'P0001'; end if;
   update privado.tb_prescricao set situacao = 'substituida' where prescricao_id = v.prescricao_id;
   insert into privado.tb_prescricao (aluno_id, autor_id, papel_id, tipo, autor_nome, autor_apresentacao, titulo, conteudo, recado, situacao, publicada_em, valida_ate)
-  values (p_aluno, v_uid, v_vinc.papel_id, p_tipo, v_vinc.profissional_nome, v_vinc.profissional_apresentacao, v.titulo, p_conteudo, nullif(btrim(p_recado), ''), 'publicada', now(), p_valida_ate) returning prescricao_id into v_nova;
+  values (p_aluno, v_uid, v_vinc.papel_id, p_tipo, v_vinc.profissional_nome, v_vinc.profissional_apresentacao, coalesce(nullif(btrim(p_titulo), ''), v.titulo), p_conteudo, nullif(btrim(p_recado), ''), 'publicada', now(), p_valida_ate) returning prescricao_id into v_nova;
   perform public.fn_prof_decidir(p_aluno, p_chave, 'aprovada');
   return v_nova;
 end $$;

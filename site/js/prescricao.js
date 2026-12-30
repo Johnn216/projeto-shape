@@ -32,19 +32,19 @@
 
   // ---------- quem precisa de atenção ----------
   const diaDe = iso => iso ? U.iso(new Date(iso)) : null, dias = n => n + (n === 1 ? ' dia' : ' dias');
-  // a: linha de fn_prof_alunos. Devolve os motivos, do mais urgente ao menos: [{g, t}]. Vazio = em dia. Só fala do que o aluno liberou.
+  // a: linha de fn_prof_alunos. Devolve os motivos, do mais urgente ao menos: [{g, t, k, tipo}]; k diz de que motivo se trata. Vazio = em dia. Só fala do que o aluno liberou.
   function motivos(a, h) {
     const xs = [], pode = p => (a.permissoes || []).includes(p);
-    if (a.dor && a.dor.intensidade >= LIM.dorForte) xs.push({g: 4, t: 'Dor ' + a.dor.intensidade + ' de 10: ' + String(a.dor.regiao || '').toLowerCase()});
-    if (a.recados > 0) xs.push({g: 3, t: a.recados === 1 ? '1 recado novo' : a.recados + ' recados novos'});
-    (a.mudancas || []).filter(m => m.nova).forEach(m => xs.push({g: 2, t: m.autor_nome.trim().split(/\s+/)[0] + ' publicou ' + (m.tipo === 'dieta' ? 'uma dieta nova' : 'um treino novo')}));
-    if (pode('execucao.ver')) { const n = diasEntre(a.ultimo_treino || diaDe(a.desde) || h, h); if (n >= LIM.parado) xs.push({g: 3, t: a.ultimo_treino ? 'Sem treinar há ' + dias(n) : 'Nenhum treino registrado ainda'}); }
+    if (a.dor && a.dor.intensidade >= LIM.dorForte) xs.push({k: 'dor', g: 4, t: 'Dor ' + a.dor.intensidade + ' de 10: ' + String(a.dor.regiao || '').toLowerCase()});
+    if (a.recados > 0) xs.push({k: 'recados', g: 3, t: a.recados === 1 ? '1 recado novo' : a.recados + ' recados novos'});
+    (a.mudancas || []).filter(m => m.nova).forEach(m => xs.push({k: 'mudanca', g: 2, t: m.autor_nome.trim().split(/\s+/)[0] + ' publicou ' + (m.tipo === 'dieta' ? 'uma dieta nova' : 'um treino novo')}));
+    if (pode('execucao.ver')) { const n = diasEntre(a.ultimo_treino || diaDe(a.desde) || h, h); if (n >= LIM.parado) xs.push({k: 'parado', g: 3, t: a.ultimo_treino ? 'Sem treinar há ' + dias(n) : 'Nenhum treino registrado ainda'}); }
     Object.keys(TIPOS).forEach(tipo => {
       if (!pode(tipo + '.prescrever')) return; const r = a[tipo], o = tipo === 'treino' ? 'O treino' : 'A dieta', f = tipo === 'dieta';
-      if (!r || !r.publicada_em) return void xs.push({g: 2, t: r && r.rascunho ? (f ? 'Dieta em rascunho' : 'Treino em rascunho') + ', falta publicar' : 'Falta montar ' + o.toLowerCase()});
+      if (!r || !r.publicada_em) return void xs.push({k: 'falta', tipo, g: 2, t: r && r.rascunho ? (f ? 'Dieta em rascunho' : 'Treino em rascunho') + ', falta publicar' : 'Falta montar ' + o.toLowerCase()});
       const n = r.valida_ate ? diasEntre(h, r.valida_ate) : null;
-      if (n != null && n < 0) xs.push({g: 3, t: o + ' venceu em ' + fmtData(r.valida_ate)}); else if (n != null && n <= LIM.vence) xs.push({g: 2, t: o + (n ? ' vence em ' + dias(n) : ' vence hoje')});
-      if (r.resposta === 'recusada') xs.push({g: 3, t: 'Não aplicou ' + o.toLowerCase() + ' que você enviou'}); else if (!r.resposta && diasEntre(diaDe(r.publicada_em), h) >= LIM.semResposta) xs.push({g: 1, t: 'Ainda não aplicou ' + o.toLowerCase() + ' de ' + fmtData(diaDe(r.publicada_em))});
+      if (n != null && n < 0) xs.push({k: 'vence', tipo, g: 3, t: o + ' venceu em ' + fmtData(r.valida_ate)}); else if (n != null && n <= LIM.vence) xs.push({k: 'vence', tipo, g: 2, t: o + (n ? ' vence em ' + dias(n) : ' vence hoje')});
+      if (r.resposta === 'recusada') xs.push({k: 'resposta', tipo, g: 3, t: 'Não aplicou ' + o.toLowerCase() + ' que você enviou'}); else if (!r.resposta && diasEntre(diaDe(r.publicada_em), h) >= LIM.semResposta) xs.push({k: 'resposta', tipo, g: 1, t: 'Ainda não aplicou ' + o.toLowerCase() + ' de ' + fmtData(diaDe(r.publicada_em))});
     });
     return xs.sort((x, y) => y.g - x.g);
   }

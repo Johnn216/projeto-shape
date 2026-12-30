@@ -87,11 +87,11 @@ test('mudança do colega: diz o que mudou, e só dá dica quando a diferença é
 
 // O app e o banco têm de falar a mesma língua: nome da função, nomes dos parâmetros e os obrigatórios.
 test('contrato: toda função que as áreas do profissional e do aluno chamam existe nas migrações, com os mesmos parâmetros', () => {
-  const raiz = path.join(__dirname, '..'), sql = ['010_profissionais', '013_area_do_aluno', '014_trabalho_em_conjunto', '015_modelos_e_renovacao'].map(f => fs.readFileSync(path.join(raiz, 'banco/migracoes/' + f + '.sql'), 'utf8')).join('\n'), js = ['profissional', 'profissional-dieta', 'profissional-modelos', 'aluno'].map(f => ler('js/' + f + '.js')).join('\n'), fn = {};
+  const raiz = path.join(__dirname, '..'), sql = ['010_profissionais', '013_area_do_aluno', '014_trabalho_em_conjunto', '015_modelos_e_renovacao', '017_paineis'].map(f => fs.readFileSync(path.join(raiz, 'banco/migracoes/' + f + '.sql'), 'utf8')).join('\n'), js = ['profissional', 'profissional-dieta', 'profissional-modelos', 'painel', 'aluno'].map(f => ler('js/' + f + '.js')).join('\n'), fn = {};
   for (const m of sql.matchAll(/create (?:or replace )?function public\.(\w+)\s*\(([^)]*)\)/gi)) fn[m[1]] = m[2].split(',').map(p => p.trim()).filter(Boolean).map(p => ({n: p.split(/\s+/)[0], op: /default|=/i.test(p)}));
   const chamadas = [...js.matchAll(/(?:pede|manda|N\.rpc)\('(fn_\w+)'(?:, (?:Object\.assign\()?\{([^}]*)\})?/g)]; assert.ok(new Set(chamadas.map(m => m[1])).size >= 25);
   for (const [, nome, args] of chamadas) { assert.ok(fn[nome], nome + ' não existe nas migrações'); const tem = [...(args || '').matchAll(/(p_\w+):/g)].map(m => m[1]); tem.forEach(a => assert.ok(fn[nome].some(p => p.n === a), nome + ' não tem ' + a)); fn[nome].filter(p => !p.op).forEach(p => assert.ok(tem.includes(p.n), nome + ' sem ' + p.n)); }
 });
 test('o app não chama ninguém de nutricionista nem fala em registro profissional', () => {
-  for (const f of ['js/profissional.js', 'js/profissional-dieta.js', 'js/profissional-modelos.js', 'js/prescricao.js', 'js/equipe.js', 'js/aluno.js']) assert.ok(!/nutricionista|\bCRN\b|\bCREF\b/i.test(ler(f)), f);
+  for (const f of ['js/profissional.js', 'js/profissional-dieta.js', 'js/profissional-modelos.js', 'js/painel.js', 'js/decisoes.js', 'js/prescricao.js', 'js/equipe.js', 'js/aluno.js']) assert.ok(!/nutricionista|\bCRN\b|\bCREF\b/i.test(ler(f)), f);
 });

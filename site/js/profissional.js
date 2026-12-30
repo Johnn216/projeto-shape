@@ -36,10 +36,12 @@
   // ---------- conversa com o banco ----------
   // A resposta que chega depois de trocar de conta não entra na tela da outra.
   function pede(nome, args) { const u = app().E.ui, vale = f => x => { if (app().E.ui === u) return f(x); return new Promise(() => {}); }; return N.rpc(nome, args || {}).then(vale(x => x), vale(e => { throw e; })); }
-  const pinta = (alto) => { if (app().E.tab !== 'alunos') return; app().render(!!alto); if (alto) { app().main.scrollTop = 0; h1(); } };
+  // Quem usa teclado ou leitor de tela não perde o lugar quando chega dado novo e a tela se refaz.
+  const lugar = x => { if (!x || !app().main.contains(x)) return null; const f = x.closest('.pn-f'), q = k => x.dataset[k] == null ? '' : `[data-${k}="${CSS.escape(x.dataset[k])}"]`; return x.dataset.a ? ['a', 'id', 'k', 'p', 't'].map(q).join('') : f ? `.pn-f[data-k="${CSS.escape(f.dataset.k)}"] p` : null; };
+  const pinta = (alto) => { if (app().E.tab !== 'alunos') return; const onde = alto ? null : lugar(d.activeElement); app().render(!!alto); if (alto) { app().main.scrollTop = 0; h1(); } else if (onde && d.activeElement === d.body) { const x = $(onde); if (x) x.focus({preventScroll: true}); } };
   function carrega(forcar) {
     const u = ui(); if (u.lendo || (!forcar && u.tentei && Date.now() - u.tentei < 60000)) return Promise.resolve(); u.lendo = true; u.tentei = Date.now();
-    return Promise.all([pede('fn_prof_alunos'), pede('fn_prof_convites'), pede('fn_prof_recados_novos').catch(() => []), pede('fn_prof_equipe').catch(() => [])]).then(([a, c, r, q]) => { u.alunos = PR.junta(a); (r || []).forEach(x => { const y = u.alunos.find(z => z.aluno_id === x.aluno_id); if (y) y.recados = +x.novos; }); (q || []).forEach(x => { const y = u.alunos.find(z => z.aluno_id === x.aluno_id); if (y) { y.colegas = x.colegas || []; y.mudancas = x.mudancas || []; } }); u.convites = c || []; u.erro = null; u.lidoEm = Date.now(); u.lendo = false; if (u.tela === 'aluno') viu();
+    return Promise.all([pede('fn_prof_alunos'), pede('fn_prof_convites'), pede('fn_prof_recados_novos').catch(() => []), pede('fn_prof_equipe').catch(() => []), pede('fn_prof_painel').catch(() => null)]).then(([a, c, r, q, w]) => { u.alunos = PR.junta(a); g.PN.recebe(w); (r || []).forEach(x => { const y = u.alunos.find(z => z.aluno_id === x.aluno_id); if (y) y.recados = +x.novos; }); (q || []).forEach(x => { const y = u.alunos.find(z => z.aluno_id === x.aluno_id); if (y) { y.colegas = x.colegas || []; y.mudancas = x.mudancas || []; } }); u.convites = c || []; u.erro = null; u.lidoEm = Date.now(); u.lendo = false; if (u.tela === 'aluno') viu();
       if (u.id && !aluno()) { limpa(); esquece(); u.tela = 'lista'; toast('Este aluno não está mais com você.'); return pinta(true); } pinta(); }, e => { u.lendo = false; u.erro = e.message; pinta(); });
   }
   // Fechou a página do aluno, ou ele encerrou: o que veio dele sai da memória.
@@ -107,11 +109,12 @@
   }
   const convites = u => u.convites && u.convites.length ? `<section class="card"><div class="cab"><h2>Convites em aberto</h2><span class="nota">${u.convites.length}</span></div><div class="lista">${u.convites.map(c => `<div class="item"><span class="g"><b>${esc(c.nome || 'Sem nome')}</b><br><span class="nota">${esc(PR.codigo(c.codigo))} · vale até ${fmtData(PR.diaDe(c.expira_em))}</span></span>${b('conv-ver', 'Enviar', {sm: 1, at: `data-id="${esc(c.convite_id)}" aria-label="Enviar o convite de ${esc(c.nome || 'sem nome')}"`})}${b('conv-tira', u.tira === c.convite_id ? 'Confirmar' : 'Cancelar', {sm: 1, perigo: 1, at: `data-id="${esc(c.convite_id)}" aria-label="${u.tira === c.convite_id ? 'Confirmar: cancelar' : 'Cancelar'} o convite de ${esc(c.nome || 'sem nome')}"`})}</div>`).join('')}</div></section>` : '';
   function lista() {
-    const u = ui(), aba = u.aba || 'alunos'; carrega(); g.PM.carrega();
-    const cab = `<header class="pf-cab"><div class="pf-tit"><h1 tabindex="-1">Meus alunos</h1>${u.alunos && u.alunos.length ? `<p class="nota">${quantos(u.alunos.length, 'aluno', 'alunos')}</p>` : ''}</div>${u.alunos ? b('convidar', 'Convidar aluno', {pri: 1}) : ''}</header>`;
+    const u = ui(), aba = g.PN.aba(), painel = aba === 'painel' && u.alunos && u.alunos.length; carrega(); g.PM.carrega();
+    const cab = `<header class="pf-cab"><div class="pf-tit"><h1 tabindex="-1">${painel ? g.PN.titulo() : 'Meus alunos'}</h1>${u.alunos && u.alunos.length ? `<p class="nota">${painel ? g.PN.sub() : quantos(u.alunos.length, 'aluno', 'alunos')}</p>` : ''}</div>${painel ? g.PN.escolha() : u.alunos ? b('convidar', 'Convidar aluno', {pri: 1}) : ''}</header>`;
     if (!u.alunos) return `<div class="col pf">${cab}${u.erro ? falhou(u.erro, 'recarrega') : carregando('Buscando seus alunos.')}</div>`;
     const aviso = u.erro ? `<p class="av" role="status">${esc(u.erro)} A lista é das ${new Date(u.lidoEm).toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'})}. <button type="button" class="lkb" data-a="pf-recarrega">Atualizar</button></p>` : '';
     if (!u.alunos.length) return `<div class="col pf">${cab}${aviso}${convites(u)}<section class="card"><h2>${u.convites.length ? 'Esperando o aluno aceitar' : 'Comece pelo primeiro aluno'}</h2><ol class="pf-passos"><li>Convide: o app gera um código para mandar pelo WhatsApp.</li><li>A pessoa aceita e escolhe o que você pode ver.</li><li>Ela aparece aqui, e você monta o treino ou a dieta.</li></ol></section></div>`;
+    if (painel) return `<div class="col grade pf pn">${cab}${g.PM.abas()}${aviso}${g.PN.corpo()}</div>`;
     if (aba !== 'alunos') return `<div class="col pf">${cab}${g.PM.abas()}${aviso}${g.PM.corpo()}</div>`;
     return `<div class="col pf">${cab}${g.PM.abas()}${aviso}${u.alunos.length > 7 ? `<label class="campo" for="pf-q"><span>Buscar aluno</span><input id="pf-q" type="search" autocomplete="off" data-pf="q" value="${esc(u.q || '')}"></label>` : ''}<div id="pf-lista" class="pf-secoes">${corpoLista()}</div>${convites(u)}</div>`;
   }
@@ -213,7 +216,7 @@
   const titulo = c => { const x = doc(), t = String((x.tipo === 'treino' ? c.nome : g.PD.titulo()) || '').trim(); return (t.length < 2 ? (x.tipo === 'treino' ? 'Treino' : 'Dieta') : t).slice(0, PR.LIM.titulo); };
   const pintaSalvo = t => { const el = $('#pf-salvo'); if (el) el.textContent = t; };
   function abreDoc(tipo, c, o) {
-    const u = ui(); o = o || {}; clearTimeout(relogio); u.doc = {tipo, recado: '', vale: PR.LIM.valePadrao, sujo: !!o.sujo, estado: o.estado || ''}; u.tela = tipo; u.desc = null;
+    const u = ui(); o = o || {}; clearTimeout(relogio); u.doc = {tipo, recado: o.recado || '', chave: o.chave || null, vale: PR.LIM.valePadrao, sujo: !!o.sujo, estado: o.estado || ''}; u.tela = tipo; u.desc = null;
     if (tipo === 'treino') g.ED.abreRascunho(c || vazioT, {de: contexto(), aviso: o.aviso || ''}); else g.PD.abre(c, o.aviso);
     pinta(true);
   }
@@ -250,6 +253,7 @@
     x.publicando = true; x.sujo = true; app().render(true); let pronto = false;
     try { const id = await salva(); pronto = true; await pede('fn_prescricao_publicar', {p_id: id, p_recado: x.recado.trim() || null, p_valida_ate: addDias(hoje(), x.vale)}); }
     catch (e) { x.publicando = false; if (u.doc !== x) return; if (pronto) x.id = null; app().render(true); return toast(REDE.test(e.message) ? 'Sem conexão: não foi publicado. Tente de novo.' : e.message); }
+    if (x.chave) pede('fn_prof_decidir', {p_aluno: a.aluno_id, p_chave: x.chave, p_resposta: 'aprovada'}).catch(() => {});      // veio de uma decisão pronta: ela sai do painel
     const nome = a.nome, tipo = x.tipo, falta = ['treino', 'dieta'].find(t => t !== tipo && pode(t + '.prescrever') && !publicadaDe(t)); u.enviado = {nome, tipo, falta, vale: addDias(hoje(), x.vale)}; volta('enviado');
   }
   function enviado() {
@@ -313,7 +317,7 @@
       case 'treinar': app().E.ui.pfInicio = true; app().render(true); app().main.scrollTop = 0; return true;
       case 'nao-treinar': app().E.ui.pfInicio = false; app().E.tab = 'alunos'; try { location.hash = 'alunos'; } catch (e) { /* segue sem o endereço */ } app().render(true); app().main.scrollTop = 0; return true;
     }
-    return g.PM.acao(a, el) || g.PD.acao(a, el);
+    return g.PN.acao(a, el) || g.PM.acao(a, el) || g.PD.acao(a, el);
   }
   function campo(ev) {
     const el = ev.target, k = el.dataset.pf, u = ui(), x = doc(); if (!k) return false;
@@ -322,7 +326,7 @@
     else if (k.indexOf('f-') === 0) { u.f[k.slice(2)] = el.value; $('#pf-prontos').innerHTML = prontos(); }
     else if (k === 'rec') u.recTxt = el.value;
     else if (k === 'recado') { if (x) x.recado = el.value; } else if (k === 'vale') { if (x) x.vale = +el.value; }
-    else return g.PD.campo(ev, k);
+    else return g.PN.campo(el) || g.PD.campo(ev, k);
     return true;
   }
   function enviar(ev) {
@@ -339,5 +343,5 @@
   if (d) g.addEventListener('beforeunload', ev => { const x = g.__app && g.__app.E.ui.pf && g.__app.E.ui.pf.doc; if (x && x.sujo) { ev.preventDefault(); ev.returnValue = ''; } });
   if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden' && g.__app && g.__app.E.ui.pf && doc() && doc().sujo && !doc().publicando) salva().catch(() => {}); });      // trocar de app no celular já guarda o rascunho
   g.PF = {ativo, papeis, esperando, descobre, tela, editando, inicio, acao, campo, enviar, mudou, cartaoDona, cartaoTreinar, voltaAtender, aluno, area,
-    ui, topo, pinta, pede, carrega, leitura, abre, esquece, abreDoc, parteDe, rascunhoDe, publicadaDe, resumoTreino, resumoDieta, VAI};      // a última linha é para profissional-modelos.js (PM)
+    ui, topo, pinta, pede, carrega, leitura, abre, esquece, abreDoc, parteDe, rascunhoDe, publicadaDe, resumoTreino, resumoDieta, linha, VAI};      // a última linha é para profissional-modelos.js (PM) e painel.js (PN)
 })(typeof window !== 'undefined' ? window : globalThis);
