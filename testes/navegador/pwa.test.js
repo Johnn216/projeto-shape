@@ -103,6 +103,34 @@ test('troca de versão como no site: a página aberta na versão anterior segue 
   const nova = await t.ctx.newPage(); await nova.goto(t.url); await nova.waitForFunction(() => window.PWA && window.PWA._est.versao === 'shape-209901050000'); assert.equal(await tema(nova), '/* nova */'); assert.deepEqual(t.erros, []);
 });
 
+// A página da versão anterior com o app.js novo: aqui, o index.html sem um dos arquivos.
+const MISTURA = ler('index.html').replace('<script src="js/aluno.js"></script>', '');
+const guardadoDe = p => p.evaluate(() => JSON.stringify(Object.keys(localStorage).filter(k => /^ps2:[cp]/.test(k)).sort().map(k => [k, localStorage.getItem(k)])));
+test('página de uma versão com arquivos de outra: abre de novo sozinha, uma vez, na mesma tela e com tudo o que foi anotado', async () => {
+  const t = await abre(); await cadastra(t.pag); await t.pag.evaluate(() => { N.grava('tb_medicao', {medicao_id: N.U.uuid(), indicador_id: 'peso_kg', data_medicao: N.U.addDias(N.U.hoje(), -3), valor: 81.3, registrada_em: N.U.agora()}); });
+  await vai(t.pag, 'corpo'); await t.pag.waitForTimeout(1200); let n = 0; Object.defineProperty(t.estado.arq, '/index.html', {get: () => (++n === 1 ? MISTURA : null)});
+  await t.pag.reload(); await t.pag.waitForFunction(() => window.__app && window.T.perfil()); assert.equal(n, 2, 'recarregou uma vez');
+  assert.equal(await t.pag.evaluate(() => __app.E.tab), 'corpo'); assert.ok(await t.pag.evaluate(() => N.linhas('tb_medicao').some(r => r.valor === 81.3)));
+  assert.equal(await t.pag.evaluate(() => sessionStorage.getItem('ps2:meio')), null, 'numa próxima troca pode abrir de novo'); assert.deepEqual(t.erros, []);
+});
+
+test('página de uma versão com arquivos de outra que não se resolve: nunca recarrega em laço, mostra o botão e não mexe no guardado', async () => {
+  const t = await abre(); await cadastra(t.pag); await t.pag.waitForTimeout(1200); const antes = await guardadoDe(t.pag); let n = 0, ruim = true; Object.defineProperty(t.estado.arq, '/index.html', {get: () => { n++; return ruim ? MISTURA : null; }});
+  await t.pag.reload(); await t.pag.waitForSelector('#app .btn'); await t.pag.waitForTimeout(1500); assert.equal(n, 2, 'uma recarga só'); assert.equal(await guardadoDe(t.pag), antes); assert.match(await t.pag.locator('#app').textContent(), /O que você anotou está guardado/);
+  await t.pag.click('#app .btn'); await t.pag.waitForSelector('#app .btn'); await t.pag.waitForTimeout(800); assert.equal(n, 3, 'o toque abre uma vez, sem voltar a recarregar sozinho');
+  ruim = false; await t.pag.click('#app .btn'); await t.pag.waitForFunction(() => window.__app && window.T.perfil()); assert.deepEqual(t.erros, []);
+});
+
+test('página de uma versão com arquivos de outra, sem internet: a cópia guardada abre de novo com o registro que ainda não subiu', async () => {
+  const t = await abre({sw: true, publicado: true}); await cadastra(t.pag); await swPronto(t.pag); await t.ctx.setOffline(true);
+  await t.pag.evaluate(() => { N.grava('tb_medicao', {medicao_id: N.U.uuid(), indicador_id: 'peso_kg', data_medicao: N.U.addDias(N.U.hoje(), -3), valor: 81.3, registrada_em: N.U.agora()}); }); await t.pag.waitForTimeout(1200);
+  // a página misturada devolve a certa à cópia guardada, como a troca que termina logo depois
+  await t.pag.evaluate(async ruim => { const c = await caches.open(window.PWA._est.versao), boa = await (await c.match('./')).text(), tipo = {headers: {'Content-Type': 'text/html; charset=utf-8'}}; localStorage.setItem('teste:boa', boa); await c.put('./', new Response(ruim, tipo)); },
+    MISTURA.replace('<body>', '<body><script>sessionStorage.setItem("teste:vezes", +(sessionStorage.getItem("teste:vezes") || 0) + 1); caches.keys().then(async k => (await caches.open(k[0])).put("./", new Response(localStorage.getItem("teste:boa"), {headers: {"Content-Type": "text/html; charset=utf-8"}})));</script>'));
+  await t.pag.reload(); await t.pag.waitForFunction(() => window.__app && window.T.perfil()); assert.equal(await t.pag.evaluate(() => sessionStorage.getItem('teste:vezes')), '1', 'passou pela mistura');
+  assert.ok(await t.pag.evaluate(() => N.linhas('tb_medicao').some(r => r.valor === 81.3))); assert.deepEqual(t.erros, []);
+});
+
 test('versão nova aberta em outra aba: a que ficou na anterior recarrega sem perder o que foi anotado, e só uma vez', async () => {
   const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag); await t.pag.evaluate(() => { window.__mesmaPagina = true; });
   t.estado.sw = ler('sw.js').replace(VERSAO, 'shape-209901030000'); await vai(t.pag, 'ajustes'); await t.pag.click('[data-pwa="buscar"]'); await t.pag.waitForSelector('#novo:not([hidden])');

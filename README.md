@@ -73,7 +73,7 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 
 ## App instalável e uso sem internet
 
-- `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão. No instante da troca, cada página recebe só arquivos da versão que a entregou: a que veio da anterior continua com a cópia anterior e, ao abrir, vai direto para a nova.
+- `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão. No instante da troca, cada página recebe só arquivos da versão que a entregou: a que veio da anterior continua com a cópia anterior e, ao abrir, vai direto para a nova. Se mesmo assim a página de uma versão receber o `app.js` de outra, ele percebe que falta peça (`PECAS_DO_APP`) e abre de novo uma vez; se não resolver, mostra o botão "Abrir de novo".
 - `site/js/pwa.js` cuida da instalação guiada por aparelho, do aviso de versão nova, do compartilhar e do cartão "Aplicativo" dos Ajustes. As telas só encaixam `PWA.convite()`, `PWA.cartao()`, `PWA.ajusteTela()` e `PWA.botaoCompartilhar()`.
 - Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
@@ -107,7 +107,7 @@ Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo 
 - **O repositório é público.** Nada de dado pessoal no código: plano, metas, lesões e medidas de cada pessoa ficam na conta dela no banco. Um teste barra isso.
 - **Nenhuma chave secreta no código.** A única chave no site é a publicável do Supabase (`sb_publishable_...`), que pode ser pública porque o banco protege cada linha por dono (RLS). Chave secreta, senha e token nunca entram aqui.
 - **Tela, cartão ou botão novo segue o [DESIGN.md](DESIGN.md).** Cores, letras, peças prontas e o que conferir.
-- **Arquivo novo em `site/`** entra no `index.html` e na lista `CASCA` do `site/sw.js`, senão o app quebra offline.
+- **Arquivo novo em `site/`** entra no `index.html` e na lista `CASCA` do `site/sw.js`, senão o app quebra offline. A peça que ele cria (`window.XX`) entra em `PECAS_DO_APP`, no `site/js/app.js`; um teste confere.
 - **Sem script embutido no HTML** (`<script>` sem `src`, `onclick=`): a política de segurança em `site/_headers` bloqueia.
 - **A `VERSAO` do `site/sw.js` muda a cada publicação.** É ela que faz o app instalado baixar os arquivos novos e avisar "Nova versão disponível". O pull request para a `main` é recusado se o site mudou e a versão não.
 

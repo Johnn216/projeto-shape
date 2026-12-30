@@ -23,6 +23,12 @@ test('os scripts entram na ordem em que um depende do outro', () => {
   assert.deepEqual(pos, pos.slice().sort((a, b) => a - b));
 });
 
+test('app.js confere todas as peças que o index.html carrega: peça nova fora da lista deixaria a tela parada na troca de versão', () => {
+  const lista = /const PECAS_DO_APP = '([^']+)'/.exec(ler('js/app.js'))[1].split(' '), pecas = scripts.filter(f => /^js\//.test(f) && !/(config|app)\.js$/.test(f)).map(f => [f, Array.from(ler(f).matchAll(/(?:window|g)\.([A-Z]+) = /g)).map(m => m[1])]);
+  for (const [f, nomes] of pecas) assert.ok(nomes.length && nomes.every(n => lista.includes(n)), 'inclua em PECAS_DO_APP (js/app.js) o que ' + f + ' cria: ' + nomes);
+  const todas = pecas.flatMap(x => x[1]); assert.deepEqual(lista.filter(n => !todas.includes(n)), [], 'nome que nenhum arquivo cria faria o app recarregar à toa');
+});
+
 test('todo JavaScript do site é sintaticamente válido', () => {
   for (const f of arquivos('js').concat('sw.js')) assert.doesNotThrow(() => new vm.Script(ler(f), {filename: f}), f);
 });
