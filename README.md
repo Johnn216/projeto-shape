@@ -47,6 +47,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `avisos.js`: notificações
 - `prescricao.js`: conferência do treino e da dieta que um profissional publica e contas com os dados do aluno, sem tela
 - `profissional.js` e `profissional-dieta.js`: área de quem atende (alunos, convite, treino e dieta); só aparece para quem tem papel no banco (`banco/PROFISSIONAIS.md`)
+- `desafios.js`: desafios entre amigos, sem foto; só aparece com a migração 016 no banco (`banco/DESAFIOS.md`)
 - `app.js`: demais telas
 - `config.js`: endereço e chave publicável do banco
 
