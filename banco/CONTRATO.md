@@ -1,6 +1,6 @@
 # Contrato de campos do banco (funções novas do treino)
 
-Versão 9, 29/12/2026 (rodada 9 da auditoria: fila longa e cache coberto pela outra aba; na versão 8, rodada 8 da auditoria: a fila de uma aba não cobre a da outra; na versão 7, rodada 7 da auditoria: aba na versão anterior aberta junto com a nova; na versão 6, rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
+Versão 10, 29/12/2026 (o app baixa só o que mudou; na versão 9, rodada 9 da auditoria: fila longa e cache coberto pela outra aba; na versão 8, rodada 8 da auditoria: a fila de uma aba não cobre a da outra; na versão 7, rodada 7 da auditoria: aba na versão anterior aberta junto com a nova; na versão 6, rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
 Se um campo não servir, avise a frente Banco: não crie campo por conta própria, porque o pacote é um só.
 
 ## Regras gerais
@@ -66,6 +66,17 @@ Entre aparelhos e abas:
 - Exercício ou check-in criado nos dois aparelhos: vira um só, campo vazio não apaga o preenchido e as notas ficam juntas. Se não couberem, a do aparelho que chegou depois vira recado.
 - Voltar para a tela baixa de novo, no mínimo 10 s depois da última descida. `'dados'` sai ao fim de cada descida e quando outra aba grava.
 - `N.estado.rejeitados` não conta o conflito que ainda vai ser resolvido na descida seguinte; `N.recusados()` lista tudo e marca esse conflito com `passageira: true`, para a tela não oferecer o descarte dele.
+
+### Baixar só o que mudou (migração 012, `N.baixarTudo`)
+
+- `N.baixar` e `N.baixarNova` pedem ao banco só o que mudou desde a última vez (`fn_mudancas`), num pedido só. Para as telas nada muda: o resultado é igual ao de baixar tudo.
+- A **marca** (até onde as mudanças do banco já estão no aparelho) não usa relógio: é o número da transação mais antiga ainda aberta quando o banco respondeu. Gravação que termina atrasada vem na descida seguinte.
+- A marca fica no mesmo texto que as linhas (`sinc`, dentro de `ps2:c` e `ps2:z`). Regra: toda linha fora da fila está pelo menos tão nova quanto a marca. Nunca gravar a marca à parte. Ao juntar o guardado de outra aba, vale a mais velha das duas.
+- Toda descida confere quantas linhas a conta tem em cada tabela. Se não bate, baixa tudo na hora.
+- O app baixa a conta inteira: na primeira vez; uma vez por semana; se o relógio do aparelho voltou; depois de `N.descarta`, de uma exclusão recusada ou de uma linha apagada em outro aparelho enquanto era mudada aqui; quando o banco ganha ou perde tabela; com mais de 2000 linhas mudadas; depois de mais de 45 dias parado; e pelo botão "Sincronizar agora" (`N.baixarTudo()`).
+- Banco sem a 012: baixa tudo, como antes, e pergunta de novo depois de 1 hora.
+- **Tabela nova que o app baixa** (está em `TAB`): na migração dela, `select privado.fn_liga_mudancas('tb_nome');`. A tabela precisa de `usuario_id`. Sem isso, o app volta a baixar tudo de todas.
+- **Migração que muda linhas ou colunas**: gravar em linhas (`update`) já é anotado. Coluna nova com valor padrão e linha nova em lista fixa (`tb_tipo_...`, `tb_regra_treinador`) não são: terminar a migração com `update privado.tb_mudanca_estado set epoca = gen_random_uuid();`, que manda cada aparelho baixar tudo uma vez. O mesmo vale depois de restaurar uma cópia do banco, ou de `truncate` e de desligar gatilhos.
 
 ## Tabelas que já existem: campos novos
 

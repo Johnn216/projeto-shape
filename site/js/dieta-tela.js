@@ -172,6 +172,7 @@
   }
   function cartaoCardapio(pl, m) {
     const u = ui(), t = D.totais(pl), ok = D.dentro(t, m);
+    if (g.AL && g.AL.dietaDe()) return g.AL.cardapioDele(t, u.editar);
     if (u.prefs) return formPrefs(m, false);
     return `<section class="card"><div class="cab"><h2>Meu cardápio</h2><span class="pill ${ok ? 'good' : 'warn'}">${ok ? 'Fecha a meta' : 'Fora da meta'}</span></div>
       <p class="nota">O cardápio soma ${num(t.kcal, 0)} kcal e ${num(t.p, 0)} g de proteína. Sua meta é ${num(m.kcal, 0)} kcal e ${num(m.proteina, 0)} g.</p>

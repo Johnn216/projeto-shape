@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor'), {criar} = require('./nuvem-falsa');
+const {PRIMEIRO, monta} = require('./conta');
 
 const SEGUNDA = '2026-12-28T10:00:00-03:00';
 let srv, nav; const nuvens = [];
@@ -15,9 +16,8 @@ async function abre(opc) {
   pag.on('pageerror', e => erros.push(e.message)); pag.on('console', m => { if (m.type() === 'error') erros.push(m.text()); });
   await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname === '127.0.0.1') return u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); fora.push(u.hostname); return r.abort(); });
   await pag.clock.install({time: new Date(SEGUNDA)});
-  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.goto(srv.url); await pag.waitForSelector(PRIMEIRO);
+  await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForSelector('#tabs:not([hidden])');
   const c = (s, n) => pag.locator(s).nth(n || 0).click(), aba = async t => { await pag.click('#tabs a[href="#' + t + '"]'); await pag.waitForFunction(x => window.__app.E.tab === x, t); }, redesenha = () => pag.evaluate(() => { window.__app.E.virt = {}; window.__app.render(true); });
   const larga = () => pag.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   return {ctx, pag, erros, c, aba, redesenha, larga, fim: async () => { assert.deepEqual(erros, []); assert.deepEqual(fora, [], 'nada sai do aparelho'); await ctx.close(); }};
@@ -69,7 +69,7 @@ test('dor: troca todos de uma vez só hoje, a rotina não muda, e volta ao origi
 
 test('progressão desligada e "não sugerir": liga na página do exercício e desfaz no Plano', async () => {
   const {pag, c, aba, fim} = await abre(); await feito(pag, 7); await aba('treino'); await pag.locator('.exr.aberto .exr-mais summary').click(); await c('.exr.aberto [data-a=tr-prog]'); assert.match(await pag.textContent('.exr.aberto .coach'), /Última carga/);
-  await pag.locator('.exr.aberto .exr-mais .acoes button', {hasText: 'Execução'}).click(); await pag.waitForSelector('dialog [data-ge=prog]'); assert.equal(await pag.isChecked('dialog [data-ge=prog]'), false); await pag.check('dialog [data-ge=prog]'); await pag.check('dialog [data-ge=recusa]'); await c('dialog [data-x=volta]'); await pag.waitForSelector('dialog', {state: 'hidden'});
+  await pag.locator('.exr.aberto .exr-at button', {hasText: 'Como fazer'}).click(); await pag.waitForSelector('dialog [data-ge=prog]'); assert.equal(await pag.isChecked('dialog [data-ge=prog]'), false); await pag.check('dialog [data-ge=prog]'); await pag.check('dialog [data-ge=recusa]'); await c('dialog [data-x=volta]'); await pag.waitForSelector('dialog', {state: 'hidden'});
   assert.match(await pag.textContent('.exr.aberto .coach'), /Suba a carga/); await aba('plano'); await pag.locator('#ge-variar summary').click(); await c('[data-a=ge-volta]'); assert.equal(await pag.locator('#ge-variar summary').count(), 0); await fim();
 });
 

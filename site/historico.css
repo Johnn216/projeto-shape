@@ -4,7 +4,7 @@
 .ht .seg{--pc:var(--accent)}
 .ht button{color:inherit}
 .ht .btn.pri{color:var(--on-accent)}.ht .btn.perigo{color:var(--bad)}
-.ht svg,.ht-at svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ht svg:where(:not(.mc)),.ht-at svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 /* anilha com a cor do treino, a mesma da semana na tela Hoje */
 .ht-an{display:inline-block;flex:none;width:20px;height:20px;border-radius:50%;border:5px solid var(--pc)}
 

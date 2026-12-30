@@ -121,6 +121,10 @@
   //   del: chave da linha apagada; so: campo que precisa estar vazio no banco para apagar; a: resumo do que foi apagado; foi: a exclusão saiu e a resposta não chegou.
   //   leva: numa exclusão, as filhas diretas que o banco leva junto. Podem nascer de novo com a mesma chave debaixo de outra mãe (importar o mesmo arquivo de novo).
   //   tira: {del, so, a, foi, leva} de uma linha apagada e criada de novo com a mesma chave: primeiro apaga, depois cria.
+  // Marca (sinc): até onde as mudanças do banco já estão nas linhas daqui. {e: época do banco, n: número da transação, em: quando a conta inteira foi baixada}. Sem ela, baixa tudo.
+  // Vale a regra: toda linha fora da fila está pelo menos tão nova quanto a marca. Por isso ela é gravada junto com as linhas, no mesmo texto, e nunca à parte: quem lê ou cobre um, lê ou cobre os dois.
+  // duvidou: algo aqui pode não bater com o banco sem o banco ter mudado (exclusão recusada, linha que falta): só a conta inteira resolve.
+  let sinc = null, duvidou = false; const maisVelha = (a, b) => a && b && a.e === b.e ? {e: a.e, n: Math.min(a.n, b.n), em: Math.min(a.em, b.em)} : null;
   let tC = null, sujaC = new Set(), sujaP = new Map(), aviso = false, visto = null, nV = 0;
   // Linhas que uma exclusão ainda na fila vai tirar do banco: as apagadas e criadas de novo, e as filhas diretas do que foi apagado. O que estiver vivo aqui e for uma delas, ou estiver debaixo de uma, só pode ir depois da exclusão.
   let ameaca = null;
@@ -204,6 +208,7 @@
     if (descida) ORDEM.forEach(t => new Set(Object.keys(C[t]).concat(Object.keys(novo[t]))).forEach(k => { if (JSON.stringify(C[t][k]) !== JSON.stringify(novo[t][k])) mexidas.add(t + SEP + k); }));
     ORDEM.forEach(t => Object.keys(C[t] || {}).forEach(k => { if (!novo[t][k]) caidas.add(t + SEP + k); })); caidas.forEach(kp => { const [t, k] = partes(kp); if (novo[t][k]) caidas.delete(kp); });
     tiraCaidas(novo, fila);
+    const la = (o.sinc || [])[0] || null; sinc = duvidou ? null : sujaC.size ? maisVelha(sinc, la) : la;      // as linhas passam a ser as do guardado, e a marca vai com elas
     ORDEM.forEach(t => { C[t] = novo[t]; toca(t); }); P = fila; ameaca = null; adianta();
     if (voltaram) { if (!gravando) salvaPend(); agenda(700); } if (voltaram || repostas) salvaCache();
     return true;
@@ -232,8 +237,9 @@
   const tiraChave = k => { try { localStorage.removeItem(k); } catch (e) { /* segue */ } };
   function guardaLinhas() {
     const o = {}; ORDEM.forEach(t => { o[t] = Object.values(C[t] || {}); });
+    if (sinc) o.sinc = [sinc];      // em lista, como uma tabela de uma linha: uma versão anterior do app abre o guardado sem tropeçar nela
     if (!apertado && ls.set(kC(), o)) { tiraChave(kZ()); return true; }
-    ORDEM.forEach(t => { if (o[t].length) o[t] = aperta(o[t]); else delete o[t]; });
+    Object.keys(o).forEach(t => { if (o[t].length) o[t] = aperta(o[t]); else delete o[t]; });
     const antes = ls.get(kC()); tiraChave(kC()); if (ls.set(kZ(), o)) { apertado = true; return true; }      // o guardado por extenso sai antes: os dois juntos não cabem
     if (antes) ls.set(kC(), antes); return false;
   }
@@ -248,6 +254,8 @@
     if (ks.length > 300) { ks.sort((a, b) => hora(P[b]) - hora(P[a])).slice(150).forEach(k => { delete P[k].r; }); poeP(); } carimba(); return true;
   }
   const guardaCache = () => { if (!poeCache()) emite('cheio'); };
+  // Grava na hora que a marca não vale mais, antes de a fila esquecer o motivo: se o app fechar em seguida, ele baixa tudo ao abrir.
+  const duvida = () => { duvidou = true; if (!sinc) return; sinc = null; guardaCache(); };
   const salvaCache = () => { clearTimeout(tC); tC = setTimeout(guardaCache, 900); };
   // Uma gravação só para tudo que mudou no mesmo passo. Cada item leva a linha junto: se o app fechar antes de o cache ser gravado, nada falta.
   const salvaPend = () => { if (aviso) return; aviso = true; const dono = uid; Promise.resolve().then(() => { if (!aviso) return; aviso = false; if (uid === dono && uid && !gravaFila()) emite('cheio'); }); };
@@ -255,7 +263,7 @@
 
   function carregaLocal() {
     C = {}; P = leFila(); meus.clear(); ameaca = null; V = {}; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); caidas.clear(); semLinha.clear(); const v0 = leV(); visto = v0.id; W = Object.assign({}, v0.p === resumoP ? v0.w : null);
-    const o = guardadoDe(uid) || {}; apertado = !!ls.get(kZ()) && !ls.get(kC());
+    const o = guardadoDe(uid) || {}; sinc = (o.sinc || [])[0] || null; duvidou = false; apertado = !!ls.get(kZ()) && !ls.get(kC());
     ORDEM.forEach(t => { C[t] = {}; (o[t] || []).forEach(r => { C[t][chave(t, r)] = r; }); });
     DOM.forEach(t => { C[t] = {}; S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; }); });
     Object.keys(P).forEach(kp => { const [t, k] = partes(kp); if (!TAB[t]) return void delete P[kp]; if (P[kp].del ? C[t][k] : P[kp].r && JSON.stringify(P[kp].r) !== JSON.stringify(C[t][k])) faltaC.add(kp); if (P[kp].del) delete C[t][k]; else if (P[kp].r) C[t][k] = P[kp].r; });
@@ -475,7 +483,7 @@
     } finally { ocupado = false; }
   }
   async function envia() {
-    const v = vez; let denovo = 0, conferir = false, passou = false;
+    const v = vez; let denovo = 0, conferir = false, passou = false; const confere = () => { conferir = true; duvida(); };
     const pede = async (q, t) => {
       const r = await comPrazo(q, 30000), e = r.error; if (v !== vez) throw {trocou: true}; junta();      // o que a outra aba mudou durante o pedido
       if (e && passageiro(e)) { denovo = ehRede(e) ? 6000 : 30000; throw e; }
@@ -509,13 +517,13 @@
         for (const k of ks.filter(x => P[x] && (P[x].del || P[x].tira) && x.startsWith(t + SEP))) {
           if (!P[k] || !(P[k].del || P[k].tira)) continue;      // mudou enquanto a anterior ia
           const m = P[k].t, ex = P[k].tira || P[k], {del, so} = ex, poe = o => { const p = P[k]; if (!p) return; if (p.tira) { if (!igual(p.tira.del, del)) return; const n = Object.assign({}, p); if (o) n.tira = Object.assign({}, p.tira, o); else delete n.tira; poeFila(k, n); } else if (p.del && p.t === m) poeFila(k, o ? Object.assign({}, p, o) : null); };
-          const la = ex.foi && ex.a ? await mudouLa(t, ex) : null; if (la) { poe(null); if (la === 'mudou') conferir = true; else levou(t, partes(k)[1], ex.leva); continue; }
+          const la = ex.foi && ex.a ? await mudouLa(t, ex) : null; if (la) { if (la === 'mudou') confere(); poe(null); if (la !== 'mudou') levou(t, partes(k)[1], ex.leva); continue; }
           cacheEmDia();
           avisa(() => poe({foi: 1}));
           const q = sb.from(t).delete().match(del), {data, error} = await pede(so ? q.is(so, null).select(pkDe(t)[0]) : q);
-          if (so && data && !data.length) conferir = true;      // não estava mais por fazer: a descida traz de volta
+          if (error || (so && data && !data.length)) confere();      // recusada, ou não estava mais por fazer: a linha continua lá, sem ter mudado, e só a conta inteira a traz de volta
           poe(null);
-          if (error) { console.warn('o banco não deixou apagar', t, error); conferir = true; }      // a linha continua lá e a descida traz de volta: nada se perde
+          if (error) console.warn('o banco não deixou apagar', t, error);
           else if (!so || !data || data.length) levou(t, partes(k)[1], ex.leva);
         }
       }
@@ -535,7 +543,7 @@
           let la; try { la = new Map((await lePor(t, cp, Array.from(new Set(ler.map(x => x.r[cp]))))).map(r => [chave(t, r), r])); } catch (e) { if (ehEsquema(e)) continue; throw e; }
           ler.forEach(x => { const id = idDe(x), p = P[x.k], d = la.get(id); x.fora = true; if (!viva(x)) return; x.s0 = p.s;
             if (d) { if (mescla(t, id, d)) { x.fora = false; x.d = d; } return; }
-            if (p.b) { conferir = true; return; }      // apagada em outro aparelho: a descida traz de volta com o que depende dela
+            if (p.b) { confere(); return; }      // apagada em outro aparelho: a descida traz de volta com o que depende dela
             const n = Object.assign({}, p, {i: p.i || {}}); x.cega = p.ja; delete n.s; delete n.ja; poeFila(x.k, n); x.fora = false; });
         }
         lote = vivas(lote.filter(x => !x.fora && !(P[x.k] && P[x.k].b && !x.vez))); if (!lote.length) continue;
@@ -551,7 +559,7 @@
           if (!Object.keys(b).length) return poeFila(x.k, null);
           const n = Object.assign({}, p, {b}); ['i', 's', 'z', 'ja'].forEach(c => delete n[c]); poeFila(x.k, n); denovo = denovo || 800;
         };
-        const recusa = (x, e, testada) => { naoFoi(x); if (testada) recusas++; if (guardaRecusa(t, x, e, testada)) conferir = true; };
+        const recusa = (x, e, testada) => { naoFoi(x); if (testada) recusas++; if (guardaRecusa(t, x, e, testada)) confere(); };
         // Um pedido com várias linhas. Linha nova só entra se a chave estiver livre: quem já está lá nunca é coberto.
         const cria = async itens => {
           const {data, error} = await pede(sb.from(t).upsert(itens.map(x => x.r), {onConflict: pk.join(','), ignoreDuplicates: true, defaultToNull: false}).select(pk.join(','))); if (error) return error;      // coluna que falta numa linha fica com o padrão do banco
@@ -633,7 +641,7 @@
       }
     }
     if (denovo) agenda(denovo);
-    if (conferir) baixar();
+    if (conferir) baixarNova();
   }
   // Linha recusada nunca sai da fila: fica guardada no aparelho e tenta de novo, cada vez mais espaçado. Devolve true se vale baixar e conferir: outro aparelho pode ter criado a mesma linha, ocupado o lugar dela ou apagado a mãe.
   function guardaRecusa(t, x, error, testada) {
@@ -652,7 +660,7 @@
     (lista || recusados()).forEach(({tabela: t, chave: k}) => { const kp = t + SEP + k, p = P[kp]; if (!p || !p.erro) return;
       poeLinha(t, k, p.b && C[t][k] ? Object.assign({}, C[t][k], p.b) : null); poeFila(kp, null); });
     estado.rejeitados = conta(); salvaPend(); salvaCache(); emite('dados');
-    return baixar();
+    return baixarTudo();
   }
   // Outro aparelho já criou esta mesma linha com outro id: a daqui assume o id do banco, e o que apontava para ela acompanha.
   // Campo vazio de um lado não apaga o preenchido do outro.
@@ -696,6 +704,27 @@
       }
     }
   }
+  // Pergunta ao banco o que mudou desde a marca "de"; sem ela, só pede a marca de agora, e a conta inteira é lida depois. Devolve null se o banco ainda não tem a função, ou se ela falhou: baixa tudo, sem marca.
+  let semFuncaoEm = 0;
+  async function leMudancas(de) {
+    const v = vez; if (typeof sb.rpc !== 'function' || Date.now() - semFuncaoEm < 36e5) return null;
+    for (let i = 0; ; i++) {
+      const {data: m, error: e} = await comPrazo(sb.rpc('fn_mudancas', de ? {p_desde: de.n, p_epoca: de.e} : {}), [10000, 15000, 30000][i]); if (v !== vez) throw TROCOU;
+      if (!e) { if (m && m.epoca && m.ate > 0 && Array.isArray(m.tabelas) && (m.tudo || (de && m.chaves && m.linhas))) return m; semFuncaoEm = Date.now(); return null; }
+      if (/^(PGRST202|42883)$/.test(e.code || '')) { semFuncaoEm = Date.now(); return null; }
+      if (ehRede(e) && !/timeout/.test(e.message || '')) throw e;
+      if (i === 2) { if (ehRede(e)) throw e; return null; }
+      await new Promise(ok => setTimeout(ok, 400 * (i + 1))); if (v !== vez) throw TROCOU;
+    }
+  }
+  // Dá para baixar só o que mudou? Não: sem marca, com dúvida, há mais de uma semana (ou com o relógio voltando), com linha apagada e criada de novo na fila, ou com item da fila que não diz o que o banco tinha.
+  const SEMANA = 6048e5, podeSo = () => { const d = sinc ? Date.now() - sinc.em : -1; return !duvidou && d >= 0 && d < SEMANA && !temTira() && Object.keys(P).every(k => P[k].del || P[k].b || P[k].i); };
+  // A tabela t como está no banco, montada com o que já se tem: as linhas daqui sem o que está na fila, com as mudadas (m) por cima.
+  function retrato(t, m) {
+    const mudou = new Set(m.chaves[t]), out = [];
+    Object.keys(C[t]).forEach(k => { if (mudou.has(k)) return; const p = P[t + SEP + k]; if (!p) out.push(C[t][k]); else if (p.b) out.push(Object.assign({}, C[t][k], p.b)); });
+    return out.concat(m.linhas[t] || []);
+  }
   let descida = null, ultima = 0, tB = null, falhas = 0;
   // Uma descida por vez: quem chama no meio espera a que está em curso. Sempre termina; se falhar, tenta de novo sozinha mais tarde.
   function baixar() {
@@ -706,22 +735,34 @@
   }
   // Uma leitura que começou depois do pedido: a que está em curso pode ter lido o banco antes da mudança do outro aparelho. false = não deu, ou a conta mudou na espera.
   async function baixarNova() { const v = vez; if (descida) await descida; const ok = v === vez && await baixar(); return ok && v === vez; }
+  // A conta inteira, mesmo que a marca valha. É o "Sincronizar agora" dos Ajustes.
+  const baixarTudo = () => { duvida(); return baixarNova(); };
   async function desce() {
-    const v = vez;
+    const v = vez; let tinhaDuvida = false;
     try {
       junta(); mexidas.clear(); levadas.clear();
       presas().forEach(k => { P[k].prox = 0; });      // abriu o app, voltou a rede ou tocou em sincronizar: tenta de novo tudo que foi recusado
       // tabela que o banco ainda não tem não derruba o resto: ela fica como está neste aparelho, e só volta a ser pedida de hora em hora
-      const todas = DOM.concat(ORDEM), confere = !estado.baixou || Date.now() - ausentesEm > 36e5, res = await Promise.all(todas.map(t => !confere && ausentes.has(t) ? null : le(t)));
+      const todas = DOM.concat(ORDEM), de = podeSo() ? sinc : null; tinhaDuvida = duvidou; duvidou = false;
+      const m = await leMudancas(de), tinha = ls.get(K_TEM) || [], cobre = ts => ORDEM.every(t => ts.includes(t) === m.tabelas.includes(t)), so = !!m && !m.tudo && cobre(tinha);      // o banco ganhou ou perdeu tabela: a lista do que mudou não basta
+      const confere = !estado.baixou || Date.now() - ausentesEm > 36e5 || (!!m && !so && !cobre(tinha));
+      let res = so ? [] : await Promise.all(todas.map(t => !confere && ausentes.has(t) ? null : le(t)));
       if (v !== vez) return false;
       junta();
-      const eram = ausentes.size; ausentes = new Set(todas.filter((t, i) => res[i] === null)); if (confere) ausentesEm = Date.now();
-      ls.set(K_TEM, todas.filter(t => !ausentes.has(t)));
-      if (ausentes.size && ausentes.size !== eram) console.warn('tabelas que o banco ainda não tem:', Array.from(ausentes).join(', '));
+      if (so) { ausentes = new Set(todas.filter(t => !tinha.includes(t))); const naFila = new Set(Object.keys(P).map(k => partes(k)[0])); res = todas.map(t => TAB[t] && (m.chaves[t] || naFila.has(t)) ? retrato(t, m) : null); }
+      else {
+        const eram = ausentes.size; ausentes = new Set(todas.filter((t, i) => res[i] === null)); if (confere) ausentesEm = Date.now();
+        ls.set(K_TEM, todas.filter(t => !ausentes.has(t)));
+        if (ausentes.size && ausentes.size !== eram) console.warn('tabelas que o banco ainda não tem:', Array.from(ausentes).join(', '));
+      }
+      // Linha que mudou aqui durante a descida fica como está, e o que veio do banco para ela é deixado de lado. Se era diferente, a marca não pode passar por cima: a mudança do outro aparelho nela nunca mais viria.
+      let deixou = false; const deixa = (t, novo) => { if (!deixou) mexidas.forEach(kp => { if (!kp.startsWith(t + SEP)) return; const id = kp.slice(t.length + 1), la = novo[id], l = C[t][id];
+        if (so ? (m.chaves[t] || []).includes(id) : la && l ? Object.keys(la).some(c => !igual(la[c], l[c])) : la || (l && !(P[kp] && !P[kp].b))) deixou = true; }); };
       const antes = Object.assign({}, C), voltam = [], corta = new Set(), temSob = levadas.size > 0 || temTira(), embaixo = (t, r) => temSob && sob(t, r, corta), soltas = new Set(Array.from(levadas).concat(Object.keys(P).filter(k => P[k].del || P[k].tira)));
       todas.forEach((t, i) => {
         if (res[i] === null || (!TAB[t] && !res[i].length)) return;      // lista fixa vazia no servidor: fica a da semente
         const novo = {}; res[i].forEach(r => { novo[chave(t, r)] = r; });
+        if (TAB[t]) deixa(t, novo);
         if (UNICA[t]) {
           const nat = r => UNICA[t].map(c => r[c]).join('|'), mapa = new Map(res[i].map(r => [nat(r), r]));
           Object.keys(P).filter(k => k.startsWith(t + SEP) && !P[k].del).forEach(k => { const id = k.slice(t.length + 1), l = C[t][id], b = l && !novo[id] && mapa.get(nat(l)); const kb = b && t + SEP + chave(t, b); if (b && !P[kb] && !mexidas.has(kb)) adota(t, l, b); });
@@ -742,12 +783,19 @@
         }
         C[t] = novo; toca(t);
       });
-      poda(); conserta(antes, voltam);
+      const nada = so && res.every(x => x === null); if (!nada) { poda(); conserta(antes, voltam); }
+      // A conferência: sem nada na fila nem mexido no caminho, cada tabela tem de ter aqui tantas linhas quantas tem no banco. Se não tem, baixa tudo agora.
+      if (so && !deixou && !mexidas.size && !pendentes() && Object.keys(m.contas || {}).some(t => C[t] && Object.keys(C[t]).length !== m.contas[t])) { console.warn('o aparelho e o banco não batem: baixando tudo'); duvida(); return desce(); }
+      const marca = m && (so || cobre(todas.filter(t => !ausentes.has(t)))) ? {e: m.epoca, n: m.ate, em: so ? de.em : Date.now()} : null;
+      if (duvidou) sinc = null;      // a dúvida apareceu no meio desta descida: a próxima baixa tudo
+      else if (so) { if (deixou) sinc = maisVelha(sinc, de); else if (sinc && sinc.e === de.e && sinc.n >= de.n) sinc = Object.assign(marca, {em: Math.min(sinc.em, de.em)}); }      // o guardado de outra aba pode ter trazido uma marca anterior à do pedido: vale ela
+      else sinc = deixou ? maisVelha(sinc, marca) : marca;
       estado.baixou = true; estado.sinc = 'ok'; estado.erro = null; estado.rejeitados = conta(); ultima = Date.now(); falhas = 0; vigia();
-      guardaCache(); salvaPend(); emite('dados'); if (pendentes()) agenda(100);
+      if (!nada || sujaC.size) guardaCache(); if (sujaP.size || pendentes()) salvaPend(); emite('dados'); if (pendentes()) agenda(100);
       return true;
     } catch (e) {
       if (v !== vez) return false;
+      if (tinhaDuvida) duvida();
       estado.sinc = 'offline'; estado.erro = (e && e.message) || 'sem conexão'; emite('sinc');
       clearTimeout(tB); tB = setTimeout(baixar, [10000, 30000, 120000, 600000][Math.min(falhas++, 3)]);
       return false;
@@ -786,7 +834,7 @@
 
   // ---------- outro aparelho aberto ao mesmo tempo ----------
   // Com o app à vista, um pedido pequeno pergunta de tempos em tempos se os treinos de ontem e hoje mudaram; só se mudaram é que baixa. Sem isto, dois aparelhos abertos não se viam e abriam dois registros do mesmo treino.
-  let tV = null, mexeu = Date.now(), vistaEm = 0, diferenca = null;
+  let tV = null, mexeu = Date.now(), vistaEm = 0, diferenca = null, insistiu = null;
   const vigia = () => { clearTimeout(tV); if (modo === 'nuvem' && sess) tV = setTimeout(() => espia().then(vigia), Date.now() - mexeu < 6e5 ? 15000 : 60000); };
   async function espia() {
     if (modo !== 'nuvem' || !sess || !estado.baixou || descida || ocupado || (g.document && g.document.visibilityState === 'hidden') || (g.navigator && g.navigator.onLine === false)) return;
@@ -803,7 +851,7 @@
         if (b.data.length < 1000) compara('tb_serie', [].concat(...itens.map(i => de('tb_serie', 'sessao_exercicio_id', i))), b.data);
       }
     } catch (e) { return; }
-    const d = dif.sort().join(); if (d && d !== diferenca) await baixar();      // a mesma diferença depois de baixar não se resolve baixando de novo
+    const d = dif.sort().join(); if (d && d !== diferenca) await baixar(); else if (d && sinc && d !== insistiu) { insistiu = d; await baixarTudo(); }      // a mesma diferença depois de baixar o que mudou: baixa tudo, uma vez
     if (v === vez) diferenca = d || null;
   }
 
@@ -855,7 +903,7 @@
   // A aba que ficou numa versão anterior do app só percebe a troca de conta pelo canal da biblioteca, que lá tem o nome da chave do login. Sem este recado ela continuava na conta que saiu, e o que se anotava nela ia para a outra. Vai o que está guardado no aparelho, não o que esta aba acha: assim o último recado é sempre o certo.
   function avisaAntiga() { try { const s = sessaoGuardada(), c = new g.BroadcastChannel(kLogin()); c.postMessage({event: s ? 'SIGNED_IN' : 'SIGNED_OUT', session: s || null}); c.close(); } catch (e) { /* navegador sem canal */ } }
   let cliente = null;
-  function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { guardaTudo(); vez++; diferenca = null; clearTimeout(tC); tC = null; clearTimeout(tB); descida = null; ultima = 0; uid = novo; if (cliente) cliente.morre(); cliente = uid ? clienteDa(uid) : null; sb = cliente && cliente.sb; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; estado.erro = null; estado.rejeitados = conta(); } }
+  function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { guardaTudo(); vez++; diferenca = insistiu = null; clearTimeout(tC); tC = null; clearTimeout(tB); descida = null; ultima = 0; uid = novo; if (cliente) cliente.morre(); cliente = uid ? clienteDa(uid) : null; sb = cliente && cliente.sb; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; estado.erro = null; estado.rejeitados = conta(); } }
   const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
   // Só vale a última tentativa: a resposta de uma entrada anterior, ou de antes de outra aba entrar, não abre conta nenhuma.
   let tentativa = 0;
@@ -951,7 +999,7 @@
   }
   if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); g.addEventListener('focus', aoMudarVista); }
 
-  g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
+  g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, baixarTudo, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
-    _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; ameaca = null; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); aviso = false; uid = 'local'; modo = 'local'; meus.clear(); visto = leV().id; }}};
+    _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; sinc = null; duvidou = false; semFuncaoEm = 0; ameaca = null; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); aviso = false; uid = 'local'; modo = 'local'; meus.clear(); visto = leV().id; }}};
 })(typeof window !== 'undefined' ? window : globalThis);
