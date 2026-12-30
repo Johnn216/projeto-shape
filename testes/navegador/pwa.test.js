@@ -247,7 +247,8 @@ test('abrir depois de horas com a descida lenta: diz que está atualizando, e d�
   publica(t, 'shape-209901070000', "\nself.addEventListener('install', e => e.waitUntil(new Promise(ok => setTimeout(ok, 5000))));"); await envelhece(t.pag); await t.pag.reload();
   await t.pag.waitForSelector('[data-pwa="abrir-ja"]'); assert.match(await t.pag.locator('#app').textContent(), /Atualizando o app/);
   await t.pag.click('[data-pwa="abrir-ja"]'); await t.pag.waitForFunction(() => window.T.perfil() && document.querySelector('#app .hero .titulo')); assert.equal(await t.pag.evaluate(() => window.LOTE), undefined);
-  await t.pag.waitForSelector('#novo:not([hidden])', {timeout: 15000});      // quem escolheu abrir não é recarregado no meio do uso
+  await t.pag.evaluate(() => { window.__mesmaPagina = true; }); await t.pag.waitForFunction(() => window.PWA && (window.PWA._est.nova || !window.__mesmaPagina), null, {timeout: 15000});
+  await t.pag.waitForTimeout(1500); assert.equal(await mesma(t.pag), true, 'quem escolheu abrir não é recarregado no meio do uso'); assert.equal(await t.pag.locator('#novo [data-pwa="atualizar"]').isVisible(), true, 'a faixa oferece a troca');
 });
 
 test('abrir depois de horas com a rede travada: espera pouco e abre', async () => {

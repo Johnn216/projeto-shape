@@ -93,7 +93,7 @@
       est.abrir = abrir; setTimeout(abrir, 15000); let pronta = 0;
       const olha = () => {
         if (nova.state === 'redundant') abrir();
-        else if (nova.state === 'activated') setTimeout(() => location.reload(), 400);      // chegouNova já recarrega; às vezes a nova assume sem avisar a página que nasceu no meio da troca
+        else if (nova.state === 'activated') setTimeout(() => { if (est.abrindo) location.reload(); else if (!est.nova) chegouNova(); }, 400);      // chegouNova já recarrega; às vezes a nova assume sem avisar a página que nasceu no meio da troca. Quem já escolheu abrir vê a faixa, sem recarregar no meio do uso
         else if (nova.state === 'installed') { if (++pronta > 5) return abrir(); nova.postMessage({tipo: 'assume'}); setTimeout(() => { if (nova.state === 'installed') olha(); }, 800); }      // baixou, mas a anterior ainda não soltou: pede de novo, e em 4 s abre como está
       };
       nova.addEventListener('statechange', olha); olha();
