@@ -70,6 +70,7 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 - `site/js/pwa.js` cuida da instalação guiada por aparelho, do aviso de versão nova, do compartilhar e do cartão "Aplicativo" dos Ajustes. As telas só encaixam `PWA.convite()`, `PWA.cartao()`, `PWA.ajusteTela()` e `PWA.botaoCompartilhar()`.
 - Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
+- `node ferramentas/gera-marca.js` refaz a marca em imagem (ícone do app, aba do navegador, iPhone e aviso) a partir dos desenhos `#marca-g` e `#marca-p` do `site/index.html`. Se o desenho mudar, mude também o nome dos arquivos: o Chrome só troca o ícone de quem já instalou quando o endereço dele muda.
 - `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
 - `site/js/imagem.js` desenha o resumo do treino (Story e Post) para compartilhar. Peso, medidas, dor e notas não entram na imagem.
 - `site/js/batimentos.js` lê a cinta cardíaca por Bluetooth (Chrome e Edge, no Android e no PC). No iPhone o botão não aparece.

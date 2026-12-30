@@ -62,7 +62,8 @@ const CASCA = [
   'js/profissional.js',
   'js/aluno.js',
   'js/app.js',
-  'icons/icon-192.png',
+  'icons/marca-192.png',
+  'icons/marca.svg',
   'fontes/big-shoulders-display-800-900.woff2',
   'fontes/barlow-condensed-700.woff2',
   'fontes/barlow-condensed-800.woff2',
@@ -114,7 +115,7 @@ self.addEventListener('message', e => {
 // Aviso vindo do servidor. O navegador exige mostrar algo sempre, então conteúdo ilegível vira um aviso genérico.
 self.addEventListener('push', e => {
   let a = {}; try { a = e.data.json() || {}; } catch (erro) { /* genérico */ }
-  e.waitUntil(self.registration.showNotification(a.titulo || 'Projeto Shape', {body: a.corpo || 'Abra o app para ver o seu dia.', icon: 'icons/icon-192.png', badge: 'icons/aviso-96.png', tag: a.tipo || 'aviso', lang: 'pt-BR', data: {tela: a.tela || 'hoje'}}));
+  e.waitUntil(self.registration.showNotification(a.titulo || 'Projeto Shape', {body: a.corpo || 'Abra o app para ver o seu dia.', icon: 'icons/marca-192.png', badge: 'icons/aviso-96.png', tag: a.tipo || 'aviso', lang: 'pt-BR', data: {tela: a.tela || 'hoje'}}));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const t = e.notification.data && e.notification.data.tela, tela = /^[a-z]+$/.test(t || '') ? t : 'hoje';

@@ -1,9 +1,9 @@
-// Gera as imagens do manifesto: ícones dos atalhos (site/icons/atalho-*.png) e as telas do aviso de instalação (site/telas/*.png).
+// A marca (ícone do app, aba e aviso) sai de gera-marca.js. Aqui: ícones dos atalhos (site/icons/atalho-*.png) e as telas do aviso de instalação (site/telas/*.png).
 // Rodar depois de mudança visual grande: node ferramentas/gera-pwa.js   (usa o app em modo demonstração; nada sai da máquina)
 'use strict';
 const fs = require('node:fs'), path = require('node:path');
 const {chromium} = require('playwright');
-const {iniciar} = require('../testes/navegador/servidor');
+const {iniciar} = require('../testes/navegador/servidor'), {monta} = require('../testes/navegador/conta');
 const SITE = path.join(__dirname, '..', 'site');
 const FUNDO = '#131518', TRACO = '#F5B91A';
 
@@ -20,18 +20,11 @@ const FUNDO = '#131518', TRACO = '#F5B91A';
       await pi.screenshot({path: path.join(SITE, 'icons', 'atalho-' + aba + '.png'), clip: {x: 0, y: 0, width: 192, height: 192}});
     }
 
-    // ---- ícone pequeno dos avisos (barra do Android): o halter da aba Treino, branco sobre transparente
-    const mt = /<a href="#treino">(<svg[\s\S]*?<\/svg>)/.exec(html);
-    await pi.setContent(`<body style="margin:0;width:96px;height:96px;background:transparent;display:grid;place-items:center">${mt[1].replace('<svg ', '<svg width="88" height="88" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" ')}`);
-    await pi.screenshot({path: path.join(SITE, 'icons', 'aviso-96.png'), clip: {x: 0, y: 0, width: 96, height: 96}, omitBackground: true});
-
     // ---- telas: conta de demonstração recém-criada, tema escuro
     const abre = async (viewport, deviceScaleFactor) => {
       const ctx = await nav.newContext({viewport, deviceScaleFactor, locale: 'pt-BR', colorScheme: 'dark'}), pag = await ctx.newPage();
       await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname !== '127.0.0.1') return r.abort(); return u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); });
-      await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]');
-      await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-      await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForFunction(() => window.T.perfil() && !document.querySelector('#tabs').hidden);
+      await pag.goto(srv.url); await monta(pag);
       await pag.evaluate(() => document.fonts.ready);
       return pag;
     };
