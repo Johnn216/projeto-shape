@@ -85,3 +85,15 @@ details.dt-manual form{display:flex;flex-direction:column;gap:10px;margin-top:10
 .lc-l b{min-width:0;overflow-wrap:anywhere}
 .lc-un{text-align:right;color:var(--muted);font-size:14px;max-width:55%}
 .lc-potes{display:flex;flex-direction:column}
+
+/* cardápio da semana */
+.dt-sobra{margin:0}
+.dt-dias{display:flex;flex-direction:column}
+.dt-dias button{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:48px;padding:10px 8px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.dt-dias button:first-child{border-top:0}
+.dt-dias button[aria-pressed="true"]{background:var(--accent-soft,var(--surface2));border-radius:var(--radius-sm,6px)}
+.dt-dias b{flex:none;width:2.4em}
+.dt-dias span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.dt-dias small{color:var(--muted);font-size:14px;line-height:1.35}
+.dt form .chip,.dt .navdia .btn{min-height:44px}
+.dt .navdia .btn{min-width:44px}

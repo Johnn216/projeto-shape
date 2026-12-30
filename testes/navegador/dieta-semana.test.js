@@ -17,7 +17,7 @@ async function abre(tela) {
   await pag.goto(srv.url); await pag.waitForFunction(() => window.__app && N.logado && N.estado);
   await pag.evaluate(() => { const d = {nome: 'Teste', peso_kg: 90, peso_meta_kg: 80, altura_cm: 178, data_nascimento: '1995-06-15', sexo_biologico_id: 'masculino'}, pz = T.pontoZero(d); N.semear(Object.assign({}, d, {fase: pz.fase, metas: pz.metas, plano: SEMENTE.PLANO_GERAL, regioes: []})); __app.E.ui = {}; __app.render(true); });
   await pag.waitForSelector('#tabs:not([hidden])'); await pag.click('#tabs a[href="#dieta"]');
-  await pag.locator('form[data-form="dt-montar"] button[type=submit]').click(); await pag.waitForSelector('.dt-ref');
+  await pag.click('[data-a="dt-var"][data-v="0"]'); await pag.locator('form[data-form="dt-montar"] button[type=submit]').click(); await pag.waitForSelector('.dt-ref');
   return {ctx, pag, erros};
 }
 const foto = async (pag, nome) => { if (process.env.SHAPE_TELAS) { await pag.evaluate(() => document.querySelector('#toast').classList.remove('on')); await pag.waitForTimeout(400); await pag.screenshot({path: path.join(process.env.SHAPE_TELAS, nome + '.png')}); } };

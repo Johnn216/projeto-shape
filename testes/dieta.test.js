@@ -196,5 +196,5 @@ test('fechar a proteína: sugere porções inteiras que cobrem o que falta', () 
   assert.ok(s.some(x => x.proteina >= 30), 'pelo menos uma sugestão cobre os 30 g');
   for (const x of s) { const a = D.alimento(x.alimento_id); assert.ok(a && multiplo(x.quantidade, a.s) && x.quantidade <= (a.lim || [0, a.q * 3])[1] && x.proteina > 5 && x.kcal > 0, x.alimento_id); }
   assert.ok(D.fecharProteina(30, []).length === 4);
-  assert.deepEqual(D.fecharProteina(30, ['#ovo', '#frango', '#leite', '#peixe', '#whey']).map(x => x.alimento_id), ['tofu']);
+  assert.deepEqual(D.fecharProteina(30, ['#ovo', '#frango', '#leite', '#peixe', '#whey']).map(x => x.alimento_id), ['tofu', 'soja_texturizada', 'leite_soja']);
 });

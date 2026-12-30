@@ -4,7 +4,7 @@
   const S = g.SEMENTE;
   // tabela → colunas da PK, na ordem mãe → filha (a fila grava nessa ordem e apaga na ordem inversa)
   const TAB = {
-    tb_perfil: ['usuario_id'], tb_preferencia_treino: ['usuario_id'], tb_preferencia_programa: ['usuario_id'], tb_preferencia_tela: ['usuario_id'], tb_fase: ['fase_id'], tb_meta: ['meta_id'], tb_importacao: ['importacao_id'], tb_medicao: ['medicao_id'],
+    tb_perfil: ['usuario_id'], tb_lugar: ['lugar_id'], tb_preferencia_treino: ['usuario_id'], tb_preferencia_programa: ['usuario_id'], tb_preferencia_tela: ['usuario_id'], tb_fase: ['fase_id'], tb_meta: ['meta_id'], tb_importacao: ['importacao_id'], tb_medicao: ['medicao_id'],
     tb_exercicio: ['exercicio_id'], tb_exercicio_musculo: ['exercicio_id', 'grupo_muscular_id'], tb_exercicio_substituto: ['exercicio_id', 'substituto_exercicio_id'],
     tb_plano_guardado: ['plano_guardado_id'], tb_plano: ['plano_id'], tb_plano_orientacao: ['plano_orientacao_id'], tb_treino: ['treino_id'], tb_plano_dia: ['plano_id', 'dia_semana'], tb_treino_exercicio: ['treino_exercicio_id'],
     tb_treino_serie: ['treino_serie_id'], tb_ciclo: ['ciclo_id'], tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'], tb_batimento_sessao: ['sessao_id'],
@@ -35,7 +35,7 @@
   // Só uma linha aberta por conta (sem data de fim).
   const ABERTA = {tb_plano: ['vigente_desde', 'vigente_ate'], tb_fase: ['data_inicio', 'data_fim'], tb_ciclo: ['data_inicio', 'data_fim']};
   // Coluna que diz quando a linha mudou pela última vez: decide quando os dois aparelhos mexeram no mesmo campo.
-  const QUANDO = {tb_medicao: 'registrada_em', tb_perfil: 'atualizado_em', tb_preferencia_treino: 'atualizado_em', tb_preferencia_programa: 'atualizado_em', tb_preferencia_tela: 'atualizado_em', tb_preferencia_dieta: 'atualizado_em', tb_plano_guardado: 'atualizado_em'};
+  const QUANDO = {tb_medicao: 'registrada_em', tb_perfil: 'atualizado_em', tb_preferencia_treino: 'atualizado_em', tb_preferencia_programa: 'atualizado_em', tb_preferencia_tela: 'atualizado_em', tb_preferencia_dieta: 'atualizado_em', tb_plano_guardado: 'atualizado_em', tb_lugar: 'atualizado_em'};
   // Campos que o banco só aceita combinando entre si: [campos, quando não combinam, campo que decide de que lado vêm todos]. Sem o último, vêm do lado daqui.
   const depois = (a, b) => a != null && b != null && (typeof a === 'number' ? a > b : Date.parse(a) > Date.parse(b)), algum = (r, cs) => cs.some(c => r[c] != null);
   const COMBINA = {
@@ -46,7 +46,7 @@
     tb_ciclo: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)]], tb_pausa: [[['data_inicio', 'data_volta'], r => !depois(r.data_volta, r.data_inicio)]], tb_refeicao: [[['alimento_id', 'medida_id', 'quantidade', 'gramas'], r => { const v = ['alimento_id', 'medida_id', 'quantidade', 'gramas'].filter(c => r[c] != null).length; return v > 0 && v < 4; }]]
   };
   // Casas decimais que o banco guarda: o app já grava arredondado, para a tela, a fila e o banco terem o mesmo número.
-  const CASAS = {tb_perfil: {altura_cm: 1}, tb_fase: {peso_inicial_kg: 2, peso_meta_kg: 2, ritmo_min_pct_semana: 2, ritmo_max_pct_semana: 2}, tb_meta: {valor: 2}, tb_medicao: {valor: 2}, tb_exercicio_musculo: {fator_volume: 1}, tb_preferencia_treino: {barra_kg: 2, smith_kg: 2, maquina_anilha_kg: 2},
+  const CASAS = {tb_perfil: {altura_cm: 1}, tb_fase: {peso_inicial_kg: 2, peso_meta_kg: 2, ritmo_min_pct_semana: 2, ritmo_max_pct_semana: 2}, tb_meta: {valor: 2}, tb_medicao: {valor: 2}, tb_exercicio_musculo: {fator_volume: 1}, tb_preferencia_treino: {barra_kg: 2, smith_kg: 2, maquina_anilha_kg: 2}, tb_lugar: {barra_kg: 2, smith_kg: 2, maquina_anilha_kg: 2, barra_max_kg: 2},
     tb_serie: {carga_kg: 2, distancia_m: 1}, tb_treino_serie: {carga_kg: 2, distancia_m: 1}, tb_cardapio_item: {quantidade: 2}, tb_refeicao: {quantidade: 2, gramas: 1, kcal: 1, proteina_g: 1, carboidrato_g: 1, gordura_g: 1}};
   const ORDEM = Object.keys(TAB), DOM = Object.keys(S.DOMINIOS), SEP = '\u0001';
   // Apaga da filha para a mãe. A importação vai antes do exercício: os treinos dela saem junto e soltam os exercícios que ela criou.

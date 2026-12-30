@@ -55,17 +55,20 @@
   const nomeRec = k => { const it = CAT.por(k), f = it && CAT.naConta(k); return f ? f.nome : it ? it.nome : nomeEx(k); };
 
   // Equipamentos que a pessoa tem: os das respostas ou, sem elas, os que o plano já usa. Peso do corpo sempre vale.
-  function equipamentos() {
+  function equipamentos(l) {
+    if (l === undefined) l = g.LU && g.LU.atual(); if (l && l.equipamentos.length) return new Set(l.equipamentos.concat('peso_corporal'));      // treinando em casa ou viajando, vale o que tem lá
     const e = temPref() ? pref().equipamentos : []; if (e.length) return new Set(e.concat('peso_corporal'));
     return new Set(['peso_corporal'].concat([].concat.apply([], T.treinos().map(t => T.prescricao(t.treino_id).map(te => (N.por('tb_exercicio', te.exercicio_id) || {}).tipo_equipamento_id)))));
   }
+
+  const cabeAqui = (it, l) => !g.LU || !g.LU.falta(l === undefined ? g.LU.atual() : l, it).length;
 
   // ---------- função 28: trocar o que dói ----------
   function trocasDor(tid, ajustes, dores) {
     const pres = T.prescricao(tid), eq = equipamentos(), usados = new Set(pres.map(te => (itemDe(te.exercicio_id) || {}).id));
     pres.forEach(te => { const aj = ajustes[te.treino_exercicio_id]; if (!aj) return;
       const it = itemDe(te.exercicio_id), gm = it ? it.principal : (T.musculos(te.exercicio_id).find(m => +m.fator_volume === 1) || {}).grupo_muscular_id;
-      const xs = ((POUPA[tipoReg(aj.regiao)] || {})[gm] || []).map(CAT.por).filter(x => x && !usados.has(x.id) && !recusado(x.id) && !pegaEm(x, dores)), x = xs.find(y => eq.has(y.equip));
+      const xs = ((POUPA[tipoReg(aj.regiao)] || {})[gm] || []).map(CAT.por).filter(x => x && !usados.has(x.id) && !recusado(x.id) && !pegaEm(x, dores)), x = xs.find(y => eq.has(y.equip) && cabeAqui(y));
       if (x) { usados.add(x.id); aj.troca = {catalogo_id: x.id, nome: x.nome}; } });
   }
 
@@ -73,12 +76,13 @@
   // Só os isolados giram: os compostos ficam, para a carga continuar comparável. A escolha sai da semana ou do ciclo, então é a mesma em todo aparelho.
   const SEG0 = '2024-01-01';
   function volta(data) { const v = temPref() ? pref().variedade : 'manter'; if (v === 'toda_semana') return {n: Math.floor(diasEntre(SEG0, segundaDe(data)) / 7), de: 2}; if (v === 'por_ciclo') { const c = T.ciclo(data); return c ? {n: c.n, de: 3} : null; } return null; }
-  function variacao(te, data) {
+  // l = onde o treino foi feito; sem ele, o lugar de agora. Um treino gravado não pode mudar de resposta porque a pessoa mudou de lugar depois.
+  function variacao(te, data, l) {
     const v = volta(data), k = v ? v.n % v.de : 0, ex = N.por('tb_exercicio', te.exercicio_id) || {}; if (!k || ex.eh_composto) return null;
-    const it = itemDe(te.exercicio_id), eq = equipamentos(), dor = T.doloridas(data), noTreino = new Set(T.prescricao(te.treino_id).map(x => (itemDe(x.exercicio_id) || {}).id)); if (!it) return null;
+    const it = itemDe(te.exercicio_id), eq = equipamentos(l), dor = T.doloridas(data), noTreino = new Set(T.prescricao(te.treino_id).map(x => (itemDe(x.exercicio_id) || {}).id)); if (!it) return null;
     // A ordem vem só do catálogo: se dependesse da conta, a escolha mudaria no meio da semana.
     const perto = x => (x.familia === it.familia ? 2 : 0) + (x.equip === it.equip ? 1 : 0);
-    const xs = CAT.ITENS.filter(x => x.principal === it.principal && !x.composto && x.registro === it.registro && eq.has(x.equip) && !DIFICIL.has(x.id) && !recusado(x.id) && !pegaEm(x, dor) && !noTreino.has(x.id)).sort((a, b) => perto(b) - perto(a));
+    const xs = CAT.ITENS.filter(x => x.principal === it.principal && !x.composto && x.registro === it.registro && eq.has(x.equip) && cabeAqui(x, l) && !DIFICIL.has(x.id) && !recusado(x.id) && !pegaEm(x, dor) && !noTreino.has(x.id)).sort((a, b) => perto(b) - perto(a));
     return xs.length ? xs[(k - 1) % xs.length].id : null;
   }
   // Voltou pelo rodízio da variedade, sem o músculo ter parado: um isolado do mesmo músculo foi feito há menos de 21 dias, e não foi por dor que este saiu.
@@ -94,8 +98,8 @@
       return se && se.x.exercicio_id !== te.exercicio_id && exige(se.x.exercicio_id, aj.regiao, aj.tipo === 'parar') === false ? {exercicio_id: se.x.exercicio_id, motivo: 'dor'} : null; }
     const id = variacao(te, data); return id ? {exercicio_id: CAT.idDe(id), motivo: 'variedade'} : null;      // só entra na conta quando o treino começa (RT.gravaRascunho)
   }
-  // Troca do dia (dor ou variedade) não é mudança de rotina.
-  function trocaDoDia(te, exId, data, ajustes) { if (ajustes[te.treino_exercicio_id]) return true; const id = variacao(te, data); return !!id && CAT.idDe(id) === exId; }
+  // Troca do dia (dor, variedade ou lugar de treino) não é mudança de rotina. s = o treino gravado, que sabe onde foi feito.
+  function trocaDoDia(te, exId, data, ajustes, s) { if (ajustes[te.treino_exercicio_id] || (s && g.LU && g.LU.trocou(te, exId, s))) return true; const id = variacao(te, data, s && g.LU ? g.LU.doTreino(s) : undefined); return !!id && CAT.idDe(id) === exId; }
 
   // ---------- função 24: montar o programa ----------
   const OBJ = {hipertrofia: 'Ganhar músculo', forca: 'Ganhar força', resistencia: 'Resistência', saude: 'Saúde'}, NIVEL = {iniciante: 'Iniciante', intermediario: 'Intermediário', avancado: 'Avançado'};
@@ -281,5 +285,5 @@
   }
   if (g.document) document.addEventListener('change', campo);
 
-  g.GE = {OBJ, NIVEL, PEGA, POUPA, MOV, exige, rodizio, recusado, recusa, trocasDor, variacao, noLugar, trocaDoDia, monta, avisoDe, respostas, tela, secoes, botaoMontar, opcoesEx, botaoProntidao, aplica, acao};
+  g.GE = {OBJ, NIVEL, PEGA, POUPA, MOV, DIFICIL, exige, pegaEm, rodizio, recusado, recusa, trocasDor, variacao, noLugar, trocaDoDia, monta, avisoDe, respostas, tela, secoes, botaoMontar, opcoesEx, botaoProntidao, aplica, acao};
 })(typeof window !== 'undefined' ? window : globalThis);

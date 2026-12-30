@@ -83,7 +83,7 @@
   function escolha(cx, e, aberta) {
     const {d, ts, tid} = cx, a = A(), doDia = T.sessoesDoDia(d), atual = cx.s && cx.s.sessao_id;
     if (!aberta) return '';
-    return `<div class="trn-esc"><label class="campo" for="tr-data"><span>Dia do treino</span><input id="tr-data" data-tr="data" type="date" value="${esc(d)}" max="${hoje()}"></label>
+    return `<div class="trn-esc">${e && g.LU ? g.LU.painel(cx.s, !!e.sessao.concluida_em) : ''}<label class="campo" for="tr-data"><span>Dia do treino</span><input id="tr-data" data-tr="data" type="date" value="${esc(d)}" max="${hoje()}"></label>
       ${ts.length ? `<div class="seg" role="group" aria-label="Treino">${ts.map(t => `<button type="button" class="t-${a.corDe(t)}" data-a="tr-sel" data-t="${esc(t.treino_id)}" aria-pressed="${t.treino_id === tid}">${esc(t.nome)}</button>`).join('')}</div>` : ''}
       ${e && cx.livre ? `<label class="campo" for="tr-nome"><span>Nome deste treino</span><input id="tr-nome" data-tr="nome" type="text" maxlength="60" autocomplete="off" value="${esc(nomeSessao(e.sessao))}"></label>` : RT.pronto() ? '<button type="button" class="btn" data-a="tr-livre">Começar um treino livre</button>' : ''}${g.GU ? g.GU.botaoRounds() : ''}
       ${doDia.length > 1 || (doDia.length && !atual) ? `<div class="campo"><span>Treinos deste dia</span><div class="acoes">${doDia.map(s => `<button type="button" class="btn sm" data-a="tr-abre" data-s="${esc(s.sessao_id)}" aria-pressed="${s.sessao_id === atual}">${esc(nomeSessao(s))}${s.concluida_em ? ' · feito' : ''}</button>`).join('')}</div></div>` : ''}</div>`;
@@ -135,7 +135,7 @@
   }
   function opcoes(it, i, e, px, ex, conc) {
     const te = it.te, se = it.se, n = e.itens.length, id = se.sessao_exercicio_id, u = ui(), orig = te.treino_exercicio_id ? te.exercicio_id : se.exercicio_id, fora = new Set(e.itens.map(y => y.se.exercicio_id)); fora.delete(se.exercicio_id);
-    const subs = [orig].concat(N.de('tb_exercicio_substituto', 'exercicio_id', orig).map(x => x.substituto_exercicio_id)).filter((x, k, xs) => xs.indexOf(x) === k && !fora.has(x) && x !== se.exercicio_id), novo = RT.pronto(), grupo = RT.grupoDe(e, it), comProx = i < n - 1 && !grupo.includes(e.itens[i + 1]);
+    const subs = [orig].concat(N.de('tb_exercicio_substituto', 'exercicio_id', orig).map(x => x.substituto_exercicio_id)).filter((x, k, xs) => xs.indexOf(x) === k && !fora.has(x) && x !== se.exercicio_id && (x === orig || !g.LU || g.LU.daPara((it.dia || {}).lugar, x))), novo = RT.pronto(), grupo = RT.grupoDe(e, it), comProx = i < n - 1 && !grupo.includes(e.itens[i + 1]);
     const pn = u.trPainel === id + '|trocar' && !conc ? 'trocar' : u.trPainel === id + '|anotar' ? 'anotar' : '', bt = (k, t) => `<button type="button" class="btn sm" data-a="tr-painel" data-v="${k}" aria-expanded="${pn === k}">${t}</button>`;
     return `<div class="exr-at${conc ? ' dois' : ''}">${conc ? '' : bt('trocar', 'Trocar')}${bt('anotar', 'Anotar')}${g.EX.botao(ex.exercicio_id, 'Como fazer')}</div>
       ${pn === 'trocar' ? `<div class="exr-pn"><p class="nota">Aparelho ocupado ou incômodo? Vale só para hoje.</p>${subs.map(x => `<button type="button" class="btn" data-a="tr-sub" data-ex="${esc(x)}">${esc(nomeEx(x))}${x === orig ? ' <small>do plano</small>' : ''}</button>`).join('')}<button type="button" class="btn" data-a="tr-trocar">Escolher outro na lista</button></div>` : ''}
@@ -149,8 +149,9 @@
   }
   // Exercício que entrou no lugar do da rotina: diz por quê e volta com um toque.
   function doDia(it, cx, conc) {
-    const te = it.te, orig = te.treino_exercicio_id && te.exercicio_id !== it.se.exercicio_id ? te.exercicio_id : null; if (!orig || conc) return '';
-    const dor = T.ajustesDor(cx.tid, cx.d)[te.treino_exercicio_id], var1 = !dor && g.GE.trocaDoDia(te, it.se.exercicio_id, cx.d, {}); if (!dor && !var1) return '';
+    const te = it.te, orig = te.treino_exercicio_id && te.exercicio_id !== it.se.exercicio_id ? te.exercicio_id : null; if (conc) return ''; if (!orig || (g.LU && !g.LU.daPara((it.dia || {}).lugar, it.se.exercicio_id))) return g.LU && !it.series.some(feita) ? g.LU.semJeito(it, (it.dia || {}).lugar) : '';
+    const dor = T.ajustesDor(cx.tid, cx.d)[te.treino_exercicio_id], lugar = (it.dia || {}).lugar, falta = g.LU && lugar && !g.LU.daPara(lugar, orig), var1 = !dor && !falta && g.GE.trocaDoDia(te, it.se.exercicio_id, cx.d, {}, N.por('tb_sessao', it.se.sessao_id)); if (!dor && !var1 && !falta) return '';
+    if (falta) return `<p class="exr-av"><span class="pill">No lugar de ${esc(nomeEx(orig))}</span> Não dá para fazer aqui. <button type="button" class="lkb" data-a="tr-original">Usar mesmo assim</button></p>`;
     return `<p class="exr-av"><span class="pill">${dor ? 'No lugar de ' + esc(nomeEx(orig)) : 'Variação'}</span> ${dor ? 'Volta ao original sozinho quando a dor baixar de 5.' : 'Hoje entra no lugar de ' + esc(nomeEx(orig)) + '.'} <button type="button" class="lkb" data-a="tr-original">Usar ${esc(nomeEx(orig))}</button></p>`;
   }
   // O que muda no treino inteiro: semana do ciclo, prontidão e dor em mais de um exercício.
@@ -162,6 +163,8 @@
     else if (pr.nivel !== 'boa' && !comecou) linha('Prontidão ' + pr.nivel, ' warn', pr.conselho, pr.nivel === 'baixa' && cx.tid && RT.pronto() && !m.deload ? bt('tr-segura', 'Aplicar a este treino') : '');
     const pn = !cx.livre && g.SM.perna(cx.tid, cx.d); if (pn && pn.aplicada) linha('Perna poupada', ' warn', 'Só neste treino: mesma carga e 1 repetição a mais de sobra nos exercícios de perna.', bt('tr-perna', 'Desfazer'));
     else if (pn && !comecou) linha('Dia forte', '', 'Você anotou ' + g.SM.motivo(pn.forte, cx.d) + '. Os exercícios de perna podem ficar mais leves hoje.', bt('tr-perna', 'Poupar a perna'));
+    const lu = g.LU && m.lugar, nl = lu ? e.itens.filter(it => it.te.treino_exercicio_id && it.te.exercicio_id !== it.se.exercicio_id && !g.LU.daPara(lu, it.te.exercicio_id)).length : 0;
+    if (lu && !comecou && (nl || lu.equipamentos.length)) linha(esc(lu.nome), '', nl ? (nl === 1 ? '1 exercício trocado' : nl + ' exercícios trocados') + ' pelo que dá para fazer aqui. A rotina não muda.' : 'Dá para fazer o treino todo aqui.', cx.livre || !cx.tid ? '' : bt('tr-escolha', 'Mudar de lugar'));
     const trocas = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).troca && !it.series.some(feita));
     const parar = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).tipo === 'parar').length, todas = trocas.length > 1 ? bt('tr-trocas-dor', 'Trocar todos por outros que poupam') : '';
     if (parar) linha('Dor forte', ' warn', (parar === 1 ? '1 exercício de hoje carrega' : parar + ' exercícios de hoje carregam') + ' a região: não faça. Procure um médico ou fisioterapeuta.', todas);

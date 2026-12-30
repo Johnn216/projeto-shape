@@ -290,6 +290,28 @@ Semana do ciclo = dias desde `data_inicio` ÷ 7 + 1. Deload na semana `semanas +
 - Esforço da semana = minutos × esforço, somando treino e atividade (`T.semanaUnica`). Compara a pessoa com ela mesma; não vender como medida exata, e na musculação é fraca.
 - Dor alta, peso fora do saudável e meta batida avisam mesmo em pausa. Dia de pausa sai da aderência, da meta da semana e do ciclo; semana com pausa não quebra a sequência.
 
+### tb_lugar (migração 020): lugares de treino
+
+| Campo | Formato | Padrão |
+| --- | --- | --- |
+| `lugar_id` | uuid, chave. O app usa `U.uuidDe('lugar:' + tipo)`, para dois aparelhos sem internet criarem a mesma "Casa" | |
+| `nome` | texto, 1 a 40 | |
+| `tipo` | `academia`, `casa`, `viagem` ou `outro` | `outro` |
+| `equipamentos` | ids de `tb_tipo_equipamento` e apoios (`banco`, `barra_fixa`, `paralelas`, `suporte`, `esteira`) | vazia = tem de tudo |
+| `barra_kg`, `smith_kg`, `maquina_anilha_kg`, `anilhas_kg`, `anilhas_lb` | iguais aos de `tb_preferencia_treino`; no lugar, valem estes | |
+| `barra_max_kg` | número acima de 0 ou null | null = sem limite |
+| `halteres_kg`, `kettlebells_kg` | até 40 pesos | vazia = qualquer peso |
+| `ativo` | booleano. Lugar tirado fica, porque o treino feito nele diz com que pesos foi | true |
+
+- `tb_preferencia_treino.lugar_id` = onde a pessoa treina agora; `tb_sessao.lugar_id` = onde o treino foi feito. Sem chave estrangeira de propósito: id que não existe vale como "sem lugar".
+- Leia por `LU.atual()` e `LU.doTreino(sessao)`; barra e anilhas, por `AJ.treino.ler()`, que já devolve as do lugar.
+
+### Cardápio da semana (migração 020)
+
+- `tb_cardapio_item.dia_semana`: 0 domingo a 6 sábado, ou null = todos os dias. Quem soma o cardápio precisa somar um dia, não a tabela inteira.
+- `tb_preferencia_dieta.gastar_pouco`: booleano, padrão false.
+- O app só manda essas colunas quando `N.tem('tb_lugar')`.
+
 ### Aparelho: funções 56, 58
 
 Nomes e formatos de `../aparelho/contrato-banco.md`, sem mudança. O que ficou decidido além dele:
