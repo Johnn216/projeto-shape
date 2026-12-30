@@ -469,7 +469,9 @@
   const soltaRep = () => { if (rep) { clearTimeout(rep.t); clearInterval(rep.i); rep = null; } };
   document.addEventListener('pointerdown', ev => { const b = ev.target.closest && ev.target.closest('.stp-b'); if (!b || (ev.button != null && ev.button > 0)) return; const stp = b.closest('.stp'), dir = +b.dataset.stp;
     soltaRep(); repetiu = false; const r = rep = {t: setTimeout(() => { repetiu = true; degrau(stp, dir); vibra(8); r.i = setInterval(() => { if (!document.contains(b)) return soltaRep(); degrau(stp, dir); }, 90); }, 420)}; });
-  ['pointerup', 'pointercancel', 'blur'].forEach(t => addEventListener(t, soltaRep, true));
+  ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, soltaRep, true));
+  // Só quando a janela perde o foco: o blur do campo ou botão que estava focado chega logo depois do toque no mais e cancelaria a repetição.
+  addEventListener('blur', ev => { if (ev.target === window) soltaRep(); });
   document.addEventListener('click', ev => { const b = ev.target.closest && ev.target.closest('.stp-b'); if (!b) return; if (repetiu) { repetiu = false; return; } degrau(b.closest('.stp'), +b.dataset.stp); vibra(8); });
   document.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('.stp-b')) ev.preventDefault(); });
   document.addEventListener('focusin', ev => { const el = ev.target; if (el.matches && el.matches('.stp input') && el.select) setTimeout(() => { try { el.select(); } catch (e) {} }, 0); });

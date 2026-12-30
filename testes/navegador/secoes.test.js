@@ -102,3 +102,16 @@ test('palavra explicada: tocar em Sobra abre a explicação, e o nome comprido d
   }
   await fim();
 });
+
+test('a tela que se refaz sozinha não tira o foco do botão de quem usa teclado ou leitor de tela', async () => {
+  const {pag, vai, fim} = await abre(); await vai('plano');
+  const foco = () => pag.evaluate(() => { const a = document.activeElement; return a.closest('[data-sec]') ? a.closest('[data-sec]').dataset.sec + ' ' + a.tagName : a.tagName + ' ' + a.textContent.trim(); });
+  for (const s of ['[data-sec="ciclo"] > summary', 'main .card button:visible >> nth=1']) {
+    await pag.locator(s).focus(); const antes = await foco(); assert.match(antes, /SUMMARY|BUTTON/);
+    await pag.evaluate(() => window.__app.render()); assert.equal(await foco(), antes, s);
+  }
+  // campo de texto é outra história: a tela espera a pessoa sair dele, e ao sair o foco segue para onde ela foi
+  await vai('ajustes'); await pag.click('[data-sec="lugares"] > summary'); await pag.click('[data-lg="novo"][data-v="viagem"]'); await pag.fill('[data-lgc="nome"]', 'Academia do bairro'); await pag.press('[data-lgc="nome"]', 'Tab');
+  const foi = await pag.evaluate(() => document.activeElement.tagName); await pag.waitForTimeout(250); assert.equal(foi, 'BUTTON'); assert.equal(await pag.evaluate(() => document.activeElement.tagName), 'BUTTON');
+  await fim();
+});

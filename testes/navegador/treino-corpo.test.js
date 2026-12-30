@@ -106,6 +106,12 @@ test('treino: mais e menos, sobra opcional, corrigir e desmarcar uma série', as
   await mais.hover(); await pag.mouse.down(); await pag.clock.runFor(800); const durante = +(await pag.inputValue('.sr-p [data-tr=r]')); await pag.mouse.up();
   assert.ok(durante >= antes + 3, 'segurando: ' + antes + ' -> ' + durante);
   assert.equal(+(await pag.inputValue('.sr-p [data-tr=r]')), durante);
+  // vale também com um campo focado, e para quando a janela perde o foco
+  await pag.focus('.sr-p [data-tr=r]'); await mais.hover(); await pag.mouse.down(); await pag.clock.runFor(800); const comFoco = +(await pag.inputValue('.sr-p [data-tr=r]'));
+  assert.ok(comFoco >= durante + 3, 'segurando com o campo focado: ' + durante + ' -> ' + comFoco);
+  await pag.evaluate(() => window.dispatchEvent(new Event('blur'))); await pag.clock.runFor(400); assert.equal(+(await pag.inputValue('.sr-p [data-tr=r]')), comFoco, 'a janela perdeu o foco: para de somar'); await pag.mouse.up();
+  for (let i = comFoco; i > durante; i--) await pag.click('.stp[data-f=r] .stp-b[data-stp="-1"]');
+  assert.equal(+(await pag.inputValue('.sr-p [data-tr=r]')), durante);
 
   // corrigir a série já feita: tocar nela, mudar e salvar
   await pag.click('.sr-l.ok'); await pag.waitForFunction(() => /corrigindo/.test(document.querySelector('.sr-p .sr-rot').textContent));
