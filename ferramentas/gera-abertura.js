@@ -5,6 +5,7 @@
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib');
 const {chromium} = require('playwright');
 const SITE = path.join(__dirname, '..', 'site'), PASTA = path.join(SITE, 'icons', 'abertura'), INDEX = path.join(SITE, 'index.html');
+const FUNDO = JSON.parse(fs.readFileSync(path.join(SITE, 'manifest.webmanifest'), 'utf8')).background_color;      // a mesma cor da abertura no Android: mudou lá, rode de novo
 const IPHONES = [[320, 568, 2], [375, 667, 2], [414, 736, 3], [375, 812, 3], [414, 896, 2], [414, 896, 3], [390, 844, 3], [393, 852, 3], [402, 874, 3], [420, 912, 3], [428, 926, 3], [430, 932, 3], [440, 956, 3]];
 const IPADS = [[744, 1133, 2], [768, 1024, 2], [810, 1080, 2], [820, 1180, 2], [834, 1112, 2], [834, 1194, 2], [834, 1210, 2], [1024, 1366, 2], [1032, 1376, 2]];
 const TELAS = IPHONES.map(t => [...t, 'portrait']).concat(IPADS.flatMap(t => [[...t, 'portrait'], [...t, 'landscape']]));
@@ -23,7 +24,7 @@ function aperta(b) {
   try {
     for (const [w, h, r, o] of TELAS) {
       const [l, a] = o === 'portrait' ? [w, h] : [h, w], nome = `${l * r}x${a * r}.png`, pag = await nav.newPage({viewport: {width: l, height: a}, deviceScaleFactor: r});
-      await pag.setContent(`<body style="margin:0;height:100vh;background:#131518;display:grid;place-items:center"><img width="112" height="112" src="data:image/png;base64,${marca}"></body>`);
+      await pag.setContent(`<body style="margin:0;height:100vh;background:${FUNDO};display:grid;place-items:center"><img width="112" height="112" src="data:image/png;base64,${marca}"></body>`);
       fs.writeFileSync(path.join(PASTA, nome), aperta(await pag.screenshot())); await pag.close();
       linhas.push(`<link rel="apple-touch-startup-image" media="(device-width: ${w}px) and (device-height: ${h}px) and (-webkit-device-pixel-ratio: ${r}) and (orientation: ${o})" href="icons/abertura/${nome}">\n`);
     }
