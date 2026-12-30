@@ -25,6 +25,12 @@ test('modelo de dieta: o que o aluno não come sai, e o que não tem troca é av
   for (const x of DIETA.RESTRICOES) { const ex = ['#' + x.id], r = PM.encaixa(c, {metas: null, excluidos: ex}); PR.dieta(r.conteudo); const proibidos = r.conteudo.itens.map(i => DIETA.alimento(i.alimento_id)).filter(a => !DIETA.permitido(a, ex)).map(a => a.n); assert.deepEqual(Array.from(new Set(proibidos)).sort(), r.fica.slice().sort(), x.id); r.trocas.forEach(t => assert.notEqual(t[0], t[1])); }
   const um = c.itens[0], r = PM.encaixa(c, {metas: null, excluidos: [um.alimento_id]}); assert.ok(!r.conteudo.itens.some(i => i.alimento_id === um.alimento_id) || r.fica.length); assert.ok(r.trocas.length + r.fica.length > 0);
 });
+test('o limite por alimento nunca deixa no modelo o que o aluno não come', () => {
+  const C = ['#vermelha', '#porco', '#frango', '#peixe'];
+  for (const ex of [C.concat('#ovo', '#leite', '#whey'), C.concat('#leite', '#whey'), C.concat('#whey')]) for (const [kcal, proteina] of [[2200, 150], [2800, 190]]) for (let variacao = 0; variacao < 4; variacao++) {
+    const itens = DIETA.gerar({kcal, proteina, refeicoes: 4, excluidos: [], variacao}).itens, r = PM.encaixa({itens, metas: {kcal, proteina_g: proteina}}, {metas: null, excluidos: ex});
+    assert.deepEqual(r.conteudo.itens.map(i => i.alimento_id).filter(id => !DIETA.permitido(DIETA.alimento(id), ex)), [], [ex.length, kcal, variacao].join('/')); }
+});
 test('modelo de treino: o nome do aluno não vai junto', () => {
   assert.equal(PM.nomeSem('Treino da Marina', 'Marina Alves', 'Modelo'), 'Modelo'); assert.equal(PM.nomeSem('ANA: força', 'Ana', 'Modelo'), 'Modelo'); assert.equal(PM.nomeSem('Semana de força', 'Ana', 'Modelo'), 'Semana de força'); assert.equal(PM.nomeSem(' ', 'Ana', 'Modelo'), 'Modelo'); assert.equal(PM.nomeSem('Força do José', 'José', 'Modelo'), 'Modelo');
 });

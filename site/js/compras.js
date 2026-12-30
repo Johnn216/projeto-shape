@@ -88,11 +88,12 @@
   // ---------- o que já foi marcado, só neste aparelho ----------
   const VALE = 7, mem = {}, chave = () => 'ps2:compras:' + N.uid;      // uma semana depois da última marca, a lista recomeça
   function le() {
+    // O guardado vale mais que a memória: outra aba pode ter marcado depois. A memória só serve quando o aparelho não deixou guardar.
     let x = mem[chave()]; if (!x) try { x = JSON.parse(g.localStorage.getItem(chave()) || 'null'); } catch (e) { x = null; }
     x = x && typeof x === 'object' ? x : {}; const vale = x.em && U.diasEntre(x.em, hoje()) < VALE && x.em <= hoje();
     return {dias: cabe(x.dias), em: vale ? x.em : null, tem: vale && x.tem && typeof x.tem === 'object' ? x.tem : {}};
   }
-  function poe(x) { mem[chave()] = x; try { g.localStorage.setItem(chave(), JSON.stringify(x)); } catch (e) { /* sem espaço: vale até fechar o app */ } }
+  function poe(x) { try { g.localStorage.setItem(chave(), JSON.stringify(x)); delete mem[chave()]; } catch (e) { mem[chave()] = x; /* sem espaço: vale até fechar o app */ } }
   const marcado = (x, i) => +x.tem[i.id] >= i.n;
 
   // ---------- tela ----------
@@ -142,5 +143,7 @@
     if (a === 'limpa') { x.tem = {}; poe(x); app().render(true); return; }
     if (a === 'copia') { const t = texto(ss.map(s => Object.assign({}, s, {itens: s.itens.filter(y => !marcado(x, y))})).filter(s => s.itens.length), x.dias).replace(/\*/g, ''), nao = () => app().toast('Não deu para copiar. Use o WhatsApp.'); try { g.navigator.clipboard.writeText(t).then(() => app().toast('Lista copiada.'), nao); } catch (e) { nao(); } }
   }
+  // Marcou em outra aba: a lista aberta aqui acompanha, para o próximo toque não desfazer o de lá.
+  if (g.addEventListener) g.addEventListener('storage', e => { if (N && e.key === chave() && app()) { delete mem[chave()]; if (st() && app().E.tab === 'dieta') app().render(); } });
   g.COMPRAS = {SECOES, PROD, COMO, lista, listaDias, panela, panelaDias, texto, tela, atalhos, acao};
 })(typeof window !== 'undefined' ? window : globalThis);

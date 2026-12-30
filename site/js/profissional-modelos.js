@@ -25,7 +25,7 @@
   // o: {metas: {kcal, proteina_g} do aluno ou null, excluidos}. Devolve {conteudo, trocas: [[de, para]], fica: [nome], meta: 'aluno' ou 'modelo', ok}.
   function encaixa(c, o) {
     const ex = o.excluidos || [], trocas = [], fica = []; let itens = (c.itens || []).filter(i => D.alimento(i.alimento_id)).map(i => Object.assign({}, i));
-    itens.forEach((it, i) => { const a = D.alimento(it.alimento_id); if (D.permitido(a, ex)) return; const da = itens.filter(x => x.tipo_refeicao_id === it.tipo_refeicao_id).map(x => x.alimento_id), e = D.equivalentes(it, {excluidos: ex, presentes: da})[0];
+    itens.forEach((it, i) => { const a = D.alimento(it.alimento_id); if (D.permitido(a, ex)) return; const da = itens.filter(x => x.tipo_refeicao_id === it.tipo_refeicao_id).map(x => x.alimento_id), e = D.troca(it, {excluidos: ex, dia: itens.filter(x => D.permitido(D.alimento(x.alimento_id), ex)), presentes: da});
       if (!e) return void fica.push(a.n); trocas.push([a.n, D.alimento(e.alimento_id).n]); itens[i] = Object.assign({}, it, {alimento_id: e.alimento_id, medida_id: e.medida_id, quantidade: e.quantidade}); });
     const L = PR.LIM, m = o.metas, dele = !!m && m.kcal >= L.kcal[0] && m.kcal <= L.kcal[1] && m.proteina_g >= L.proteina[0] && m.proteina_g <= L.proteina[1], metas = dele ? {kcal: Math.round(m.kcal), proteina_g: Math.round(m.proteina_g)} : Object.assign({}, c.metas);
     const r = D.ajustar(itens, {kcal: metas.kcal, proteina: metas.proteina_g}); return {conteudo: {itens: r.itens, metas}, trocas, fica: Array.from(new Set(fica)), meta: dele ? 'aluno' : 'modelo', ok: r.ok};

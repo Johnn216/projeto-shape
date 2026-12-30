@@ -21,10 +21,11 @@ test('o jantar de um dia é o almoço do outro, e no mesmo dia a proteína não 
   for (let d = 0; d < 7; d++) { for (const p of ['prot', 'carbo', 'legum']) assert.deepEqual(de(por(d), 'jantar', p), de(por((d + 1) % 7), 'almoco', p), 'dia ' + d + ' ' + p); assert.notDeepEqual(de(por(d), 'almoco', 'prot'), de(por(d), 'jantar', 'prot')); }
   assert.ok(new Set([].concat(...s.dias.map(d => de(d.itens, 'almoco', 'prot')))).size >= 4); assert.equal(new Set([].concat(...s.dias.map(d => de(d.itens, 'almoco', 'legum')))).size, 2, 'dois feijões na semana, para cozinhar duas vezes');
 });
-test('vegano fecha 2.150 kcal com 150 g de proteína todos os dias, sem nada de origem animal', () => {
-  const s = semana({kcal: 2150, excluidos: dieta('vegano')}); assert.ok(s.ok, s.avisos.join(' '));
+test('vegano fecha 2.150 kcal com 150 g de proteína todos os dias com a proteína em pó liberada, sem nada de origem animal; sem ela, diz por que não fecha', () => {
+  const comPo = dieta('vegano').filter(x => x !== '#whey'), sem = semana({kcal: 2150, excluidos: dieta('vegano')}); assert.equal(sem.ok, false); assert.match(sem.avisos[0], /soja.*150 g.*proteína em pó/); assert.ok(sem.dias.every(d => d.total.p >= 115));
+  const s = semana({kcal: 2150, excluidos: comPo}); assert.ok(s.ok, s.avisos.join(' '));
   s.dias.forEach(d => { assert.ok(d.total.p >= 142 && Math.abs(d.total.kcal - 2150) <= 108, JSON.stringify(d.total)); d.itens.forEach(i => { const a = D.alimento(i.alimento_id); assert.ok(!(a.x || []).some(t => ['vermelha', 'porco', 'frango', 'peixe', 'ovo', 'leite'].includes(t)), a.n); }); });
-  const r = D.gerar({kcal: 2150, proteina: 150, refeicoes: 4, excluidos: dieta('vegano'), variacao: 0}); assert.ok(r.ok, r.avisos.join(' '));
+  const r = D.gerar({kcal: 2150, proteina: 150, refeicoes: 4, excluidos: comPo, variacao: 0}); assert.ok(r.ok, r.avisos.join(' '));
 });
 test('vegetariano fecha a semana sem carne, e a dieta marcada é reconhecida pelas restrições', () => {
   const s = semana({excluidos: dieta('vegetariano')}); assert.ok(s.ok, s.avisos.join(' ')); s.dias.forEach(d => d.itens.forEach(i => assert.ok(!(D.alimento(i.alimento_id).x || []).some(t => ['vermelha', 'porco', 'frango', 'peixe'].includes(t)))));

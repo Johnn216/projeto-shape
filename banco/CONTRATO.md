@@ -309,6 +309,8 @@ Semana do ciclo = dias desde `data_inicio` ÷ 7 + 1. Deload na semana `semanas +
 ### Cardápio da semana (migração 020)
 
 - `tb_cardapio_item.dia_semana`: 0 domingo a 6 sábado, ou null = todos os dias. Quem soma o cardápio precisa somar um dia, não a tabela inteira.
+- `tb_cardapio_item.cardapio_item_id`: os 18 primeiros caracteres dizem de que montagem o item é (UUID versão 7: a hora). Dois aparelhos podem gravar dois cardápios ao mesmo tempo, e só o mais novo vale. Quem lê a tabela passa por `DIETA.emUso(itens)`; quem grava um cardápio inteiro usa `DIETA.novaMontagem` e `DIETA.idNa`.
+- "Comi isso" grava `tb_refeicao` com id que sai do dia, da refeição e do item (`U.uuidDe`): marcar nos dois aparelhos é uma linha só.
 - `tb_preferencia_dieta.gastar_pouco`: booleano, padrão false.
 - O app só manda essas colunas quando `N.tem('tb_lugar')`.
 
