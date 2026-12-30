@@ -1,5 +1,26 @@
-/* Evolução: mapa do corpo, barras de treinos e gráfico do exercício. Só variáveis do tema, nenhuma cor fixa.
+/* Evolução: resposta, seções, mapa do corpo, barras de treinos e gráfico do exercício. Só variáveis do tema, nenhuma cor fixa.
    Os quatro níveis (sem treino, abaixo, na faixa, acima) usam a mesma pintura no mapa, na legenda e nas barras. O de cima é listrado, para não depender só da cor. */
+/* resposta e três números */
+.ev-r h1{font:900 34px/1 var(--display);text-transform:uppercase;letter-spacing:-.005em;overflow-wrap:anywhere}
+.ev-r.good h1{color:var(--good)}.ev-r.warn h1{color:var(--warn)}.ev-r.bad h1{color:var(--bad)}
+.ev-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ev-tres>*{display:flex;flex-direction:column;gap:3px;min-width:0;min-height:64px;padding:10px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.ev-tres b{font:800 24px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ev-tres span{font-size:12px;line-height:1.25;color:var(--muted)}
+
+/* seções: uma linha que abre no toque. O cartão de dentro perde a moldura e o título, que já estão na linha. */
+.ev-gr{padding-top:0;padding-bottom:0;gap:0}
+.ev-sc{scroll-margin-top:8px;min-width:0}.ev-sc+.ev-sc{border-top:1px solid var(--line)}
+.ev-gr .ev-sh{font:inherit;letter-spacing:0;text-transform:none;margin:0}
+.ev-sb{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.ev-sb>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.ev-sb b{font-size:16px;font-weight:700}.ev-sb small{font-size:14px;color:var(--muted)}
+.ev-sb::after{content:"";flex:none;width:9px;height:9px;margin:0 4px 4px 0;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+.ev-sb[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:-4px}
+.ev-corpo{display:flex;flex-direction:column;gap:12px;padding:2px 0 16px;min-width:0}
+.ev-corpo>.card:not(.alerta){border:0;border-radius:0;background:none;box-shadow:none;padding:0}
+.ev-corpo>.card:not(.alerta)>h2,.ev-corpo>.card:not(.alerta)>.cab>h2{display:none}
+
 .ev-seg button{flex:1 1 auto;min-width:0;padding:0 4px;font-size:14px;border-bottom-width:3px}
 .ev-seg{--pc:var(--accent)}
 .ev-seg button[aria-pressed=false]{color:var(--muted)}

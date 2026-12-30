@@ -1,5 +1,5 @@
-// Evolução: músculos treinados (mapa do corpo e distribuição por período), treinos por semana e gráfico de cada exercício.
-// Entra no app como as outras telas: EV.tela(), EV.acao(nome, botão), EV.campo(ev). EV.abre(exercicio_id) leva ao gráfico de um exercício.
+// Evolução: abre com a resposta ("você está avançando?") e três números; músculos, treinos, gráficos, força e check-in ficam em seções que abrem no toque.
+// Entra no app como as outras telas: EV.tela(), EV.acao(nome, botão), EV.campo(ev). EV.abre(exercicio_id) leva ao gráfico de um exercício e EV.abreSecao(id) a uma seção.
 // Os totais saem dos mesmos treinos do Histórico (HT.feitos) e as séries de cada exercício são as da Classificação (CL.sessoes): os números batem entre as telas.
 (function (g) {
   'use strict';
@@ -163,11 +163,13 @@
     const aponta = ev => { const s = ev.target.closest && ev.target.closest('.ev-svg'); if (!s) return; const r = s.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 340, ps = JSON.parse(s.dataset.p); let k = 0; ps.forEach((p, i) => { if (Math.abs(p[0] - x) < Math.abs(ps[k][0] - x)) k = i; }); if (String(k) !== s.dataset.i) le(s, k); };
     document.addEventListener('pointermove', aponta); document.addEventListener('pointerdown', aponta);
     document.addEventListener('keydown', ev => { const s = ev.target.closest && ev.target.closest('.ev-svg'), n = {ArrowLeft: -1, ArrowRight: 1}[ev.key]; if (!s) return; if (n) { ev.preventDefault(); le(s, +s.dataset.i + n); } else if (ev.key === 'Home' || ev.key === 'End') { ev.preventDefault(); le(s, ev.key === 'Home' ? 0 : 1e9); } });
-    document.addEventListener('click', ev => { const m = ev.target.closest && ev.target.closest('.ev-mapa') && MC.noToque(ev); if (m) { escolheMusculo(m.m, 'mapa'); A().render(true); } });
+    // Quem vem de "Ver os avisos do treinador" (Hoje) já encontra os avisos abertos.
+    document.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('#app a[href="#evolucao"]'); if (a) est().sec.avisos = true; });
+    document.addEventListener('click', ev => { const m = ev.target.closest && ev.target.closest('.ev-mapa') && MC.noToque(ev); if (m) { escolheMusculo(m.m, 'mapa'); pinta(); } });
   }
 
   // ---------- estado da tela ----------
-  const est = () => { const u = A().E.ui; return u.ev || (u.ev = {ver: 'series', per: 'sem', mus: null, musDe: null, todosEx: false, met: 'treinos', perT: 'm3', bloco: null, ex: null, metEx: null, perE: 'm3'}); };
+  const est = () => { const u = A().E.ui; return u.ev || (u.ev = {ver: 'series', per: 'sem', mus: null, musDe: null, todosEx: false, met: 'treinos', perT: 'm3', bloco: null, ex: null, metEx: null, perE: 'm3', sec: {}, ck: null}); };
   const escolheMusculo = (id, de) => { const u = est(), fecha = u.mus === id && u.musDe === de; u.mus = fecha ? null : id; u.musDe = fecha ? null : de; };
   const seg = (acao, ops, atual, rotulo) => `<div class="seg ev-seg" role="group" aria-label="${rotulo}">${ops.map(o => `<button type="button" data-a="${acao}" data-v="${o[0]}" aria-pressed="${o[0] === atual}">${o[1]}</button>`).join('')}</div>`;
   const pers = ks => ks.map(k => [k, PERIODOS[k]]);
@@ -220,7 +222,7 @@
     const todosRot = u.met === 'treinos' && n <= 13, rot = (b, k) => todosRot ? (b.v || '') : k === topoI && b.v ? M.txt(b.v) : '';
     return `<section class="card" data-ev="treinos"><div class="cab"><h2>${nome} ${cada}</h2>${o.meta ? `<span class="nota">meta: ${num(o.meta, 0)}</span>` : ''}</div>${seg('ev-met', Object.keys(METRICAS_TREINO).map(k => [k, METRICAS_TREINO[k].nome]), u.met, 'O que mostrar')}${seg('ev-pert', pers(['m3', 'a1', 'tudo']), u.perT, 'Período dos treinos')}
       <p class="ev-lido" aria-live="polite"><b>${M.txt(bs[i].v)}</b> <span>${esc(bs[i].nome)}${i === n - 1 ? ', em andamento' : ''}${o.media != null ? ' · média de ' + (M.media || M.txt)(o.media) + ' ' + cada : ''}</span></p>
-      <div class="ev-cols${n > 13 ? ' muitas' : ''}">${o.meta ? `<u style="--h:${(o.meta / mx).toFixed(3)}"></u>` : ''}${bs.map((b, k) => `<button type="button" data-a="ev-bloco" data-v="${k}" aria-pressed="${k === i}" aria-label="${esc(b.nome)}: ${M.txt(b.v)}" title="${esc(b.nome)}: ${M.txt(b.v)}"><b${todosRot ? '' : n - k <= 2 ? ' class="fim"' : k < 2 ? ' class="ini"' : ''}>${rot(b, k)}</b><i style="--h:${(b.v / mx).toFixed(3)}"></i><span>${(n - 1 - k) % passo ? '' : b.rot}</span></button>`).join('')}</div>${g.HT.atalho()}</section>`;
+      <div class="ev-cols${n > 13 ? ' muitas' : ''}">${o.meta ? `<u style="--h:${(o.meta / mx).toFixed(3)}"></u>` : ''}${bs.map((b, k) => `<button type="button" data-a="ev-bloco" data-v="${k}" aria-pressed="${k === i}" aria-label="${esc(b.nome)}: ${M.txt(b.v)}" title="${esc(b.nome)}: ${M.txt(b.v)}"><b${todosRot ? '' : n - k <= 2 ? ' class="fim"' : k < 2 ? ' class="ini"' : ''}>${rot(b, k)}</b><i style="--h:${(b.v / mx).toFixed(3)}"></i><span>${(n - 1 - k) % passo ? '' : b.rot}</span></button>`).join('')}</div></section>`;
   }
   const exercicios = () => N.linhas('tb_exercicio').map(e => ({id: e.exercicio_id, nome: e.nome, n: CL.sessoes(e.exercicio_id).length})).filter(e => e.n).sort((a, b) => b.n - a.n || (a.nome < b.nome ? -1 : 1));
   function cartaoExercicio(h) {
@@ -237,10 +239,8 @@
     const ad = T.aderencia(h), barra = x => `<div class="barra ${x.pct >= 1 ? 'good' : ''}"><i style="width:${Math.max(0, Math.min(100, x.pct * 100)).toFixed(0)}%"></i></div>`;
     return `<section class="card"><div class="cab"><h2>Aderência</h2><span class="nota">últimos 7 dias</span></div><div class="val"><span class="big">${ad.nota}</span><span class="un">de 100</span></div>${ad.partes.map(x => `<div class="mus"><div class="cab"><span>${esc(x.nome)}</span><span class="num">${num(x.valor, 0)} de ${num(x.alvo, 0)} <span class="nota">· vale ${x.peso}</span></span></div>${barra(x)}</div>`).join('')}</section>`;
   }
-  function cartaoAvisos(h) {
-    const al = T.alertas(h);
-    return `<section class="card"><div class="cab"><h2>Avisos do treinador</h2><span class="nota">${al.length || 'nenhum'}</span></div><p class="nota">Cada aviso sai de uma regra fixa sobre os seus registros. As regras estão na aba Plano.</p></section>${al.map(A().cartaoAlerta).join('')}`;
-  }
+  // Aviso que pede uma decisão fica à vista, embaixo da resposta. Os outros ficam na seção.
+  const avisosHtml = al => `<p class="nota">Cada aviso sai de uma regra fixa sobre os seus registros. As regras estão na aba Plano.</p>${al.map(A().cartaoAlerta).join('')}`;
   // O envio (data-form="checkin") fica no app.js, junto com as outras gravações de dor e bem-estar.
   function cartaoCheckin(h) {
     const sg = segundaDe(h), ck = N.linhas('tb_checkin_semanal').find(c => c.data_inicio_semana === sg), dims = N.linhas('tb_dimensao_bem_estar').slice().sort(cmp('ordem'));
@@ -253,22 +253,68 @@
     const rel = A().E.ui.rel;
     return `<section class="card"><h2>Relatório</h2><p class="nota">Resumo em texto dos últimos 14 dias, com os avisos do treinador.</p><div class="acoes"><button type="button" class="btn" data-a="copiar">Copiar relatório</button>${g.PWA.botaoCompartilhar('Compartilhar')}</div>${rel ? `<label class="campo" for="r-txt"><span>Selecione e copie</span><textarea id="r-txt" readonly rows="8">${esc(rel)}</textarea></label>` : ''}</section>`;
   }
+
+  // ---------- a resposta: você está avançando? ----------
+  // Quem julga é o veredito do Treinador, aqui contado nos 7 dias que terminam hoje: força, treinos e peso saem das mesmas contas dos avisos, das classes e do Corpo.
+  function resposta(h) {
+    h = h || hoje(); const v = T.veredito(addDias(h, -6)), p = T.peso(h), cs = CL.classes(h), maiusc = t => t.charAt(0).toUpperCase() + t.slice(1), kgSem = p && p.ritmoKg != null ? Math.round(p.ritmoKg * 10) / 10 || 0 : null;
+    const numeros = [
+      {id: 'treinos', valor: v ? v.feitos + (v.meta ? ' de ' + num(v.meta, 0) : '') : '0', rotulo: v && v.feitos === 1 && !v.meta ? 'treino em 7 dias' : 'treinos em 7 dias'},
+      {id: 'classes', valor: v && v.exercicios ? v.subindo + ' de ' + v.exercicios : '–', rotulo: 'exercícios subindo'},
+      {id: 'peso', valor: kgSem != null ? (kgSem > 0 ? '+' : kgSem < 0 ? '−' : '') + num(Math.abs(kgSem), 1) + ' kg' : p ? num(p.atual, 1) + ' kg' : '–', rotulo: kgSem != null ? 'peso por semana' : p ? 'peso médio' : 'sem pesagem'}];
+    if (!v) return {tom: '', titulo: 'Ainda não dá para saber', texto: 'Com ' + CL.R.minTendencia + ' treinos do mesmo exercício, em 2 semanas ou mais, a resposta aparece aqui.', numeros};
+    const f = v.forca, w = v.peso, parados = cs.filter(c => c.classe === 'parado').length, faltam = v.meta - v.feitos;
+    const [tom, titulo] = v.nivel === 'sem_treino' ? ['warn', 'Nenhum treino em 7 dias'] : f > 0 ? (w < 0 ? ['warn', 'Na força, sim. No peso, não'] : ['good', 'Sim, você está avançando'])
+      : f < 0 ? ['bad', w > 0 ? 'No peso, sim. Na força, não' : 'Não, a força está caindo'] : f === 0 ? (w > 0 ? ['good', 'No peso, sim. A força está estável'] : w < 0 ? ['warn', 'Ainda não'] : ['', 'Está estável por enquanto'])
+      : w > 0 ? ['good', 'No peso, sim'] : w < 0 ? ['warn', 'No peso, ainda não'] : ['', 'Cedo para dizer'];
+    const texto = [v.nivel === 'sem_treino' ? 'O próximo treino do plano é o passo para voltar a avançar.' : v.treinos < 0 ? (faltam === 1 ? 'Faltou 1 treino' : 'Faltaram ' + num(faltam, 0) + ' treinos') + ' para a meta da semana.' : '',
+      f === 0 && v.subindo > v.caindo && v.subindo * 3 >= v.exercicios ? 'Há exercícios subindo, mas o conjunto ainda não passou das semanas anteriores.' : '', f < 0 ? 'Caiu em ' + v.caindo + ' de ' + v.exercicios + ' exercícios.' : '',
+      parados ? (parados === 1 ? '1 exercício parou' : parados + ' exercícios pararam') + ' de subir.' : '', v.pesoTexto ? maiusc(v.pesoTexto) + '.' : '', v.falta.length ? 'Ainda não sei ' + v.falta.join(' nem ') + '.' : ''].filter(Boolean).join(' ');
+    return {tom, titulo, texto, numeros};
+  }
+  function cartaoResposta(h) {
+    const r = resposta(h), n = x => { const miolo = `<b>${esc(x.valor)}</b><span>${esc(x.rotulo)}</span>`; return x.id === 'peso' ? `<a href="#corpo">${miolo}</a>` : `<button type="button" data-a="ev-ir" data-v="${x.id}">${miolo}</button>`; };
+    return `<section class="card ev-r ${r.tom}" data-ev="resposta"><p class="rot">Você está avançando?</p><h1>${esc(r.titulo)}</h1><p class="ev-rt">${esc(r.texto)}</p><div class="ev-tres">${r.numeros.map(n).join('')}</div>${g.HT.atalho()}</section>`;
+  }
+
+  // ---------- seções: uma linha com o resumo, que abre no toque ----------
+  // Em tela larga sobra espaço: o mapa e o gráfico já vêm abertos.
+  const larga = () => !!g.matchMedia && g.matchMedia('(min-width:1360px)').matches, aberta = id => { const v = est().sec[id]; return v != null ? v : larga() && (id === 'musculos' || id === 'exercicio'); };
+  const secao = (id, titulo, resumo, corpo) => { const on = aberta(id); return `<div class="ev-sc" data-sec="${id}"><h2 class="ev-sh"><button type="button" class="ev-sb" data-a="ev-sec" data-v="${id}" aria-expanded="${on}"><span><b>${esc(titulo)}</b><small>${esc(resumo)}</small></span></button></h2>${on ? `<div class="ev-corpo">${corpo()}</div>` : ''}</div>`; };
+  const lista2 = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1], grupo = xs => { const ok = xs.filter(Boolean); return ok.length ? `<section class="card ev-gr">${ok.join('')}</section>` : ''; };
+  function resumoMusculos(h) {
+    const o = musculos('sem', h), sem = o.grupos.filter(v => !v.feito).map(v => v.nome.toLowerCase()); if (!o.treinos) return 'Nenhum treino nesta semana';
+    return !sem.length ? 'Todos os grupos treinados nesta semana' : sem.length > 3 ? (o.grupos.length - sem.length) + ' de ' + o.grupos.length + ' grupos treinados nesta semana' : 'Falta nesta semana: ' + lista2(sem);
+  }
+  function resumoTreinos(h) { const o = blocos('treinos', 'm3', h); return o.media != null ? 'Média de ' + METRICAS_TREINO.treinos.media(o.media) + ' por semana' : pl(o.blocos[o.blocos.length - 1].v, 'treino', 'treinos') + ' nesta semana'; }
+  function resumoClasses(cs) { const n = (k, um, v) => { const x = cs.filter(c => c.classe === k).length; return x ? x + ' ' + (x === 1 ? um : v) : ''; }; return [n('caindo', 'caindo', 'caindo'), n('parado', 'parado', 'parados'), n('voltando', 'voltando', 'voltando'), n('avancando', 'avançando', 'avançando'), n('estavel', 'estável', 'estáveis')].filter(Boolean).join(' · ') || 'Poucos treinos para dizer'; }
   function tela() {
-    const h = hoje();
-    return `${A().faixa()}<div class="col grade"><div class="coluna">${cartaoAderencia(h)}${cartaoAvisos(h)}${cartaoMusculos(h)}</div>
-      <div class="coluna">${cartaoTreinos(h)}${cartaoExercicio(h)}${CL.cartaoClasses(h)}${CL.cartaoNiveis(h)}${CL.cartaoRecordes(h)}${cartaoCheckin(h)}${cartaoRelatorio()}</div></div>`;
+    const h = hoje(), al = T.alertas(h), decidir = al.filter(a => a.acao), outros = al.filter(a => !a.acao), cs = CL.classes(h), niv = CL.niveis(h).filter(n => n.resultado), ck = N.linhas('tb_checkin_semanal').some(c => c.data_inicio_semana === segundaDe(h));
+    return `${A().faixa()}<div class="col grade"><div class="coluna">${cartaoResposta(h)}${decidir.map(A().cartaoAlerta).join('')}
+      ${grupo([outros.length && secao('avisos', 'Avisos do treinador', outros[0].titulo + (outros.length > 1 ? ' e mais ' + (outros.length - 1) : ''), () => avisosHtml(outros))])}
+      ${grupo([secao('musculos', 'Músculos treinados', resumoMusculos(h), () => cartaoMusculos(h)), secao('treinos', 'Treinos por semana', resumoTreinos(h), () => cartaoTreinos(h)), secao('aderencia', 'Aderência', T.aderencia(h).nota + ' de 100 nos últimos 7 dias', () => cartaoAderencia(h))])}</div>
+      <div class="coluna">${grupo([secao('exercicio', 'Progressão por exercício', 'Gráfico de força, carga e repetições', () => cartaoExercicio(h)), cs.length && secao('classes', 'Quem avança e quem parou', resumoClasses(cs), () => CL.cartaoClasses(h)),
+        secao('niveis', 'Nível de força', niv.length ? niv.map(n => n.nome + ': ' + n.resultado.nome.toLowerCase()).join(' · ') : 'Agachamento, supino e terra', () => CL.cartaoNiveis(h)), exercicios().length && secao('recordes', 'Recordes', 'A melhor marca de cada exercício', () => CL.cartaoRecordes(h))])}
+      ${grupo([secao('checkin', 'Check-in da semana', ck ? 'Feito nesta semana' : 'Falta o desta semana', () => cartaoCheckin(h)), secao('relatorio', 'Relatório', 'Texto dos últimos 14 dias, para copiar', cartaoRelatorio)])}</div></div>`;
   }
 
   // ---------- ações ----------
+  // Redesenhar não apaga o check-in que a pessoa começou a preencher, nem quando ela fecha a seção e volta.
+  function pinta() {
+    const u = est(), campos = () => { const f = $('[data-form="checkin"]'); return f ? Array.from(f.elements).filter(e => e.id) : []; }, xs = campos(), sem = segundaDe(hoje()); if (xs.length) u.ck = {sem, v: xs.map(e => [e.id, e.value])};
+    A().render(true); if (u.ck && u.ck.sem === sem) campos().forEach(e => { const v = u.ck.v.find(x => x[0] === e.id), o = $('#' + e.id + '-o'); if (v) { e.value = v[1]; if (o) o.textContent = v[1]; } });
+  }
   function desenha(b) {
-    A().render(true); if (!b) return true;
+    pinta(); if (!b) return true;
     const n = $(`#app [data-a="${b.dataset.a}"]${b.dataset.v ? `[data-v="${b.dataset.v}"]` : ''}`); if (n) n.focus({preventScroll: true});   // quem usa teclado continua onde estava
     return true;
   }
-  const mostraGrafico = () => { const c = $('[data-ev="exercicio"]'); if (c) c.scrollIntoView({block: 'start'}); };
+  const mostraSecao = id => { const c = $(`[data-sec="${id}"]`); if (c) c.scrollIntoView({block: 'start'}); }, mostraGrafico = () => mostraSecao('exercicio');
   function acao(nome, b) {
     const u = est(), v = b.dataset.v;
     switch (nome) {
+      case 'ev-sec': u.sec[v] = !aberta(v); return desenha(b);
+      case 'ev-ir': u.sec[v] = true; desenha(); mostraSecao(v); { const t = $(`[data-a="ev-sec"][data-v="${v}"]`); if (t) t.focus({preventScroll: true}); } return true;
       case 'ev-per': u.per = v; u.todosEx = false; return desenha(b);
       case 'ev-mus': escolheMusculo(v, 'lista'); return desenha(b);
       case 'ev-falta': u.mus = v; u.musDe = 'mapa'; desenha(b); { const p = $('.ev-det'); if (p) p.scrollIntoView({block: 'nearest'}); } return true;
@@ -278,13 +324,14 @@
       case 'ev-pert': u.perT = v; u.bloco = null; return desenha(b);
       case 'ev-bloco': u.bloco = +v; return desenha(b);
       case 'ev-pere': u.perE = v; return desenha(b);
-      case 'ev-ex': u.ex = v; if (['a1', 'tudo'].includes(u.per)) u.perE = u.per; desenha(); mostraGrafico(); return true;
+      case 'ev-ex': u.ex = v; u.sec.exercicio = true; if (['a1', 'tudo'].includes(u.per)) u.perE = u.per; desenha(); mostraGrafico(); return true;
     }
     return false;
   }
-  function campo(ev) { if (ev.type !== 'change') return true; est()[ev.target.dataset.evC] = ev.target.value; A().render(true); return true; }
+  function campo(ev) { if (ev.type !== 'change') return true; est()[ev.target.dataset.evC] = ev.target.value; pinta(); return true; }
   // Abre a Evolução já no gráfico do exercício, de qualquer tela.
-  function abre(exId) { est().ex = exId; location.hash = 'evolucao'; setTimeout(mostraGrafico, 60); }
+  function abreSecao(id) { est().sec[id] = true; location.hash = 'evolucao'; setTimeout(() => mostraSecao(id), 60); }
+  function abre(exId) { est().ex = exId; est().sec.exercicio = true; location.hash = 'evolucao'; setTimeout(mostraGrafico, 60); }
 
-  g.EV = {tela, acao, campo, abre, grafico, inicio, musculos, maisFeitos, blocos, metricasDe, pontos, METRICAS, NIVEL, descanso, faltou};
+  g.EV = {tela, acao, campo, abre, abreSecao, resposta, grafico, inicio, musculos, maisFeitos, blocos, metricasDe, pontos, METRICAS, NIVEL, descanso, faltou};
 })(typeof window !== 'undefined' ? window : globalThis);
