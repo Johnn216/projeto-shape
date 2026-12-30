@@ -153,3 +153,20 @@ test('total de séries do treino: resumo, lista e relatório do Histórico conta
   assert.equal(r.cumprimento, antes.cumprimento, 'drop não preenche o lugar de uma série que faltou'); assert.deepEqual([r.volume, t.volume, m.volume], [antes.volume + 720, antes.volume + 720, antes.volume + 720]);
   assert.equal(t.exs[0].series.length, 4, 'o detalhe do treino continua mostrando cada drop');
 });
+
+test('resposta: sem treino não julga; com força subindo diz que sim, com os números do Treinador e das classes', () => {
+  const c = novo(); let r = c.EV.resposta(H); assert.equal(r.titulo, 'Ainda não dá para saber'); assert.deepEqual(r.numeros.slice(0, 2).map(x => x.valor), ['0', '–']);
+  const a = cria(c, 'Sobe', 'barra', [['peito', 1]]), b = cria(c, 'Parado', 'barra', [['costas', 1]]);
+  for (let i = 0; i < 16; i++) { const d = c.U.addDias(H, -53 + 3.5 * i | 0); sessao(c.g, d, a, n(3, [50 + 1.5 * i, 10, 2])); sessao(c.g, d, b, n(3, [60, 10, 2])); }
+  r = c.EV.resposta(H); const v = c.T.veredito(c.U.addDias(H, -6)), cs = globalThis.CL.classes(H);
+  assert.equal(v.subindo, cs.filter(x => x.classe === 'avancando').length); assert.equal(r.numeros[1].valor, v.subindo + ' de ' + v.exercicios); assert.equal(r.numeros[0].valor, v.feitos + ' de ' + v.meta);
+  assert.equal(v.forca, 1); assert.match(r.titulo, /^(Sim|Na força, sim)/); assert.match(r.texto, /1 exercício parou de subir\./);
+});
+test('resposta: cada combinação de força e peso tem uma frase só, sem contradizer o veredito', () => {
+  const c = novo(), T = c.T, orig = T.veredito, base = {nivel: 'ok', treinos: 0, feitos: 5, meta: 6, subindo: 3, caindo: 0, exercicios: 6, pesoTexto: null, falta: []}; const com = o => { T.veredito = () => Object.assign({}, base, o); return c.EV.resposta(H); };
+  try {
+    assert.equal(com({forca: 1, peso: 1}).titulo, 'Sim, você está avançando'); assert.equal(com({forca: 1, peso: -1}).titulo, 'Na força, sim. No peso, não'); assert.equal(com({forca: -1, peso: 0, caindo: 4}).titulo, 'Não, a força está caindo'); assert.match(com({forca: -1, peso: 0, caindo: 4}).texto, /Caiu em 4 de 6 exercícios\./);
+    assert.equal(com({forca: 0, peso: 1}).titulo, 'No peso, sim. A força está estável'); assert.match(com({forca: 0, peso: 0}).texto, /o conjunto ainda não passou/); assert.equal(com({forca: null, peso: null, exercicios: 0, falta: ['da força', 'do peso']}).titulo, 'Cedo para dizer');
+    assert.match(com({forca: null, peso: null, exercicios: 0, falta: ['da força', 'do peso']}).texto, /Ainda não sei da força nem do peso\./); assert.equal(com({nivel: 'sem_treino', treinos: -1, feitos: 0, forca: 1, peso: 1}).titulo, 'Nenhum treino em 7 dias'); assert.match(com({treinos: -1, feitos: 4, forca: 1, peso: 1}).texto, /^Faltaram 2 treinos/);
+  } finally { T.veredito = orig; }
+});

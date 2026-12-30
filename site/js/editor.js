@@ -18,7 +18,7 @@
   const vazio = () => ({nome: 'Meu plano', treinos: [{ref: null, nome: 'Treino A', foco: '', dias: [], ex: []}]});
   // modo: 'uso' mexe no plano em uso; 'guardado' mexe num plano guardado (gid); 'novo' ainda não está em lugar nenhum (programa, arquivo, em branco ou montado pelo treinador);
   // 'aluno' é o treino que o profissional monta para outra pessoa: nada dele vai para o plano da conta. Quem abre manda em de: {nome, regioes, topo(), rodape(av), ultimo(exercicio_id), mudou()}.
-  // doCat: exercícios que entraram na conta por este rascunho, para saírem se a pessoa não ficar com eles. aberto: exercício com as opções à mostra.
+  // doCat: exercícios que entraram na conta por este rascunho, para saírem se a pessoa não ficar com eles. aberto: o exercício aberto; os outros ficam numa linha. tAberto: treino com as opções à mostra. vol: séries por grupo à mostra.
   function poeRascunho(d, o) { solta(st()); app().E.ui[vaga()] = Object.assign({d, pick: null, modo: 'novo', aberto: null}, o); }
   const abrir = () => { const d = PL.rascunho(); poeRascunho(d.treinos.length ? d : vazio(), {modo: 'uso'}); };
   function vai(ti) { const A = app(); if (A.E.tab !== 'alunos') A.E.ui.pt = null; if (A.E.tab !== 'plano' && A.E.tab !== 'alunos') location.hash = 'plano'; else { A.main.scrollTop = 0; A.render(true); } if (ti != null) foca(ti); }
@@ -66,12 +66,16 @@
           <label class="mini" for="ed-a-${i}-${j}"><span>Reps de</span><input id="ed-a-${i}-${j}" type="number" inputmode="numeric" min="1" max="50" data-ed="repeticoes_min" ${at} value="${esc(x.repeticoes_min)}"></label>
           <label class="mini" for="ed-b-${i}-${j}"><span>até</span><input id="ed-b-${i}-${j}" type="number" inputmode="numeric" min="1" max="50" data-ed="repeticoes_max" ${at} value="${esc(x.repeticoes_max)}"></label>
           ${pausa}<label class="mini" for="ed-r-${i}-${j}"><span>Sobra</span><select id="ed-r-${i}-${j}" data-ed="rir_alvo" ${at}>${opts([0, 1, 2, 3, 4, 5], x.rir_alvo)}</select></label></div>`;
-    return `<div class="edx${gr != null ? ' ss' : ''}${junto ? ' ss-j' : ''}"><div class="edx-t">${gr != null && !(ant && ant.grupo_superserie === gr) ? `<span class="pill">Supersérie ${letra(gr)}</span>` : ''}<b>${j + 1}. ${g.EX.link(x.exercicio_id)}</b><span class="nota">${esc(rotulo(x.exercicio_id))}</span>${ult ? `<span class="nota ed-ult">${esc(ult)}</span>` : ''}</div>
+    // Fechado, o exercício é uma linha com o que ele pede. A alça arrasta; para quem não arrasta, Subir e Descer estão no exercício aberto, e as setas do teclado valem na alça.
+    const linha = `<div class="edx-l"><button type="button" class="edx-h" data-a="ed-x-pega" ${at} aria-label="Mudar ${n} de lugar: arraste, ou use as setas para cima e para baixo"${t.ex.length > 1 ? '' : ' disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg></button>
+          <button type="button" class="edx-t" data-a="ed-x-mais" ${at} aria-expanded="${aberto}">${gr != null && !(ant && ant.grupo_superserie === gr) ? `<span class="pill">Supersérie ${letra(gr)}</span>` : ''}<b>${j + 1}. ${n}</b><span class="nota" id="ed-rx-${i}-${j}">${esc(resumoX(x))}</span>${ult ? `<span class="nota ed-ult">${esc(ult)}</span>` : ''}</button></div>`;
+    const b = (a, txt, rot, off, cls) => `<button type="button" class="btn sm${cls || ''}" data-a="${a}" ${at}${rot ? ` aria-label="${rot} ${n}"` : ''}${off ? ' disabled' : ''}>${txt}</button>`;
+    return `<div class="edx${gr != null ? ' ss' : ''}${junto ? ' ss-j' : ''}${aberto ? ' on' : ''}" ${at}>${linha}${aberto ? `<div class="edx-c"><p class="nota">${esc(rotulo(x.exercicio_id))} · ${g.EX.link(x.exercicio_id, 'Como fazer')}</p>
           ${alvo}
-          ${novos && (aberto || x.observacao) ? `<label class="campo" for="ed-o-${i}-${j}"><span>Nota</span><input id="ed-o-${i}-${j}" type="text" maxlength="${PL.LIM.nota}" autocomplete="off" data-ed="observacao" ${at} value="${esc(x.observacao || '')}" placeholder="Aparece no treino. Ex.: descer em 3 segundos"></label>` : ''}
-          <div class="acoes"><button type="button" class="btn sm" data-a="ed-x-sobe" ${at} aria-label="Subir ${n}"${j ? '' : ' disabled'}>Subir</button><button type="button" class="btn sm" data-a="ed-x-desce" ${at} aria-label="Descer ${n}"${prox ? '' : ' disabled'}>Descer</button><button type="button" class="btn sm perigo" data-a="ed-x-rm" ${at} aria-label="Remover ${n}">Remover</button>${novos ? `<button type="button" class="btn sm" data-a="ed-x-mais" ${at} aria-expanded="${aberto}" aria-label="Mais opções de ${n}">${aberto ? 'Menos' : 'Mais'}</button>` : ''}</div>
-          ${novos && aberto ? `<div class="acoes">${x.series ? '' : `<button type="button" class="btn sm" data-a="ed-l-abre" ${at}>Alvo por série</button>`}${prox && !junto ? `<button type="button" class="btn sm" data-a="ed-x-junta" ${at}>Supersérie com o próximo</button>` : ''}${gr != null ? `<button type="button" class="btn sm" data-a="ed-x-solta" ${at}>Sair da supersérie</button>` : ''}</div>` : ''}</div>`;
+          ${novos ? `<label class="campo" for="ed-o-${i}-${j}"><span>Nota</span><input id="ed-o-${i}-${j}" type="text" maxlength="${PL.LIM.nota}" autocomplete="off" data-ed="observacao" ${at} value="${esc(x.observacao || '')}" placeholder="Aparece no treino. Ex.: descer em 3 segundos"></label>` : ''}
+          <div class="acoes">${b('ed-x-sobe', 'Subir', 'Subir', !j)}${b('ed-x-desce', 'Descer', 'Descer', !prox)}${novos && !x.series ? b('ed-l-abre', 'Alvo por série') : ''}${novos && prox && !junto ? b('ed-x-junta', 'Supersérie com o próximo') : ''}${novos && gr != null ? b('ed-x-solta', 'Sair da supersérie') : ''}${b('ed-x-rm', 'Remover', 'Remover', false, ' perigo')}</div></div>` : ''}</div>`;
   }
+  const resumoX = x => [PL.alvoTxt(x), 'pausa ' + fmtDesc(+x.descanso_segundos || 0), x.series || x.rir_alvo == null ? '' : 'sobra ' + x.rir_alvo, x.observacao ? 'com nota' : ''].filter(Boolean).join(' · ');
   // Treinos já feitos, do mais novo para o mais antigo, para virar rotina.
   const feitos = () => N.linhas('tb_sessao').filter(s => T.feitasDaSessao(s.sessao_id).length).sort((a, b) => a.data_sessao < b.data_sessao ? 1 : a.data_sessao > b.data_sessao ? -1 : 0).slice(0, 12);
   function listaFeitos() {
@@ -79,15 +83,15 @@
   }
   const resumoT = (t, a) => `${a.series} séries · perto de ${a.minutos} min${t.dias.length ? ' · ' + t.dias.length + (t.dias.length === 1 ? ' vez' : ' vezes') + ' por semana' : ' · fora da agenda'}`;
   function treinador(av) {
-    const avis = av.erros.map(x => ['bad', x]).concat(av.avisos.map(a => [a.grav === 'atencao' ? 'warn' : 'info', a.texto]));
+    const vol = !!st().vol, fora = av.volume.filter(v => v.status !== 'na_faixa').length, avis = av.erros.map(x => ['bad', x]).concat(av.avisos.map(a => [a.grav === 'atencao' ? 'warn' : 'info', a.texto]));
     return `<div class="cab"><h2>Treinador</h2><span class="pill ${av.valido ? 'good' : 'bad'}">${av.valido ? av.dias + (av.dias === 1 ? ' dia' : ' dias') + ' por semana' : 'falta ajustar'}</span></div>
       ${avis.length ? avis.map(a => `<p class="av ${a[0]}">${esc(a[1])}</p>`).join('') : '<p class="av ok">Plano equilibrado: todos os grupos na faixa e descanso suficiente entre os treinos.</p>'}
-      <p class="rot">Séries por semana em cada grupo</p><div class="lista vol">${av.volume.map(v => `<div class="item"><span class="g">${esc(v.nome)}</span><span class="${v.status === 'na_faixa' ? 'num' : 'pill warn'}">${num(v.series, v.series % 1 ? 1 : 0)}</span><span class="nota">faixa ${v.min} a ${v.max}</span></div>`).join('')}</div>`;
+      <button type="button" class="ed-ab" data-a="ed-vol" aria-expanded="${vol}"><span>Séries por grupo na semana</span><small>${fora ? fora + ' fora da faixa' : 'todos na faixa'}</small></button>${vol ? `<div class="lista vol">${av.volume.map(v => `<div class="item"><span class="g">${esc(v.nome)}</span><span class="${v.status === 'na_faixa' ? 'num' : 'pill warn'}">${num(v.series, v.series % 1 ? 1 : 0)}</span><span class="nota">faixa ${v.min} a ${v.max}</span></div>`).join('')}</div>` : ''}`;
   }
   // Mudança num campo só refaz a avaliação, sem redesenhar os campos: o próximo toque não se perde.
   function reavalia() {
     const e = st(), av = PL.avalia(e.d, e.de), el = $('#ed-av'); if (el) el.innerHTML = treinador(av);
-    e.d.treinos.forEach((t, i) => { const p = $('#ed-re-' + i); if (p) p.textContent = resumoT(t, av.treinos[i]); });
+    e.d.treinos.forEach((t, i) => { const p = $('#ed-re-' + i); if (p) p.textContent = resumoT(t, av.treinos[i]); t.ex.forEach((x, j) => { const l = $(`#ed-rx-${i}-${j}`); if (l) l.textContent = resumoX(x); }); });
     document.querySelectorAll('[data-a="ed-salvar"],[data-a="pf-publicar"]').forEach(b => { b.disabled = !av.valido; });
   }
   function rodape(e, av, usado) {
@@ -105,8 +109,8 @@
         <p class="rot">Dias da semana</p><div class="dias sem" role="group" aria-label="Dias de ${esc(t.nome)}">${SEM.map(w => { const on = dono[w] === i, outro = dono[w] != null && !on; return `<button type="button" class="dia${on ? ' on' : ''}${outro ? ' out' : ''}" data-a="ed-dia" data-ti="${i}" data-dia="${w}" aria-pressed="${on}"${outro ? ` title="Hoje em ${esc(d.treinos[dono[w]].nome)}"` : ''}>${U.DIAS3[w]}</button>`; }).join('')}</div>
         <p class="nota" id="ed-re-${i}">${resumoT(t, av.treinos[i])}</p>
         ${t.ex.map((x, j) => exercicio(x, i, j, t)).join('')}
-        ${e.pick === i ? picker(i) : `<div class="acoes"><button type="button" class="btn pri sm" data-a="ed-add" data-ti="${i}"${t.ex.length >= PL.LIM.exercicios ? ' disabled' : ''}>Adicionar exercício</button></div>`}
-        <div class="acoes fim"><button type="button" class="btn sm" data-a="ed-t-sobe" data-ti="${i}"${i ? '' : ' disabled'}>Treino para cima</button><button type="button" class="btn sm" data-a="ed-t-desce" data-ti="${i}"${i < d.treinos.length - 1 ? '' : ' disabled'}>Para baixo</button><button type="button" class="btn sm" data-a="ed-t-dup" data-ti="${i}"${cheio ? ' disabled' : ''}>Duplicar treino</button><button type="button" class="btn sm perigo" data-a="ed-t-rm" data-ti="${i}">Excluir treino</button></div></section>`).join('');
+        ${e.pick === i ? picker(i) : `<div class="acoes fim"><button type="button" class="btn pri sm" data-a="ed-add" data-ti="${i}"${t.ex.length >= PL.LIM.exercicios ? ' disabled' : ''}>Adicionar exercício</button><button type="button" class="btn sm" data-a="ed-t-mais" data-ti="${i}" aria-expanded="${e.tAberto === t}" aria-label="Opções do ${esc(t.nome || 'treino ' + (i + 1))}">Opções do treino</button></div>`}
+        ${e.tAberto !== t ? '' : `<div class="acoes"><button type="button" class="btn sm" data-a="ed-t-sobe" data-ti="${i}"${i ? '' : ' disabled'}>Treino para cima</button><button type="button" class="btn sm" data-a="ed-t-desce" data-ti="${i}"${i < d.treinos.length - 1 ? '' : ' disabled'}>Para baixo</button><button type="button" class="btn sm" data-a="ed-t-dup" data-ti="${i}"${cheio ? ' disabled' : ''}>Duplicar treino</button><button type="button" class="btn sm perigo" data-a="ed-t-rm" data-ti="${i}">Excluir treino</button></div>`}</section>`).join('');
     const alto = al ? '' : `<section class="hero t-pull"><div class="in"><p class="eyebrow">${{uso: 'Editor de plano', guardado: 'Plano guardado', novo: 'Plano novo'}[e.modo]}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/5.9))">Seu treino</h1><p class="foco">Monte do seu jeito. O treinador confere volume, descanso e agenda a cada mudança.</p></div><div class="anilha"></div></section>`;
     return `${alto}
     <div class="col">${al ? al.topo() : ''}${e.aviso ? `<p class="av ok" role="status">${esc(e.aviso)}</p>` : ''}<section class="card"><label class="campo" for="ed-nome"><span>Nome do ${al ? 'treino' : 'plano'}</span><input id="ed-nome" type="text" maxlength="80" data-ed="plano-nome" value="${esc(d.nome)}"></label>
@@ -143,18 +147,67 @@
         if (cat) (e.doCat = e.doCat || []).push(exId);                 // entrou na conta por este rascunho: sai se a pessoa não ficar com ele
         if (exId && !t.ex.some(x => x.exercicio_id === exId)) t.ex.push(PL.exNovo(exId)); } if (t.ex.length >= PL.LIM.exercicios) e.pick = null; break;
       case 'ed-x-rm': t.ex.splice(xi, 1); PL.arrumaGrupos(t.ex); break;
-      case 'ed-x-sobe': PL.moveEx(t.ex, xi, -1); break;
-      case 'ed-x-desce': PL.moveEx(t.ex, xi, 1); break;
-      case 'ed-x-mais': e.aberto = e.aberto === t.ex[xi] ? null : t.ex[xi]; break;
+      case 'ed-x-sobe': case 'ed-x-desce': return move(t, ti, t.ex[xi], a === 'ed-x-sobe' ? -1 : 1, a);
+      case 'ed-x-mais': e.aberto = e.aberto === t.ex[xi] ? null : t.ex[xi]; return parado(b);
+      case 'ed-x-pega': if (!arrastou) { e.aberto = t.ex[xi]; return parado(b); } return true;
+      case 'ed-t-mais': e.tAberto = e.tAberto === t ? null : t; return parado(b);
+      case 'ed-vol': e.vol = !e.vol; return parado(b);
       case 'ed-x-junta': PL.juntaEx(t.ex, xi); break;
       case 'ed-x-solta': PL.separaEx(t.ex, xi); break;
-      case 'ed-l-abre': t.ex[xi].series = PL.emLinhas(t.ex[xi]); break;
+      case 'ed-l-abre': t.ex[xi].series = PL.emLinhas(t.ex[xi]); e.aberto = t.ex[xi]; break;
       case 'ed-l-unico': e.aberto = t.ex[xi] = PL.alvoUnico(t.ex[xi]); break;
       case 'ed-l-add': { const xs = t.ex[xi].series; xs.push(Object.assign({}, xs[xs.length - 1])); conta(t.ex[xi]); break; }
       case 'ed-l-rm': t.ex[xi].series.splice(+b.dataset.si, 1); conta(t.ex[xi]); break;
       default: return a.indexOf('ed-') === 0;
     }
     if (e.de) e.de.mudou(); app().render(true); return true;
+  }
+  // Abrir uma linha fecha a outra: o que a pessoa tocou fica no mesmo lugar da tela, e o foco continua nele.
+  const acha = b => $(`#app [data-a="${b.dataset.a}"]` + ['ti', 'xi'].filter(k => b.dataset[k] != null).map(k => `[data-${k}="${b.dataset[k]}"]`).join(''));
+  function parado(b) {
+    const y = b.getBoundingClientRect().top; app().render(true); const n = acha(b); if (!n) return true;
+    app().main.scrollTop += n.getBoundingClientRect().top - y; n.focus({preventScroll: true}); return true;
+  }
+  // Muda de lugar e segue o exercício: tocar em Descer de novo continua com o mesmo. onde: o botão que fica com o foco.
+  function move(t, ti, x, dir, onde) {
+    const e = st(), y0 = $(`#ed-t-${ti} .edx[data-xi="${t.ex.indexOf(x)}"]`).getBoundingClientRect().top; if (!PL.moveEx(t.ex, t.ex.indexOf(x), dir)) return true; if (e.de) e.de.mudou();
+    app().render(true); const l = $(`#ed-t-${ti} .edx[data-xi="${t.ex.indexOf(x)}"]`); if (!l) return true;
+    app().main.scrollTop += l.getBoundingClientRect().top - y0; const b = l.querySelector(`[data-a="${onde}"]`); if (b) (b.disabled ? l.querySelector('.edx-t') : b).focus({preventScroll: true}); return true;
+  }
+
+  // ---------- arrastar para mudar a ordem, dentro do mesmo treino ----------
+  // Vale a mesma regra de Subir e Descer (PL.moveEx): a supersérie anda junta. Solta fora do lugar, toque interrompido ou tela refeita no meio: nada muda.
+  let arr = null, arrastou = false;
+  const linhasDe = a => Array.from(a.casa.querySelectorAll('.edx')), limpaMarca = a => a.casa.querySelectorAll('.pre,.pos').forEach(x => x.classList.remove('pre', 'pos'));
+  function pega(ev) {
+    arrastou = false; const h = ev.target.closest && ev.target.closest('.edx-h'), e = h && st(); if (!e || arr || h.disabled || ev.button > 0) return;
+    const t = e.d.treinos[+h.dataset.ti]; arr = {id: ev.pointerId, y0: ev.clientY, y: ev.clientY, rol0: app().main.scrollTop, e, t, x: t.ex[+h.dataset.xi], el: h.closest('.edx'), casa: h.closest('.edt'), para: +h.dataset.xi, vivo: false, h};
+    try { h.setPointerCapture(ev.pointerId); } catch (err) { /* sem captura, os eventos do documento bastam */ }
+  }
+  function leva() {
+    const a = arr; if (!a) return; const m = app().main; if (!a.el.isConnected) return larga(false);
+    const cx = m.getBoundingClientRect(), topo = Math.max(cx.top, 0) + 60, fim = Math.min(cx.bottom, g.innerHeight) - 90, rola = a.y < topo ? -9 : a.y > fim ? 9 : 0; if (rola) m.scrollTop += rola;
+    a.el.style.transform = `translateY(${a.y - a.y0 + m.scrollTop - a.rol0}px)`; limpaMarca(a);
+    const ls = linhasDe(a), de = ls.indexOf(a.el); let para = de;
+    ls.forEach((l, i) => { if (i === de) return; const r = l.getBoundingClientRect(), meio = r.top + Math.min(r.height, 60) / 2; if (i < de && a.y < meio) para = Math.min(para, i); if (i > de && a.y > meio) para = i; });
+    a.para = para; if (para !== de) ls[para].classList.add(para < de ? 'pre' : 'pos'); a.quadro = g.requestAnimationFrame(leva);
+  }
+  function larga(vale) {
+    const a = arr; if (!a) return; arr = null; g.cancelAnimationFrame(a.quadro); limpaMarca(a); a.el.style.transform = ''; a.el.classList.remove('leva'); if (!a.vivo || !vale || !a.el.isConnected || st() !== a.e) return;
+    let i = a.t.ex.indexOf(a.x), mudou = false; const dir = a.para < i ? -1 : 1;
+    while (i !== a.para && (a.para - i) * dir > 0 && PL.moveEx(a.t.ex, i, dir)) { mudou = true; i = a.t.ex.indexOf(a.x); }
+    if (mudou) { if (a.e.de) a.e.de.mudou(); app().render(true); }
+  }
+  if (g.document) {
+    document.addEventListener('pointerdown', pega);
+    document.addEventListener('pointermove', ev => { const a = arr; if (!a || ev.pointerId !== a.id) return; a.y = ev.clientY; if (!a.vivo && Math.abs(a.y - a.y0) > 5) { a.vivo = arrastou = true; a.el.classList.add('leva'); leva(); } });
+    document.addEventListener('pointerup', ev => { if (arr && ev.pointerId === arr.id) larga(true); });
+    document.addEventListener('pointercancel', ev => { if (arr && ev.pointerId === arr.id) larga(false); });
+    document.addEventListener('keydown', ev => {
+      if (ev.key === 'Escape' && arr) return larga(false);
+      const h = ev.target.closest && ev.target.closest('.edx-h'), dir = {ArrowUp: -1, ArrowDown: 1}[ev.key], e = h && dir && st(); if (!e) return;
+      ev.preventDefault(); const t = e.d.treinos[+h.dataset.ti]; move(t, +h.dataset.ti, t.ex[+h.dataset.xi], dir, 'ed-x-pega');
+    });
   }
   const conta = x => { x.series_alvo = x.series.filter(PL.conta).length; };      // aquecimento não entra na conta de séries
   // campos do editor: digitar atualiza o rascunho; sair do campo redesenha a avaliação
