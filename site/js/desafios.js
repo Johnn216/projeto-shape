@@ -5,7 +5,7 @@
   'use strict';
   const N = g.N, T = g.T, EQ = g.EQ, U = N.U, {esc, num, fmtData, hoje, addDias, diasEntre, segundaDe} = U, d = g.document;
   const app = () => g.__app, $ = s => d.querySelector(s), toast = t => app().toast(t), ui = () => { const E = app().E; return E.ui.ds || (E.ui.ds = {tela: 'inicio'}); };
-  const quantos = (n, a, b) => n + ' ' + (n === 1 ? a : b), REDE = /Sem conexão/, VOLTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', VAI = '<svg class="pf-vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+  const quantos = (n, a, b) => n + ' ' + (n === 1 ? a : b), VOLTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', VAI = '<svg class="pf-vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   const b = (a, txt, o) => `<button type="button" class="btn${o && o.pri ? ' pri' : ''}${o && o.sm ? ' sm' : ''}${o && o.perigo ? ' perigo' : ''}" data-a="ds-${a}"${o && o.at ? ' ' + o.at : ''}${o && o.off ? ' disabled' : ''}>${txt}</button>`;
   const guardado = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, poe = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço: pergunta de novo na próxima vez */ } };
 
@@ -25,15 +25,15 @@
 
   // ---------- os meus desafios ----------
   // conta: a última resposta do banco. Só o resumo desta pessoa fica no aparelho: nada dos amigos.
-  const K = 'ps2:desafios:', NOME = 'ps2:desafios:nome:', zero = uid => ({uid, existe: false, pausa: null, desafios: [], convites: [], em: 0}); let conta = zero(null), feitoHoje = '', chegou = false;
+  const K = 'ps2:desafios:', NOME = 'ps2:desafios:nome:', zero = uid => ({uid, existe: false, mudo: false, pausa: null, desafios: [], convites: [], em: 0}); let conta = zero(null), feitoHoje = '', chegou = false;
   const daConta = () => N.modo === 'nuvem' && N.logado && conta.uid === N.uid, existe = () => daConta() && conta.existe && !!T.perfil(), ativos = () => conta.desafios.filter(x => !acabou(x)), novidades = () => conta.desafios.reduce((n, x) => n + (+x.novos || 0), 0) + conta.convites.length;
   // A resposta que chega depois de trocar de conta não entra na tela da outra.
   function pede(nome, args) { const u = app().E.ui, vale = f => x => app().E.ui === u ? f(x) : new Promise(() => {}); return N.rpc(nome, args || {}).then(vale(x => x), vale(e => { throw e; })); }
   function le() {
     const c = conta; c.em = Date.now();
     return N.rpc('fn_desafios').then(r => {
-      if (c !== conta || !daConta()) return false; c.existe = !!r; c.pausa = r && r.pausa || null; c.desafios = r && r.desafios || []; c.convites = r && r.convites || []; poe(K + c.uid, c.existe ? {pausa: c.pausa, desafios: c.desafios} : null); return true;
-    }, e => { if (c !== conta || !daConta()) return false; if (!REDE.test(e.message)) { c.existe = false; poe(K + c.uid, null); } return false; });
+      if (c !== conta || !daConta()) return false; c.mudo = false; c.existe = !!r; c.pausa = r && r.pausa || null; c.desafios = r && r.desafios || []; c.convites = r && r.convites || []; poe(K + c.uid, c.existe ? {pausa: c.pausa, desafios: c.desafios} : null); return true;
+    }, e => { if (c !== conta || !daConta()) return false; c.mudo = !e.firme; if (!c.mudo) { c.existe = false; poe(K + c.uid, null); } return false; });
   }
   function descobre() {
     if (N.modo !== 'nuvem' || !N.logado) { conta = zero(null); marca(); return Promise.resolve(); }
@@ -41,8 +41,8 @@
     return le().then(() => { if (c === conta && daConta()) { abreConvite(); app().render(); } });
   }
   const atualiza = () => le().then(ok => { if (ok && app().E.tab !== 'desafios') app().render(); else marca(); });
-  // Voltou para o app: pergunta de novo, no máximo uma vez por minuto.
-  function espia() { if (daConta() && d.visibilityState !== 'hidden' && Date.now() - conta.em > 60000) { atualiza(); if (naTela() && ui().tela === 'desafio') leUm(true); } }
+  // Voltou para o app: pergunta de novo, no máximo uma vez por minuto. Se o banco falhou antes de dizer se há desafios, pergunta logo.
+  function espia() { if (daConta() && conta.mudo && !conta.existe && d.visibilityState !== 'hidden' && Date.now() - conta.em > 5000) return void descobre(); if (daConta() && d.visibilityState !== 'hidden' && Date.now() - conta.em > 60000) { atualiza(); if (naTela() && ui().tela === 'desafio') leUm(true); } }
   // O treino terminado ou o cardio de hoje acabou de subir: o placar já conta com ele.
   const hojeFeito = () => T.sessoesDoDia(hoje()).filter(s => s.concluida_em).length + '|' + T.cardioMin(hoje(), hoje());
   function subiu() { if (!existe() || !ativos().length || N.pendentes()) return; const k = conta.uid + hoje() + hojeFeito(), primeira = !feitoHoje.startsWith(conta.uid + hoje()); if (k === feitoHoje) return; feitoHoje = k; if (primeira) return; setTimeout(() => { if (existe()) { atualiza(); if (naTela() && ui().tela === 'desafio') leUm(true); } }, 800); }

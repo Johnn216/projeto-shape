@@ -39,7 +39,7 @@
   const acha = () => { const m = ui().mod; if (!m) return null; if (m.tipo === 'dieta') { const r = dietas().find(x => x.modelo_dieta_id === m.id); return r && {tipo: 'dieta', id: m.id, nome: r.nome, conteudo: r.conteudo}; } const r = N.por('tb_plano_guardado', m.id); return r && {tipo: 'treino', id: m.id, nome: r.nome, conteudo: r.conteudo}; };
   function carrega(forcar) {
     const u = ui(); if (u.lendoM || (!forcar && u.modelos !== undefined) || (!forcar && u.tenteiM && Date.now() - u.tenteiM < 20000)) return Promise.resolve(); u.lendoM = true; u.tenteiM = Date.now();
-    return g.PF.pede('fn_modelos_dieta').then(r => { u.lendoM = false; u.erroM = null; u.modelos = Array.isArray(r) ? r : null; pinta(); }, e => { u.lendoM = false; if (/Sem conexão/.test(e.message)) u.erroM = e.message; else if (u.modelos === undefined) u.modelos = null; pinta(); });
+    return g.PF.pede('fn_modelos_dieta').then(r => { u.lendoM = false; u.erroM = null; u.modelos = Array.isArray(r) ? r : null; pinta(); }, e => { u.lendoM = false; if (!e.firme) u.erroM = /Sem conexão/.test(e.message) ? e.message : 'Não deu para carregar agora. Tente de novo.'; else if (u.modelos === undefined) u.modelos = null; pinta(); });
   }
   const linha = (tipo, id, nome, sub) => `<div class="pt-l"><button type="button" class="pt-a" data-a="pf-mod-ver" data-t="${tipo}" data-id="${esc(id)}"><b>${esc(nome)}</b><span class="nota">${sub}</span></button></div>`;
   function abaModelos() {
