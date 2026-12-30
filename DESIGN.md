@@ -33,9 +33,9 @@ O arquivo é gerado: mude `ferramentas/gera-tema.js` ou `site/js/tema.js` e rode
 | Peça | Como |
 | --- | --- |
 | Cartão | `<section class="card"><h2>…</h2>…</section>`. Sem borda e sem faixa colorida ao lado |
-| Linha que abre | `AJ.secao({id, titulo, valor, corpo})` em `AJ.grupo(rotulo, [...])`. O ícone vem de `DS.SECAO[id]`: para uma seção nova, acrescente o id lá ou passe `icone: 'nome'` |
-| Ícone, ícone no disco | `DS.icone('agua')`, `DS.disco('agua')`. Lista em `DS.ICONES` (`site/js/pecas.js`), traço de 24 por 24 |
-| Meta do dia | `DS.medidor({valor, meta, estado, rotulo, dentro})`: a anilha que enche. `estado`: `''`, `'good'` ou `'warn'`. Tamanho em `--m` |
+| Linha que abre | `AJ.secao({id, titulo, valor, corpo})` em `AJ.grupo(rotulo, [...])`. O ícone vem de `PECAS.SECAO[id]`: para uma seção nova, acrescente o id lá ou passe `icone: 'nome'` |
+| Ícone, ícone no disco | `PECAS.icone('agua')`, `PECAS.disco('agua')`. Lista em `PECAS.ICONES` (`site/js/pecas.js`), traço de 24 por 24 |
+| Meta do dia | `PECAS.medidor({valor, meta, estado, rotulo, dentro})`: a anilha que enche. `estado`: `''`, `'good'` ou `'warn'`. Tamanho em `--m` |
 | Número com meta | `<div class="tile">` com `.rot`, `.tile-m` (`.val` e medidor) e `<small>` |
 | Escolha entre 2 a 6 opções | `.seg` com `button[aria-pressed]` |
 | Filtro ou marca | `.chip`, com `.on` |

@@ -1,7 +1,7 @@
 // Peças visuais usadas por todas as telas: ícones, disco com ícone e medidor em forma de anilha. Só desenho, sem dado e sem regra.
-// DS.icone('agua')            o traço, na cor do texto
-// DS.disco('agua')            o traço dentro de um disco, para abrir uma linha
-// DS.medidor({valor, meta, estado, rotulo, dentro})  a anilha que enche conforme se chega à meta. estado: '', 'good', 'warn'
+// PECAS.icone('agua')            o traço, na cor do texto
+// PECAS.disco('agua')            o traço dentro de um disco, para abrir uma linha
+// PECAS.medidor({valor, meta, estado, rotulo, dentro})  a anilha que enche conforme se chega à meta. estado: '', 'good', 'warn'
 (function () {
   'use strict';
   const ICONES = {
@@ -59,5 +59,5 @@
     const p = o.meta > 0 ? Math.max(0, Math.min(100, o.valor / o.meta * 100)) : 0;
     return `<span class="medidor ${esc(o.estado || '')}"${o.rotulo ? ` role="img" aria-label="${esc(o.rotulo)}"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="m-t" cx="50" cy="50" r="42"/>${p > 0 ? `<circle class="m-v" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${p.toFixed(1)} 100"/>` : ''}</svg>${o.dentro ? `<span class="m-d">${o.dentro}</span>` : ''}</span>`;
   }
-  window.DS = {icone, disco, daSecao, medidor, ICONES, SECAO};
+  window.PECAS = {icone, disco, daSecao, medidor, ICONES, SECAO};
 })();
