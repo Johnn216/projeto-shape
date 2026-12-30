@@ -14,7 +14,7 @@
 .rd-des{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 0 12px;background:var(--surface2);border-radius:8px;font-size:14px;font-weight:600}
 .rd-des .lkb{min-height:44px;padding:0 12px}
 /* Uma linha por registro: nome e recado em cima, valor à esquerda e o que se toca à direita. */
-.rd-l{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px;padding-top:10px;border-top:1px solid var(--line)}
+.rd-l{display:grid;grid-template-columns:minmax(min-content,1fr) auto;align-items:center;gap:2px 12px;padding-top:10px;border-top:1px solid var(--line)}
 .rd-h{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .rd-h .nota{text-align:right}
 .rd-h .rot{display:flex;align-items:center;gap:7px;color:var(--ink)}.rd-h .ic{width:19px;height:19px;color:var(--muted)}

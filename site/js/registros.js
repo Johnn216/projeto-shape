@@ -7,7 +7,7 @@
   const A = () => g.__app, ui = () => A().E.ui, $ = s => d.querySelector(s), guardado = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const guarda = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço: vale só até fechar */ } };
   const mediana = xs => { const s = xs.slice().sort((a, b) => a - b), n = s.length; return n ? (s[(n - 1) >> 1] + s[n >> 1]) / 2 : null; }, arr = (v, c) => { const f = Math.pow(10, c); return Math.round(v * f) / f; };
-  const DIAS_ATRAS = 60, MAX_SONO = 16 * 60, MIN_SONO = 60, ATE_DORMIR = 15, COPOS = [200, 500], LIM_COPO = [50, 2000], ANO_PADRAO = 2000;
+  const DIAS_ATRAS = 60, MAX_SONO = 16 * 60, MIN_SONO = 60, MAX_COCHILO = 4 * 60, ATE_DORMIR = 15, COPOS = [200, 500], LIM_COPO = [50, 2000], ANO_PADRAO = 2000;
 
   // ---------- horas do sono ----------
   // deitou_min e acordou_min: minutos contados do meio-dia da véspera. Assim 23:00 e 0:30 ficam em ordem, e média e variação saem direto.
@@ -157,7 +157,7 @@
   function desfaz() {
     const x = des; des = null; if (!x || x.uid !== N.uid) return; let mudou = false;
     x.antes.slice().reverse().forEach(a => { if (a.gole) { const r = N.por('tb_agua', a.gole); if (r && T.agua(a.dia).contam.includes(r)) N.apaga('tb_agua', r); else mudou = true; return; } const v = valor(a.ind, a.dia); if (a.ind === 'agua_l' && v != null && v !== a.foi) { A().registra(a.ind, a.dia, Math.max(0, arr(v - (a.foi - (a.era || 0)), 2))); return; } if (v !== a.foi) { mudou = true; return; } A().registra(a.ind, a.dia, a.era); });
-    x.cardio.forEach(id => { const c = N.por('tb_cardio', id); if (c) N.apaga('tb_cardio', c); }); if (x.cama && !naCama()) guarda(kCama(), x.cama); A().render(true); A().toast(mudou ? 'Um valor mudou depois e ficou como está.' : 'Desfeito.');
+    x.cardio.forEach(id => { const c = N.por('tb_cardio', id); if (c) N.apaga('tb_cardio', c); }); if (x.cama && !naCama()) guarda(kCama(), x.cama); if (x.cochilo && !mudou) poeCochilo(x.cochilo.dia, x.cochilo.min); A().render(true); A().toast(mudou ? 'Um valor mudou depois e ficou como está.' : 'Desfeito.');
   }
 
   // Total que subiu por tb_medicao (antes de a soma valer aqui, ou de planilha e dados trazidos) vira linha de tb_agua no banco, e só aparece aqui depois de descer.
@@ -176,6 +176,13 @@
   const kCama = () => 'ps2:cama:' + N.uid, naCama = () => { const x = guardado(kCama()), t = x && Date.parse(x.em); return t && t <= Date.now() + 6e4 && Date.now() - t < 36 * 36e5 ? new Date(t) : null; };
   const relogioDe = x => pad(x.getHours()) + ':' + pad(x.getMinutes());
   function deita(em) { guarda(kCama(), {em: (em || new Date()).toISOString()}); }
+  // Sem a noite anotada, sono curto que começou depois das 10h é cochilo, a não ser que seja a hora em que a pessoa costuma deitar. Vale só no dia, e espera a noite: sozinho, baixaria a prontidão como se fosse ela.
+  const kCochilo = () => 'ps2:cochilo:' + N.uid, cochilo = dia => { const x = guardado(kCochilo()); return x && x.dia === dia && x.min > 0 ? x.min : 0; }, poeCochilo = (dia, min) => guarda(kCochilo(), min > 0 ? {dia, min} : null);
+  const ehCochilo = (ini, min, dia) => { const c = sono(dia).costume; return U.iso(ini) === dia && ini.getHours() >= 10 && min < MAX_COCHILO && !(c && Math.abs(ini.getHours() * 60 + ini.getMinutes() + 720 - c.deitou) <= 120); };
+  // Soma o cochilo guardado à noite, num toque. Quem escreveu o total já com ele não é somado duas vezes.
+  function somaCochilo(dia) {
+    const min = cochilo(dia), v = valor('sono_h', dia), antes = []; if (!min || v == null || !poeValor('sono_h', dia, Math.min(24, arr(v + min / 60, 2)), antes)) return; poeCochilo(dia, 0); des = {uid: N.uid, dia, txt: 'Cochilo de ' + txtMin(min) + ' somado', antes, cardio: [], cochilo: {dia, min}};
+  }
   // Cochilo soma ao sono do dia, e a noite pode ter sido anotada em outro aparelho há pouco: com internet, confere antes de somar.
   let conferindo = false;
   function acorda(conferiu) {
@@ -189,6 +196,9 @@
     const dia = hoje(), jaTem = valor('sono_h', dia);
     if (jaTem != null && U.iso(ini) === dia) {      // dormiu e acordou no mesmo dia, com a noite já anotada: é cochilo, e soma
       const antes = []; poeValor('sono_h', dia, Math.min(24, arr(jaTem + min / 60, 2)), antes); guarda(kCama(), null); des = {uid: N.uid, dia, txt: 'Cochilo de ' + txtMin(min) + ' somado', antes, cardio: [], cama}; ui().rdDia = null; return a.render(true);
+    }
+    if (jaTem == null && ehCochilo(ini, min, dia)) {
+      const era = cochilo(dia); poeCochilo(dia, era + min); guarda(kCama(), null); des = {uid: N.uid, dia, txt: 'Cochilo de ' + txtMin(min) + ' guardado', antes: [], cardio: [], cama, cochilo: {dia, min: era}}; ui().rdDia = null; a.render(true); return a.toast('Cochilo guardado. Anote a noite passada para somar.');
     }
     const fim = agora.getHours() * 60 + agora.getMinutes() + 720, antes = []; poeSono(dia, {horas: arr(min / 60, 2), deitou: Math.max(0, fim - min), acordou: fim}, antes); guarda(kCama(), null);
     des = {uid: N.uid, dia, txt: 'Sono ' + txtH(min / 60), antes, cardio: [], cama}; ui().rdDia = null; a.render(true);
@@ -210,6 +220,7 @@
   function linhaSono(dia, h, tudo) {
     const u = ui(), v = valor('sono_h', dia), horas = temHoras() ? noite(dia) : null, cama = dia === h ? naCama() : null, hr = new Date().getHours(), noiteJa = hr >= 19 || hr < 4, c = tudo.costume, ult = T.medicoes('sono_h').filter(m => m.data_medicao < dia).pop();
     const bs = [], ajuste = u.rdHoras; let txt = v == null ? 'Meta ' + txtH(tudo.alvo) : txtH(v) + (horas ? ', das ' + hhmm(horas.deitou) + ' às ' + hhmm(horas.acordou) : '');
+    const soneca = cochilo(dia); if (soneca) { if (v == null) txt = 'Cochilo de ' + txtMin(soneca) + '. Falta a noite'; else if (!cama) { txt += '. Falta o cochilo'; bs.push(btn('cochilo', '+' + txtMin(soneca), {rot: 'Somar o cochilo de ' + txtMin(soneca) + ' ao sono de hoje'})); } }
     if (cama) { txt = 'Na cama desde ' + hhmm(cama.getHours() * 60 + cama.getMinutes() + 720); bs.push(btn('acordei', 'Acordei', {pri: 1}), btn('cama-nao', 'Cancelar')); }
     else {
       if (v == null && c) bs.push(btn('costume', `${hhmm(c.deitou)} às ${hhmm(c.acordou)}`, {rot: `Como de costume: das ${hhmm(c.deitou)} às ${hhmm(c.acordou)}`})); else if (v == null && ult) bs.push(btn('igual', txtH(+ult.valor), {rot: 'Igual à última noite anotada: ' + txtH(+ult.valor)}));
@@ -303,6 +314,7 @@
       case 'rd-desfaz': desfaz(); return true;
       case 'rd-deitei': deita(); a.render(true); a.toast('Boa noite. Ao acordar, toque em Acordei.'); return true;
       case 'rd-acordei': acorda(); return true;
+      case 'rd-cochilo': somaCochilo(dia); a.render(true); return true;
       case 'rd-cama-nao': guarda(kCama(), null); a.render(true); return true;
       case 'rd-horas': u.rdHoras = u.rdHoras ? null : {}; a.render(true); return true;
       case 'rd-costume': { const c = sono(h).costume; if (c) grava([{tipo: 'sono', dia, horas: arr((c.acordou - c.deitou) / 60, 2), deitou: c.deitou, acordou: c.acordou}]); a.render(true); return true; }
