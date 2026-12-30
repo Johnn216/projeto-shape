@@ -30,6 +30,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 #app{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:28px}
 .col{max-width:620px;margin:0 auto;padding:14px 16px 0;display:flex;flex-direction:column;gap:14px}
+.tu{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px;background:var(--surface2);border-bottom:1px solid var(--line);font-size:14px}
+.tu p{flex:1 1 220px;margin:0}.tu .acoes{margin:0}
+#tu-janela h3,#tu-cartao h3{color:var(--ink)}#tu-janela h3{margin:6px 0 0}#tu-janela p{margin:0}
 .faixa{font-size:13px;padding:8px 16px;background:var(--surface2);border-bottom:1px solid var(--line);color:var(--muted)}
 .t-push{--pc:var(--push);--pb:var(--push-b)}.t-pull{--pc:var(--pull);--pb:var(--pull-b)}.t-pernas{--pc:var(--legs);--pb:var(--legs-b)}.t-descanso{--pc:var(--rest);--pb:var(--rest-b)}
 .hero{position:relative;overflow:hidden;padding:20px 16px 20px;background:var(--surface);border-bottom:1px solid var(--line)}
@@ -234,9 +237,9 @@ header.topo .nuvem{margin-left:auto}
 .tile-p{font-size:13px;color:var(--muted);margin-top:4px}.tile-p b{color:var(--ink)}
 .termo{padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer;position:relative}
 .termo::after{content:"";position:absolute;inset:-13px -6px}
-#termo{width:min(420px,calc(100vw - 32px));padding:0;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);color:var(--ink)}
-#termo::backdrop{background:rgb(0 0 0/.5)}
-#termo>div{display:flex;flex-direction:column;gap:12px;padding:20px}
-#termo h2{font:700 22px/1.2 var(--body);letter-spacing:-.01em}
+#termo,#tu-janela{width:min(420px,calc(100vw - 32px));padding:0;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--surface);color:var(--ink)}
+#termo::backdrop,#tu-janela::backdrop{background:rgb(0 0 0/.5)}
+#termo>div,#tu-janela>div{display:flex;flex-direction:column;gap:12px;padding:20px}
+#termo h2,#tu-janela h2{font:700 22px/1.2 var(--body);letter-spacing:-.01em}
 .termos{margin:0}.termos dt{font-weight:700}.termos dd{margin:2px 0 12px;font-size:15px;color:var(--muted)}
 @media (hover:hover){.sec>summary:hover b{color:var(--accent-ink)}}

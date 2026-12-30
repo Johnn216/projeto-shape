@@ -56,7 +56,7 @@
   const SECAO = {avisos: 'sino', dia: 'lua', semana7: 'lua', atalhos: 'raio', jeito: 'recado', foco: 'alvo', 'h-musculos': 'corpo', 'h-recordes': 'trofeu', cardio: 'coracao', meta: 'alvo', prontidao: 'raio', recados: 'recado',
     'outro-plano': 'troca', guardados: 'pasta', 'enviar-plano': 'enviar', ciclo: 'ciclo', variedade: 'varia', fase: 'fase', metas: 'alvo',
     aquece: 'fogo', 'ori-regra_treino': 'livro', 'ori-cuidado': 'escudo', 'ori-dieta': 'garfo', termos: 'letra', regras: 'regra',
-    pausa: 'pausa', lugares: 'mapa', perfil: 'pessoa', aparencia: 'cores', treino: 'som', carga: 'halter', anilhas: 'anilha', lembretes: 'sino', app: 'celular', equipe: 'pessoas', convites: 'convite', profissionais: 'pessoas', dados: 'dados', conta: 'chave',
+    pausa: 'pausa', lugares: 'mapa', perfil: 'pessoa', aparencia: 'cores', treino: 'som', carga: 'halter', anilhas: 'anilha', lembretes: 'sino', app: 'celular', equipe: 'pessoas', convites: 'convite', profissionais: 'pessoas', dados: 'dados', 'termo-uso': 'papel', conta: 'chave',
     musculos: 'corpo', treinos: 'barras', aderencia: 'certo', exercicio: 'linha', classes: 'fase', niveis: 'forca', recordes: 'trofeu', checkin: 'calendario', relatorio: 'papel'};
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const icone = nome => ICONES[nome] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[nome]}"/></svg>` : '';
