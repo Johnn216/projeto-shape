@@ -73,12 +73,12 @@ test('médias de peso e de comida, e metas pelo corpo só com o que o aluno pree
 });
 
 // O app e o banco têm de falar a mesma língua: nome da função, nomes dos parâmetros e os obrigatórios.
-test('contrato: toda função que a área do profissional chama existe na migração, com os mesmos parâmetros', () => {
-  const raiz = path.join(__dirname, '..'), sql = fs.readFileSync(path.join(raiz, 'banco/migracoes/010_profissionais.sql'), 'utf8'), js = ler('js/profissional.js') + ler('js/profissional-dieta.js'), fn = {};
+test('contrato: toda função que as áreas do profissional e do aluno chamam existe nas migrações, com os mesmos parâmetros', () => {
+  const raiz = path.join(__dirname, '..'), sql = ['010_profissionais', '013_area_do_aluno'].map(f => fs.readFileSync(path.join(raiz, 'banco/migracoes/' + f + '.sql'), 'utf8')).join('\n'), js = ['profissional', 'profissional-dieta', 'aluno'].map(f => ler('js/' + f + '.js')).join('\n'), fn = {};
   for (const m of sql.matchAll(/create (?:or replace )?function public\.(\w+)\s*\(([^)]*)\)/gi)) fn[m[1]] = m[2].split(',').map(p => p.trim()).filter(Boolean).map(p => ({n: p.split(/\s+/)[0], op: /default|=/i.test(p)}));
-  const chamadas = [...js.matchAll(/(?:pede|N\.rpc)\('(fn_\w+)'(?:, (?:Object\.assign\()?\{([^}]*)\})?/g)]; assert.ok(new Set(chamadas.map(m => m[1])).size >= 12);
-  for (const [, nome, args] of chamadas) { assert.ok(fn[nome], nome + ' não existe na migração 010'); const tem = [...(args || '').matchAll(/(p_\w+):/g)].map(m => m[1]); tem.forEach(a => assert.ok(fn[nome].some(p => p.n === a), nome + ' não tem ' + a)); fn[nome].filter(p => !p.op).forEach(p => assert.ok(tem.includes(p.n), nome + ' sem ' + p.n)); }
+  const chamadas = [...js.matchAll(/(?:pede|manda|N\.rpc)\('(fn_\w+)'(?:, (?:Object\.assign\()?\{([^}]*)\})?/g)]; assert.ok(new Set(chamadas.map(m => m[1])).size >= 25);
+  for (const [, nome, args] of chamadas) { assert.ok(fn[nome], nome + ' não existe nas migrações'); const tem = [...(args || '').matchAll(/(p_\w+):/g)].map(m => m[1]); tem.forEach(a => assert.ok(fn[nome].some(p => p.n === a), nome + ' não tem ' + a)); fn[nome].filter(p => !p.op).forEach(p => assert.ok(tem.includes(p.n), nome + ' sem ' + p.n)); }
 });
 test('o app não chama ninguém de nutricionista nem fala em registro profissional', () => {
-  for (const f of ['js/profissional.js', 'js/profissional-dieta.js', 'js/prescricao.js']) assert.ok(!/nutricionista|\bCRN\b|\bCREF\b/i.test(ler(f)), f);
+  for (const f of ['js/profissional.js', 'js/profissional-dieta.js', 'js/prescricao.js', 'js/equipe.js', 'js/aluno.js']) assert.ok(!/nutricionista|\bCRN\b|\bCREF\b/i.test(ler(f)), f);
 });
