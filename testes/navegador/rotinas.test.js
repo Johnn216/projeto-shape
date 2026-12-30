@@ -91,7 +91,7 @@ test('alvo por série, nota e supersérie: escreve no editor, salva e reabre igu
   await pag.fill('#ed-l-0-0-1-repeticoes_max', '4'); await pag.press('#ed-l-0-0-1-repeticoes_max', 'Tab'); assert.match(await pag.textContent('#ed-av'), /série 2: repetições/); assert.ok(await pag.isDisabled('[data-a=ed-salvar]'));
   await pag.fill('#ed-l-0-0-1-repeticoes_max', '8'); await pag.press('#ed-l-0-0-1-repeticoes_max', 'Tab'); assert.ok(!await pag.isDisabled('[data-a=ed-salvar]'));
   await c('[data-a=ed-l-add]'); await pag.fill('#ed-o-0-0', 'Banco no 4'); await c('[data-a=ed-x-junta]'); assert.equal(await pag.locator('#ed-t-0 .edx.ss').count(), 2); await c('[data-a=ed-salvar]'); await pag.waitForSelector('#pt-plano');
-  assert.match(await pag.textContent('.card.pl .pt-ss'), /Banco no 4/); await c('[data-a=ed-abrir]');
+  assert.match(await pag.textContent('#pt-plano .pt-ss'), /Banco no 4/); await c('[data-a=ed-abrir]');
   assert.equal(await pag.inputValue('#ed-l-0-0-0-carga_kg'), '22,5'); assert.equal(await pag.inputValue('#ed-l-0-0-0-tipo_serie_id'), 'aquecimento'); assert.equal(await pag.inputValue('#ed-l-0-0-1-repeticoes_max'), '8'); assert.equal(await pag.inputValue('#ed-o-0-0'), 'Banco no 4');
   await c('[data-a=ed-l-unico]'); assert.ok(await pag.isVisible('#ed-s-0-0')); await c('[data-a=ed-cancelar]'); await fim();
 });
@@ -105,7 +105,7 @@ test('duplicar pelo plano e criar rotina pelo histórico e pelo editor', async (
 });
 
 test('arquivo: um manda, o outro vê a prévia e usa; arquivo inválido é recusado com o motivo na tela', async () => {
-  const a = await abre(); const [baixa] = await Promise.all([a.pag.waitForEvent('download'), a.c('.card.pl [data-pt=enviar]')]), um = fs.readFileSync(await baixa.path(), 'utf8'), [todo] = await Promise.all([a.pag.waitForEvent('download'), a.c('#pt-plano [data-pt=enviar]')]), plano = fs.readFileSync(await todo.path(), 'utf8'); assert.match(baixa.suggestedFilename(), /^treino-.+\.json$/); await a.fim();
+  const a = await abre(); const [baixa] = await Promise.all([a.pag.waitForEvent('download'), a.c('#pt-plano .sec [data-pt=enviar]')]), um = fs.readFileSync(await baixa.path(), 'utf8'), [todo] = await Promise.all([a.pag.waitForEvent('download'), a.c('[data-sec=enviar-plano] [data-pt=enviar]')]), plano = fs.readFileSync(await todo.path(), 'utf8'); assert.match(baixa.suggestedFilename(), /^treino-.+\.json$/); await a.fim();
   const {pag, c, plano: emUso, fim} = await abre({tela: {width: 360, height: 740}}), antes = await emUso(), n = await pag.evaluate(() => window.T.treinos().length);
   const manda = async (nome, txt) => { const [f] = await Promise.all([pag.waitForEvent('filechooser'), c('[data-pt=arquivo]')]); await f.setFiles({name: nome, mimeType: 'application/octet-stream', buffer: Buffer.from(txt)}); };
   await manda('foto.jpg', '\u00ff\u00d8 nada a ver'); await pag.waitForSelector('#pt-plano [role=alert]'); assert.match(await pag.textContent('#pt-plano [role=alert]'), /não é um treino do Projeto Shape.*Nada mudou/); assert.equal(await emUso(), antes);

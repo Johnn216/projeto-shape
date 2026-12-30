@@ -1,5 +1,5 @@
 // Gerador (GE): monta o programa pelas respostas da pessoa, troca o que pega numa região com dor, varia os acessórios e guarda o que não é para sugerir.
-// Tudo é regra fixa sobre o catálogo. GE.tela() toma a aba Plano (E.ui.ge) e GE.cartao() entra nela; o programa montado abre no editor antes de valer.
+// Tudo é regra fixa sobre o catálogo. GE.tela() toma a aba Plano (E.ui.ge) e GE.secoes() entra nela; o programa montado abre no editor antes de valer.
 (function (g) {
   'use strict';
   const N = g.N, T = g.T, CAT = g.CAT, PL = g.PL, U = N.U, {esc, addDias, segundaDe, diasEntre, hoje, fmtData, soma} = U;
@@ -233,7 +233,12 @@
       <p class="nota">${p.variedade === 'por_ciclo' && !T.ciclo(hoje()) ? 'Sem ciclo em andamento, nada troca. Comece um acima.' : 'Os compostos ficam sempre, para a carga continuar comparável. A troca vale só no treino do dia: a rotina não muda.'}</p>
       ${rec.length ? `<details class="dica"><summary>Não sugerir de novo: ${rec.length}</summary><ul class="ge-rec">${rec.map(k => `<li><span>${esc(nomeRec(k))}</span><button type="button" class="lkb" data-a="ge-volta" data-ref="${esc(k)}" aria-label="Voltar a sugerir ${esc(nomeRec(k))}">Voltar a sugerir</button></li>`).join('')}</ul></details>` : ''}</section>`;
   }
-  const cartao = () => cartaoCiclo() + cartaoVariar();
+  // As duas entram na aba Plano como seções que abrem no toque (AJ.secao).
+  function secoes() {
+    const h = hoje(), c = T.temCiclo() ? T.ciclo(h) : null, ab = c || !T.temCiclo() ? null : T.cicloAberto(), v = temPref() ? pref().variedade : '';
+    return [g.AJ.secao({id: 'ciclo', titulo: 'Ciclo de semanas', valor: c && !c.acabou ? 'Semana ' + c.semana + ' de ' + c.total : ab && ab.data_inicio > h ? 'Começa em ' + fmtData(ab.data_inicio) : 'Nenhum em andamento', corpo: cartaoCiclo()}),
+      g.AJ.secao({id: 'variedade', titulo: 'Variedade', valor: {por_ciclo: 'Trocar a cada ciclo', toda_semana: 'Variar toda semana'}[v] || 'Manter os mesmos exercícios', corpo: cartaoVariar()})];
+  }
   const botaoMontar = () => `<button type="button" class="btn" data-a="ge-abre">Montar por objetivo</button>`;
   // Página do exercício: progressão automática e "não sugerir de novo".
   function opcoesEx(f) {
@@ -276,5 +281,5 @@
   }
   if (g.document) document.addEventListener('change', campo);
 
-  g.GE = {OBJ, NIVEL, PEGA, POUPA, MOV, exige, rodizio, recusado, recusa, trocasDor, variacao, noLugar, trocaDoDia, monta, avisoDe, respostas, tela, cartao, botaoMontar, opcoesEx, botaoProntidao, aplica, acao};
+  g.GE = {OBJ, NIVEL, PEGA, POUPA, MOV, exige, rodizio, recusado, recusa, trocasDor, variacao, noLugar, trocaDoDia, monta, avisoDe, respostas, tela, secoes, botaoMontar, opcoesEx, botaoProntidao, aplica, acao};
 })(typeof window !== 'undefined' ? window : globalThis);

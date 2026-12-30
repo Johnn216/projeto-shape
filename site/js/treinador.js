@@ -9,7 +9,7 @@
     ritmoFase: {cutting: [0.5, 1.0], manutencao: [0, 0.25], bulking: [0.25, 0.5]}, protCutting: 2.0, protBase: 1.8,
     bemEstarBaixo: 2, cinturaAltura: 0.5, diasComparaMedida: 21, diasEntreMedidas: 14, fracaoMagraMax: 0.35, perdaMinComposicao: 3, diasPausaDieta: 84, kcalFadiga: 150,
     // dias sem fazer o exercício → % de carga a menos na volta. A força perdida cresce com o tempo parado e volta rápido (Bosquet 2013; Halonen 2024); os cortes são do Shape.
-    retorno: [[180, 40], [84, 30], [42, 20], [21, 10]], sobraDeload: 3, adiaMax: 4, sobraCiclo: 1, sobraCicloMax: 4, sobraAberta: 4,
+    retorno: [[180, 40], [84, 30], [42, 20], [21, 10]], diasSumiu: 7, sobraDeload: 3, adiaMax: 4, sobraCiclo: 1, sobraCicloMax: 4, sobraAberta: 4,
     // depois da pausa: até tantos % por treino, sem passar da metade do que falta, por no máximo tantos dias
     retomada: {pct: 10, dias: 56}, passoLastro: 2.5, saltoGrande: 10, repsTeto: 30, imcMinimo: 18.5,
     causa: {dias: 28, treinoPct: 75, sonoH: 7, minSono: 8, pesoPct: 0.25}, proximaFolga: 1,
@@ -639,6 +639,9 @@
       const b = ss.reduce((a, x) => e1rm(x.s) > e1rm(a.s) ? x : a), c = ss.reduce((a, x) => +x.s.carga_kg > +a.s.carga_kg || (+x.s.carga_kg === +a.s.carga_kg && x.s.repeticoes > a.s.repeticoes) ? x : a);
       return {id: ex.exercicio_id, nome: ex.nome, sessoes: h.length, forca: e1rm(b.s), serie: b.s, data: b.data, maiorCarga: c.s, dataCarga: c.data}; }).filter(Boolean).sort((a, b) => b.sessoes - a.sessoes || b.forca - a.forca);
   }
+  // Dias desde o último treino, sem contar o de hoje. null para quem nunca treinou. Depois de uma semana inteira sem treino, o app chama de volta em vez de cobrar.
+  function parado(data) { const u = Array.from(diasTreinados(addDias(data, -400), addDias(data, -1))).sort().pop(); return u ? diasEntre(u, data) : null; }
+  const sumiu = data => parado(data) > R.diasSumiu && !diasTreinados(data, data).size;
   // ---------- fechar a semana: o que falta de treino e cardio, e o que priorizar quando não cabe ----------
   function fecharSemana(data) {
     const seg = segundaDe(data), restam = diasEntre(data, addDias(seg, 6)) + 1, mt = meta('treinos_semana', data) || 6, feitos = diasTreinados(seg, data), livres = restam - (feitos.has(data) ? 1 : 0);
@@ -649,7 +652,7 @@
     const cabem = faltam <= livres, prioridade = cabem ? [] : pend.slice(0, Math.max(0, livres)).map(x => x.nome);
     const mc = meta('cardio_min_semana', data) || 150, cm = cardioMin(seg, data), fezHoje = cardioMin(data, data) > 0, faltaC = Math.max(0, mc - cm), diasC = Math.max(1, restam - (fezHoje ? 1 : 0));
     const cardioHoje = faltaC && !fezHoje ? Math.min(60, Math.ceil(faltaC / diasC / 5) * 5) : 0, frases = [];
-    frases.push(!faltam ? 'Treinos da semana fechados: ' + feitos.size + ' de ' + mt + '.' : cabem ? 'Faltam ' + faltam + (faltam === 1 ? ' treino' : ' treinos') + ' em ' + livres + (livres === 1 ? ' dia' : ' dias') + '.'
+    frases.push(faltam && !feitos.size && sumiu(data) ? 'Comece por um treino curto. O resto da semana vem depois.' : !faltam ? 'Treinos da semana fechados: ' + feitos.size + ' de ' + mt + '.' : cabem ? 'Faltam ' + faltam + (faltam === 1 ? ' treino' : ' treinos') + ' em ' + livres + (livres === 1 ? ' dia' : ' dias') + '.'
       : livres > 0 ? 'Não cabem mais os ' + faltam + ' treinos que faltam em ' + livres + (livres === 1 ? ' dia' : ' dias') + '. Priorize ' + (prioridade.length > 1 ? prioridade.slice(0, -1).join(', ') + ' e ' + prioridade[prioridade.length - 1] : prioridade[0]) + ', que ' + (prioridade.length === 1 ? 'está mais atrasado' : 'estão mais atrasados') + ' na semana.' : 'A semana fechou com ' + feitos.size + ' de ' + mt + ' treinos.');
     frases.push(!faltaC ? 'Cardio da semana fechado: ' + cm + ' de ' + mc + ' min.' : cardioHoje ? 'Cardio: faltam ' + faltaC + ' min. ' + cardioHoje + ' min hoje ' + (cardioHoje >= faltaC ? 'fecham a meta.' : 'mantêm o ritmo para fechar no domingo.') : 'Cardio: faltam ' + faltaC + ' min' + (restam > 1 ? ' em ' + (restam - 1) + (restam - 1 === 1 ? ' dia.' : ' dias.') : '.'));
     return {restam, livres, treinos: {feitos: feitos.size, meta: mt, faltam, cabem, prioridade, pendentes: pend}, cardio: {feito: cm, meta: mc, falta: faltaC, hoje: cardioHoje}, frases};
@@ -714,12 +717,12 @@
     if (emCiclo && ci.deload) add('ciclo_treino', 'leve:' + ci.linha.ciclo_id + ':' + ci.leve, 'info', 'Semana leve do ciclo', 'Mesmas cargas, metade das séries e ' + R.sobraDeload + ' repetições de sobra. Se não for a hora, adie ou pule na tela de treino.');
     else if ((!emCiclo && sem >= R.semanasParaDeload) || caiu) add('deload', seg, 'info', 'Hora de uma semana de deload', (sem >= R.semanasParaDeload ? sem + ' semanas seguidas de treino. ' : 'A força caiu em ' + queda.length + ' exercícios. ') + 'Nesta semana: mesmas cargas, metade das séries, ' + R.sobraDeload + ' repetições de sobra.', temCiclo() ? {tipo: 'deload'} : null);
     if (ci && ci.acabou && !ci.linha.data_fim) add('ciclo_treino', 'fim:' + ci.linha.ciclo_id, 'info', 'Ciclo de ' + ci.total + ' semanas fechado', 'Outro igual começa com mais sobra e aperta a cada semana.', {tipo: 'ciclo', semanas: ci.linha.semanas});
-    const ve = veredito(ant, data); if (ve) add('veredito_semana', ant, 'info', ve.titulo, ve.texto);
-    const ultT = Array.from(diasTreinados(addDias(data, -400), addDias(data, -1))).sort().pop(), parado = ultT ? diasEntre(ultT, data) : 0;
-    if (parado >= R.retorno[R.retorno.length - 1][0] && !diasTreinados(data, data).size) add('retorno_treino', ultT, 'info', 'De volta depois de ' + parado + ' dias', 'As cargas do próximo treino já vêm ' + R.retorno.find(x => parado >= x[0])[1] + '% menores. Em poucos treinos você recupera o que tinha.');
+    const ve = veredito(ant, data); if (ve && !(ve.nivel === 'sem_treino' && sumiu(data))) add('veredito_semana', ant, 'info', ve.titulo, ve.texto);
+    const fora = parado(data) || 0, voltando = sumiu(data);
+    if (fora >= R.retorno[R.retorno.length - 1][0] && voltando) add('retorno_treino', addDias(data, -fora), 'info', 'De volta depois de ' + fora + ' dias', 'As cargas do próximo treino já vêm ' + R.retorno.find(x => fora >= x[0])[1] + '% menores. Em poucos treinos você recupera o que tinha.');
     if (g.CL) g.CL.platos(data).filter(x => !(N.por('tb_exercicio', x.id) || {}).progressao_desligada).slice(0, 2).forEach(x => add('plato', x.id + ':' + seg, 'info', 'Platô: ' + x.nome, x.texto + ' ' + causaPlato(x.id, data).texto));
     fo.filter(x => x.recorde).slice(0, 3).forEach(x => add('recorde', x.id + ':' + x.ultimaData, 'vitoria', 'Recorde: ' + x.nome, cargaUn(x.melhorSerie.carga_kg) + ' × ' + x.melhorSerie.repeticoes + ' em ' + fmtData(x.ultimaData) + ', sua melhor força estimada até aqui.'));
-    if (semanaCheia) {
+    if (semanaCheia && !voltando) {      // para quem está voltando, a semana vazia já passou
       const v = semanaLeve(ant) ? [] : volume(ant), baixo = v.filter(x => x.planejado > 0 && x.status === 'abaixo'), alto = v.filter(x => x.status === 'acima');
       if (baixo.length) add('volume_baixo', ant, 'info', 'Volume baixo na semana passada', baixo.map(x => x.nome + ' ' + num(x.feito, 0) + ' de ' + x.min).join(' · ') + ' séries.');
       if (alto.length) add('volume_alto', ant, 'info', 'Volume alto na semana passada', alto.map(x => x.nome + ' ' + num(x.feito, 0) + ' (teto ' + x.max + ')').join(' · ') + '. ' + (sinal < 0 ? 'No emagrecimento, mais série não é mais músculo.' : 'Acima do teto, mais série cansa mais do que constrói.'));
@@ -730,7 +733,7 @@
     }
     const d7 = Array.from({length: 7}, (_, i) => nutricao(addDias(data, -i))).filter(d => d.n), mp = meta('proteina_g', data);
     if (d7.length >= 4 && mp && media(d7.map(d => d.prot)) < mp * R.proteinaMinPct / 100) add('proteina_baixa', seg, 'atencao', 'Proteína abaixo da meta', 'Média de ' + num(media(d7.map(d => d.prot)), 0) + ' g em ' + d7.length + ' dias, contra ' + num(mp, 0) + ' g. É ela que ' + (sinal < 0 ? 'segura o músculo no déficit.' : 'constrói o músculo que o treino pede.'));
-    if (p && p.diaFase > 7 && p.pesagens7 < 4) add('pesagens_insuficientes', seg, 'info', 'Poucas pesagens: ' + p.pesagens7 + ' em 7 dias', 'Sem 4 ou mais pesagens por semana eu não consigo calcular seu ritmo nem seu gasto.');
+    if (!voltando && p && p.diaFase > 7 && p.pesagens7 < 4) add('pesagens_insuficientes', seg, 'info', 'Poucas pesagens: ' + p.pesagens7 + ' em 7 dias', 'Sem 4 ou mais pesagens por semana eu não consigo calcular seu ritmo nem seu gasto.');
     const so = medicoes('sono_h').filter(m => m.data_medicao > addDias(data, -7) && m.data_medicao <= data);
     if (so.length >= 4 && media(so.map(m => +m.valor)) < R.sonoBaixo) add('sono_baixo', seg, 'info', 'Sono curto: média de ' + num(media(so.map(m => +m.valor))) + ' h', 'Abaixo de ' + num(R.sonoBaixo) + ' h a recuperação e a fome pioram. É o ajuste mais barato do plano.');
     // check-in: energia ou fome no chão por duas semanas, com o peso andando, pede um déficit menor
@@ -806,5 +809,5 @@
     return L.join('\n');
   }
   g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
-    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
+    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana, parado, sumiu};
 })(typeof window !== 'undefined' ? window : globalThis);

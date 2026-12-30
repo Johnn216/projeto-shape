@@ -46,3 +46,6 @@
 .ge-rec{list-style:none;margin:0;padding:0}.ge-rec li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 /* Montar por objetivo é um cartão só: em tela larga fica numa coluna, com o título em cima. */
 @media (min-width:1360px){#app[data-tela="plano"]:not(.editando)>.col.ge{columns:auto;max-width:760px}}
+/* treinos do plano em uso: uma linha por treino, com a cor dele */
+.pt-ts .pl:first-child>.sec{border-top:0}
+.pt-ts .pt-cor{flex:none;width:18px;height:18px;border-radius:50%;border:5px solid var(--pc)}

@@ -1,5 +1,5 @@
 // Telas de planos: cartão do plano em uso, planos guardados, programas prontos, prévia e arquivo para enviar.
-// PT.cartao() e PT.treinos() entram na aba Plano; PT.tela() toma a aba quando há programa ou prévia aberta (E.ui.pt); PT.botaoSessao(id) vai em qualquer treino feito.
+// PT.cartao() (semana e treinos) e PT.secoes() entram na aba Plano; PT.tela() toma a aba quando há programa ou prévia aberta (E.ui.pt); PT.botaoSessao(id) vai em qualquer treino feito.
 (function (g) {
   'use strict';
   const N = g.N, T = g.T, PL = g.PL, U = N.U, {esc, fmtData} = U, d = g.document;
@@ -13,19 +13,32 @@
   const topo = (titulo, volta) => `<header class="pt-topo"><button type="button" class="pt-v" data-pt="${volta}" aria-label="Voltar">${VOLTA}</button><h1 tabindex="-1">${esc(titulo)}</h1></header>`;
 
   // ---------- aba Plano ----------
+  const diasDoTreino = (pl, id) => [1, 2, 3, 4, 5, 6, 0].filter(w => { const x = N.por('tb_plano_dia', pl.plano_id, w); return x && x.treino_id === id; });
+  // Cada treino é uma linha com os dias dele; tocar abre os exercícios.
+  function treinos() {
+    const pl = T.plano(); return T.treinos().map((t, i) => { const ex = T.prescricao(t.treino_id), ds = diasDoTreino(pl, t.treino_id);
+      return `<div class="pl t-${app().corDe(t)}">${g.AJ.secao({id: 'treino-' + t.treino_id, antes: '<i class="pt-cor" aria-hidden="true"></i>', titulo: t.nome, valor: (ds.length ? ds.map(w => U.DIAS3[w].toLowerCase()).join(', ') : 'sem dia marcado') + ' · ' + quantos(ex.length, 'exercício', 'exercícios'),
+        corpo: `${t.foco ? `<p class="nota">${esc(t.foco)}</p>` : ''}<div class="rolagem"><table class="tab"><tbody>${linhasEx(ex)}</tbody></table></div><div class="acoes">${b('dup-treino', 'Duplicar', {sm: 1, at: `data-ti="${i}" aria-label="Duplicar ${esc(t.nome)}"`, off: T.treinos().length >= PL.LIM.treinos})}${b('enviar', 'Enviar', {sm: 1, at: `data-ti="${i}" aria-label="Enviar ${esc(t.nome)}"`})}</div>`})}</div>`; }).join('');
+  }
   function cartao() {
-    const pl = T.plano(), guarda = PL.temGuardados(), xs = PL.guardados(), meu = pl && xs.find(x => PL.emUso(x.plano_guardado_id)), tem = !!T.treinos().length;
+    const pl = T.plano(), tem = !!T.treinos().length;
+    return `<section class="card" id="pt-plano"><div class="cab"><h2>${esc(pl ? pl.nome : 'Seu plano')}</h2><span class="nota">${pl ? 'desde ' + fmtData(pl.vigente_desde) : ''}</span></div>
+      ${ui().ptErro ? `<p class="av bad" role="alert">${esc(ui().ptErro)}</p>` : ''}${tem ? app().semana(U.hoje()) + `<div class="pt-ts">${treinos()}</div>` : ''}
+      <div class="acoes"><button type="button" class="btn${tem || !g.IN.semTreino() ? ' pri' : ''}" data-a="ed-abrir">${tem ? 'Editar plano' : 'Montar meu treino'}</button>${b('programas', 'Programas prontos')}</div></section>`;
+  }
+  function secoes() {
+    const xs = PL.guardados(), tem = !!T.treinos().length, S = g.AJ.secao;
+    return [S({id: 'outro-plano', titulo: 'Trocar de plano', valor: 'Achar o que combina com você', corpo: `<div id="in-plano"><p class="nota">Responda quatro perguntas e veja os programas mais indicados para o seu objetivo, ou deixe o app montar um com o tempo e o equipamento que você tem.</p><div class="acoes">${g.IN.semTreino() ? '' : '<button type="button" class="btn" data-a="in-abre">Achar meu programa</button>'}${g.GE.botaoMontar()}</div></div>`}),
+      S({id: 'guardados', titulo: 'Planos guardados', valor: xs.length ? quantos(xs.length, 'plano', 'planos') : 'Nenhum ainda', corpo: guardados()}),
+      S({id: 'enviar-plano', titulo: 'Enviar ou receber plano', valor: 'Por arquivo, sem as suas cargas', corpo: `<p class="nota">Enviar gera um arquivo que outra pessoa abre no app dela. Vão os exercícios, as séries e as notas; as suas cargas não vão.</p><div class="acoes">${tem ? b('enviar', 'Enviar plano') : ''}${b('arquivo', 'Abrir arquivo recebido')}</div>`})];
+  }
+  function guardados() {
+    const guarda = PL.temGuardados(), xs = PL.guardados(), pl = T.plano(), meu = pl && xs.find(x => PL.emUso(x.plano_guardado_id)); if (!guarda) return '';
     const linha = r => { const id = `data-id="${esc(r.plano_guardado_id)}"`, uso = PL.emUso(r.plano_guardado_id); return `<div class="pt-l"><button type="button" class="pt-a" data-pt="ver" ${id}><b>${esc(r.nome)}</b><span class="nota">${resumo(r.conteudo)}</span></button>${uso ? '<span class="pill good">em uso</span>' : b('usar', 'Usar', {sm: 1, at: id + ` aria-label="Usar ${esc(r.nome)}"`})}</div>`; };
     const pastas = Array.from(new Set(xs.map(x => x.pasta || ''))).sort((p, q) => p.localeCompare(q, 'pt-BR'));
-    return `<section class="card" id="pt-plano"><div class="cab"><h2>${esc(pl ? pl.nome : 'Seu plano')}</h2><span class="nota">${pl ? 'desde ' + fmtData(pl.vigente_desde) : ''}</span></div>
-      ${ui().ptErro ? `<p class="av bad" role="alert">${esc(ui().ptErro)}</p>` : ''}
-      <div class="acoes"><button type="button" class="btn pri" data-a="ed-abrir">Montar meu treino</button>${g.GE.botaoMontar()}${b('programas', 'Programas prontos')}</div>
-      <div class="acoes">${guarda && tem && !meu ? b('guardar-uso', 'Guardar este plano', {sm: 1}) : ''}${tem ? b('enviar', 'Enviar plano', {sm: 1}) : ''}${b('arquivo', 'Abrir arquivo recebido', {sm: 1})}</div>
-      <p class="nota">Enviar gera um arquivo que outra pessoa abre no app dela. Vão os exercícios, as séries e as notas; as suas cargas não vão.</p></section>
-      ${xs.length ? `<section class="card" id="pt-guardados"><div class="cab"><h2>Planos guardados</h2><span class="nota">${xs.length}</span></div><p class="nota">Trocar de plano não apaga nada: o histórico e as cargas continuam, e o plano de agora fica aqui para você voltar.</p>${pastas.map(p => `${p ? `<h3 class="rot pt-pasta">${esc(p)}</h3>` : ''}<div>${xs.filter(x => (x.pasta || '') === p).map(linha).join('')}</div>`).join('')}</section>` : ''}`;
+    return `<div id="pt-guardados"><p class="nota">Trocar de plano não apaga nada: o histórico e as cargas continuam, e o plano de agora fica aqui para você voltar.</p>${pastas.map(p => `${p ? `<h3 class="rot pt-pasta">${esc(p)}</h3>` : ''}<div>${xs.filter(x => (x.pasta || '') === p).map(linha).join('')}</div>`).join('')}${T.treinos().length && !meu ? `<div class="acoes">${b('guardar-uso', 'Guardar o plano de agora')}</div>` : ''}</div>`;
   }
   const linhasEx = xs => xs.map((e, i) => { const gr = e.grupo_superserie; return `<tr${gr != null ? ' class="pt-ss"' : ''}><td>${i + 1}. ${e.exercicio_id && N.por('tb_exercicio', e.exercicio_id) ? g.EX.link(e.exercicio_id) : e.catalogo_id ? g.EX.link('cat:' + e.catalogo_id, e.nome) : esc(e.nome)}${gr != null && !(xs[i - 1] && xs[i - 1].grupo_superserie === gr) ? ' <span class="pill">supersérie</span>' : ''}${e.observacao ? `<span class="nota">${esc(e.observacao)}</span>` : ''}</td><td class="n">${esc(PL.alvoTxt(e))}</td></tr>`; }).join('');
-  const treinos = () => T.treinos().map((t, i) => `<section class="card pl t-${app().corDe(t)}"><h3><i></i>${esc(t.nome)}</h3><p class="nota">${esc(t.foco || '')}</p><div class="rolagem"><table class="tab"><tbody>${linhasEx(T.prescricao(t.treino_id))}</tbody></table></div><div class="acoes">${b('dup-treino', 'Duplicar', {sm: 1, at: `data-ti="${i}" aria-label="Duplicar ${esc(t.nome)}"`, off: T.treinos().length >= PL.LIM.treinos})}${b('enviar', 'Enviar', {sm: 1, at: `data-ti="${i}" aria-label="Enviar ${esc(t.nome)}"`})}</div></section>`).join('');
 
   // ---------- programas prontos ----------
   // Primeiro o objetivo, depois os programas dele. f.obj: vazio = escolher o objetivo, 'todos' = lista inteira.
@@ -129,5 +142,5 @@
   }
   // Abre a prévia de um programa de qualquer tela. volta: 'programas' ou 'fecha' (padrão).
   function abre(id, volta) { const x = PL.programa(id), A = app(); if (!x) return; ui().pt = {tela: 'previa', origem: 'programa', id, conteudo: x.conteudo, volta: volta || 'fecha', f: ui().ptF || {}}; if (A.E.tab !== 'plano') location.hash = 'plano'; else pinta(true); }
-  g.PT = {cartao, treinos, tela, botaoSessao, envia, recebe, abre};
+  g.PT = {cartao, secoes, tela, botaoSessao, envia, recebe, abre};
 })(typeof window !== 'undefined' ? window : globalThis);
