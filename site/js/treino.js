@@ -106,7 +106,7 @@
   const recordesDe = x => g.CL && !RT.aquec(x) ? g.CL.recordesDaSerie(x.serie_id) : [];
   function degraus(f, txt, passo, rot, max, nome, kgAtual) {
     return `<div class="stp" data-f="${f}" data-p="${passo}" data-max="${max}"><button type="button" class="stp-b" data-stp="-1" aria-label="Menos ${kg(passo)} ${nome}">−</button>
-      <label><input type="text" inputmode="${f === 'r' ? 'numeric' : 'decimal'}" autocomplete="off" enterkeyhint="done" data-tr="${f}"${kgAtual == null ? '' : ` data-kg="${kgAtual}"`} value="${esc(txt)}" placeholder="0" aria-label="${nome}"><span>${rot}</span></label>
+      <label><input type="text" inputmode="${f === 'r' ? 'numeric' : 'decimal'}" autocomplete="off" enterkeyhint="done" data-tr="${f}"${kgAtual == null ? '' : ` data-kg="${kgAtual}"`} value="${esc(txt)}"${g.PECAS.cabe(txt)} placeholder="0" aria-label="${nome}"><span>${rot}</span></label>
       <button type="button" class="stp-b" data-stp="1" aria-label="Mais ${kg(passo)} ${nome}">+</button></div>`;
   }
   const rotTempo = t => t != null && t >= 60 ? 'min' : 'segundos';

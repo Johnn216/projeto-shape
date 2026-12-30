@@ -1,5 +1,5 @@
 -- 014_trabalho_em_conjunto
--- Quando duas pessoas cuidam do mesmo aluno (uma do treino, outra da dieta): cada uma sabe quem é a outra, recebe aviso quando a outra publica algo novo,
+-- Quando duas pessoas cuidam do mesmo aluno (uma do treino, outra da dieta): cada uma sabe quem é a outra, recebe aviso quando o aluno começa a usar algo novo da outra,
 -- e o aluno passa o treino ou a dieta de uma para a outra num passo só, ao aceitar o convite.
 -- Depende da 010 e da 013. Nenhuma função, tabela, política ou permissão que já existe muda, só o texto de uma permissão.
 -- Testes: banco/testes/testes_trabalho_em_conjunto.sql. Desfazer: banco/desfazer/014_trabalho_em_conjunto.sql.
@@ -41,8 +41,9 @@ end $$;
 
 -- Uma linha por aluno que liberou a conversa.
 -- colegas: [{nome, papel, apresentacao, monta: ['treino', 'dieta']}], só quem também conversa na equipe.
--- mudancas: a prescrição publicada de um colega, por tipo: [{tipo, autor_nome, publicada_em, resposta, nova, agora, antes}]. agora e antes = fn_numeros; antes é a última que o aluno aplicou.
--- nova: publicada depois do começo do vínculo e da última vez que a pessoa viu. Renovar sem mudar nada não é novidade.
+-- mudancas: por tipo, a última que o aluno aplicou, se é de um colega: [{tipo, autor_nome, aplicada_em, nova, agora, antes}]. agora e antes = fn_numeros; antes é a aplicada anterior.
+-- A que o aluno recusou ou ainda não aplicou não aparece: nada mudou para ele.
+-- nova: aplicada depois do começo do vínculo e da última vez que a pessoa viu. Renovar sem mudar nada não é novidade.
 create function public.fn_prof_equipe() returns table (aluno_id uuid, colegas jsonb, mudancas jsonb) language plpgsql security definer set search_path to '' as $$
 #variable_conflict use_column
 declare v_uid uuid := privado.fn_eu(); v record; c jsonb; m jsonb; p record; a jsonb; v_ver uuid;
@@ -53,20 +54,20 @@ begin
         'monta', (select coalesce(jsonb_agg(t.tipo order by t.tipo desc), '[]') from (values ('treino'), ('dieta')) t(tipo) where privado.fn_vinculo_com(o.profissional_id, o.aluno_id, t.tipo || '.prescrever') = o.vinculo_id)) order by o.iniciado_em), '[]') into c
       from privado.tb_vinculo o where o.aluno_id = v.aluno_id and o.profissional_id <> v_uid and o.encerrado_em is null and privado.fn_vinculo_com(o.profissional_id, o.aluno_id, 'equipe.conversar') = o.vinculo_id;
     m := '[]';
-    for p in select r.tipo, r.autor_nome, r.publicada_em, r.resposta, r.conteudo from privado.tb_prescricao r
-        where r.aluno_id = v.aluno_id and r.situacao = 'publicada' and r.autor_id <> v_uid and privado.fn_vinculo_com(r.autor_id, r.aluno_id, 'equipe.conversar') is not null order by r.publicada_em desc loop
+    for p in select r.* from (select distinct on (y.tipo) y.tipo, y.autor_id, y.autor_nome, y.publicada_em, y.respondida_em, y.conteudo from privado.tb_prescricao y where y.aluno_id = v.aluno_id and y.resposta = 'aplicada' order by y.tipo, y.publicada_em desc) r
+        where r.autor_id <> v_uid and privado.fn_vinculo_com(r.autor_id, v.aluno_id, 'equipe.conversar') is not null order by r.respondida_em desc loop
       a := (select r.conteudo from privado.tb_prescricao r where r.aluno_id = v.aluno_id and r.tipo = p.tipo and r.resposta = 'aplicada' and r.publicada_em < p.publicada_em order by r.publicada_em desc limit 1);
       v_ver := privado.fn_vinculo_com(v_uid, v.aluno_id, p.tipo || '.ver');
       if v_ver is not null then perform privado.fn_anota_acesso(v_ver, p.tipo || '.ver'); end if;
-      m := m || jsonb_build_object('tipo', p.tipo, 'autor_nome', p.autor_nome, 'publicada_em', p.publicada_em, 'resposta', p.resposta,
-        'nova', p.publicada_em > greatest(v.iniciado_em, v.visto_em) and p.conteudo is distinct from a,
+      m := m || jsonb_build_object('tipo', p.tipo, 'autor_nome', p.autor_nome, 'aplicada_em', p.respondida_em,
+        'nova', p.respondida_em > greatest(v.iniciado_em, v.visto_em) and p.conteudo is distinct from a,
         'agora', case when v_ver is not null then privado.fn_numeros(p.tipo, p.conteudo) end, 'antes', case when v_ver is not null then privado.fn_numeros(p.tipo, a) end);
     end loop;
     if c <> '[]' or m <> '[]' then aluno_id := v.aluno_id; colegas := c; mudancas := m; return next; end if;
   end loop;
 end $$;
 
--- p_ate: a publicação mais nova que apareceu na tela. O que sair depois continua como novo.
+-- p_ate: a mudança mais nova que apareceu na tela (aplicada_em). O que o aluno aplicar depois continua como novo.
 create function public.fn_equipe_vista(p_ate timestamptz, p_aluno uuid) returns void language plpgsql security definer set search_path to '' as $$
 declare v_uid uuid := privado.fn_eu();
 begin

@@ -2,6 +2,7 @@
 // PECAS.icone('agua')            o traço, na cor do texto
 // PECAS.disco('agua')            o traço dentro de um disco, para abrir uma linha
 // PECAS.medidor({valor, meta, estado, rotulo, dentro})  a anilha que enche conforme se chega à meta. estado: '', 'good', 'warn'
+// PECAS.cabe('102,5')         style com a largura do número: a letra encolhe até ele caber no campo (.stp e .tile, pecas.css)
 (function () {
   'use strict';
   const ICONES = {
@@ -65,5 +66,13 @@
     const p = o.meta > 0 ? Math.max(0, Math.min(100, o.valor / o.meta * 100)) : 0;
     return `<span class="medidor ${esc(o.estado || '')}"${o.rotulo ? ` role="img" aria-label="${esc(o.rotulo)}"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="m-t" cx="50" cy="50" r="42"/>${p > 0 ? `<circle class="m-v" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${p.toFixed(1)} 100"/>` : ''}</svg>${o.dentro ? `<span class="m-d">${o.dentro}</span>` : ''}</span>`;
   }
-  window.PECAS = {icone, disco, daSecao, medidor, ICONES, SECAO};
+  // Largura do número na letra dos números, em em: algarismo 0,485, sinal de pontuação 0,29. Campo vazio conta como um "0,0".
+  const larg = v => { const s = String(v == null ? '' : v); let n = 0; for (const c of s) n += /[.,:]/.test(c) ? 0.29 : 0.485; return Math.max(1.26, n).toFixed(2); };
+  const cabe = v => ` style="--n:${larg(v)}"`;
+  if (window.document && document.addEventListener) {
+    const mede = el => { if (el && el.style && el.style.getPropertyValue('--n')) el.style.setProperty('--n', larg(el.value)); };
+    document.addEventListener('input', ev => mede(ev.target));
+    document.addEventListener('change', ev => { const el = ev.target; requestAnimationFrame(() => mede(el)); });      // quem corrige o valor digitado faz isso no mesmo aviso
+  }
+  window.PECAS = {icone, disco, daSecao, medidor, cabe, ICONES, SECAO};
 })();

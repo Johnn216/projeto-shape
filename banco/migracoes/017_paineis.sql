@@ -1,7 +1,10 @@
 -- 017_paineis
 -- Os painéis de quem monta treino, dieta ou os dois: o resumo da semana de cada aluno, e as decisões prontas que o profissional aprova, muda ou recusa.
 -- Depende da 010. Não depende da 013, 014 nem 015 e não redefine nada delas. As contas das decisões são feitas no app (site/js/decisoes.js); aqui fica só a resposta.
--- Nenhuma tabela, política ou permissão das contas muda. Testes: banco/testes/testes_paineis.sql. Desfazer: banco/desfazer/017_paineis.sql.
+-- Nenhuma tabela, política ou permissão das contas muda, só o texto de uma permissão. Testes: banco/testes/testes_paineis.sql. Desfazer: banco/desfazer/017_paineis.sql.
+
+-- O aluno lê isto antes de liberar: o painel mostra as datas de pausa a quem vê os treinos feitos.
+update privado.tb_permissao set descricao = 'Treinos, cargas, cardio e as notas que você escreve neles. E os dias em pausa, sem o motivo.' where permissao_id = 'execucao.ver';
 
 -- ---------- o que o profissional já respondeu: a mesma decisão não volta no outro aparelho ----------
 -- chave: 'kcal', 'dor:ombro', 'contato:7'. Vale a última resposta. Some quando o acompanhamento termina: a chave pode dizer onde dói.
@@ -32,7 +35,7 @@ end $$;
 
 -- ---------- a semana de todos os alunos, numa ida só ----------
 -- Só o que cada aluno liberou; o resto vem vazio. dias_plano: dias da semana do plano em uso (0 = domingo). treinos: dias com treino concluído em 28 dias.
--- comida: soma de cada dia anotado em 14 dias. peso: média dos últimos 7 dias e a de quatro semanas atrás. ultimo_recado: o último que quem pergunta escreveu. pausas: para quem vê os treinos feitos, para uma pausa não parecer falta.
+-- comida: soma de cada dia anotado em 14 dias. peso: média dos últimos 7 dias e a de quatro semanas atrás. ultimo_recado: o último que quem pergunta escreveu. decisoes: as de dor só com saude.ver, porque a chave diz onde dói. pausas: para quem vê os treinos feitos, para uma pausa não parecer falta.
 create function public.fn_prof_painel() returns table (aluno_id uuid, dias_plano integer[], treinos date[], comida jsonb, metas jsonb, peso jsonb, ultimo_recado timestamptz, decisoes jsonb, pausas jsonb)
 language plpgsql security definer set search_path to '' as $$
 #variable_conflict use_column
@@ -65,7 +68,7 @@ begin
         from public.tb_medicao m where m.usuario_id = v.aluno_id and m.indicador_id = 'peso_kg' and m.data_medicao > v_hoje - 35 and m.data_medicao <= v_hoje) ps on 'corpo.ver' = any (pm.lista)
       left join lateral (select max(r.criado_em) as ultimo from privado.tb_recado_equipe r where r.aluno_id = v.aluno_id and r.autor_id = v_uid) rc on 'equipe.conversar' = any (pm.lista)
       left join lateral (select coalesce(jsonb_agg(jsonb_build_object('chave', d.chave, 'resposta', d.resposta, 'em', d.decidida_em)), '[]') as lista from privado.tb_decisao d
-        where d.autor_id = v_uid and d.aluno_id = v.aluno_id and d.decidida_em > now() - interval '60 days') dc on true
+        where d.autor_id = v_uid and d.aluno_id = v.aluno_id and d.decidida_em > now() - interval '60 days' and (d.chave not like 'dor:%' or 'saude.ver' = any (pm.lista))) dc on true
     where v.profissional_id = v_uid and v.encerrado_em is null;
 end $$;
 
@@ -88,10 +91,11 @@ end $$;
 -- p_titulo: o nome da dieta leva as calorias, que mudam junto. Sem ele, fica o nome de antes.
 create function public.fn_prescricao_ajustar(p_aluno uuid, p_tipo text, p_base uuid, p_conteudo jsonb, p_recado text, p_valida_ate date, p_chave text, p_titulo text default null) returns uuid
 language plpgsql security definer set search_path to '' as $$
-declare v_uid uuid := privado.fn_eu(); v_vinc privado.tb_vinculo%rowtype; v privado.tb_prescricao%rowtype; v_nova uuid; v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
+declare v_uid uuid := privado.fn_eu(); v_porta uuid; v_vinc privado.tb_vinculo%rowtype; v privado.tb_prescricao%rowtype; v_nova uuid; v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
   if p_tipo is null or p_tipo not in ('treino', 'dieta') then raise exception 'Você não tem acesso a isto.' using errcode = '42501'; end if;
-  select * into v_vinc from privado.tb_vinculo where vinculo_id = privado.fn_exige(p_aluno, p_tipo || '.prescrever');
+  v_porta := privado.fn_exige(p_aluno, p_tipo || '.prescrever');
+  select * into v_vinc from privado.tb_vinculo where vinculo_id = v_porta;
   if p_valida_ate is null or p_valida_ate not between v_hoje and v_hoje + 365 then raise exception 'Validade fora do prazo aceito.' using errcode = '22023'; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_aluno::text || p_tipo, 0));
   select * into v from privado.tb_prescricao where aluno_id = p_aluno and tipo = p_tipo and autor_id = v_uid and situacao = 'publicada' for update;
