@@ -77,8 +77,12 @@ begin
   res := res || (case when x = '0' then 'ok    ' else 'FALHA ' end || '21 quem não monta mais a dieta não gera aviso de vencimento');
 
   -- 22: de quem é a dieta em uso (o app não mexe nas calorias dela)
-  q := $q$select public.fn_aluno_novidades()->>'dieta_de'$q$; x := pg_temp.como(ana, q); update privado.tb_vinculo_permissao set permissao_id = 'saude.ver' where vinculo_id = vn and permissao_id = 'dieta.prescrever'; y := coalesce(pg_temp.como(ana, q), 'nada'); update privado.tb_vinculo_permissao set permissao_id = 'dieta.prescrever' where vinculo_id = vn and permissao_id = 'saude.ver'; z := coalesce(pg_temp.como(bia, q), 'nada');
-  res := res || (case when x = vn::text and y = 'nada' and z = 'nada' then 'ok    ' else 'FALHA ' end || '22 a dieta aplicada aponta quem a escreveu só enquanto essa pessoa pode montar a dieta');
+  q := $q$select public.fn_aluno_novidades()->>'dieta_de'$q$; perform pg_temp.como(ana, format('select public.fn_dieta_usar(%L)', pid)); x := pg_temp.como(ana, q); update privado.tb_vinculo_permissao set permissao_id = 'saude.ver' where vinculo_id = vn and permissao_id = 'dieta.prescrever'; y := coalesce(pg_temp.como(ana, q), 'nada'); update privado.tb_vinculo_permissao set permissao_id = 'dieta.prescrever' where vinculo_id = vn and permissao_id = 'saude.ver'; z := coalesce(pg_temp.como(bia, q), 'nada');
+  res := res || (case when x = vn::text and y = 'nada' and z = 'nada' then 'ok    ' else 'FALHA ' end || '22 a dieta em uso aponta quem a escreveu só enquanto essa pessoa pode montar a dieta');
+
+  -- 23: o aluno diz qual dieta está em uso
+  perform pg_temp.como(ana, 'select public.fn_dieta_usar()'); x := coalesce(pg_temp.como(ana, q), 'nada'); y := pg_temp.como(bia, format('select public.fn_dieta_usar(%L)', pid)); z := coalesce(pg_temp.como(bia, q), 'nada'); perform pg_temp.como(ana, format('select public.fn_dieta_usar(%L)', pid));
+  res := res || (case when x = 'nada' and y = nada and z = 'nada' and pg_temp.como(ana, q) = vn::text and pg_temp.como(ana, $q$select public.fn_aluno_novidades()->>'dieta_id'$q$) = pid then 'ok    ' else 'FALHA ' end || '23 voltar ao cardápio próprio tira a marca, usar de novo devolve, e a dieta alheia é recusada');
 
   -- 15 e 16: cardápio de antes
   for i in 1..7 loop q := gen_random_uuid()::text; perform pg_temp.como(ana, format('select public.fn_cardapio_guardar(%L, %L)', q, format('{"itens":[],"n":%s}', i))); perform pg_temp.como(ana, format('select public.fn_cardapio_guardar(%L, %L)', q, '{"itens":[],"n":99}')); update privado.tb_cardapio_guardado set guardado_em = now() - make_interval(mins => 10 - i) where cardapio_guardado_id = q::uuid; end loop;

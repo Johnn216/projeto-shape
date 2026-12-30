@@ -1,5 +1,5 @@
 -- 013_area_do_aluno
--- O que falta no banco para o lado do aluno: a ficha inicial, o aviso de novidade (treino, dieta ou recado) e o cardápio que saiu quando uma dieta entrou.
+-- O que falta no banco para o lado do aluno: a ficha inicial, o aviso de novidade (treino, dieta ou recado), a dieta que está em uso e o cardápio que saiu quando ela entrou.
 -- Depende da 010. Segue a mesma regra: tabelas no esquema privado, sem política, e tudo por função que confere papel, vínculo e permissão.
 -- Nenhuma tabela, política ou permissão das contas muda. Testes: banco/testes/testes_area_do_aluno.sql. Desfazer: banco/desfazer/013_area_do_aluno.sql.
 
@@ -26,8 +26,14 @@ create table privado.tb_cardapio_guardado (
   guardado_em timestamptz not null default now()
 );
 create index ix_cardapio_guardado on privado.tb_cardapio_guardado (usuario_id, guardado_em desc);
+-- A dieta de profissional que o aluno está usando. Sem linha, o cardápio é dele: nunca aplicou uma ou voltou ao de antes.
+create table privado.tb_dieta_em_uso (
+  aluno_id uuid primary key references auth.users (id) on delete cascade,
+  prescricao_id uuid not null references privado.tb_prescricao (prescricao_id) on delete cascade
+);
+create index ix_dieta_em_uso on privado.tb_dieta_em_uso (prescricao_id);
 do $$ declare t text; begin
-  foreach t in array array['tb_ficha', 'tb_recado_lido', 'tb_cardapio_guardado'] loop
+  foreach t in array array['tb_ficha', 'tb_recado_lido', 'tb_cardapio_guardado', 'tb_dieta_em_uso'] loop
     execute format('alter table privado.%I enable row level security', t);
     execute format('revoke all on table privado.%I from public, anon, authenticated', t);
   end loop;
@@ -74,9 +80,9 @@ create function public.fn_aluno_novidades() returns jsonb language sql stable se
       and r.criado_em > coalesce((select l.lido_em from privado.tb_recado_lido l where l.usuario_id = eu.id and l.aluno_id = eu.id), '-infinity')),
     'pendentes', coalesce((select jsonb_agg(jsonb_build_object('prescricao_id', p.prescricao_id, 'tipo', p.tipo, 'titulo', p.titulo, 'autor_nome', p.autor_nome, 'publicada_em', p.publicada_em) order by p.publicada_em desc)
       from privado.tb_prescricao p where p.aluno_id = eu.id and p.situacao = 'publicada' and p.resposta is null), '[]'),
-    -- o vínculo de quem escreveu a última dieta aplicada, enquanto ainda pode prescrever: o app não mexe sozinho nas calorias dela
-    'dieta_de', (select privado.fn_vinculo_com(p.autor_id, p.aluno_id, 'dieta.prescrever') from privado.tb_prescricao p
-      where p.aluno_id = eu.id and p.tipo = 'dieta' and p.resposta = 'aplicada' order by p.respondida_em desc limit 1),
+    -- o vínculo de quem escreveu a dieta em uso, enquanto ainda pode prescrever: o app não mexe sozinho nas calorias dela
+    'dieta_de', (select privado.fn_vinculo_com(p.autor_id, p.aluno_id, 'dieta.prescrever') from privado.tb_dieta_em_uso d join privado.tb_prescricao p on p.prescricao_id = d.prescricao_id where d.aluno_id = eu.id),
+    'dieta_id', (select d.prescricao_id from privado.tb_dieta_em_uso d where d.aluno_id = eu.id),
     -- em uso, vencendo em até cinco dias ou vencida, só enquanto quem escreveu ainda acompanha
     'vencem', coalesce((select jsonb_agg(jsonb_build_object('prescricao_id', p.prescricao_id, 'tipo', p.tipo, 'titulo', p.titulo, 'autor_nome', p.autor_nome, 'valida_ate', p.valida_ate) order by p.valida_ate)
       from privado.tb_prescricao p where p.aluno_id = eu.id and p.situacao = 'publicada' and p.resposta = 'aplicada' and p.valida_ate <= current_date + 5 and privado.fn_vinculo_com(p.autor_id, p.aluno_id, p.tipo || '.prescrever') is not null), '[]'))
@@ -98,7 +104,15 @@ begin
   insert into privado.tb_recado_lido (usuario_id, aluno_id, lido_em) values (v_uid, v_aluno, v_ate) on conflict (usuario_id, aluno_id) do update set lido_em = greatest(tb_recado_lido.lido_em, excluded.lido_em);
 end $$;
 
--- ---------- cardápio de antes ----------
+-- ---------- cardápio de antes e dieta em uso ----------
+-- Vazio = o aluno voltou a um cardápio próprio. Só vale dieta que foi publicada para ele, mesmo que já substituída.
+create function public.fn_dieta_usar(p_id uuid default null) returns void language plpgsql security definer set search_path to '' as $$
+declare v_uid uuid := privado.fn_eu();
+begin
+  if p_id is null then delete from privado.tb_dieta_em_uso where aluno_id = v_uid; return; end if;
+  if not exists (select 1 from privado.tb_prescricao p where p.prescricao_id = p_id and p.aluno_id = v_uid and p.tipo = 'dieta' and p.situacao <> 'rascunho') then raise exception 'Você não tem acesso a isto.' using errcode = '42501'; end if;
+  insert into privado.tb_dieta_em_uso (aluno_id, prescricao_id) values (v_uid, p_id) on conflict (aluno_id) do update set prescricao_id = excluded.prescricao_id;
+end $$;
 create function public.fn_cardapio_guardar(p_id uuid, p_conteudo jsonb) returns void language plpgsql security definer set search_path to '' as $$
 declare v_uid uuid := privado.fn_eu();
 begin
@@ -110,7 +124,7 @@ create function public.fn_cardapios_guardados() returns table (cardapio_guardado
 $$;
 
 do $$ declare f regprocedure; begin
-  for f in select p.oid::regprocedure from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('fn_ficha', 'fn_ficha_salvar', 'fn_ficha_aluno', 'fn_aluno_novidades', 'fn_prof_recados_novos', 'fn_equipe_lido', 'fn_cardapio_guardar', 'fn_cardapios_guardados') loop
+  for f in select p.oid::regprocedure from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('fn_ficha', 'fn_ficha_salvar', 'fn_ficha_aluno', 'fn_aluno_novidades', 'fn_prof_recados_novos', 'fn_equipe_lido', 'fn_cardapio_guardar', 'fn_cardapios_guardados', 'fn_dieta_usar') loop
     execute format('revoke all on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated', f);
   end loop;
