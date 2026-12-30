@@ -68,6 +68,7 @@ test('só o Treinador diz que a força caiu: conta nova em outro arquivo não pa
   assert.deepEqual(usos(/T\.e1rm\b/g), {'classificacao.js': 2, 'evolucao.js': 4, 'historico.js': 1, 'imagem.js': 1, 'registros.js': 1}, 'força estimada fora do Treinador só para recorde, gráfico, melhor série e a comparação entre noites longas e curtas (registros.js), que não diz que a força caiu. ' + dica);
   assert.deepEqual(usos(/repeticoes( \|\| 0)?\)? \/ 30/g), {'classificacao.js': 1, 'treinador.js': 2}, 'fórmula da força. ' + dica);
   assert.deepEqual(usos(/classe = 'caindo'/g), {'classificacao.js': 1}, dica); assert.match(ler('js/classificacao.js'), /if \(quedaPct != null\) \{ o\.classe = 'caindo'/);
-  assert.deepEqual(Object.keys(usos(/for[çc]a (est[áa] )?(caindo|caiu)/gi)), ['treinador.js'], dica);
+  // A Evolução só repete em palavras o veredito do Treinador (EV.resposta): uma vez, e a partir de T.veredito.
+  const diz = usos(/for[çc]a (est[áa] )?(caindo|caiu)/gi); assert.deepEqual(Object.keys(diz), ['evolucao.js', 'treinador.js'], dica); assert.equal(diz['evolucao.js'], 1, dica); assert.match(ler('js/evolucao.js'), /function resposta\(h\) \{[^\n]*\n[^\n]*v = T\.veredito\(/);
   assert.deepEqual(usos(/T\.(variacao|quedas|entreTreinos|capacidades)\(/g), {'classificacao.js': 3}, dica);
 });

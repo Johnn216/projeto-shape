@@ -168,11 +168,11 @@ test('tela acesa: o interruptor dos Ajustes liga e desliga a preferência que o 
 
 test('compartilhar: o relatório sai pelo menu do aparelho; onde não há menu, o botão nem aparece', async () => {
   const t = await abre({antes: () => { Object.defineProperty(navigator, 'share', {configurable: true, value: async d => { window.__enviado = d; }}); }}); await cadastra(t.pag);
-  await vai(t.pag, 'evolucao'); await t.pag.click('#app [data-pwa="compartilhar"]');
+  await vai(t.pag, 'evolucao'); await t.pag.click('[data-a="ev-sec"][data-v="relatorio"]'); await t.pag.click('#app [data-pwa="compartilhar"]');
   const d = await t.pag.evaluate(() => window.__enviado);
   assert.match(d.title, /Relatório/); assert.ok(d.text.length > 80, 'o texto do relatório foi junto');
   const s = await abre({antes: () => { Object.defineProperty(navigator, 'share', {configurable: true, value: undefined}); }}); await cadastra(s.pag);
-  await vai(s.pag, 'evolucao'); assert.equal(await s.pag.locator('#app [data-pwa="compartilhar"]').count(), 0); assert.equal(await s.pag.locator('#app [data-a="copiar"]').count(), 1);
+  await vai(s.pag, 'evolucao'); await s.pag.click('[data-a="ev-sec"][data-v="relatorio"]'); assert.equal(await s.pag.locator('#app [data-pwa="compartilhar"]').count(), 0); assert.equal(await s.pag.locator('#app [data-a="copiar"]').count(), 1);
 });
 
 test('atalhos do ícone: cada endereço do manifesto abre direto na aba certa', async () => {
