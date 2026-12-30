@@ -4,7 +4,7 @@
 .al h1:focus{outline:none}
 .al .in-ex{margin-top:0}
 .al .in-segue{margin-top:4px}
-.al-novo{border-width:2px;border-color:var(--accent)}
+.al-novo{box-shadow:inset 0 0 0 2px var(--accent)}
 .al-perms{display:flex;flex-direction:column}
 .al-perms .aj-linha{padding:10px 0}
 .al-perms .aj-linha+.aj-linha{border-top:1px solid var(--line)}

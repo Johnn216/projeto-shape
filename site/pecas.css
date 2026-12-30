@@ -1,0 +1,82 @@
+/* Peças comuns a todas as telas: bloco de abertura, semana, disco com ícone, medidor e movimento.
+   Guia de uso em DESIGN.md. Nenhuma cor fixa: tudo sai das variáveis de tema.css. Carregar por último entre as folhas gerais. */
+
+/* ---------- desenhos usados como máscara (pegam a cor de quem usa) ---------- */
+:root{
+  --ic-seta:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  --ic-certo:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4.5 4.5 8.5-10'/%3E%3C/svg%3E");
+  --ic-sobe:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19.5V5M5.5 11.5 12 5l6.5 6.5'/%3E%3C/svg%3E");
+  --ic-desce:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4.5V19M5.5 12.5 12 19l6.5-6.5'/%3E%3C/svg%3E");
+  --ic-igual:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9.5h14M5 14.5h14'/%3E%3C/svg%3E");
+  /* a anilha cortada em S, a mesma da logo */
+  --ic-anilha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath transform='rotate(-12 50 50)' fill-rule='evenodd' d='M50 4A46 46 0 0 1 88.9 25.5H37.5a6.5 6.5 0 0 0 0 13H94.5A46 46 0 0 1 11.1 74.5H62.5a6.5 6.5 0 0 0 0-13H5.5A46 46 0 0 1 50 4ZM50 43.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13Z'/%3E%3C/svg%3E");
+}
+
+/* ---------- bloco de abertura (Hoje) ----------
+   A cor da anilha do dia toma o topo da tela. É o único bloco de cor cheia: o resto da tela fica quieto. */
+#app[data-tela="hoje"]>.hero{margin:4px auto 0;width:calc(100% - 32px);max-width:588px;padding:22px 20px;border:0;border-radius:24px;background:var(--pb);color:var(--on-b)}
+#app[data-tela="hoje"]>.hero .in{max-width:none;gap:12px}
+#app[data-tela="hoje"]>.hero .eyebrow{color:inherit}
+#app[data-tela="hoje"]>.hero .foco{max-width:30ch;font-size:16px}
+#app[data-tela="hoje"]>.hero .btn{background:rgb(255 255 255/.18);border-color:transparent;color:inherit}
+#app[data-tela="hoje"]>.hero .btn.pri{background:var(--on-b);color:#14171A;min-height:52px;padding:0 24px;font-size:17px}
+#app[data-tela="hoje"]>.hero .anilha{right:-74px;top:auto;bottom:-74px;width:264px;height:264px;margin:0;opacity:.17;background:currentColor;-webkit-mask:var(--ic-anilha) center/contain no-repeat;mask:var(--ic-anilha) center/contain no-repeat}
+.ed-hero .anilha{right:-84px;background:var(--pc);-webkit-mask:var(--ic-anilha) center/contain no-repeat;mask:var(--ic-anilha) center/contain no-repeat}
+#app[data-tela="hoje"]>.hero :focus-visible{outline-color:currentColor}
+
+@media (min-width:700px){#app[data-tela="hoje"]>.hero{max-width:648px;padding:28px}}
+@media (min-width:1080px){#app[data-tela="hoje"]>.hero{max-width:728px;margin-top:22px}}
+@media (min-width:1360px){#app[data-tela="hoje"]>.hero{max-width:1088px}}
+@media (max-width:359.98px){.ed-hero .anilha{right:-120px}}
+
+/* ---------- semana ----------
+   Cheia com ✓ é treino feito. Anel é treino que falta. Tracejado cinza é o que passou sem treino. Ponto é dia livre. */
+.semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:2px -6px 0}
+.semana .dia{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;min-height:0;padding:9px 0 8px;border:0;border-radius:var(--radius);background:none;color:var(--muted);font-size:13px;font-weight:600;cursor:auto}
+.semana .dia>span:first-child{text-transform:capitalize}
+.semana .dia i{position:relative;display:grid;place-items:center;width:32px;height:32px;border-radius:50%;border:4px solid var(--pc)}
+.semana .dia .mini{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600}
+.semana .dia.feito i{background:var(--pb);border-color:var(--pb)}
+.semana .dia.feito i::after{content:"";width:20px;height:20px;background:var(--on-b);-webkit-mask:var(--ic-certo) center/contain no-repeat;mask:var(--ic-certo) center/contain no-repeat}
+.semana .dia.passou i{border:2px dashed var(--muted);opacity:.7}
+.semana .dia.t-descanso:not(.feito) i{border-color:transparent}
+.semana .dia.t-descanso:not(.feito) i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.7}
+.semana .dia.hoje{background:var(--controle);color:var(--ink);font-weight:700}
+.semana .dia.hoje .mini{font-weight:700}
+@media (max-width:359.98px){.semana .dia i{width:28px;height:28px}.semana .dia .mini{font-size:10px}}
+
+/* ---------- acertos entre peças ---------- */
+.eyebrow::first-letter{text-transform:uppercase}
+/* botão solto sobre o fundo da página é uma folha, como os cartões; dentro do cartão ele é neutro */
+:is(.col,.coluna)>.btn:not(.pri,.trn-del){background:var(--surface);box-shadow:var(--relevo)}
+
+/* ---------- ícones ---------- */
+.ic{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.disco{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--controle);color:var(--ink);transition:background-color var(--calmo),color var(--calmo)}
+.disco .ic{width:21px;height:21px}
+:is(.sec[open]>summary,.ev-sb[aria-expanded=true])>.disco{background:var(--accent);color:var(--on-accent)}
+
+/* ---------- medidor: a anilha que enche ---------- */
+.medidor{position:relative;display:inline-grid;place-items:center;flex:none;width:var(--m,76px);height:var(--m,76px)}
+.medidor svg{grid-area:1/1;width:100%;height:100%;transform:rotate(-90deg)}
+.medidor circle{fill:none;stroke-width:12}
+.medidor .m-t{stroke:var(--controle-2)}
+.medidor .m-v{stroke:var(--accent)}
+.medidor.good .m-v{stroke:var(--good)}.medidor.warn .m-v{stroke:var(--warn)}
+.medidor .m-d{grid-area:1/1;display:grid;place-items:center;text-align:center;line-height:1}
+
+/* ---------- movimento ----------
+   Só responde a um gesto: trocar de tela, abrir uma seção, tocar. Nada se mexe sozinho. app.css desliga tudo para quem pede menos movimento. */
+@keyframes ds-tela{from{opacity:0;transform:translateY(6px)}}
+@keyframes ds-enche{from{transform:scaleX(0)}}
+@keyframes ds-gira{from{stroke-dasharray:0 100}}
+@keyframes ds-anilha{from{transform:rotate(-50deg)}}
+#app.chegou>*{animation:ds-tela .2s var(--sai)}
+#app.chegou .barra i{animation:ds-enche .5s var(--sai)}
+#app.chegou .medidor .m-v{animation:ds-gira .6s var(--sai)}
+#app.chegou[data-tela="hoje"]>.hero .anilha{animation:ds-anilha .7s var(--sai)}
+/* o conteúdo da seção aparece na hora, só clareando: transição, e não animação, para não repetir quando a tela é refeita */
+@media (prefers-reduced-motion:no-preference){
+  :root:not([data-movimento="reduzido"]) .sec::details-content{opacity:0;transition:opacity var(--calmo)}
+  :root:not([data-movimento="reduzido"]) .sec[open]::details-content{opacity:1}
+}

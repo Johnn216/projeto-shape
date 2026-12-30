@@ -1,10 +1,10 @@
 /* Rotinas: alvo por série e supersérie no editor, planos guardados, programas prontos e prévia. Só variáveis do tema, nenhuma cor fixa. */
 .ed-ls{display:flex;flex-direction:column;gap:6px;min-width:0}
 .ed-l{display:grid;grid-template-columns:var(--cols) 36px;gap:4px;align-items:center}
-.ed-l input,.ed-l select{width:100%;min-width:0;height:44px;padding:0 3px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);color:var(--ink);font-size:16px;text-align:center;font-variant-numeric:tabular-nums}
+.ed-l input,.ed-l select{width:100%;min-width:0;height:44px;padding:0 3px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);color:var(--ink);font-size:16px;text-align:center;font-variant-numeric:tabular-nums}
 .ed-l select{padding-right:0}
 .ed-l .xb{width:36px;height:44px}.ed-l .xb:disabled{opacity:.3}
-.ed-lt span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:center;white-space:nowrap}
+.ed-lt span{font-size:12px;font-weight:600;color:var(--muted);text-align:center;white-space:nowrap}
 .ed-l.aq input,.ed-l.aq select{color:var(--muted);border-style:dashed}
 .edx-g.ed-so{grid-template-columns:minmax(0,130px)}
 /* exercício em uma linha: a alça arrasta, o toque abre */
@@ -20,8 +20,8 @@
 .edx-t .pill{align-self:flex-start;margin-bottom:2px}
 .edx-c{display:flex;flex-direction:column;gap:10px;padding:2px 0 14px;min-width:0}
 .edx-c .ex-lk{min-height:32px}
-.edx.ss{margin-left:-14px;border-left:4px solid var(--accent);padding-left:10px}
-.edx.leva{z-index:3;background:var(--surface2);outline:2px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.28);border-radius:8px;border-top-color:transparent;user-select:none}
+.edx.ss{margin-left:calc(var(--pad)*-1);border-left:4px solid var(--accent);padding-left:calc(var(--pad) - 4px)}
+.edx.leva{z-index:3;background:var(--surface2);outline:2px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.28);border-radius:var(--radius);border-top-color:transparent;user-select:none}
 .edx.leva .edx-h{cursor:grabbing}
 .edx.pre::before,.edx.pos::after{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:var(--accent);z-index:2}
 .edx.pre::before{top:-2px}.edx.pos::after{bottom:-2px}
@@ -44,7 +44,7 @@
 .pt-o{flex-direction:row;align-items:center;gap:12px}.pt-ot{display:flex;flex-direction:column;gap:2px;min-width:0}
 /* prévia de um programa: semana e como seguir */
 .pt-sem{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.pt-sem li{padding:6px 0;border-radius:6px;background:var(--surface2);color:var(--muted);font-size:13px;text-align:center}
+.pt-sem li{padding:6px 0;border-radius:var(--radius-sm);background:var(--surface2);color:var(--muted);font-size:13px;text-align:center}
 .pt-sem .tem{background:var(--accent);color:var(--on-accent);font-weight:700}
 .pt-seg{margin:0}.pt-seg dt{font-weight:700}.pt-seg dd{margin:2px 0 10px}
 .pt-fontes{margin:8px 0 0;padding-left:18px}.pt-fontes a{color:inherit;display:inline-block;padding:6px 0;overflow-wrap:anywhere}
@@ -57,7 +57,7 @@
 .ge .dia{min-height:44px;padding:0 12px;justify-content:center;text-transform:none}
 .ge .dica .ge-c legend{color:var(--muted);font-weight:400}
 .ge-sem{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(38px,1fr));gap:4px}
-.ge-sem li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:6px;background:var(--surface2);border:1px solid transparent;min-width:0}
+.ge-sem li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:var(--radius-sm);background:var(--surface2);border:1px solid transparent;min-width:0}
 .ge-sem span{font-size:12px;color:var(--muted)}.ge-sem b{font-size:15px;font-variant-numeric:tabular-nums}
 .ge-sem .foi b{color:var(--muted);font-weight:400}.ge-sem .leve b{font-size:13px}.ge-sem .at{border-color:var(--accent)}
 .ge-rec{list-style:none;margin:0;padding:0}.ge-rec li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}

@@ -22,7 +22,7 @@
   function linha(rotulo, nota, controle) { return '<div class="aj-linha"><span class="g"><b>' + esc(rotulo) + '</b>' + (nota ? '<small class="nota">' + esc(nota) + '</small>' : '') + '</span>' + (controle || '') + '</div>'; }
 
   // ---------- seções que abrem no toque (Hoje, Plano e Ajustes) ----------
-  // Fechada, a linha já diz o valor de agora. o = {id, titulo, valor, corpo, antes, fica, solta}.
+  // Fechada, a linha já diz o valor de agora. o = {id, titulo, valor, corpo, icone, antes, fica, solta}. O ícone vem de DS.SECAO pelo id, ou do nome em icone.
   // fica: a escolha de deixar aberta vale também na próxima visita (guardada no aparelho, com a conta na chave). solta: o que está dentro continua como cartões separados.
   var SETA = '<svg class="sec-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>', FICA = {};
   var telaUi = function () { return (window.__app && window.__app.E.ui) || {}; }, chaveSec = function () { return 'ps2:secoes:' + window.N.uid; };
@@ -30,7 +30,7 @@
   function aberta(o) { var u = telaUi().sec || {}; if (o.id in u) return u[o.id]; return !!o.fica && lembradas().indexOf(o.id) >= 0; }
   function secao(o) {
     if (!o.corpo) return ''; if (o.fica) FICA[o.id] = true;
-    return '<details class="sec' + (o.solta ? ' solta' : '') + '" data-sec="' + esc(o.id) + '"' + (aberta(o) ? ' open' : '') + '><summary>' + (o.antes || '') + '<span class="g"><b>' + esc(o.titulo) + '</b><span class="nota sec-v">' + esc(o.valor || '') + '</span></span>' + SETA + '</summary><div class="sec-c">' + o.corpo + '</div></details>';
+    return '<details class="sec' + (o.solta ? ' solta' : '') + '" data-sec="' + esc(o.id) + '"' + (aberta(o) ? ' open' : '') + '><summary>' + (o.antes || window.DS.daSecao(o.id, o.icone)) + '<span class="g"><b>' + esc(o.titulo) + '</b><span class="nota sec-v">' + esc(o.valor || '') + '</span></span>' + SETA + '</summary><div class="sec-c">' + o.corpo + '</div></details>';
   }
   // Várias seções num cartão só. As vazias somem, e um grupo sem nenhuma não aparece.
   function grupo(rotulo, xs) { var ys = xs.filter(Boolean); return ys.length ? '<div class="card secs">' + (rotulo ? '<h2 class="rot">' + esc(rotulo) + '</h2>' : '') + ys.join('') + '</div>' : ''; }

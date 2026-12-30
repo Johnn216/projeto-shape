@@ -58,7 +58,7 @@ test('moldura: navegação embaixo até 1079 px, barra lateral a partir de 1080 
       await vai(pag, aba); const v = await semVazar(pag);
       assert.ok(v.pagina <= 0, `${w}px ${aba}: a página rola para o lado (${v.pagina}px)`);
       assert.ok(v.conteudo <= 1, `${w}px ${aba}: o conteúdo rola para o lado (${v.conteudo}px)`);
-      const b = await pag.evaluate(() => { const t = document.querySelector('#app .hero .in'), c = document.querySelector('#app .col > :first-child'); return t && c ? Math.abs(t.getBoundingClientRect().left - c.getBoundingClientRect().left) : 0; });
+      const b = await pag.evaluate(() => { const t = document.querySelector('#app[data-tela=hoje] .hero, #app .hero .in'), c = document.querySelector('#app .col > :first-child'); return t && c ? Math.abs(t.getBoundingClientRect().left - c.getBoundingClientRect().left) : 0; });
       assert.ok(b <= 1, `${w}px ${aba}: o título do topo e os cartões não começam na mesma linha (${b}px de diferença)`);
       assert.deepEqual(v.fora, [], `${w}px ${aba}: elementos fora da tela`);
     }
@@ -247,7 +247,7 @@ test('o que saiu do Plano funciona nos Ajustes: perfil, som e dados', async () =
 // Contraste medido na tela: cada texto contra o fundo que está de fato atrás dele.
 const auditoria = () => {
   const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }, lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-  const cor = s => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const cor = s => { const k = /^color\(srgb ([^)]+)\)/.exec(s); if (k) { const p = k[1].split(/[\s/]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; } const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
   const fundo = el => { const pilha = []; for (let e = el; e; e = e.parentElement) { const c = cor(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { pilha.push(c); if (c[3] >= 1) break; } } let b = [255, 255, 255]; for (const c of pilha.reverse()) b = [0, 1, 2].map(i => c[i] * c[3] + b[i] * (1 - c[3])); return b; };
   const ruins = new Map();
   for (const el of document.querySelectorAll('body *')) {

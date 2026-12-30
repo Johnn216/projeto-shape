@@ -9,7 +9,7 @@
 .ht-an{display:inline-block;flex:none;width:20px;height:20px;border-radius:50%;border:5px solid var(--pc)}
 
 /* atalho nas telas Hoje e Evolução */
-.ht-at{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;margin:0 -14px -14px;padding:0 14px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.ht-at{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;margin:2px calc(var(--pad)*-1) calc(var(--pad)*-1);padding:0 var(--pad);border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
 .ht-at svg{transform:rotate(-90deg);color:var(--muted)}
 
 /* sequência de semanas */
@@ -46,7 +46,7 @@
 .ht-ed legend{padding:0 0 6px;font-weight:600;font-size:15px}
 .ht-se{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;font-size:14px;color:var(--muted)}
 .ht-se label{display:flex;align-items:center;gap:6px;min-width:0}
-.ht-se input{flex:1;width:100%;min-width:0;height:44px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);text-align:center;font:800 22px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.ht-se input{flex:1;width:100%;min-width:0;height:44px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);text-align:center;font:800 22px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* mês e ano */
 .ht-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px -8px 0}
