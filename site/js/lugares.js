@@ -73,6 +73,7 @@
     if (!l) return null; const xs = PESOS[equip] ? (l[PESOS[equip]] || []).map(Number).filter(x => x > 0).sort((a, b) => a - b) : [];
     return xs.length ? {xs} : equip === 'barra' && +l.barra_max_kg > 0 ? {max: +l.barra_max_kg} : null;
   }
+  const temPeso = (l, equip, c) => { const lim = limite(l, equip); return !!(lim && lim.xs && lim.xs.some(x => Math.abs(x - c) < 0.05)); };
   // O maior peso do lugar que não passa do pedido; sem nenhum, o menor que tem.
   const cabe = (c, lim) => !lim || c == null ? c : lim.max ? Math.min(c, lim.max) : lim.xs.filter(x => x <= c + 0.05).pop() || lim.xs[0];
   // Treinos feitos num lugar com pouco peso, com carga menor que a de antes: não dizem que a pessoa perdeu força, então não viram referência em outro lugar.
@@ -85,16 +86,16 @@
   function limita(px, te, equip, l, p) {
     const lim = limite(l, equip), txt = c => g.CALC.txtUn(c, p.unidade), onde = '“' + (l && l.nome) + '”'; if (!lim || !px.med.c || !px.med.r) return px;
     if (!(px.carga > 0)) { if (px.tipo === 'primeira') px.texto += ' Em ' + onde + (lim.max ? ' a barra vai até ' + txt(lim.max) + '.' : lim.xs.length > 1 ? ' tem de ' + txt(lim.xs[0]) + ' a ' + txt(lim.xs[lim.xs.length - 1]) + '.' : ' tem ' + txt(lim.xs[0]) + '.'); return px; }
-    const pedida = px.carga, nova = cabe(pedida, lim), cs = px.cargas && px.cargas.map(c => cabe(c, lim)); if (Math.abs(nova - pedida) < 0.05 && (!cs || cs.every((c, i) => Math.abs(c - px.cargas[i]) < 0.05))) return px;
+    const pedida = px.carga, nova = cabe(pedida, lim), aquece = (px.aquecimento || []).map(a => Object.assign({}, a, {kg: cabe(a.kg, lim)})).filter((a, i, xs) => a.kg < nova && !xs.slice(0, i).some(b => b.kg === a.kg)), cs = px.cargas && px.cargas.map(c => cabe(c, lim)); if (Math.abs(nova - pedida) < 0.05 && (!cs || cs.every((c, i) => Math.abs(c - px.cargas[i]) < 0.05))) return Object.assign(px, {aquecimento: aquece});
     const n = Math.max(te.series_alvo || 0, px.ultima.series.length), sobra = (px.sobra == null ? 2 : px.sobra) + (px.volta && px.folga || 0), da = (xs, i) => xs[Math.min(i, xs.length - 1)];
     // O treinador já cortou a carga (volta de pausa, carga pesada demais): as repetições saem dessa força menor, não da última vez.
     const tops = px.ultima.series.map(x => +x.carga_kg || 0).sort((a, b) => a - b), ref = tops[Math.floor((tops.length - 1) / 2)], corte = i => { const de = px.cargas ? +da(px.ultima.series, i).carga_kg : ref, para = px.cargas ? da(px.cargas, i) : pedida; return de > 0 ? Math.min(1, para / de) : 1; };
     const reps = Array.from({length: n}, (_, i) => { const u = da(px.ultima.series, i), cu = +u.carga_kg || 0, c = cs ? da(cs, i) : nova; if (!(cu > 0)) return u.repeticoes; const mesma = Math.abs(cu - c) < 0.05;
       const r = mesma ? u.repeticoes + (px.tipo === 'subir' ? 1 : 0) : Math.round(30 * (cu * corte(i) * (1 + (u.repeticoes + (u.rir != null ? +u.rir : sobra)) / 30) / c - 1)) - sobra; return Math.max(1, Math.min(LIM.reps, r)); });
     const mn = Math.min.apply(null, reps), mx = Math.max.apply(null, reps), faz = mn === mx ? (mn === 1 ? '1 repetição' : mn + ' repetições') : 'de ' + mn + ' a ' + mx + ' repetições', pesado = nova > pedida;
-    return Object.assign(px, {carga: nova, reps, folga: 0, noLugar: true, tipo: 'manter', aquecimento: pesado || mn > 15 ? [] : px.aquecimento.map(a => Object.assign({}, a, {kg: cabe(a.kg, lim)})).filter((a, i, xs) => a.kg < nova && !xs.slice(0, i).some(b => b.kg === a.kg)), titulo: pesado ? 'O menor peso daqui' : 'Mais leve, mais repetições',
+    return Object.assign(px, {carga: nova, reps, folga: 0, noLugar: true, tipo: 'manter', aquecimento: pesado || mn > 15 ? [] : aquece, titulo: pesado ? 'O menor peso daqui' : 'Mais leve, mais repetições',
       texto: pesado ? (mn < 4 ? 'O menor peso em ' + onde + ' é ' + txt(nova) + ', acima do seu. Troque o exercício hoje.' : 'O menor peso em ' + onde + ' é ' + txt(nova) + '. Faça ' + faz + ' por série, com ' + sobra + ' de sobra.')
-        : 'Em ' + onde + ' vai até ' + txt(nova) + (mn >= LIM.reps ? '. Faça ' + LIM.reps + ' repetições por série e desça em 3 segundos.' : '. Faça ' + faz + ' por série, com ' + sobra + ' de sobra.' + (corte(0) < 0.99 ? '' : ' O esforço é o mesmo.'))}, cs ? {cargas: cs} : null);
+        : 'Em ' + onde + (lim.xs && lim.xs.some(x => x > nova + 0.05) ? ' o peso mais perto é ' : ' vai até ') + txt(nova) + (mn >= LIM.reps ? '. Faça ' + LIM.reps + ' repetições por série e desça em 3 segundos.' : '. Faça ' + faz + ' por série, com ' + sobra + ' de sobra.' + (corte(0) < 0.99 ? '' : ' O esforço é o mesmo.'))}, cs ? {cargas: cs} : null);
   }
 
   // ---------- gravação ----------
@@ -170,7 +171,7 @@
   const aberto = () => { const t = ui().trTela, s = t && N.por('tb_sessao', t.sid); return s && !s.concluida_em ? s : null; };
   function muda(f, id) {
     const s = aberto(), eram = s && s.treino_id ? g.RT.trocasDoDia(s.treino_id, s.data_sessao, doTreino(s), T.ajustesDor(s.treino_id, s.data_sessao)) : {}, r = f(), a = A();
-    if (a) { a.E.virt = {}; if (s && s.data_sessao === U.hoje() && (id || s.lugar_id)) g.RT.mudaLugar(s.sessao_id, id || s.lugar_id, eram); a.render(true); } return r;
+    if (a) { a.E.virt = {}; if (s && (s.data_sessao === U.hoje() || g.RT.emCurso(s)) && (id || s.lugar_id)) g.RT.mudaLugar(s.sessao_id, id || s.lugar_id, eram); a.render(true); } return r;
   }
   function toque(b) {
     const u = ui(), k = b.dataset.lg, v = b.dataset.v, l = por(b.dataset.l), a = A(); if (k !== 'tira') u.lgTira = null;
@@ -199,5 +200,5 @@
     d.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.lgc) campo(ev.target); });
   }
 
-  g.LU = {LIM, TIPOS, APOIOS, EQUIPES, DO_LUGAR, pronto, todos, por, atual, doTreino, falta, daPara, itemDe, troca, trocas, trocou, limite, cabe, presos, limita, novo, escolhe, tira, poe, sobre, trocaUnidade, nomeFalta, tePara, valor, cartao, painel, semJeito};
+  g.LU = {LIM, TIPOS, APOIOS, EQUIPES, DO_LUGAR, pronto, todos, por, atual, doTreino, falta, daPara, itemDe, troca, trocas, trocou, limite, temPeso, cabe, presos, limita, novo, escolhe, tira, poe, sobre, trocaUnidade, nomeFalta, tePara, valor, cartao, painel, semJeito};
 })(typeof window !== 'undefined' ? window : globalThis);

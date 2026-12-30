@@ -104,9 +104,9 @@
     const f = outro ? null : passo(te, d); let px;
     if (med.r && med.id !== 'corpo_ajuda') {
       px = T.proxima(te, d, exId, dia);
-      const ref = px.ultima ? mediana(px.ultima.series.map(x => +x.carga_kg || 0)) : null, c0 = px.carga;
-      if (g.CALC && c0 != null) px.carga = g.CALC.sugerida(c0, eq, p, ref);
-      if (g.CALC && px.cargas) px.cargas = px.cargas.map((c, k) => g.CALC.sugerida(c, eq, p, +px.ultima.series[k].carga_kg || 0));
+      const ref = px.ultima ? mediana(px.ultima.series.map(x => +x.carga_kg || 0)) : null, c0 = px.carga, deLa = c => !!g.LU && g.LU.temPeso(dia.lugar, eq && eq.tipo_equipamento_id, c);      // peso marcado no lugar já é o certo: arredondar para o degrau da unidade daria um que não existe lá
+      if (g.CALC && c0 != null && !deLa(c0)) px.carga = g.CALC.sugerida(c0, eq, p, ref);
+      if (g.CALC && px.cargas) px.cargas = px.cargas.map((c, k) => deLa(c) ? c : g.CALC.sugerida(c, eq, p, +px.ultima.series[k].carga_kg || 0));
       px.texto = naUnidade(px.texto, p, c0, px.carga);
       if (!med.c || (med.id === 'corpo_lastro' && !(px.carga > 0))) { px.carga = 0; px.texto = px.tipo === 'primeira' ? 'Faça até ' + te.repeticoes_max + ' repetições, com ' + px.sobra + ' de sobra.' : px.texto.replace(/Mantenha 0 kg e (.)/, (_, l) => l.toUpperCase()); px.titulo = px.titulo.replace('Mesma carga, mais', 'Mais').replace('Mesma carga', 'Feche a faixa'); }
       px.aquecimento = g.CALC && med.id === 'carga_reps' && px.carga > 0 ? g.CALC.aquecimento(px.carga, eq, p) : [];

@@ -8,7 +8,7 @@ async function comDieta(B, o) {
   const a = await aparelho(B, o), g = a.g, toasts = a.toasts = [];
   g.document.querySelector = () => null; g.__app = {E: {ui: {}}, render() {}, toast: t => toasts.push(t), main: {}};
   for (const f of ['alimentos', 'dieta', 'compras', 'treinador', 'dieta-tela']) vm.runInContext(ler('js/' + f + '.js'), g, {filename: f + '.js'});
-  a.toca = (nome, ds) => g.DT.acao(nome, {dataset: ds || {}}); a.outro = () => { a.toca('dt-outro'); a.toca('dt-outro'); };
+  a.toca = (nome, ds) => g.DT.acao(nome, {dataset: ds || {}}); a.outro = () => { a.toca('dt-outro'); a.toca('dt-outro'); }; a.varia = () => { a.toca('dt-variar'); a.toca('dt-variar'); };
   a.menu = d => copia(g.DT.plano(d)); a.kcal = d => g.DIETA.totais(a.menu(d)).kcal; a.comidas = () => copia(a.N.linhas('tb_refeicao'));
   return a;
 }
@@ -17,7 +17,7 @@ function banco() {
 }
 // semana: true põe um cardápio para cada dia
 async function dois(semana) {
-  const B = banco(), a = await comDieta(B); if (semana) a.toca('dt-variar'); else a.outro(); await a.calmo(); const b = await comDieta(B);
+  const B = banco(), a = await comDieta(B); if (semana) a.varia(); else a.outro(); await a.calmo(); const b = await comDieta(B);
   assert.ok(a.menu().length > 8, 'há cardápio'); assert.deepEqual(b.menu().map(i => i.cardapio_item_id).sort(), a.menu().map(i => i.cardapio_item_id).sort()); return {B, a, b};
 }
 const junta = async (...xs) => { for (const x of xs) x.rede.fora = false; for (let i = 0; i < 3; i++) for (const x of xs) await x.calmo(); };
@@ -35,7 +35,7 @@ for (const semana of [false, true]) {
     const {a, b} = await dois(semana); a.rede.fora = b.rede.fora = true; a.outro(); const novo = ids(a); b.menu().forEach(i => b.toca('dt-pmais', {id: i.cardapio_item_id})); await junta(a, b); await junta(b, a); assert.deepEqual(ids(a), novo); assert.deepEqual(ids(b), novo); });
 }
 test('um muda para a semana e o outro monta igual todo dia: vale um dos dois, nunca a mistura', {timeout: 30000}, async () => {
-  const {a, b} = await dois(false); a.rede.fora = b.rede.fora = true; a.toca('dt-variar'); await new Promise(r => setTimeout(r, 5)); b.outro(); await junta(a, b); certo(a, b, 'mistura'); assert.ok(a.menu().every(i => i.dia_semana == null)); });
+  const {a, b} = await dois(false); a.rede.fora = b.rede.fora = true; a.varia(); await new Promise(r => setTimeout(r, 5)); b.outro(); await junta(a, b); certo(a, b, 'mistura'); assert.ok(a.menu().every(i => i.dia_semana == null)); });
 test('o alimento posto à mão entra no cardápio em uso, e tirar tudo dele não traz de volta o que perdeu', {timeout: 30000}, async () => {
   const {a, b} = await dois(false); a.rede.fora = b.rede.fora = true; a.outro(); await new Promise(r => setTimeout(r, 5)); b.outro(); await junta(a, b); const n = a.menu().length;
   a.toca('dt-pick', {tipo: 'almoco', plano: '1'}); a.toca('dt-add', {al: 'abacate'}); assert.equal(a.menu().length, n + 1); await junta(a, b); assert.ok(b.menu().some(i => i.alimento_id === 'abacate'));
