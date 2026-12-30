@@ -3,7 +3,7 @@
   'use strict';
   // No instante em que uma versão nova assume, o navegador pode entregar a página da versão anterior com este arquivo já da nova: faltam as peças que a página antiga não carrega e a tela parava em "Abrindo seu diário".
   // Nada foi lido nem anotado ainda. Espera até 1 s a troca terminar (às vezes ela só termina quando esta página sai) e abre de novo UMA vez; se ainda faltar peça, deixa um botão, para nunca recarregar em laço. Toda peça do index.html entra nesta lista (um teste confere).
-  const PECAS_DO_APP = 'TEMA SEMENTE N T CATALOGO DES CAT CL PROGRAMAS PRG PL GE CORPO MC EX ED PT ALIMENTOS DIETA COMPRAS DT PR CALC PECAS AJ LU RT DC TR GU CP IN DD SM HT EV PWA IMG BT AV EQ PD PM DP PN PF AL RD DS JT TU'.split(' ');
+  const PECAS_DO_APP = 'TEMA SEMENTE N T CATALOGO DES CAT CL PROGRAMAS PRG PL GE CORPO MC EX ED PT ALIMENTOS DIETA COMPRAS DT PR CALC PECAS AJ LU RT DC TR GU CP IN DD SM HT EV NOVIDADES PWA IMG BT AV EQ PD PM DP PN PF AL RD DS JT TU'.split(' ');
   if (PECAS_DO_APP.some(k => !window[k])) return void abreDeNovo();
   try { sessionStorage.removeItem('ps2:meio'); } catch (e) { /* sem memória da aba */ }
   async function abreDeNovo() {
@@ -428,6 +428,7 @@
   const contaDoTema = () => { if (window.TEMA) window.TEMA.conta(N.modo === 'nuvem' && N.logado ? N.uid : null); };
   N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { $('#toast').classList.remove('on'); $('#toast').textContent = ''; E.ui = {}; E.virt = {}; window.PF.descobre(); window.AL.descobre(); window.DS.descobre(); document.querySelectorAll('dialog[open]').forEach(x => x.close()); contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); else if (N.estado.rejeitados !== E.rej) render(); pintaNuvem(); } });
   (async function () {
+    if (window.PWA) await window.PWA.emDia();      // depois de horas fechado, a versão nova entra antes de esta ler ou gravar qualquer coisa
     window.AL.link(location.hash); window.RD.link(location.hash); window.DS.link(location.hash); const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
     if (window.PWA) await window.PWA.antigas();
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }
