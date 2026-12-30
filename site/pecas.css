@@ -30,7 +30,7 @@
 @media (max-width:359.98px){.ed-hero .anilha{right:-120px}}
 
 /* ---------- semana ----------
-   Cheia com ✓ é treino feito. Anel é treino que falta. Tracejado cinza é o que passou sem treino. Ponto é dia livre. */
+   Cheia com ✓ é treino feito. Anel é treino que falta. Tracejado cinza é o que passou sem treino. Ponto é dia livre. Duas barras são pausa. */
 .semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;margin:2px -6px 0}
 .semana .dia{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;min-height:0;padding:9px 0 8px;border:0;border-radius:var(--radius);background:none;color:var(--muted);font-size:13px;font-weight:600;cursor:auto}
 .semana .dia>span:first-child{text-transform:capitalize}
@@ -41,6 +41,9 @@
 .semana .dia.passou i{border:2px dashed var(--muted);opacity:.7}
 .semana .dia.t-descanso:not(.feito) i{border-color:transparent}
 .semana .dia.t-descanso:not(.feito) i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.7}
+/* pausa (doença, viagem, férias): duas barras, nunca o tracejado de falta */
+.semana .dia.pausa i{border:0;background:var(--controle-2);opacity:1}
+.semana .dia.pausa i::after{content:"";width:10px;height:12px;border:solid var(--ink);border-width:0 3px;border-radius:1px;background:none;opacity:1}
 .semana .dia.hoje{background:var(--controle);color:var(--ink);font-weight:700}
 .semana .dia.hoje .mini{font-weight:700}
 @media (max-width:359.98px){.semana .dia i{width:28px;height:28px}.semana .dia .mini{font-size:10px}}
