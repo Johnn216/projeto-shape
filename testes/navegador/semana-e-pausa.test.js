@@ -77,6 +77,17 @@ test('ciclo de semanas: a data da semana leve anda junto com a pausa', async () 
   await poe(pag, 'tb_pausa', {pausa_id: crypto.randomUUID(), motivo: 'viagem', data_inicio: '2026-12-14', data_volta: '2026-12-21', criado_em: '2026-12-14T10:00:00Z'}); assert.match(await leve(), /18\/01/); await fim();
 });
 
+test('Evolução em pausa e logo depois da volta: sem cobrança e sem nota vazia', async () => {
+  const {pag, vai, cabe, fim} = await abre({w: 320, h: 640});
+  await pag.evaluate(() => { const {N, T} = window, U = N.U, h = U.hoje(), t = T.treinos()[0], te = T.prescricao(t.treino_id)[0];
+    [-37, -30, -23, -16].forEach(n => { const d = U.addDias(h, n), sid = U.uuid(), se = U.uuid(); N.grava('tb_sessao', {sessao_id: sid, treino_id: t.treino_id, data_sessao: d, iniciada_em: d + 'T12:00:00Z', concluida_em: d + 'T13:00:00Z'}); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: 1}); N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: se, ordem: 1, tipo_serie_id: 'trabalho', carga_kg: 40, repeticoes: 10, rir: 2, concluida_em: d + 'T12:30:00Z'}); }); });
+  await vai('evolucao'); assert.match(await pag.textContent('[data-ev=resposta]'), /Nenhum treino em 7 dias/, 'sem pausa, a tela cobra'); await vai('hoje');
+  const id = await pag.evaluate(() => { const {N} = window, U = N.U, h = U.hoje(), id = U.uuid(); N.grava('tb_pausa', {pausa_id: id, motivo: 'doenca', data_inicio: U.addDias(h, -14), data_volta: U.addDias(h, 3), criado_em: U.agora()}); return id; });
+  await vai('evolucao'); let r = await pag.textContent('[data-ev=resposta]'); assert.match(r, /Em pausa/); assert.doesNotMatch(r, /Nenhum treino|Falt/); assert.doesNotMatch(await pag.textContent('main'), /null/); await cabe();
+  await vai('hoje'); await pag.evaluate(id => { const {N} = window; N.grava('tb_pausa', Object.assign({}, N.por('tb_pausa', id), {data_volta: N.U.hoje()})); }, id);
+  await vai('evolucao'); r = await pag.textContent('[data-ev=resposta]'); assert.match(r, /De volta/); assert.doesNotMatch(r, /Nenhum treino|Falt| de \d+treinos/); assert.doesNotMatch(await pag.textContent('main'), /null/); await fim();
+});
+
 test('pausa com data trocada ou por cima de outra não entra e diz o que fazer', async () => {
   const {pag, vai, linhas, abreSec, fim} = await abre(); await vai('plano'); await abreSec('pausa');
   await pag.fill('#sm-de', '2027-01-10'); await pag.fill('#sm-volta', '2027-01-10'); await pag.click('[data-form=sm-pausa] button[type=submit]'); assert.match(await pag.textContent('#sm-erro'), /depois/); assert.equal((await linhas('tb_pausa')).length, 0);
