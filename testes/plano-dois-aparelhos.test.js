@@ -17,6 +17,8 @@ const UNICAS = {tb_treino: ['plano_id', 'ordem'], tb_treino_exercicio: ['treino_
 const copia = x => JSON.parse(JSON.stringify(x)), erro = (code, message) => ({data: null, error: {code, message, details: null}});
 let B, avanco = 0, criacao = 0;
 const agoraReal = Date.now;
+// Cada sincronização adianta o relógio alguns minutos. Começar ao meio-dia impede que o teste vire o dia no meio quando roda perto da meia-noite.
+const meioDia = () => new Date(agoraReal()).setHours(12, 0, 0, 0) - agoraReal();
 class Relogio extends Date { constructor(...a) { if (a.length) super(...a); else super(agoraReal() + avanco); } static now() { return agoraReal() + avanco; } }
 const tab = t => B[t] || (B[t] = {}), linhasB = t => Object.values(tab(t));
 
@@ -72,7 +74,7 @@ async function aparelho() {
 }
 // Dois aparelhos abertos, com o plano da conta já baixado nos dois.
 async function dupla() {
-  B = {}; avanco = 0; const a = await aparelho(), S = a.g.SEMENTE;
+  B = {}; avanco = meioDia(); const a = await aparelho(), S = a.g.SEMENTE;
   a.N.semear({nome: 'Teste', peso_kg: 80, peso_meta_kg: 75, altura_cm: 175, regioes: [], plano: S.PLANO_GERAL}); await a.sinc();
   const b = await aparelho(); await b.sinc();
   assert.equal(a.N.pendentes(), 0); assert.equal(b.N.pendentes(), 0); assert.ok(b.T.treinos().length > 1);

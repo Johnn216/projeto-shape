@@ -3,8 +3,8 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {carregar, contaNova} = require('./apoio');
 
-// Os três casos em que outro objetivo ganha: ele tem os dias e o nível pedidos, e o programa próprio erra os dois.
-const FORA_DO_OBJETIVO = ['hipertrofia avancado 5 peso_corporal calistenia5', 'saude intermediario 4 peso_corporal corpo4', 'saude intermediario 4 halter corpo4'];
+// O caso em que outro objetivo ganha: ele tem os dias e o nível pedidos, e o programa próprio erra os dois.
+const FORA_DO_OBJETIVO = ['hipertrofia avancado 5 peso_corporal calistenia5'];
 const BASES = ['hipertrofia', 'forca', 'resistencia', 'saude'];
 
 test('todo programa diz objetivo, para quem é, como avançar, o cardio e as fontes', () => {
@@ -47,6 +47,21 @@ test('recomenda: o programa feito para o objetivo vem antes do que só também s
     const x = PRG.recomenda({objetivo: o.id, nivel, dias_semana: dias, equipamentos: eq}, 1)[0].programa; if (x.objetivo !== o.id) fora.push([o.id, nivel, dias, eq.join() || 'tudo', x.id].join(' '));
   }
   assert.deepEqual(fora, FORA_DO_OBJETIVO); const r = PRG.recomenda({objetivo: 'emagrecimento', nivel: 'iniciante', dias_semana: 4, equipamentos: []}, 1)[0]; assert.equal(r.programa.id, 'emagrece3i'); assert.match(r.difere.join(), /3 dias/);
+});
+test('recomenda: quem tem aparelhos ou equipamento não recebe na frente programa de casa, se o objetivo tem um que os usa (10M1)', () => {
+  const {PL, PRG} = carregar(), casa = p => p.equip === 'corpo' || p.equip === 'elastico', mal = [];
+  for (const o of PRG.OBJETIVOS) for (const nivel of ['iniciante', 'intermediario', 'avancado']) for (const dias of [1, 2, 3, 4, 5, 6, 7]) for (const eq of [[], ['barra', 'halter', 'anilha'], ['halter'], ['kettlebell'], ['elastico']]) {
+    const x = PRG.recomenda({objetivo: o.id, nivel, dias_semana: dias, equipamentos: eq}, 1)[0], p = x.programa, usa = q => eq.length ? q.equipamentos.length > 0 : !casa(q), rua = o.id === 'corrida' && /^correr/.test(p.id);
+    const tem = PL.programas().some(q => q.objetivo === o.id && usa(q) && q.equipamentos.every(e => !eq.length || eq.includes(e)) && (nivel === 'avancado' || q.nivel === 'iniciante' || q.nivel === nivel));
+    if (tem && !usa(p) && !rua) mal.push([o.id, nivel, dias, eq.join('+') || 'academia', p.id].join(' ')); if (!usa(p) && !rua) assert.match(x.difere.join(), /É feito para casa|o equipamento que você tem/, 'diz que não usa');
+  }
+  assert.deepEqual(mal, []); const um = (o, dias) => PRG.recomenda({objetivo: o, nivel: 'iniciante', dias_semana: dias, equipamentos: []}, 1)[0].programa.equip;
+  assert.deepEqual(['saude', 'longevidade', 'luta'].map(o => um(o, 3)), ['academia', 'academia', 'academia']);
+});
+test('recomenda: quem não tem nada é avisado quando o programa pede barra, e quem já treina não começa a correr do zero', () => {
+  const {PL, PRG} = carregar(), r = PRG.recomenda({objetivo: 'forca', nivel: 'iniciante', dias_semana: 3, equipamentos: ['peso_corporal']}, 1)[0]; assert.equal(r.programa.id, 'barrafixa3'); assert.match(r.difere.join(), /Precisa de uma barra alta/);
+  ['corpo4', 'calistenia5', 'barrafixa3'].forEach(id => assert.ok(PL.programa(id).precisa, id)); assert.match(PL.programa('futebol2i').cuidado, /joelho/);
+  assert.equal(PRG.recomenda({objetivo: 'corrida', nivel: 'intermediario', dias_semana: 3, equipamentos: []}, 1)[0].programa.id, 'correr5'); assert.equal(PRG.recomenda({objetivo: 'corrida', nivel: 'iniciante', dias_semana: 3, equipamentos: []}, 1)[0].programa.id, 'correr1');
 });
 test('recomenda e a lista de programas funcionam sem conta aberta e sem nenhuma resposta', () => {
   const g = carregar(); g.N._teste.zera(); assert.ok(g.PL.programas().length >= 31); assert.equal(g.PRG.recomenda().length, 3); assert.equal(g.PRG.recomenda({objetivo: 'saude'}, 1).length, 1); assert.doesNotThrow(() => g.PRG.recomenda({objetivo: 'nada'}));

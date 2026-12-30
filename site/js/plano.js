@@ -141,6 +141,13 @@
       return xs ? soma(xs.map((x, k) => (x.tempo_segundos || LIM.segPorSerie) + (xs[k + 1] && xs[k + 1].tipo_serie_id === 'drop' ? 0 : pausa))) : n * (pausa + LIM.segPorSerie); }));
     return Math.round(seg / 60) + (seg ? LIM.minAquecimento : 0);
   }
+  // Corrida gasta articulação e tendão, e não aparece na conta de séries por músculo: até 3 dias por semana, cabe um dia de descanso entre todas.
+  // Quem corre 4 dias ou mais já alterna forte e leve. Devolve, para cada treino, se é de corrida que precisa desse descanso.
+  const CORRE = /^(corrida|tiros-de-corrida|tiros-na-subida)/;
+  function corridas(treinos) {
+    const v = treinos.map(t => t.ex.some(e => { const it = e.catalogo_id ? g.CAT.por(e.catalogo_id) : e.exercicio_id && g.CAT.doExercicio(e.exercicio_id); return !!it && CORRE.test(it.id); }));
+    return soma(treinos.map((t, i) => v[i] ? (t.dias || []).length : 0)) > 3 ? v.map(() => false) : v;
+  }
   // de: para quem é o plano, quando não é para a própria conta: {regioes: [{regiao_corporal_id, nome}], meta: dias por semana, nome}.
   function avalia(d, de) {
     const erros = [], avisos = [], vol = {}, diasDe = {}, usados = {};
@@ -175,6 +182,9 @@
     if (alto.length) avisos.push({grav: 'atencao', texto: 'Volume acima da faixa: ' + lista(alto.map(v => v.nome.toLowerCase() + ' (' + num(v.series, 0) + ', teto ' + v.max + ')')) + '. Mais série não vira mais músculo.'});
     Object.keys(diasDe).forEach(gid => { const ds = diasDe[gid], forte = x => (ds[x] || 0) >= LIM.seriesDiretas, par = [0, 1, 2, 3, 4, 5, 6].find(x => forte(x) && forte((x + 1) % 7));
       if (par != null) avisos.push({grav: 'atencao', texto: ((N.por('tb_grupo_muscular', gid) || {}).nome || gid) + ' em dias seguidos (' + U.DIAS3[par] + ' e ' + U.DIAS3[(par + 1) % 7] + '): menos de 48 horas de descanso para o mesmo grupo.'}); });
+    const corre = new Set(), cs = corridas(d.treinos); d.treinos.forEach((t, i) => { if (cs[i]) t.dias.forEach(x => corre.add(x)); });
+    const junto = [1, 2, 3, 4, 5, 6, 0].find(x => corre.has(x) && corre.has((x + 1) % 7));
+    if (junto != null) avisos.push({grav: 'atencao', texto: 'Corrida em dias seguidos (' + U.DIAS3[junto] + ' e ' + U.DIAS3[(junto + 1) % 7] + '): quem está começando precisa de um dia de descanso entre elas.'});
     const exReg = new Set(), regs = [];              // exercícios cujo grupo principal carrega uma região que a pessoa acompanha
     (de ? de.regioes || [] : T.regioes()).forEach(r => { const af = T.R.afeta[r.regiao_corporal_id]; if (!af || !af.pular.length) return; let pega = false;
       d.treinos.forEach(t => t.ex.forEach(e => { if (T.musculos(e.exercicio_id).some(m => +m.fator_volume === 1 && af.pular.includes(m.grupo_muscular_id))) { exReg.add(nomeEx(e.exercicio_id)); pega = true; } }));
@@ -420,6 +430,6 @@
   // exercício próprio: entra no catálogo com grupo principal (conta 1) e auxiliares (contam meia série)
   // O exercício próprio mora na biblioteca (catalogo.js): criar, editar e duplicar seguem as mesmas regras.
   const criaExercicio = x => g.CAT.criar(x);
-  g.PL = {LIM, rascunho, exNovo, avalia, salvar, limparVazios, criaExercicio, temAlvos, temGuardados, medida, linhaSerie, emLinhas, conta, comSeries, alvoUnico, alvoTxt, arrumaGrupos, moveEx, juntaEx, separaEx, nomeLivre, duplicaTreino, somaTreino, treinoDaSessao,
+  g.PL = {LIM, rascunho, exNovo, avalia, corridas, salvar, limparVazios, criaExercicio, temAlvos, temGuardados, medida, linhaSerie, emLinhas, conta, comSeries, alvoUnico, alvoTxt, arrumaGrupos, moveEx, juntaEx, separaEx, nomeLivre, duplicaTreino, somaTreino, treinoDaSessao,
     empacota, abre, assinatura, programas, programa, resumo, doModelo, guardados, emUso, guardar, poePasta, duplicaGuardado, excluiGuardado, guardaEmUso, trocar, usar, usaConteudo, arquivo, nomeArquivo, leArquivo, confere};
 })(typeof window !== 'undefined' ? window : globalThis);

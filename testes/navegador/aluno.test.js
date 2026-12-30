@@ -11,7 +11,7 @@ async function app(banco, uid, o) {
 }
 const novo = (o) => real ? postgres(process.env.BANCO) : falso(o), txt = (p, s) => p.locator(s || '#app').innerText(), brinde = (p, r) => p.waitForFunction(x => new RegExp(x).test(document.querySelector('#toast').textContent), r.source), quieto = p => p.waitForFunction(() => !N.pendentes() && N.estado.baixou).catch(async () => { throw new Error('ficou por enviar: ' + JSON.stringify(await p.evaluate(() => [N.pendentes(), N.estado, N.recusados()])).slice(0, 1500)); });
 const COD = async (b, prof, papel) => (await b.chama(prof, 'fn_prof_convidar', {p_papel: papel, p_nome: 'Lia Teste'})).data;
-const numeros = async p => { await p.waitForSelector('#i-peso'); await p.fill('#i-peso', '70'); await p.fill('#i-altura', '168'); await p.fill('#i-nasc', '1994-05-10'); await p.click('form[data-form="inicio"] [type=submit]'); };
+const numeros = async p => { await p.waitForSelector('#i-peso'); await p.fill('#i-peso', '70'); await p.fill('#i-altura', '168'); await p.fill('#i-nasc', '1994-05-10'); await p.selectOption('#i-sexo', 'feminino'); await p.click('form[data-form="inicio"] [type=submit]'); };
 const aceita = async p => { await p.click('[data-a="al-perms-todas"]'); await p.check('#al-leu'); await p.check('#al-idade'); await p.click('[data-a="al-aceita"]'); };
 const pula = async (p, n) => { for (let i = 0; i < n; i++) { await p.click('[data-a="al-ficha-pula"]'); } };
 const EX = (id, nome, kg) => Object.assign({catalogo_id: id, nome, series_alvo: 3, repeticoes_min: 8, repeticoes_max: 12, descanso_segundos: 90, rir_alvo: 2}, kg ? {series: [1, 2, 3].map(() => ({tipo_serie_id: 'trabalho', repeticoes_min: 8, repeticoes_max: 12, carga_kg: kg}))} : {});
