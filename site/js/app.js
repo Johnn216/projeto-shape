@@ -240,16 +240,22 @@
   }
   function sai() { E.ui.saindo = false; return Promise.resolve(N.sair()).catch(() => {}).then(() => { if (N.logado) { render(true); toast('Não deu para sair agora. Tente de novo.'); } }); }
   function tela() { if (!N.logado) return vLogin; if (E.ui.recuperando) return vLogin; if (window.AL.toma()) return VIEWS.equipe; if (soAtende()) return E.tab === 'ajustes' ? vAjustes : VIEWS.alunos; if (!T.perfil()) return N.estado.baixou && !window.PF.esperando() && !window.AL.esperando() ? window.IN.tela : vEspera; return VIEWS[E.tab] || vHoje; }
+  // Refazer a tela troca os botões por outros iguais: guarda qual estava com o foco e devolve ao que ficou no lugar dele, para quem usa teclado ou leitor de tela. Campo de texto não: devolver o foco reabriria o teclado do celular.
+  function guardaFoco(a) {
+    if (!a || a === main || !main.contains(a) || !/^(BUTTON|A|SUMMARY)$/.test(a.tagName)) return () => {};
+    const quem = x => x.tagName + '|' + x.id + '|' + JSON.stringify(x.dataset) + '|' + (x.getAttribute('href') || '') + '|' + (x.tagName === 'SUMMARY' && x.parentNode.dataset ? x.parentNode.dataset.sec || '' : ''), iguais = () => Array.from(main.querySelectorAll(a.tagName)).filter(x => quem(x) === q), q = quem(a), i = iguais().indexOf(a);
+    return () => { if (document.activeElement && document.activeElement !== document.body) return; const el = iguais()[i]; if (el) el.focus({preventScroll: true}); };
+  }
   function render(forcar) {
     const a = document.activeElement;
     if (!forcar && a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { E.sujo = true; return; }
     if (N.logado) E.tab = abaCerta(E.tab);      // o papel pode chegar, ou acabar, com o app aberto
-    E.sujo = false; E.rej = N.estado.rejeitados; const lendo = !!a && a.id === 'rec-h', y = main.scrollTop, v = tela();
+    E.sujo = false; E.rej = N.estado.rejeitados; const lendo = !!a && a.id === 'rec-h', devolve = guardaFoco(a), y = main.scrollTop, v = tela();
     try { main.innerHTML = v(); } catch (e) { console.error(e); main.innerHTML = `<div class="col"><section class="card"><h2>Algo deu errado nesta tela</h2><p class="nota">Seus registros continuam salvos. Erro: ${esc(e && e.message)}</p></section></div>`; }
     const so = soAtende(), nav = !!(N.logado && (T.perfil() || so) && !E.ui.recuperando), eng = $('.topo .eng'), atende = nav && window.PF.ativo();
     document.body.classList.toggle('atende', atende); document.body.classList.toggle('so-atende', nav && so); document.body.classList.toggle('desafia', nav && !so && window.DS.existe());
     if (lendo && $('#rec-h')) $('#rec-h').focus({preventScroll: true});      // a tela se refaz quando os convites chegam: o foco não se perde
-    main.scrollTop = y; $('#tabs').hidden = !nav; if (eng) eng.hidden = !nav; document.body.classList.toggle('com-nav', nav); document.body.classList.toggle('em-foco', !!$('.trn-fc', main)); document.body.classList.toggle('sem-menu', !!$('.fc-indo', main)); main.dataset.tela = nav ? E.tab : ''; main.classList.toggle('editando', E.tab === 'plano' && !!(E.ui.ed || E.ui.pt || E.ui.ini));
+    devolve(); main.scrollTop = y; $('#tabs').hidden = !nav; if (eng) eng.hidden = !nav; document.body.classList.toggle('com-nav', nav); document.body.classList.toggle('em-foco', !!$('.trn-fc', main)); document.body.classList.toggle('sem-menu', !!$('.fc-indo', main)); main.dataset.tela = nav ? E.tab : ''; main.classList.toggle('editando', E.tab === 'plano' && !!(E.ui.ed || E.ui.pt || E.ui.ini));
     document.querySelectorAll('#tabs a, .topo .eng, .topo .alu, .topo .des').forEach(x => { if (x.getAttribute('href') === '#' + ({historico: 'evolucao', equipe: 'ajustes'}[E.tab] || E.tab)) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); window.DS.marca(); pintaNuvem();
   }
   function ir(tab) { const saiu = window.AL.solta(); tab = abaCerta(tab); const mudou = saiu || tab !== E.tab; if (!mudou && tab === 'alunos') return window.PF.inicio(); if (!mudou && tab === 'equipe') return window.AL.volta(); if (tab === 'desafios') { E.tab = tab; return window.DS.volta(); } E.tab = tab; E.ui.confirma = null; if (mudou) { E.ui.jtHoje = false; E.ui.rdPediu = false; if (E.ui.ini && E.ui.ini.passo === 'pronto') E.ui.ini = null; E.ui.cvNova = null; E.ui.cvSenha = null; } try { if (location.hash.slice(1) !== tab) location.hash = tab; } catch (e) {} if (mudou) { render(true); main.scrollTop = 0; chegou(); } }
