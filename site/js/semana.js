@@ -6,6 +6,7 @@
   const N = g.N, T = g.T, U = N.U, {esc, num, fmtData, addDias, hoje, segundaDe, diasEntre} = U, A = () => g.__app, ui = () => A().E.ui, $ = s => document.querySelector(s);
   const temPausa = () => N.tem('tb_pausa'), ESF = ['', 'muito leve', 'muito leve', 'leve', 'leve', 'moderado', 'moderado', 'forte', 'forte', 'muito forte', 'no limite'];
   const CURTO = {corrida: 'corrida', luta_em_pe: 'luta', luta_de_chao: 'luta', futebol: 'futebol', quadra: 'quadra', bike: 'bike', escada: 'escada', eliptico: 'elíptico', outra: 'outra'};
+  const NA_FRASE = {luta_em_pe: 'luta em pé', luta_de_chao: 'luta de chão', quadra: 'esporte de quadra'};
   const curto = id => CURTO[id] || T.nomeAtividade(id).split(' ')[0].toLowerCase(), minusc = s => s.charAt(0).toLowerCase() + s.slice(1);
   const diaTxt = d => { const n = diasEntre(d, hoje()); return n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : U.DIAS[U.diaSemana(d)] + ', ' + fmtData(d); };
   const vespera = p => addDias(p.data_volta, -1), voltaTxt = p => U.DIAS[U.diaSemana(p.data_volta)].toLowerCase() + ', ' + fmtData(p.data_volta);
@@ -43,7 +44,7 @@
     if (!T.temAtividades() || !tid || d !== hoje() || !g.RT.pronto()) return null; const s = T.sessaoDe(tid, d), aplicada = !!(s && s.perna_poupada); if (s && s.concluida_em) return null;
     const forte = T.diaForte(d); if ((!forte && !aplicada) || T.modo(d, s).deload || (s && s.prontidao_aplicada) || !T.prescricao(tid).some(te => T.ehPerna(te.exercicio_id))) return null; return {forte, aplicada};
   }
-  const motivo = (f, d) => minusc(f.nome) + (f.data === d ? ' hoje' : ' ontem') + ', ' + num(f.min, 0) + ' min com esforço ' + f.esforco;
+  const motivo = (f, d) => (NA_FRASE[f.id] || minusc(f.nome)) + (f.data === d ? ' hoje' : ' ontem') + ', ' + num(f.min, 0) + ' min com esforço ' + f.esforco;
   function cartaoPerna(d) {
     const t = T.treinoDoDia(d), p = t && !T.pausa(d) && perna(t.treino_id, d); if (!p) return '';
     return `<section class="card" id="sm-perna"><div class="cab"><h2>${p.aplicada ? 'Perna poupada hoje' : 'Poupar a perna hoje?'}</h2></div><p>${p.aplicada ? 'Os exercícios de perna ficam na mesma carga, com 1 repetição a mais de sobra. O resto do treino não muda.' : `Você anotou ${esc(motivo(p.forte, d))}. Dá para manter a carga da perna e parar 1 repetição antes. O resto do treino não muda.`}</p>
@@ -52,24 +53,25 @@
 
   // ---------- pausa ----------
   const CUIDA = {doenca: 'Descanse. Se os sintomas forem fortes ou não passarem, procure um médico.', lesao: 'Cuide da lesão. Só volte a carregar a região com a liberação de um médico ou fisioterapeuta.'};
-  const heroi = p => `<p class="foco">Você volta ${esc(voltaTxt(p))}. ${CUIDA[p.motivo] || 'Até lá, nada de cobrança nem lembrete, e a sua sequência de semanas continua.'}</p><div class="acoes">${`<button type="button" class="btn" data-a="sm-voltar" data-id="${esc(p.pausa_id)}">Voltar hoje</button>`}<button type="button" class="btn" data-a="sm-abre">Mudar a data</button></div>`;
+  const heroi = p => `<p class="foco">Você volta ${esc(voltaTxt(p))}. ${CUIDA[p.motivo] || 'Até lá, nada de cobrança nem lembrete, e a sua sequência de semanas continua.'}</p><div class="acoes"><button type="button" class="btn" data-a="sm-voltar">Voltar hoje</button><button type="button" class="btn" data-a="sm-abre">Mudar a data</button></div>`;
   const convite = () => temPausa() ? '<button type="button" class="lkb" data-a="sm-abre">Foi doença, viagem ou férias?</button>' : '';
   const periodo = p => fmtData(p.data_inicio) + (vespera(p) > p.data_inicio ? ' a ' + fmtData(vespera(p)) : '');
   function secaoPausa() {
     if (!temPausa()) return ''; const h = hoje(), at = T.pausa(h), xs = T.pausas().filter(p => p.data_volta > addDias(h, -60)).sort((a, b) => a.data_inicio < b.data_inicio ? 1 : -1), futura = xs.filter(p => p.data_inicio > h).pop(), apaga = ui().smApaga;
     const linha = p => `<div class="item"><span class="g">${esc(T.MOTIVOS[p.motivo] || 'Pausa')}<br><span class="nota">${esc(periodo(p))} · volta ${esc(fmtData(p.data_volta))}</span></span>${apaga === p.pausa_id ? `<span class="acoes">${bt('sm-apaga-sim', 'Apagar', {id: p.pausa_id, perigo: true})}${bt('sm-nao', 'Manter')}</span>` : bt('sm-apaga', 'Apagar', {id: p.pausa_id, rot: 'Apagar a pausa de ' + periodo(p)})}</div>`;
     const erro = '<p class="nota sm-erro" id="sm-erro" role="alert"></p>', data = (id, rot, v, min) => `<label class="campo" for="${id}"><span>${rot}</span><input id="${id}" type="date" required value="${v}"${min ? ` min="${min}"` : ''}></label>`;
-    const form = at ? `<form class="linha" data-form="sm-volta" data-id="${esc(at.pausa_id)}">${data('sm-volta', 'Volto em', at.data_volta, addDias(at.data_inicio, 1))}<button class="btn pri" type="submit">Mudar a volta</button></form>${erro}<div class="acoes"><button type="button" class="btn" data-a="sm-voltar" data-id="${esc(at.pausa_id)}">Voltar hoje</button></div>`
+    const form = at ? `<form class="linha" data-form="sm-volta" data-id="${esc(at.pausa_id)}">${data('sm-volta', 'Volto em', at.data_volta, addDias(at.data_inicio, 1))}<button class="btn pri" type="submit">Mudar a volta</button></form>${erro}<div class="acoes"><button type="button" class="btn" data-a="sm-voltar">Voltar hoje</button></div>`
       : `<form class="linha" data-form="sm-pausa" novalidate><label class="campo" for="sm-motivo"><span>Motivo</span><select id="sm-motivo">${Object.keys(T.MOTIVOS).map(m => `<option value="${m}">${T.MOTIVOS[m]}</option>`).join('')}</select></label>${data('sm-de', 'Parei em', h)}${data('sm-volta', 'Volto em', addDias(h, 7))}<button class="btn pri" type="submit">Pausar</button></form>${erro}`;
     return g.AJ.secao({id: 'pausa', titulo: 'Preciso parar', valor: at ? 'Em pausa até ' + fmtData(vespera(at)) : futura ? 'Começa em ' + fmtData(futura.data_inicio) : 'Doença, viagem ou férias',
-      corpo: `<p class="nota">Durante a pausa, somem a cobrança e os lembretes de treino, e a sequência de semanas não quebra. Na volta, o treinador já baixa a carga conforme o tempo parado. Se você esqueceu de anotar, use a data em que parou.</p>${form}${xs.length ? `<div class="lista sm-lista">${xs.map(linha).join('')}</div>` : ''}`});
+      corpo: `<p class="nota">Sem cobrança nem lembrete de treino até a volta, e a sequência de semanas não quebra. Depois de 3 semanas ou mais parado, a carga volta mais baixa. Esqueceu de anotar? Use a data em que parou.</p>${form}${xs.length ? `<div class="lista sm-lista">${xs.map(linha).join('')}</div>` : ''}`});
   }
 
   // ---------- ações ----------
   const refaz = () => { A().E.virt = {}; A().render(true); };
   const falha = (txt, campo) => { const m = $('#sm-erro'); if (m) m.textContent = txt; const el = campo && $(campo); if (el) el.focus(); };
-  function volta(p) {
-    const h = hoje(); if (p.data_inicio >= h) N.apaga('tb_pausa', p); else N.grava('tb_pausa', Object.assign({}, p, {data_volta: h}));
+  // Dois aparelhos podem ter anotado pausas no mesmo dia: a volta encerra todas.
+  function volta() {
+    const h = hoje(); T.pausas().filter(p => p.data_inicio <= h && h < p.data_volta).forEach(p => p.data_inicio === h ? N.apaga('tb_pausa', p) : N.grava('tb_pausa', Object.assign({}, p, {data_volta: h})));
     refaz(); A().toast('Bom te ver de volta.');
   }
   function acao(nome, b) {
@@ -80,7 +82,7 @@
       case 'sm-nao': u.smTira = u.smApaga = null; a.render(true); return true;
       case 'sm-tira-sim': { const c = N.por('tb_cardio', id); u.smTira = null; if (c) N.apaga('tb_cardio', c); refaz(); a.toast('Atividade tirada.'); return true; }
       case 'sm-apaga-sim': { const p = N.por('tb_pausa', id); u.smApaga = null; if (p) N.apaga('tb_pausa', p); refaz(); a.toast('Pausa apagada.'); return true; }
-      case 'sm-voltar': { const p = N.por('tb_pausa', id); if (p) volta(p); return true; }
+      case 'sm-voltar': volta(); return true;
       case 'sm-abre': { u.sec = Object.assign({}, u.sec, {pausa: true}); a.ir('plano'); a.render(true); const el = $('[data-sec="pausa"]'); if (el) { el.scrollIntoView({block: 'start'}); el.querySelector('summary').focus({preventScroll: true}); } return true; }
     }
     return false;

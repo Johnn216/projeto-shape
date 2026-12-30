@@ -7,7 +7,8 @@
 .semana .dia .sm-m{color:var(--ink);text-transform:none}
 .semana .dia.pausa{border-style:dashed}
 /* Histórico: atividade fora da musculação e dias de pausa */
-.ht-dia .sm-at{position:absolute;top:2px;left:calc(50% - 20px);width:9px;height:9px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
+.ht-dia .sm-at{position:absolute;top:0;left:calc(50% - 4px);width:9px;height:9px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
+span.ht-dia .sm-at{top:4px}
 .ht-dia.pausa>span{border:2px dashed var(--muted)}
 .ht-leg .sm-at{width:9px;height:9px;border-radius:50%;background:var(--ink)}
 .ht-leg .sm-pz{width:14px;height:14px;border-radius:50%;border:2px dashed var(--muted)}

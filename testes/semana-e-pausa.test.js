@@ -97,6 +97,10 @@ test('o relatório traz o esforço da atividade e a pausa', () => {
   nova(); fez(dias(-1), 'luta_em_pe', 60, 8); pausa(dias(-5), dias(-2), 'viagem'); const r = T.relatorio(14); assert.match(r, /60 min, esforço 8\/10/); assert.match(r, /Pausa \(viagem\)/);
 });
 
+test('volta no domingo depois de seis dias parado: a meta da semana nunca vira zero', () => {
+  nova(); const l = T.metaLinha('treinos_semana', H), dom = U.addDias(SEG, 6); N.grava('tb_meta', Object.assign({}, l, {valor: 3})); pausa(SEG, dom); const f = T.fecharSemana(dom).frases.join(' '); assert.doesNotMatch(f, /0 de 0/); assert.match(f, /[Ff]alta/);
+});
+
 // ---------- quem não usa, não sente ----------
 test('banco sem a 018: nada novo aparece e nada quebra', () => {
   const {te} = nova(); treinou(dias(-1), te); N.linhas('tb_pausa'); assert.deepEqual(T.pausas(), []); assert.equal(T.pausa(H), null); assert.equal(T.diaForte(H), null); assert.equal(T.modo(H).perna, false);

@@ -23,8 +23,9 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `011_excluir_conta.sql` | `fn_excluir_minha_conta`: a pessoa apaga a própria conta e tudo que é dela | **não aplicada**, espera o sim do Johnn |
 | `012_mudancas.sql` | `fn_mudancas`: o app baixa só o que mudou desde a última vez | **não aplicada** |
 | `013_area_do_aluno.sql` | Ficha inicial, recados lidos, aviso de novidade e cardápio de antes. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
+| `018_semana_unica_e_pausa.sql` | Luta e esporte na lista de cardio, esforço de 1 a 10, perna poupada no treino do dia e pausa por doença, lesão, viagem ou férias (os lembretes param nela). Depende da 008 e da 012; desfazer antes da 012 | **não aplicada**, espera o sim do Johnn |
 
-Os campos da 007 e da 008 estão explicados em `CONTRATO.md`; as funções da 010, da 011 e da 013, em `PROFISSIONAIS.md`.
+Os campos da 007 e da 008 estão explicados em `CONTRATO.md`, junto com os da 018; as funções da 010, da 011 e da 013, em `PROFISSIONAIS.md`.
 
 As funções de conta (004 e 005) são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
 dentro delas se quem chama é a conta dona.

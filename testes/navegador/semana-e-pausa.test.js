@@ -59,6 +59,24 @@ test('Preciso parar: a pausa troca o Hoje, tira a cobrança e termina com Voltar
   await pag.click('.hero [data-a=sm-voltar]'); assert.equal((await linhas('tb_pausa'))[0].data_volta, '2026-12-28'); assert.notEqual((await pag.textContent('.hero h1')).trim(), 'Pausa'); await fim();
 });
 
+test('Mudar a data, no Hoje, abre a pausa no Plano; quem sumiu também acha o caminho', async () => {
+  const {pag, vai, linhas, fim} = await abre(); await poe(pag, 'tb_pausa', {pausa_id: crypto.randomUUID(), motivo: 'ferias', data_inicio: '2026-12-27', data_volta: '2027-01-02', criado_em: '2026-12-27T10:00:00Z'});
+  await pag.click('.hero [data-a=sm-abre]'); await pag.waitForSelector('main[data-tela=plano] #sm-volta', {state: 'visible'}); await pag.fill('#sm-volta', '2027-01-08'); await pag.click('[data-form=sm-volta] button'); assert.equal((await linhas('tb_pausa'))[0].data_volta, '2027-01-08');
+  await pag.evaluate(() => { const {N, T} = window, U = N.U, h = U.hoje(), d = U.addDias(h, -12), t = T.treinos()[0], te = T.prescricao(t.treino_id)[0], sid = U.uuid(), se = U.uuid(); N.apaga('tb_pausa', N.linhas('tb_pausa')[0]); N.grava('tb_fase', Object.assign({}, T.fase(), {data_inicio: U.addDias(h, -40)})); N.linhas('tb_meta').slice().forEach(m => N.grava('tb_meta', Object.assign({}, m, {vigente_desde: U.addDias(h, -40)}))); N.grava('tb_sessao', {sessao_id: sid, treino_id: t.treino_id, data_sessao: d, iniciada_em: d + 'T12:00:00Z', concluida_em: d + 'T13:00:00Z'}); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: sid, exercicio_id: te.exercicio_id, ordem: 1}); N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: se, ordem: 1, tipo_serie_id: 'trabalho', carga_kg: 40, repeticoes: 10, rir: 2, concluida_em: d + 'T12:30:00Z'}); });
+  await vai('hoje'); assert.match(await pag.textContent('.hero'), /Foi doença, viagem ou férias/); await pag.click('.hero [data-a=sm-abre]'); await pag.waitForSelector('main[data-tela=plano] #sm-de', {state: 'visible'}); await fim();
+});
+
+test('duas pausas no mesmo dia, uma de cada aparelho: Voltar hoje encerra as duas', async () => {
+  const {pag, linhas, fim} = await abre(); for (const [de, ate] of [['2026-12-20', '2027-01-05'], ['2026-12-26', '2027-01-02']]) await poe(pag, 'tb_pausa', {pausa_id: crypto.randomUUID(), motivo: 'viagem', data_inicio: de, data_volta: ate, criado_em: de + 'T10:00:00Z'});
+  await pag.click('.hero [data-a=sm-voltar]'); assert.deepEqual((await linhas('tb_pausa')).map(p => p.data_volta), ['2026-12-28', '2026-12-28']); assert.notEqual((await pag.textContent('.hero h1')).trim(), 'Pausa'); await fim();
+});
+
+test('ciclo de semanas: a data da semana leve anda junto com a pausa', async () => {
+  const {pag, vai, fim} = await abre(); const leve = async () => { await vai('hoje'); await vai('plano'); return pag.textContent('[data-sec=ciclo]'); };
+  await poe(pag, 'tb_ciclo', {ciclo_id: crypto.randomUUID(), data_inicio: '2026-12-07', semanas: 6, rir_inicial: 3, rir_final: 1, semanas_adiadas: 0, deload_pulado: false, data_fim: null}); assert.match(await leve(), /11\/01/);
+  await poe(pag, 'tb_pausa', {pausa_id: crypto.randomUUID(), motivo: 'viagem', data_inicio: '2026-12-14', data_volta: '2026-12-21', criado_em: '2026-12-14T10:00:00Z'}); assert.match(await leve(), /18\/01/); await fim();
+});
+
 test('pausa com data trocada ou por cima de outra não entra e diz o que fazer', async () => {
   const {pag, vai, linhas, abreSec, fim} = await abre(); await vai('plano'); await abreSec('pausa');
   await pag.fill('#sm-de', '2027-01-10'); await pag.fill('#sm-volta', '2027-01-10'); await pag.click('[data-form=sm-pausa] button[type=submit]'); assert.match(await pag.textContent('#sm-erro'), /depois/); assert.equal((await linhas('tb_pausa')).length, 0);

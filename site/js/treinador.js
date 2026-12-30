@@ -113,7 +113,7 @@
   function diaForte(data) {
     const A = R.ativ, forte = (min, e) => (e >= A.esforco && min >= A.min) || (e >= 5 && min * e >= A.pontos), xs = [];
     [data, addDias(data, -1)].forEach(d => {
-      atividades(d, d).forEach(c => { if (A.perna.includes(c.tipo_cardio_id) && forte(c.duracao_min, c.esforco || 0)) xs.push({data: d, nome: nomeAtividade(c.tipo_cardio_id), min: c.duracao_min, esforco: c.esforco}); });
+      atividades(d, d).forEach(c => { if (A.perna.includes(c.tipo_cardio_id) && forte(c.duracao_min, c.esforco || 0)) xs.push({data: d, id: c.tipo_cardio_id, nome: nomeAtividade(c.tipo_cardio_id), min: c.duracao_min, esforco: c.esforco}); });
       const min = Math.round(soma(cardioDoTreino(d).filter(b => b.tipos && b.tipos.some(t => A.perna.includes(t))).map(b => b.min))), s = min >= A.min && sessoesDoDia(d).find(x => x.concluida_em && x.esforco_percebido && exDaSessao(x.sessao_id).some(se => g.CAT.folego(se.exercicio_id)));
       if (s && forte(min, s.esforco_percebido)) xs.push({data: d, nome: (N.por('tb_treino', s.treino_id) || {}).nome || s.nome || 'Corrida', min, esforco: s.esforco_percebido}); });
     return xs.sort((a, b) => b.min * b.esforco - a.min * a.esforco)[0] || null;
@@ -693,7 +693,7 @@
   const sumiu = data => parado(data) > R.diasSumiu && !diasTreinados(data, data).size && !pausa(data) && !diasAtivos(addDias(data, -R.diasSumiu), data).size;
   // ---------- fechar a semana: o que falta de treino e cardio, e o que priorizar quando não cabe ----------
   function fecharSemana(data) {
-    const seg = segundaDe(data), dom = addDias(seg, 6), fora = diasDePausa(seg, dom), parte = (v, passo) => fora ? Math.round(v * (7 - fora) / 7 / passo) * passo : v, restam = diasEntre(data, dom) + 1 - diasDePausa(data, dom), mt = parte(meta('treinos_semana', data) || 6, 1), feitos = diasTreinados(seg, data), livres = Math.max(0, restam - (feitos.has(data) ? 1 : 0)), parou = pausa(data);
+    const seg = segundaDe(data), dom = addDias(seg, 6), fora = diasDePausa(seg, dom), parte = (v, passo) => fora ? Math.max(passo, Math.round(v * (7 - fora) / 7 / passo) * passo) : v, restam = diasEntre(data, dom) + 1 - diasDePausa(data, dom), mt = parte(meta('treinos_semana', data) || 6, 1), feitos = diasTreinados(seg, data), livres = Math.max(0, restam - (feitos.has(data) ? 1 : 0)), parou = pausa(data);
     const faltam = Math.max(0, mt - feitos.size), p = plano(), feitoPor = {}, pend = [];
     N.linhas('tb_sessao').filter(s => s.data_sessao >= seg && s.data_sessao <= data && feitasDaSessao(s.sessao_id).length).forEach(s => { feitoPor[s.treino_id] = (feitoPor[s.treino_id] || 0) + 1; });
     if (p) treinos().forEach(t => { const plan = N.de('tb_plano_dia', 'plano_id', p.plano_id).filter(d => d.treino_id === t.treino_id).length, f = feitoPor[t.treino_id] || 0; if (plan > f) pend.push({id: t.treino_id, nome: t.nome, feitos: f, pendentes: plan - f, ordem: t.ordem}); });
@@ -846,7 +846,7 @@
     L.push('Metas: ' + meta('kcal', h) + ' kcal · ' + meta('proteina_g', h) + ' g de proteína');
     if (p) L.push('Peso: média 7 dias ' + num(p.atual) + ' kg' + (p.ritmoKg != null ? ' · ' + (p.ritmoKg < 0 ? 'subindo ' : 'caindo ') + num(Math.abs(p.ritmoKg), 2) + ' kg/semana (' + num(Math.abs(p.ritmoPct), 2) + '%)' : '') + (p.fase ? ' · meta ' + num(p.fase.peso_meta_kg) + ' kg' : ''));
     if (gt.tdee) L.push('Gasto estimado: ' + gt.tdee + ' kcal (' + gt.base + ', confiança ' + gt.confianca + ')');
-    pausas().filter(x => x.data_volta > de && x.data_inicio <= h).sort(cmp('data_inicio')).forEach(x => L.push('Pausa (' + MOTIVOS[x.motivo].toLowerCase() + '): ' + fmtData(x.data_inicio) + ' a ' + fmtData(addDias(x.data_volta, -1))));
+    pausas().filter(x => x.data_volta > de && x.data_inicio <= h).sort(cmp('data_inicio')).forEach(x => L.push('Pausa (' + (MOTIVOS[x.motivo] || MOTIVOS.outro).toLowerCase() + '): ' + fmtData(x.data_inicio) + ' a ' + fmtData(addDias(x.data_volta, -1))));
     if (ad.nota != null) L.push('Aderência 7 dias: ' + ad.nota + '/100 · ' + ad.partes.map(x => x.nome.toLowerCase() + ' ' + x.valor + '/' + x.alvo).join(' · '));
     const al = alertas(h); if (al.length) { L.push('', 'ALERTAS'); al.forEach(a => L.push('- ' + a.titulo + ': ' + a.texto)); }
     L.push('', 'DIAS');
