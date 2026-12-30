@@ -119,6 +119,21 @@ for t in profissionais area_do_aluno trabalho_em_conjunto modelos; do saida=$(ps
   echo "$saida" | grep -q "RESULTADO:"
   semfalha; diz 0 "os testes de $t passam com a 017 no banco"; done
 
+# Desafios entre amigos (016), em cima da 010: o mesmo roteiro. Aqui um teste que falha para o roteiro.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes"
+roda "$1" -1 -f migracoes/016_desafios.sql
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - || { echo "FALHA  a 016 mudou o que já existia"; exit 1; }
+echo "ok     a 016 não muda nenhuma tabela, política ou permissão que já existia"
+saida=$(psql "$1" -q -f testes/testes_desafios.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:" || { echo "FALHA  os testes da 016 não chegaram ao fim"; exit 1; }
+if echo "$saida" | grep -q "^FALHA"; then exit 1; fi
+roda "$1" -f desfazer/016_desafios.sql
+sobra=$(psql "$1" -At -c "select (select count(*) from pg_class where relname like 'tb_desafio%') + (select count(*) from pg_proc where proname like 'fn_desafio%')")
+[ "$sobra" = 0 ] || { echo "FALHA  desfazer a 016 deixou $sobra peças"; exit 1; }
+roda "$1" -1 -f migracoes/016_desafios.sql
+echo "ok     a 016 se desfaz e entra de novo"
+
 # A 012 fica no fim, para a bancada já ter o banco completo.
 roda "$1" -1 -f migracoes/012_mudancas.sql
 echo "ok     a 012 entra de novo"

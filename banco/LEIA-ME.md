@@ -25,11 +25,12 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `013_area_do_aluno.sql` | Ficha inicial, recados lidos, aviso de novidade e cardápio de antes. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `014_trabalho_em_conjunto.sql` | Duas pessoas no mesmo aluno: quem são, aviso quando uma muda algo e troca de quem monta. Depende da 010 e da 013; desfazer antes delas | **não aplicada**, espera o sim do Johnn |
 | `015_modelos_e_renovacao.sql` | Modelos de dieta do profissional e renovação sem mudar nada. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
+| `016_desafios.sql` | Desafios entre amigos: placar, pausa, reações e recados. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `017_paineis.sql` | Painéis do profissional: a semana de cada aluno numa ida só e a resposta às decisões prontas. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `018_semana_unica_e_pausa.sql` | Luta e esporte na lista de cardio, esforço de 1 a 10, perna poupada no treino do dia e pausa por doença, lesão, viagem ou férias (os lembretes param nela). Depende da 008 e da 012; desfazer antes da 012 | **não aplicada**, espera o sim do Johnn |
 | `021_registros_do_dia.sql` | Horários de deitar e de acordar, lembretes de água e de dormir. Depende da 008 e da 009; desfazer antes delas | **não aplicada**, espera o sim do Johnn |
 
-Os campos da 007 e da 008 estão explicados em `CONTRATO.md`, junto com os da 018; as funções da 010, da 011, da 013, da 014, da 015 e da 017, em `PROFISSIONAIS.md`.
+Os campos da 007 e da 008 estão explicados em `CONTRATO.md`, junto com os da 018; as funções da 010, da 011, da 013, da 014, da 015 e da 017, em `PROFISSIONAIS.md`; as da 016, em `DESAFIOS.md`.
 
 As funções de conta (004 e 005) são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
 dentro delas se quem chama é a conta dona.
