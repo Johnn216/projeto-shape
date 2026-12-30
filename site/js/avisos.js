@@ -53,7 +53,8 @@
   function miolo() {
     const AJ = g.AJ, on = ligado(), semApp = !tem(), bloq = tem() && g.Notification.permission === 'denied';
     const tipos = N.linhas('tb_tipo_aviso').slice().sort((a, b) => a.ordem - b.ordem);
-    return `<h2>Avisos</h2>${semApp ? `<p class="nota">${iOS() ? 'No iPhone, os avisos só funcionam com o app instalado na Tela de Início. Os passos estão em Aplicativo.' : 'Este navegador não recebe avisos. Use o Chrome, o Edge ou o Firefox.'}</p>`
+    const pz = g.T && g.T.pausa(U.hoje());
+    return `<h2>Avisos</h2>${pz ? `<p class="nota">Em pausa até ${U.fmtData(U.addDias(pz.data_volta, -1))}: os lembretes voltam sozinhos em ${U.fmtData(pz.data_volta)}.</p>` : ''}${semApp ? `<p class="nota">${iOS() ? 'No iPhone, os avisos só funcionam com o app instalado na Tela de Início. Os passos estão em Aplicativo.' : 'Este navegador não recebe avisos. Use o Chrome, o Edge ou o Firefox.'}</p>`
       : AJ.interruptor({id: 'av-aqui', rotulo: 'Avisos neste aparelho', nota: bloq ? 'Bloqueados. Libere as notificações do Shape nas configurações do aparelho.' : 'Cada aparelho é ligado à parte.', ligado: on, attrs: 'data-av="aqui"' + (bloq ? ' disabled' : '')})}
       ${tipos.map(t => { const id = t.tipo_aviso_id, l = linha(id), at = !!(l && l.ativo); return `<div class="av-l">${AJ.interruptor({id: 'av-' + id, rotulo: t.nome, nota: NOTA[id] || '', ligado: at, attrs: `data-av="tipo" data-v="${esc(id)}"`})}${at ? `<label class="campo av-h"><span>Horário</span><input type="time" required data-av-h="${esc(id)}" value="${esc(hora(id))}" aria-label="Horário: ${esc(t.nome)}"></label>` : ''}</div>`; }).join('')}
       <p class="nota">As escolhas valem para todos os seus aparelhos. O aviso chega até 15 minutos depois do horário.</p>${on ? '<div class="acoes"><button type="button" class="btn sm" data-av="teste">Ver como fica</button></div>' : ''}`;

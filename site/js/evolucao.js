@@ -235,6 +235,7 @@
   }
   function cartaoAderencia(h) {
     const ad = T.aderencia(h), barra = x => `<div class="barra ${x.pct >= 1 ? 'good' : ''}"><i style="width:${Math.max(0, Math.min(100, x.pct * 100)).toFixed(0)}%"></i></div>`;
+    if (ad.nota == null) return '<section class="card"><div class="cab"><h2>Aderência</h2><span class="nota">últimos 7 dias</span></div><p class="nota">Você esteve em pausa nestes 7 dias: sem nota e sem cobrança.</p></section>';
     return `<section class="card"><div class="cab"><h2>Aderência</h2><span class="nota">últimos 7 dias</span></div><div class="val"><span class="big">${ad.nota}</span><span class="un">de 100</span></div>${ad.partes.map(x => `<div class="mus"><div class="cab"><span>${esc(x.nome)}</span><span class="num">${num(x.valor, 0)} de ${num(x.alvo, 0)} <span class="nota">· vale ${x.peso}</span></span></div>${barra(x)}</div>`).join('')}</section>`;
   }
   function cartaoAvisos(h) {
