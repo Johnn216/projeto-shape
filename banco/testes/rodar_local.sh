@@ -16,9 +16,19 @@ roda "$1" -1 -f migracoes/007_treino_completo.sql -f migracoes/008_batimentos_e_
 saida=$(psql "$1" -q -f testes/testes_convites.sql -f testes/testes_senha.sql -f testes/testes_dieta.sql 2>&1 || true)
 for t in treino avisos; do saida="$saida
 $(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)"; done
+# 012: entra sozinha por cima do pacote, passa pelos testes dela e pelos do treino, e sai sem deixar rastro.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes12"
+roda "$1" -1 -f migracoes/012_mudancas.sql
+for t in mudancas treino avisos; do saida="$saida
+$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)"; done
+saida="$saida
+$(psql "$1" -q -v url="$1" -v ON_ERROR_STOP=1 -f testes/testes_mudancas_replica.sql 2>&1 || true)"
+roda "$1" -f desfazer/012.sql
+psql "$1" -At -f testes/impressao.sql > "$tmp/depois12"
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
-# Passa só se os cinco blocos chegaram ao fim e nenhuma linha falhou.
-[ "$(echo "$saida" | grep -c "RESULTADO:")" = "5" ]
+# Passa só se os nove blocos chegaram ao fim e nenhuma linha falhou.
+[ "$(echo "$saida" | grep -c "RESULTADO:")" = "9" ]
+diff "$tmp/antes12" "$tmp/depois12" && echo "ok     desfazer a 012 deixa o esquema igual ao de antes"
 ! echo "$saida" | grep -q "^FALHA"
 
 # O desfazer: para enquanto houver treino que o banco antigo não aceita, para se algo se perderia, e com a confirmação deixa o esquema igual ao de antes.
@@ -48,3 +58,6 @@ psql "$1" -At -c "select count(*) from pg_class where relnamespace = 'privado'::
 psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     desfazer a 010 e a 011 volta ao mesmo ponto"
 roda "$1" -1 -f migracoes/010_profissionais.sql -f migracoes/011_excluir_conta.sql
 echo "ok     a 010 e a 011 entram de novo depois de desfeitas"
+# A 012 fica no fim, para a bancada já ter o banco completo.
+roda "$1" -1 -f migracoes/012_mudancas.sql
+echo "ok     a 012 entra de novo"
