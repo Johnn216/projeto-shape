@@ -1,5 +1,5 @@
 // Casca offline do app. A versão muda a cada publicação; o banco nunca passa por aqui.
-const VERSAO = 'shape-202612292058';
+const VERSAO = 'shape-202612300032';
 // Um arquivo por linha: duas frentes que acrescentam arquivos ao mesmo tempo não brigam pela mesma linha.
 const CASCA = [
   './',
@@ -18,6 +18,8 @@ const CASCA = [
   'historico.css',
   'evolucao.css',
   'pwa.css',
+  'profissional.css',
+  'aluno.css',
   'manifest.webmanifest',
   'vendor/supabase.js',
   'js/tema.js',
@@ -39,7 +41,9 @@ const CASCA = [
   'js/planos-tela.js',
   'js/alimentos.js',
   'js/dieta.js',
+  'js/compras.js',
   'js/dieta-tela.js',
+  'js/prescricao.js',
   'js/calculos.js',
   'js/ajustes.js',
   'js/treino-regras.js',
@@ -54,6 +58,10 @@ const CASCA = [
   'js/imagem.js',
   'js/batimentos.js',
   'js/avisos.js',
+  'js/equipe.js',
+  'js/profissional-dieta.js',
+  'js/profissional.js',
+  'js/aluno.js',
   'js/app.js',
   'icons/icon-192.png',
   'fontes/big-shoulders-display-800-900.woff2',

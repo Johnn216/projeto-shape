@@ -306,6 +306,13 @@
     if (viva) a.toast(viva); else if (!nx.descansa) a.toast(mudou ? 'Sem descanso: ' + nomeEx(alvo.se.exercicio_id) + '.' : 'Sem descanso: tire carga e continue.');
     if (mudou) rola(u.trAberto); else mostraSeries();
   }
+  // Dedo que bate duas vezes: o segundo toque na mesma série, ou no círculo que subiu para o lugar do primeiro, não conta. Em outra linha conta sempre.
+  let marcou = null;
+  function toqueDobrado(sid, b) {
+    const t = performance.now(), {top, left} = b.getBoundingClientRect(), m = marcou;
+    if (m && t - m.t < 600 && (m.sid === sid || (Math.abs(m.top - top) < 22 && Math.abs(m.left - left) < 22))) return true;
+    marcou = {sid, t, top, left}; return false;
+  }
   function acao(nome, b) {
     const a = A(), u = ui(), cx = contexto(), card = b && b.closest ? b.closest('.exr') : null, seid = card && card.dataset.se, p = b && b.closest ? b.closest('.sr-p') : null, sidP = p && p.dataset.s;
     const fica = () => { u.trSerie = null; a.render(true); return true; };
@@ -324,7 +331,9 @@
       case 'tr-rir': { const rs = rasc(sidP), v = +b.dataset.v, x = N.por('tb_serie', sidP) || {}, atual = 'rir' in rs ? rs.rir : x.rir; rs.rir = atual === v ? null : v;
         p.querySelectorAll('[data-a=tr-rir]').forEach(el => el.setAttribute('aria-pressed', +el.dataset.v === rs.rir)); return true; }
       // O ✓ da linha: marca com os números que estão nela, ou desmarca. Os números ficam.
-      case 'tr-marca': { const sid = b.dataset.s, x = N.por('tb_serie', sid); if (!x || !feita(x)) { concluiSerie(sid); return true; } u.trAberto = seid; return desmarca(sid); }
+      // Vale o que a pessoa vê: a tela pode estar atrasada (campo em foco), com a série já marcada ou desmarcada em outro aparelho ou aba. Aí o toque só acerta a tela.
+      case 'tr-marca': { const sid = b.dataset.s, x = N.por('tb_serie', sid), ok = !!x && feita(x), quer = b.getAttribute('aria-pressed') !== 'true', digitou = Object.keys((u.trRasc || {})[sid] || {}).length > 0; if (toqueDobrado(sid, b)) return true;
+        if (quer && (!ok || digitou)) { concluiSerie(sid); return true; } u.trAberto = seid; return !quer && ok ? desmarca(sid) : fica(); }
       case 'tr-painel': { const k = seid + '|' + b.dataset.v; u.trPainel = u.trPainel === k ? null : k; a.render(true); return true; }
       case 'tr-sub': trocaPor(seid, b.dataset.ex); return true;
       case 'tr-crono': if (cr && cr.sid === sidP) paraCrono(); else iniciaCrono(sidP); a.render(true); return true;
