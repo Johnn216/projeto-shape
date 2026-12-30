@@ -98,6 +98,21 @@ test('dor 8: o treino diz para não fazer e manda procurar um profissional', asy
   assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await fim();
 });
 
+test('14M3: concluir o treino ou salvar o check-in sem mexer na dor não apaga a nota de antes; mexer vale, até para o mesmo número', async () => {
+  const {pag, aba, redesenha, fim} = await abre(), agora = () => pag.evaluate(() => window.T.dor(window.N.U.hoje()).find(d => d.id === 'ombro_direito').agora), notas = () => pag.evaluate(() => window.N.linhas('tb_registro_dor').map(r => r.momento_dor_id + ' ' + r.data_registro + ' ' + r.intensidade).sort());
+  const conclui = async mexe => { await aba('treino'); await pag.evaluate(() => { const e = window.__app.materializa(window.N.U.hoje(), window.T.treinoDoDia(window.N.U.hoje()).treino_id), se = window.T.exDaSessao(e.sessao.sessao_id)[0], x = window.T.seriesDe(se.sessao_exercicio_id)[0]; window.N.grava('tb_serie', Object.assign({}, x, {carga_kg: 20, repeticoes: 10, concluida_em: window.N.U.agora()})); window.__app.render(true); }); await pag.click('[data-a=tr-concluir]'); const f = await pag.innerText('[data-form="tr-fim"]'); if (mexe) await mexe(); await pag.click('[data-form="tr-fim"] [type=submit]'); return f; };
+  await ombroDoi(pag, 8); await pag.clock.setFixedTime(new Date('2026-12-29T18:00:00-03:00')); await redesenha();
+  const f = await conclui(); assert.match(f, /dor – de 10/i); assert.match(f, /última nota: 8, em 28\/12/); assert.deepEqual(await notas(), ['dia_a_dia 2026-12-28 8']); assert.equal(await agora(), 8); assert.ok(await pag.evaluate(() => window.T.alertas(window.N.U.hoje()).some(a => /Não faça os exercícios/.test(a.texto))));
+  // Tocar no número em que o controle já está é dar a nota; arrastar até 0 também.
+  await pag.clock.setFixedTime(new Date('2026-12-30T18:00:00-03:00')); await redesenha();
+  await conclui(async () => { const b = await pag.locator('#f-d-ombro_direito').boundingBox(); await pag.mouse.click(b.x + 8 + (b.width - 16) * 0.8, b.y + b.height / 2); assert.equal(await pag.innerText('#f-d-ombro_direito-o'), '8'); }); assert.ok((await notas()).includes('pos_treino 2026-12-30 8'), (await notas()).join());
+  await pag.clock.setFixedTime(new Date('2026-12-31T18:00:00-03:00')); await redesenha(); await conclui(() => pag.locator('#f-d-ombro_direito').fill('0')); assert.equal(await agora(), 0);
+  // Check-in da semana seguinte: a dor de domingo não some na segunda.
+  await pag.evaluate(() => { const U = window.N.U; window.N.grava('tb_registro_dor', {registro_dor_id: U.uuid(), regiao_corporal_id: 'ombro_direito', momento_dor_id: 'pos_treino', data_registro: '2027-01-03', intensidade: 8}); }); await pag.clock.setFixedTime(new Date('2027-01-04T09:00:00-03:00')); await redesenha(); await aba('evolucao');
+  if (!await pag.locator('[data-form="checkin"]').count()) await pag.click('[data-a="ev-sec"][data-v="checkin"]'); await pag.click('[data-form="checkin"] [type=submit]'); assert.equal(await agora(), 8); assert.equal((await notas()).filter(x => /2027-01-04/.test(x)).length, 0);
+  await pag.locator('#ck-d-ombro_direito').fill('2'); await pag.click('[data-a="ev-sec"][data-v="aderencia"]'); assert.equal(await pag.innerText('#ck-d-ombro_direito-o'), '2', 'redesenhar mantém o que a pessoa mexeu'); await pag.click('[data-form="checkin"] [type=submit]'); assert.equal(await agora(), 2);
+  await fim();
+});
 test('variedade: abrir as rotinas não põe exercício na conta', async () => {
   const {pag, aba, redesenha, fim} = await abre(), total = () => pag.evaluate(() => window.N.linhas('tb_exercicio').length), antes = await total();
   await pag.evaluate(() => { const {N} = window, U = N.U; N.grava('tb_preferencia_programa', {variedade: 'toda_semana'}); for (const d of [0, 7]) window.T.treinos().forEach(t => window.TR.estrutura(U.addDias(U.hoje(), d), t.treino_id)); });

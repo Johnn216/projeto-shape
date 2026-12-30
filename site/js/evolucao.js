@@ -247,7 +247,7 @@
     const sg = segundaDe(h), ck = N.linhas('tb_checkin_semanal').find(c => c.data_inicio_semana === sg), dims = N.linhas('tb_dimensao_bem_estar').slice().sort(cmp('ordem'));
     const nota = dm => { const r = ck && N.por('tb_checkin_resposta', ck.checkin_semanal_id, dm); return r ? r.nota : 3; };
     return `<form class="card" data-form="checkin"><h2>Check-in da semana</h2><p class="nota">Semana de ${U.fmtData(sg)}. De 1 (ruim) a 5 (ótimo).</p><div class="linha">${dims.map(dm => `<label class="campo" for="ck-${dm.dimensao_bem_estar_id}"><span>${esc(dm.nome)}</span><select id="ck-${dm.dimensao_bem_estar_id}" data-dim="${dm.dimensao_bem_estar_id}">${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${nota(dm.dimensao_bem_estar_id) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
-      ${T.regioes().map(r => { const x = N.linhas('tb_registro_dor').find(y => y.regiao_corporal_id === r.regiao_corporal_id && y.momento_dor_id === 'dia_a_dia' && y.data_registro === sg), v = x ? x.intensidade : 0; return `<label class="campo" for="ck-d-${esc(r.regiao_corporal_id)}"><span>${esc(r.nome)} no dia a dia: <output id="ck-d-${esc(r.regiao_corporal_id)}-o">${v}</output> de 10</span><input id="ck-d-${esc(r.regiao_corporal_id)}" data-reg="${esc(r.regiao_corporal_id)}" type="range" min="0" max="10" step="1" value="${v}"></label>`; }).join('')}
+      ${T.regioes().map(r => A().campoDor('ck-d-' + r.regiao_corporal_id, r, r.nome + ' no dia a dia:', 'dia_a_dia', sg)).join('')}
       <label class="campo" for="ck-nota"><span>Como foi a semana</span><textarea id="ck-nota" maxlength="600">${esc(ck && ck.observacao || '')}</textarea></label><button class="btn pri" type="submit">${ck ? 'Atualizar check-in' : 'Salvar check-in'}</button></form>`;
   }
   function cartaoRelatorio() {
@@ -305,8 +305,8 @@
   // ---------- ações ----------
   // Redesenhar não apaga o check-in que a pessoa começou a preencher, nem quando ela fecha a seção e volta.
   function pinta() {
-    const u = est(), campos = () => { const f = $('[data-form="checkin"]'); return f ? Array.from(f.elements).filter(e => e.id) : []; }, xs = campos(), sem = segundaDe(hoje()); if (xs.length) u.ck = {sem, v: xs.map(e => [e.id, e.value])};
-    A().render(true); if (u.ck && u.ck.sem === sem) campos().forEach(e => { const v = u.ck.v.find(x => x[0] === e.id), o = $('#' + e.id + '-o'); if (v) { e.value = v[1]; if (o) o.textContent = v[1]; } });
+    const u = est(), campos = () => { const f = $('[data-form="checkin"]'); return f ? Array.from(f.elements).filter(e => e.id) : []; }, xs = campos(), sem = segundaDe(hoje()); if (xs.length) u.ck = {sem, v: xs.map(e => [e.id, e.value, e.dataset.mexeu])};
+    A().render(true); if (u.ck && u.ck.sem === sem) campos().forEach(e => { const v = u.ck.v.find(x => x[0] === e.id); if (!v) return; e.value = v[1]; if (v[2]) A().mexeuDor(e); });
   }
   function desenha(b) {
     pinta(); if (!b) return true;
