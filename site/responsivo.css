@@ -29,6 +29,7 @@ body:not(.com-nav) #app,body.sem-menu:not(:has(#timer.on)) #app{padding-bottom:c
   body.com-nav header.topo{height:calc(44px + var(--s-c))}
   body.com-nav #tabs{position:fixed;z-index:4;left:0;top:0;bottom:0;width:calc(var(--trilho) + var(--s-e));margin:0;padding:calc(4px + var(--s-c)) 0 calc(4px + var(--s-b)) var(--s-e);flex-direction:column;justify-content:space-between;border-top:0;border-right:1px solid var(--line);overflow-y:auto;scrollbar-width:none}
   body.com-nav #tabs a{flex:1 0 44px;max-height:64px;justify-content:center;gap:2px;padding:2px 0}
+  body.com-nav #tabs a::before{left:0;top:0;width:3px;height:100%;transform:scaleY(.5)}body.com-nav #tabs a[aria-current=page]::before{transform:none}
   body.com-nav #timer{margin-left:0;padding:6px calc(12px + var(--s-d)) calc(6px + var(--s-b)) 14px;flex-wrap:nowrap}
   body.com-nav #timer .t-n{flex:3 1 0;order:0;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3}
   body.com-nav #timer .t-x{flex:0 0 auto;max-width:58px}
@@ -58,9 +59,6 @@ body:not(.com-nav) #app,body.sem-menu:not(:has(#timer.on)) #app{padding-bottom:c
   #app[data-tela="hoje"]>.hero{max-width:1032px}
 }
 
-/* deitado e estreito, com a letra aumentada: carga e repetições uma embaixo da outra */
-@media (max-width:699.98px){:root[data-tamanho] .sr-n{grid-template-columns:minmax(0,1fr)}}
-
 /* ---------- celular estreito e letra maior: nada se corta nem parte uma palavra ---------- */
 @media (max-width:599.98px){.aj-cores{grid-template-columns:repeat(auto-fill,minmax(67px,1fr))}}
 @media (max-width:399.98px){
@@ -87,3 +85,9 @@ body:not(.com-nav) #app,body.sem-menu:not(:has(#timer.on)) #app{padding-bottom:c
 }
 @media (max-width:374.98px){.ex-pk .ex-t b{font-size:14px;letter-spacing:-.01em}}
 @media (max-width:359.98px){:root[data-tamanho] .aj-tam{font-size:10.5px}:root[data-tamanho] .pt-linha .campo>span{font-size:12px;letter-spacing:-.01em}}
+@media (max-width:359.98px){
+  .ev-tres b{font-size:19.5px}
+  :root[data-tamanho] .semana{gap:2px}:root[data-tamanho] .semana .dia .mini{font-size:9px;letter-spacing:-.02em}
+  :root[data-tamanho] .trn-barra{gap:2px}:root[data-tamanho] .trn-fixo{gap:8px}
+}
+@media (min-width:360px) and (max-width:439.98px){.ev-tres b{font-size:22px}}

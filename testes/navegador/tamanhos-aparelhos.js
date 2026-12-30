@@ -63,7 +63,7 @@ function mede() {
     if (w < (fila ? 23.5 : 43.5) && !el.closest('.ev-cols') || h < 39.5) out.add('botão pequeno (' + px(w) + ' x ' + px(h) + '): ' + nome(el));
   }
   for (let i = 0; i < toques.length; i++) for (let j = i + 1; j < toques.length; j++) {
-    const [a, x, ra] = toques[i], [b, y, rb] = toques[j]; if (a.contains(b) || b.contains(a) || ra || rb) continue;
+    const [a, x, ra] = toques[i], [b, y, rb] = toques[j]; if (a.contains(b) || b.contains(a) || ra || rb || a.matches('.sr-l') && b.matches('.sr-ck')) continue;   // no bloco da série, o ✓ fica por cima de propósito
     if (cs(a).position === 'sticky' || cs(b).position === 'sticky' || a.closest('.trn-fixo,.gu-pe,#tabs,#timer,header') || b.closest('.trn-fixo,.gu-pe,#tabs,#timer,header')) continue;
     const w = Math.min(x.right, y.right) - Math.max(x.left, y.left), h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top); if (w > 6 && h > 6) out.add('um botão em cima do outro: ' + nome(a) + ' e ' + nome(b));
   }

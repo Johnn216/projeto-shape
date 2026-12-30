@@ -52,11 +52,18 @@ O arquivo é gerado: mude `ferramentas/gera-tema.js` ou `site/js/tema.js` e rode
 | Semana | `.semana` (ver `semana()` em `app.js`) |
 | Séries | `.sr` em `treino.js`: um bloco por série. Tocar no ✓ marca ou desmarca; tocar mais embaixo abre os números. `.sr-v` é só desenho |
 
+## Tamanhos de tela (`site/responsivo.css`)
+A última folha a carregar, só com o que muda pelo tamanho da tela.
+- Celular em pé: uma coluna e barra embaixo. Celular deitado (até 500 px de altura): a barra vira uma coluna à esquerda.
+- Tablet e notebook, de 900 a 1359 px: duas colunas, menos no Treino. Barra lateral a partir de 1080 px. Duas colunas em tudo a partir de 1360 px (`layout.css`).
+- Câmera, cantos e barra de gestos: use `--s-c`, `--s-d`, `--s-b` e `--s-e` (cima, direita, baixo, esquerda), não `env()` direto.
+- `testes/navegador/tamanhos.test.js` confere cada tela: nada rola para o lado, nada se corta, todo botão cabe no dedo, nada fica embaixo da câmera. Tela nova ganha um passo lá.
+
 ## Movimento
 Só responde a um gesto: trocar de tela, abrir, tocar. Nada se mexe sozinho. O ajuste "movimento reduzido" e o do aparelho desligam tudo.
 
 ## Antes de abrir o PR
-- Claro, escuro e preto total; 320, 390 e 1366 px de largura, sem rolar para o lado.
+- Claro, escuro e preto total. `TAMANHOS=todos node --test testes/navegador/tamanhos.test.js` passa cada tela por 41 tamanhos; `TELAS=pasta` guarda as imagens.
 - Toque de pelo menos 44 px. Botão só com desenho leva `aria-label`.
 - Contraste de 4,5 no texto (3 no grande): `testes/navegador/visual.test.js` mede as telas.
 - Arquivo novo em `site/` entra em `index.html` e em `CASCA` (`site/sw.js`).
