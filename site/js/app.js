@@ -47,7 +47,7 @@
   function semana(d, feitos) {
     const seg = segundaDe(d);
     return `<div class="semana">${Array.from({length: 7}, (_, i) => { const di = addDias(seg, i), ti = T.treinoDoDia(di), ok = !!feitos && feitos.has(di), wd = U.diaSemana(di);
-      return `<div class="dia t-${corDe(ti)}${ok ? ' feito' : ''}${di === d ? ' hoje' : ''}" title="${esc(U.DIAS[wd] + ': ' + (ti ? ti.nome : 'descanso') + (ok ? ', feito' : ''))}"><span>${U.DIAS3[wd]}</span><i></i><span class="mini">${esc(ti ? ti.nome : 'livre')}</span></div>`; }).join('')}</div>`;
+      return `<div class="dia t-${corDe(ti)}${ok ? ' feito' : feitos && ti && di < d ? ' passou' : ''}${di === d ? ' hoje' : ''}" title="${esc(U.DIAS[wd] + ': ' + (ti ? ti.nome : 'descanso') + (ok ? ', feito' : feitos && ti && di < d ? ', sem treino' : ''))}"><span>${U.DIAS3[wd]}</span><i></i><span class="mini">${esc(ti ? ti.nome : 'livre')}</span></div>`; }).join('')}</div>`;
   }
   // Há quantos dias a conta existe: as metas nascem com ela. A nota da semana só aparece depois de uma semana inteira de uso.
   function diasDeUso(d) { const xs = N.linhas('tb_meta').map(m => m.vigente_desde).sort(); return xs.length ? diasEntre(xs[0], d) : 0; }
@@ -76,14 +76,14 @@
     const boa = pr.nivel === 'boa', conselho = `<p>${esc(window.IN.comCarga() ? pr.conselho : SEM_CARGA[pr.nivel])}</p>${pr.motivos.length ? `<p class="nota">Pesou hoje: ${esc(pr.motivos.join(', '))}.</p>` : ''}`;
     const anotado = [['sono_h', 'sono', 1, ' h'], ['passos', 'passos', 0, ''], ['agua_l', 'água', 1, ' L']].map(([ind, rot, casas, un]) => { const m = T.medicao(ind, d); return m ? rot + ' ' + num(+m.valor, casas) + un : null; }).filter(Boolean).join(' · ');
     const tituloMeta = p && p.fase ? `${T.semDeficit() ? 'Meta de' : p.fase.tipo_fase_id === 'manutencao' ? 'Manter' : 'Rumo aos'} ${U.kg(+p.fase.peso_meta_kg)} kg` : '';
-    return `<section class="hero t-${corDe(tm)}"><div class="in"><p class="eyebrow">${U.DIAS[U.diaSemana(d)]}, ${fmtData(d)} · semana ${sem}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/${(Math.max(3, nome.length) * 0.72).toFixed(2)}))">${esc(nome)}</h1>${cta}</div><div class="anilha"></div></section>${faixa()}
+    return `<section class="hero t-${corDe(tm)}"><div class="in"><p class="eyebrow">${U.DIAS[U.diaSemana(d)]}, ${fmtData(d)}, semana ${sem}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 72px)/${(Math.max(3, nome.length) * 0.72).toFixed(2)}))">${esc(nome)}</h1>${cta}</div><div class="anilha"></div></section>${faixa()}
     <div class="col">${window.AL.cartoes('hoje')}${numeros}
     ${boa ? '' : `<section class="card" id="prontidao"><div class="cab"><h2>Prontidão</h2><span class="pill warn">${pr.nivel}</span></div>${conselho}${window.GE.botaoProntidao(d, pr)}</section>`}
     ${um ? cartaoAlerta(um) : ''}
     ${rec ? `<section class="card recado">${recado(rec)}</section>` : ''}
     <section class="card"><div class="cab"><h2>Semana</h2>${diasDeUso(d) >= 7 && !faz ? `<span class="nota">${window.AJ.termo('aderencia', 'aderência ' + ad.nota + ' de 100')}</span>` : ''}</div>${semana(d, tre)}<p>${esc(fecha[0])}</p>${window.HT.atalho()}</section>
     <div class="tiles">${tile('peso_kg', 'Peso de hoje', 'Em jejum, ao acordar', 'decimal', p ? `<span class="tile-p"><b>Média</b> ${num(p.atual)} kg</span>` : '')}
-      <a class="tile" href="#dieta"><span class="rot">Calorias</span><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">${mk ? 'de ' + num(mk, 0) : 'kcal'}</span></div>${barra(nut.kcal, mk, kAc ? 'warn' : kOk ? 'good' : '')}<small>${!mk ? 'Sem meta ainda' : kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, mk - nut.kcal), 0) + ' kcal'}</small>
+      <a class="tile" href="#dieta"><span class="rot">Calorias</span><div class="tile-m"><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">${mk ? 'de ' + num(mk, 0) : 'kcal'}</span></div>${mk ? window.PECAS.medidor({valor: nut.kcal, meta: mk, estado: kAc ? 'warn' : kOk ? 'good' : ''}) : ''}</div><small>${!mk ? 'Sem meta ainda' : kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, mk - nut.kcal), 0) + ' kcal'}</small>
         <span class="tile-p"><b>Proteína</b> ${num(nut.prot, 0)}${mp ? ' de ' + num(mp, 0) : ''} g</span>${barra(nut.prot, mp, pOk ? 'good' : '')}</a></div>
     ${G('', [
       S({id: 'avisos', solta: true, titulo: mais.length === 1 ? 'Mais 1 aviso do treinador' : 'Mais ' + mais.length + ' avisos do treinador', valor: graves ? graves + (graves === 1 ? ' pede atenção' : ' pedem atenção') : (x => x && x.titulo)(mais[0]), corpo: mais.map(cartaoAlerta).join('')}),
@@ -241,7 +241,10 @@
     main.scrollTop = y; $('#tabs').hidden = !nav; if (eng) eng.hidden = !nav; document.body.classList.toggle('com-nav', nav); main.dataset.tela = nav ? E.tab : ''; main.classList.toggle('editando', E.tab === 'plano' && !!(E.ui.ed || E.ui.pt || E.ui.ini));
     document.querySelectorAll('#tabs a, .topo .eng, .topo .alu').forEach(x => { if (x.getAttribute('href') === '#' + ({historico: 'evolucao', equipe: 'ajustes'}[E.tab] || E.tab)) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); pintaNuvem();
   }
-  function ir(tab) { const saiu = window.AL.solta(); tab = abaCerta(tab); const mudou = saiu || tab !== E.tab; if (!mudou && tab === 'alunos') return window.PF.inicio(); if (!mudou && tab === 'equipe') return window.AL.volta(); E.tab = tab; E.ui.confirma = null; if (mudou) { if (E.ui.ini && E.ui.ini.passo === 'pronto') E.ui.ini = null; E.ui.cvNova = null; E.ui.cvSenha = null; } try { if (location.hash.slice(1) !== tab) location.hash = tab; } catch (e) {} if (mudou) { render(true); main.scrollTop = 0; } }
+  function ir(tab) { const saiu = window.AL.solta(); tab = abaCerta(tab); const mudou = saiu || tab !== E.tab; if (!mudou && tab === 'alunos') return window.PF.inicio(); if (!mudou && tab === 'equipe') return window.AL.volta(); E.tab = tab; E.ui.confirma = null; if (mudou) { if (E.ui.ini && E.ui.ini.passo === 'pronto') E.ui.ini = null; E.ui.cvNova = null; E.ui.cvSenha = null; } try { if (location.hash.slice(1) !== tab) location.hash = tab; } catch (e) {} if (mudou) { render(true); main.scrollTop = 0; chegou(); } }
+  // A tela que chega entra com um movimento curto; os redesenhos por toque, não.
+  let chegouT = null;
+  function chegou() { main.classList.remove('chegou'); void main.offsetWidth; main.classList.add('chegou'); clearTimeout(chegouT); chegouT = setTimeout(() => main.classList.remove('chegou'), 800); }
   let toastT = null;
   function toast(txt) { const el = $('#toast'); el.textContent = txt; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2800); }
 

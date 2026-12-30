@@ -16,6 +16,7 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 O que tem em `site/js/` (uma linha por arquivo):
 
 - `tema.js`: cores e temas, aplicados antes de a tela aparecer
+- `pecas.js`: ícones, disco com ícone e medidor em forma de anilha, usados por todas as telas
 - `semente.js`: dados iniciais e modelos de treino
 - `nucleo.js`: dados e sincronização
 - `treinador.js`: regras do treinador
@@ -98,6 +99,7 @@ Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo 
 
 - **O repositório é público.** Nada de dado pessoal no código: plano, metas, lesões e medidas de cada pessoa ficam na conta dela no banco. Um teste barra isso.
 - **Nenhuma chave secreta no código.** A única chave no site é a publicável do Supabase (`sb_publishable_...`), que pode ser pública porque o banco protege cada linha por dono (RLS). Chave secreta, senha e token nunca entram aqui.
+- **Tela, cartão ou botão novo segue o [DESIGN.md](DESIGN.md).** Cores, letras, peças prontas e o que conferir.
 - **Arquivo novo em `site/`** entra no `index.html` e na lista `CASCA` do `site/sw.js`, senão o app quebra offline.
 - **Sem script embutido no HTML** (`<script>` sem `src`, `onclick=`): a política de segurança em `site/_headers` bloqueia.
 - **A `VERSAO` do `site/sw.js` muda a cada publicação.** É ela que faz o app instalado baixar os arquivos novos e avisar "Nova versão disponível". O pull request para a `main` é recusado se o site mudou e a versão não.

@@ -21,20 +21,15 @@ a,button,summary,label,select,input[type=checkbox],input[type=range]{touch-actio
 @media (hover:hover){#app,#tabs{scrollbar-width:thin;scrollbar-color:var(--line) transparent}}
 
 /* ---------- resposta ao toque ---------- */
-.btn{transition:background-color .15s,border-color .15s,transform .1s}
-.btn:active:not(:disabled){transform:scale(.98)}
+.btn{transition:background-color var(--rapido),border-color var(--rapido),transform var(--rapido)}
+:is(.btn,.chip,.dia,.pk-i,.tile[href]):active:not(:disabled){transform:scale(.975)}
 @media (hover:hover){
-  .btn:hover:not(:disabled){border-color:var(--muted)}
-  .btn.pri:hover:not(:disabled){border-color:var(--accent);filter:brightness(1.06)}
+  .btn:hover:not(:disabled){background:var(--controle-2)}
+  .btn.pri:hover:not(:disabled){background:var(--accent);filter:brightness(1.06)}
 }
 
-/* Semana (tela Hoje): os sete dias cabem em qualquer largura. O .dia do editor de plano tem largura mínima e folga lateral que aqui estouravam o cartão no celular. */
-.semana .dia{min-width:0;min-height:0;padding:8px 0 7px;font-size:12px}
-.semana .dia .mini{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (max-width:389px){.semana{gap:2px}.semana .dia .mini{letter-spacing:0}}
-
 /* ---------- cabeçalho ---------- */
-header.topo{gap:6px;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
+header.topo{gap:6px;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(4px,env(safe-area-inset-right))}
 header.topo .nuvem{margin-right:6px}
 .topo .eng{position:relative;flex:none;display:grid;place-items:center;width:44px;height:44px;color:var(--muted);transition:color .15s}
 .topo .eng::before{content:"";position:absolute;inset:5px;border-radius:50%;background:transparent;transition:background-color .15s}
@@ -69,9 +64,10 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
   body.com-nav .topo .eng{display:none}
   body.com-nav header.topo .nuvem{position:fixed;left:26px;bottom:22px;margin:0}
   body.com-nav #tabs{position:fixed;left:0;top:0;bottom:0;z-index:2;width:var(--lado);flex-direction:column;gap:2px;padding:88px 12px 64px;border-top:0;border-right:1px solid var(--line);overflow-y:auto}
-  body.com-nav #tabs a{position:relative;flex:none;flex-direction:row;justify-content:flex-start;gap:14px;min-height:46px;padding:0 14px;margin:0;border:0;border-radius:var(--radius);font-size:15px}
-  body.com-nav #tabs a[aria-current=page]{background:var(--accent-soft);color:var(--ink);font-weight:700}
-  body.com-nav #tabs a[aria-current=page]::before{content:"";position:absolute;left:0;top:11px;bottom:11px;width:4px;border-radius:0 4px 4px 0;background:var(--accent)}
+  body.com-nav #tabs a{position:relative;flex:none;flex-direction:row;justify-content:flex-start;gap:14px;min-height:46px;padding:0 14px;margin:0;border-radius:var(--radius);font-size:15px}
+  body.com-nav #tabs a::before{left:0;top:0;width:100%;height:100%;margin:0;border-radius:inherit;transform:none;background:var(--accent-soft)}
+  body.com-nav #tabs a[aria-current=page] svg{color:var(--accent-ink)}
+  body.com-nav #tabs a>*{position:relative}
   body.com-nav #tabs a.so-lado{display:flex;margin-top:auto}
   body.com-nav #toast{left:calc(50% + var(--lado)/2);bottom:40px}
   body.com-nav #timer{padding-left:24px;padding-right:24px}
@@ -106,7 +102,7 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
 .aj-g>.nota{font-size:13px}
 /* opções de tema, com uma miniatura da tela */
 .aj-modos{display:grid;grid-template-columns:repeat(3,minmax(min-content,1fr));gap:8px}
-.aj-modo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:8px 8px 9px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);cursor:pointer;text-align:left;transition:border-color .15s,background-color .15s}
+.aj-modo{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:8px 8px 9px;border:1px solid var(--line);border-radius:var(--radius);background:none;cursor:pointer;text-align:left;transition:border-color .15s,background-color .15s}
 .aj-modo b{font-size:15px;line-height:1.2;margin-top:7px;white-space:nowrap}
 .aj-modo[aria-checked=true]{border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink);background:var(--accent-soft)}
 .aj-mini{display:flex;width:100%;height:58px;border-radius:5px;overflow:hidden;border:1px solid var(--line)}

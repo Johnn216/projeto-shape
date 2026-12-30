@@ -3,9 +3,14 @@
    <html> recebe de tema.js: data-modo="claro|escuro", data-cor="anilha|rosa|...|custom" e, se ligado, data-preto. */
 :root{
   --bg:#E8EBED;--surface:#FFFFFF;--surface2:#F1F3F5;--line:#D2D8DC;--ink:#14171A;--muted:#59616A;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#7A5800;--accent-soft:#FEF5DF;--good-soft:#DFEDE7;--warn-soft:#F3E8DF;--bad-soft:#F7E3E4;
-  --push:#D9363E;--pull:#2563EB;--legs:#16915A;--rest:#7B848C;--good:#0C7647;--warn:#A34F0C;--bad:#C02633;
-  --focus:var(--accent-ink);--scrim:rgb(20 23 26/.45);--shadow:0 1px 2px rgb(20 23 26/.06),0 12px 30px -14px rgb(20 23 26/.3);
-  --radius:8px;--radius-sm:6px;--radius-lg:14px;--lado:264px;
+  --push:#D9363E;--pull:#2563EB;--legs:#16915A;--rest:#7B848C;
+  /* as mesmas anilhas como fundo de bloco: texto branco por cima passa de 4,5:1 e a cor é igual no claro e no escuro */
+  --push-b:#BF2A33;--pull-b:#1D55D0;--legs-b:#0E7547;--rest-b:#48515A;--on-b:#FFFFFF;--good:#0C7647;--warn:#A34F0C;--bad:#C02633;
+  --focus:var(--accent-ink);--scrim:rgb(20 23 26/.45);--shadow:0 1px 2px rgb(20 23 26/.06),0 12px 30px -14px rgb(20 23 26/.3);--relevo:0 1px 2px rgb(20 23 26/.05);
+  /* controle: preenchimento neutro que serve sobre qualquer fundo; escolhido: a peça levantada dentro dele */
+  --controle:color-mix(in srgb,var(--ink) 7%,transparent);--controle-2:color-mix(in srgb,var(--ink) 12%,transparent);--escolhido:var(--surface);
+  --radius:12px;--radius-sm:8px;--radius-lg:18px;--pad:16px;--lado:264px;
+  --rapido:.12s;--calmo:.24s;--sai:cubic-bezier(.2,.8,.2,1);
   --display:"Big Shoulders Display","Big Shoulders","Barlow Condensed","Arial Narrow","Roboto Condensed",sans-serif;
   --body:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   color-scheme:light;accent-color:var(--accent);
@@ -13,14 +18,14 @@
 :root[data-modo="escuro"]{
   --bg:#131518;--surface:#1C1F23;--surface2:#262A2F;--line:#343A40;--ink:#F2F0EA;--muted:#9BA2A9;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#F5B91A;--accent-soft:#473E21;--good-soft:#264239;--warn-soft:#493B2B;--bad-soft:#493135;
   --push:#FF6B6B;--pull:#6EA8FF;--legs:#4FD08F;--rest:#8C949C;--good:#4FD08F;--warn:#FFA94D;--bad:#FF7B7B;
-  --scrim:rgb(0 0 0/.6);--shadow:0 0 0 1px rgb(255 255 255/.04),0 14px 34px -14px rgb(0 0 0/.8);color-scheme:dark;
+  --scrim:rgb(0 0 0/.6);--shadow:0 0 0 1px rgb(255 255 255/.04),0 14px 34px -14px rgb(0 0 0/.8);--relevo:0 0 0 0 transparent;--controle:color-mix(in srgb,var(--ink) 9%,transparent);--controle-2:color-mix(in srgb,var(--ink) 15%,transparent);--escolhido:color-mix(in srgb,var(--ink) 20%,var(--surface));color-scheme:dark;
 }
 :root[data-modo="escuro"][data-preto]{--bg:#000000;--surface:#0D0F11;--surface2:#191C1F;--line:#2A2F34;--ink:#F2F0EA;--muted:#9BA2A9;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#F5B91A;--accent-soft:#3B3113;--good-soft:#1A362A;--warn-soft:#3D2E1D;--bad-soft:#3D2526}
 /* Sem JavaScript o app não abre, mas a tela de espera ainda respeita o aparelho. */
 @media (prefers-color-scheme:dark){:root:not([data-modo]){
   --bg:#131518;--surface:#1C1F23;--surface2:#262A2F;--line:#343A40;--ink:#F2F0EA;--muted:#9BA2A9;--accent:#F5B91A;--on-accent:#1A1300;--accent-ink:#F5B91A;--accent-soft:#473E21;--good-soft:#264239;--warn-soft:#493B2B;--bad-soft:#493135;
   --push:#FF6B6B;--pull:#6EA8FF;--legs:#4FD08F;--rest:#8C949C;--good:#4FD08F;--warn:#FFA94D;--bad:#FF7B7B;
-  --scrim:rgb(0 0 0/.6);--shadow:0 0 0 1px rgb(255 255 255/.04),0 14px 34px -14px rgb(0 0 0/.8);color-scheme:dark;
+  --scrim:rgb(0 0 0/.6);--shadow:0 0 0 1px rgb(255 255 255/.04),0 14px 34px -14px rgb(0 0 0/.8);--relevo:0 0 0 0 transparent;--controle:color-mix(in srgb,var(--ink) 9%,transparent);--controle-2:color-mix(in srgb,var(--ink) 15%,transparent);--escolhido:color-mix(in srgb,var(--ink) 20%,var(--surface));color-scheme:dark;
 }}
 
 /* Rosa */

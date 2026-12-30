@@ -1,8 +1,8 @@
 /* Treino guiado (js/guiado.js): tela cheia para ler de longe. Esforço tem o fundo na cor do app; descanso, o fundo normal. */
-.gu-ent{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;border:0;border-radius:var(--radius,8px);background:var(--accent);color:var(--on-accent);text-align:left;cursor:pointer}
+.gu-ent{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;border:0;border-radius:var(--radius);background:var(--accent);color:var(--on-accent);text-align:left;cursor:pointer}
 .gu-ent svg{flex:none;width:30px;height:30px}
 .gu-ent span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.gu-ent b{font:800 21px/1 var(--display);letter-spacing:.04em;text-transform:uppercase}
+.gu-ent b{font-size:17px;line-height:1.2;font-weight:700}
 .gu-ent small{font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .gu-r svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #toast{z-index:60}
@@ -14,10 +14,10 @@
 .gu-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .gu-cab h1{font:900 46px/.9 var(--display);text-transform:uppercase}
 .gu-cab p{margin-top:4px;color:var(--muted);font-variant-numeric:tabular-nums}
-.gu h2{font:800 23px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+.gu h2{font:700 19px/1.2 var(--body);letter-spacing:-.01em}
 .gu-x{flex:none;display:grid;place-items:center;width:48px;height:48px;margin:-4px -8px 0 0;padding:0;border:0;background:none;color:inherit;cursor:pointer}
 .gu-x svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
-.gu-bl{list-style:none;padding:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--radius,8px);background:var(--surface)}
+.gu-bl{list-style:none;padding:0;display:flex;flex-direction:column;border-radius:var(--radius-lg);background:var(--surface);box-shadow:var(--relevo)}
 .gu-bl li+li{border-top:1px solid var(--line)}
 .gu-bl label,.gu-bl li>span{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px}
 .gu-bl li>span{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}
@@ -38,7 +38,7 @@
 
 /* rounds: modelos e os três números */
 .gu-md{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.gu-md button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:6px 4px;border:1px solid var(--line);border-radius:var(--radius,8px);background:var(--surface);color:var(--ink);cursor:pointer}
+.gu-md button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:6px 4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);cursor:pointer}
 .gu-md b{font:800 19px/1 var(--display)}
 .gu-md small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .gu-md button[aria-pressed=true]{border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink);background:var(--accent-soft,var(--surface2))}
@@ -47,11 +47,11 @@
 .gu-st{display:grid;grid-template-columns:minmax(0,1fr) 56px 88px 56px;align-items:center;gap:6px}
 .gu-st span{font-weight:700}
 .gu-st output{text-align:center;font:900 34px/1 var(--display);font-variant-numeric:tabular-nums}
-.gu-st button,.gu-aj button{height:54px;border:1px solid var(--line);border-radius:var(--radius,8px);background:var(--surface);color:var(--ink);font:800 30px/1 var(--display);cursor:pointer}
+.gu-st button,.gu-aj button{height:54px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:800 30px/1 var(--display);cursor:pointer}
 
 /* voltou depois de uma parada */
 .gu-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
-.gu-q button{min-height:62px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius,8px);background:var(--surface);color:var(--ink);font:800 24px/1 var(--display);cursor:pointer}
+.gu-q button{min-height:62px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:800 24px/1 var(--display);cursor:pointer}
 .gu-q button:first-child,.gu-q button:last-child:not(:nth-child(2)){grid-column:1/-1}
 
 /* em andamento */
@@ -61,7 +61,7 @@
 .gu-topo .gu-x{margin:0 0 0 -10px}
 .gu-topo p{flex:1;font-weight:700;font-variant-numeric:tabular-nums}
 .gu-lig{display:flex;gap:6px}
-.gu-lig button{min-width:52px;height:44px;padding:0 10px;border:1px solid var(--gl);border-radius:var(--radius,8px);background:none;color:inherit;font-weight:700;cursor:pointer}
+.gu-lig button{min-width:52px;height:44px;padding:0 10px;border:1px solid var(--gl);border-radius:var(--radius);background:none;color:inherit;font-weight:700;cursor:pointer}
 .gu-lig button[aria-pressed=false]{text-decoration:line-through;border-style:dashed}
 .gu-bar{flex:none;display:flex;gap:3px;height:10px}
 .gu-bar i{flex:1;min-width:1px;border-radius:3px;background:var(--gl)}
@@ -81,7 +81,7 @@
 .gu-aj button{width:56px}
 .gu-bts{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:620px;margin-inline:auto}
 .gu-px{grid-column:1/-1;text-align:center;font-weight:600}
-.gu-bts button{min-height:58px;padding:0 8px;border:2px solid var(--gl);border-radius:var(--radius,8px);background:none;color:inherit;font:800 21px/1 var(--display);letter-spacing:.04em;cursor:pointer}
+.gu-bts button{min-height:58px;padding:0 8px;border:2px solid var(--gl);border-radius:var(--radius);background:none;color:inherit;font:800 21px/1 var(--display);letter-spacing:.04em;cursor:pointer}
 .gu-bts .gu-p{grid-column:1/-1;min-height:76px;border-color:currentColor;font-size:29px;text-transform:uppercase}
 .pausado .gu-num{opacity:.55}
 /* dez segundos finais: moldura que pulsa */

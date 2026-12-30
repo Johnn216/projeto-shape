@@ -9,7 +9,6 @@
   const frase = (t, m, f) => NOME[t] + ' ' + (t === 'ceia' ? f : m) + '.';      // "Almoço registrado", "Ceia registrada"
   const COMUNS = ['arroz_branco', 'feijao_carioca', 'frango_peito', 'ovo_cozido', 'ovo_frito', 'patinho', 'carne_moida', 'pao_frances', 'banana_prata', 'leite_integral', 'cafe', 'queijo_minas', 'macarrao', 'batata_cozida', 'salada', 'iogurte_natural', 'maca', 'aveia', 'whey', 'azeite'];
   const cmp = (...cs) => (a, b) => { for (const c of cs) { if (a[c] < b[c]) return -1; if (a[c] > b[c]) return 1; } return 0; };
-  const barra = (v, alvo, cls) => `<div class="barra ${cls || ''}"><i style="width:${Math.max(0, Math.min(100, alvo ? v / alvo * 100 : 0)).toFixed(0)}%"></i></div>`;
 
   // ---------- leitura ----------
   const prefs = () => Object.assign({}, D.PADRAO, N.por('tb_preferencia_dieta', N.uid) || {});
@@ -102,8 +101,8 @@
   function resumo(d, nut, m) {
     const kOk = nut.n && Math.abs(nut.kcal - m.kcal) <= m.kcal * 0.1, kAc = nut.kcal > m.kcal * 1.1, pOk = nut.prot >= m.proteina * 0.9;
     const u7 = Array.from({length: 7}, (_, i) => T.nutricao(U.addDias(hoje(), -i))).filter(t => t.n);
-    return `<div class="tiles"><div class="tile"><span class="rot">Proteína</span><div class="val"><span class="n">${num(nut.prot, 0)}</span><span class="un">de ${num(m.proteina, 0)} g</span></div>${barra(nut.prot, m.proteina, pOk ? 'good' : '')}<small>${pOk ? 'Meta batida' : 'Faltam ' + num(Math.max(0, m.proteina - nut.prot), 0) + ' g'}</small></div>
-      <div class="tile"><span class="rot">Calorias</span><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">de ${num(m.kcal, 0)}</span></div>${barra(nut.kcal, m.kcal, kAc ? 'warn' : kOk ? 'good' : '')}<small>${kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, m.kcal - nut.kcal), 0) + ' kcal'}</small></div></div>${u7.length > 1 ? `<p class="nota">Média de ${u7.length} dias registrados na última semana: ${num(U.media(u7.map(t => t.kcal)), 0)} kcal e ${num(U.media(u7.map(t => t.prot)), 0)} g de proteína.</p>` : ''}`;
+    return `<div class="tiles"><div class="tile"><span class="rot">Proteína</span><div class="tile-m"><div class="val"><span class="n">${num(nut.prot, 0)}</span><span class="un">de ${num(m.proteina, 0)} g</span></div>${window.PECAS.medidor({valor: nut.prot, meta: m.proteina, estado: pOk ? 'good' : ''})}</div><small>${pOk ? 'Meta batida' : 'Faltam ' + num(Math.max(0, m.proteina - nut.prot), 0) + ' g'}</small></div>
+      <div class="tile"><span class="rot">Calorias</span><div class="tile-m"><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">de ${num(m.kcal, 0)}</span></div>${window.PECAS.medidor({valor: nut.kcal, meta: m.kcal, estado: kAc ? 'warn' : kOk ? 'good' : ''})}</div><small>${kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, m.kcal - nut.kcal), 0) + ' kcal'}</small></div></div>${u7.length > 1 ? `<p class="nota">Média de ${u7.length} dias registrados na última semana: ${num(U.media(u7.map(t => t.kcal)), 0)} kcal e ${num(U.media(u7.map(t => t.prot)), 0)} g de proteína.</p>` : ''}`;
   }
 
   function listaPick() {
@@ -153,7 +152,7 @@
     if (edit) acoes = `<button type="button" class="btn sm" data-a="dt-pick" data-tipo="${tipo}" data-plano="1">Adicionar ao cardápio</button>`;
     else if (ajuste) acoes = `<button type="button" class="btn sm" data-a="dt-pick" data-tipo="${tipo}">Adicionar alimento</button><button type="button" class="btn sm" data-a="dt-ajuste" data-tipo="${tipo}">Pronto</button>`;
     else if (feito) acoes = `<button type="button" class="btn sm" data-a="dt-ajuste" data-tipo="${tipo}">Ajustar</button><button type="button" class="btn sm" data-a="dt-desfazer" data-tipo="${tipo}">${u.conf === 'desf:' + tipo ? 'Toque de novo para apagar' : 'Desfazer'}</button>`;
-    else acoes = (itens.length ? `<button type="button" class="btn${vez ? ' pri' : ''}" data-a="dt-comi" data-tipo="${tipo}">Comi isso</button>` : '') + `<button type="button" class="btn${itens.length ? '' : vez ? ' pri' : ''}" data-a="dt-pick" data-tipo="${tipo}">${itens.length ? 'Comi outra coisa' : 'Registrar o que comi'}</button>`;
+    else acoes = (itens.length ? `<button type="button" class="btn${vez ? ' pri' : ''}" data-a="dt-comi" data-tipo="${tipo}">Comi isso</button>` : '') + `<button type="button" class="btn${itens.length ? '' : vez ? ' pri' : ''}" data-a="dt-pick" data-tipo="${tipo}"${itens.length ? '' : ` aria-label="Registrar o que comi: ${esc(NOME[tipo])}"`}>${itens.length ? 'Comi outra coisa' : 'Registrar'}</button>`;
     return `<section class="card dt-ref${feito ? ' feito' : vez ? ' vez' : ''}" data-tipo="${tipo}"><div class="dt-cab"><i class="dt-anel" aria-hidden="true"></i><div class="dt-tit"><h2>${esc(NOME[tipo])}</h2>${s.kcal ? `<span class="nota">${detalhe(s)}</span>` : ''}</div>${feito ? '<span class="pill good">Feito</span>' : ''}</div>
       ${corpo ? `<div class="dt-lista">${corpo}</div>` : edit ? '<p class="nota">Sem nada nesta refeição.</p>' : ''}${pk ? picker() : `<div class="acoes">${acoes}</div>${edit || feito ? '' : botaoIgual(tipo, d, itens)}`}</section>`;
   }

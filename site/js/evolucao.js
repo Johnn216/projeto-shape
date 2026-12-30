@@ -280,7 +280,7 @@
   // ---------- seções: uma linha com o resumo, que abre no toque ----------
   // Em tela larga sobra espaço: o mapa e o gráfico já vêm abertos.
   const larga = () => !!g.matchMedia && g.matchMedia('(min-width:1360px)').matches, aberta = id => { const v = est().sec[id]; return v != null ? v : larga() && (id === 'musculos' || id === 'exercicio'); };
-  const secao = (id, titulo, resumo, corpo) => { const on = aberta(id); return `<div class="ev-sc" data-sec="${id}"><h2 class="ev-sh"><button type="button" class="ev-sb" data-a="ev-sec" data-v="${id}" aria-expanded="${on}"><span><b>${esc(titulo)}</b><small>${esc(resumo)}</small></span></button></h2>${on ? `<div class="ev-corpo">${corpo()}</div>` : ''}</div>`; };
+  const secao = (id, titulo, resumo, corpo) => { const on = aberta(id); return `<div class="ev-sc" data-sec="${id}"><h2 class="ev-sh"><button type="button" class="ev-sb" data-a="ev-sec" data-v="${id}" aria-expanded="${on}">${window.PECAS.daSecao(id)}<span class="g"><b>${esc(titulo)}</b><small>${esc(resumo)}</small></span></button></h2>${on ? `<div class="ev-corpo">${corpo()}</div>` : ''}</div>`; };
   const lista2 = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1], grupo = xs => { const ok = xs.filter(Boolean); return ok.length ? `<section class="card ev-gr">${ok.join('')}</section>` : ''; };
   function resumoMusculos(h) {
     const o = musculos('sem', h), sem = o.grupos.filter(v => !v.feito).map(v => v.nome.toLowerCase()); if (!o.treinos) return 'Nenhum treino nesta semana';
