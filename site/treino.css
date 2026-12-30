@@ -58,7 +58,7 @@
 .exr-t b{font-size:17px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
 .exr-t .pill{align-self:flex-start;margin-top:3px}
 .exr-t small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.exr.aberto .exr-t small{white-space:normal}
+.exr.aberto .exr-t small,:root[data-tamanho] .exr-t small{white-space:normal}
 .exr-ct{font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .exr-ct b{font:900 22px/1 var(--display);color:var(--ink)}
 .exr.feito .exr-ct,.exr.feito .exr-ct b{color:var(--good)}
@@ -131,7 +131,7 @@ span.sr-ck{cursor:auto}
 .sr-rir span{font-size:13px;font-weight:600;color:var(--muted)}
 /* a palavra e os números na mesma linha, cada um com 44 px de toque; só em 320 px os números descem */
 .sr-rir .termo{display:inline-flex;align-items:center;min-width:44px;min-height:44px}.sr-rir .termo::after{content:none}
-.sr-rg{flex:1 1 220px;display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));min-width:0}
+.sr-rg{flex:1 1 220px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));min-width:0}
 .sr-rg button,.nota10 button{position:relative;height:44px;padding:0;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:800 19px/1 var(--display);cursor:pointer;font-variant-numeric:tabular-nums;touch-action:manipulation}
 .sr-rg button{border-radius:0;margin-left:-1px}
 .sr-rg button:first-child{border-radius:var(--radius-sm) 0 0 var(--radius-sm);margin-left:0}
@@ -219,7 +219,7 @@ span.sr-ck{cursor:auto}
 .crp-stp{grid-template-columns:64px minmax(0,1fr) 64px}
 .crp-stp .stp-b,.crp-stp label{height:92px;gap:1px}
 .crp-stp .stp-b{font-size:38px}
-.crp-stp input{font-size:68px;height:62px}
+.crp-stp input{--cheia:68px;height:62px}
 .crp-h .btn.pri{min-height:52px;font-size:17px}
 .crp-ok{color:var(--good)}
 .crp-per{--pc:var(--accent)}

@@ -10,6 +10,7 @@
 
 /* atalho nas telas Hoje e Evolução */
 .ht-at{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;margin:2px calc(var(--pad)*-1) calc(var(--pad)*-1);padding:0 var(--pad);border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
+.ht-at .nota{color:inherit;opacity:.8}
 .ht-at svg{transform:rotate(-90deg);color:var(--muted)}
 
 /* sequência de semanas */

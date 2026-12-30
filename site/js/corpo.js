@@ -39,7 +39,7 @@
     return `<form class="card crp-h" data-form="cp-peso"><div class="trn-q"><p class="eyebrow">${hj ? 'Peso de hoje' : 'Peso'} · ${diaTxt(d)}</p><button type="button" class="lkb" data-a="cp-dia" aria-expanded="${!!u.cpDia}">${u.cpDia ? 'Voltar para hoje' : 'Outro dia'}</button></div>
       ${u.cpDia ? `<label class="campo" for="cp-data"><span>Dia da pesagem</span><input id="cp-data" data-cp="data" type="date" value="${esc(d)}" max="${h}"></label>` : ''}
       <div class="stp crp-stp" data-f="p" data-p="0.1" data-min="30" data-max="300"><button type="button" class="stp-b" data-stp="-1" aria-label="Menos 100 gramas">−</button>
-        <label><input id="cp-peso" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-cp="peso" value="${v == null ? '' : esc(kg(v))}" placeholder="0,0" aria-label="Peso em kg"><span>kg</span></label>
+        <label><input id="cp-peso" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-cp="peso" value="${v == null ? '' : esc(kg(v))}"${g.PECAS.cabe(v == null ? '' : kg(v))} placeholder="0,0" aria-label="Peso em kg"><span>kg</span></label>
         <button type="button" class="stp-b" data-stp="1" aria-label="Mais 100 gramas">+</button></div>
       <button class="btn pri" type="submit">${reg ? 'Atualizar peso' : 'Salvar peso'}</button><p class="nota${reg && hj ? ' crp-ok' : ''}">${nota}</p></form>`;
   }

@@ -40,6 +40,7 @@ O arquivo é gerado: mude `ferramentas/gera-tema.js` ou `site/js/tema.js` e rode
 | Setas de dia | `PECAS.icone('antes')` e `PECAS.icone('depois')`, nunca `‹ ›` |
 | Meta do dia | `PECAS.medidor({valor, meta, estado, rotulo, dentro})`: a anilha que enche. `estado`: `''`, `'good'` ou `'warn'`. Tamanho em `--m` |
 | Número com meta | `<div class="tile">` com `.rot`, `.tile-m` (`.val` e medidor) e `<small>` |
+| Número digitado | campo dentro de `.stp` ou `.tile` com `${PECAS.cabe(valor)}` na tag: a letra encolhe até "102,5" caber. Teste em `testes/navegador/cabe.test.js` |
 | Escolha entre 2 a 6 opções | `.seg` com `button[aria-pressed]` |
 | Filtro ou marca | `.chip`, com `.on` |
 | Selo | `.pill`, `.pill.good`, `.pill.warn`, `.pill.bad` |

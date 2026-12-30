@@ -76,7 +76,7 @@
     if (faz && !(s && s.concluida_em)) cta += window.SM.convite();
     const seg = segundaDe(d), tre = T.diasTreinados(seg, addDias(seg, 6)), ad = T.aderencia(d);
     const tile = (ind, rot, peq, modo, extra) => { const m = T.medicao(ind, d), i = N.por('tb_indicador', ind) || {};
-      return `<div class="tile"><label class="rot" for="h-${ind}">${rot}</label><div class="val"><input id="h-${ind}" data-h="${ind}" type="number" inputmode="${modo}" step="any" min="0" value="${m ? esc(m.valor) : ''}" placeholder="–"><span class="un">${esc(i.unidade === 'passos' ? '' : i.unidade || '')}</span></div><small>${peq}</small>${extra || ''}</div>`; };
+      return `<div class="tile"><label class="rot" for="h-${ind}">${rot}</label><div class="val"><input id="h-${ind}" data-h="${ind}" type="number" inputmode="${modo}" step="any" min="0" value="${m ? esc(m.valor) : ''}"${window.PECAS.cabe(m ? m.valor : '')} placeholder="–"><span class="un">${esc(i.unidade === 'passos' ? '' : i.unidade || '')}</span></div><small>${peq}</small>${extra || ''}</div>`; };
     const kOk = mk && nut.n && Math.abs(nut.kcal - mk) <= mk * 0.1, kAc = mk && nut.kcal > mk * 1.1, pOk = mp && nut.prot >= mp * 0.9, fecha = T.fecharSemana(d).frases;
     // Recado: aberto na primeira semana dele. Depois, o das boas-vindas some e os outros (como uma nota sua que não coube) ficam guardados numa seção.
     const recs = N.linhas('tb_recado').slice().sort(cmp('criado_em')).reverse(), dia = r => U.iso(new Date(r.criado_em)), rec = recs[0] && diasEntre(dia(recs[0]), d) < 7 ? recs[0] : null, antigos = recs.filter(r => r !== rec && !/^Semana 1:/.test(r.texto || ''));
@@ -253,6 +253,7 @@
     const quem = x => x.tagName + '|' + x.id + '|' + JSON.stringify(x.dataset) + '|' + (x.getAttribute('href') || '') + '|' + (x.tagName === 'SUMMARY' && x.parentNode.dataset ? x.parentNode.dataset.sec || '' : ''), iguais = () => Array.from(main.querySelectorAll(a.tagName)).filter(x => quem(x) === q), q = quem(a), i = iguais().indexOf(a);
     return () => { if (document.activeElement && document.activeElement !== document.body) return; const el = iguais()[i]; if (el) el.focus({preventScroll: true}); };
   }
+  const TITULO = {treino: 'Treino', corpo: 'Corpo', dieta: 'Dieta', evolucao: 'Evolução', plano: 'Plano'};
   // O navegador avisa que um <details> abriu ou fechou (toggle) um instante depois do toque. Se a tela se refaz antes, o aviso se perde e a seção volta ao que era: o render entrega o aviso que falta.
   let tocada = null;
   document.addEventListener('click', ev => { const s = ev.target.closest && ev.target.closest('summary'); if (s) tocada = s.parentNode; }, true);
@@ -264,6 +265,7 @@
     if (tocada) { const x = tocada; tocada = null; if (main.contains(x)) x.dispatchEvent(new Event('toggle')); }
     E.sujo = false; E.rej = N.estado.rejeitados; const lendo = !!a && a.id === 'rec-h', devolve = guardaFoco(a), y = main.scrollTop, v = tela();
     try { main.innerHTML = v(); } catch (e) { console.error(e); main.innerHTML = `<div class="col"><section class="card"><h2>Algo deu errado nesta tela</h2><p class="nota">Seus registros continuam salvos. Erro: ${esc(e && e.message)}</p></section></div>`; }
+    if (N.logado && T.perfil() && TITULO[E.tab] && !$('h1', main)) main.insertAdjacentHTML('afterbegin', `<h1 class="so-voz">${TITULO[E.tab]}</h1>`);      // toda tela tem um título para o leitor de tela
     const so = soAtende(), nav = !!(N.logado && (T.perfil() || so) && !E.ui.recuperando), eng = $('.topo .eng'), atende = nav && window.PF.ativo();
     document.body.classList.toggle('atende', atende); document.body.classList.toggle('so-atende', nav && so); document.body.classList.toggle('desafia', nav && !so && window.DS.existe());
     if (lendo && $('#rec-h')) $('#rec-h').focus({preventScroll: true});      // a tela se refaz quando os convites chegam: o foco não se perde

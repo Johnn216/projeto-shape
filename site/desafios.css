@@ -74,7 +74,7 @@ body.desafia .topo .des{position:relative;flex:none;display:grid;place-items:cen
 .ds-num{font:900 34px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.ds-num small{font:600 15px/1 var(--body);color:var(--muted)}.ds-num.g{font-size:56px}
 .ds-pl{list-style:none;margin:0;padding:0}
 .ds-p{display:flex;align-items:center;gap:10px;padding:10px 0;min-width:0}.ds-p+.ds-p{border-top:1px solid var(--line)}
-.ds-p.eu{margin:0 -8px;padding:10px 8px;border-radius:var(--radius);background:var(--accent-soft)}.ds-p.eu,.ds-p.eu+.ds-p{border-top-color:transparent}
+.ds-p.eu{margin:0 -8px;padding:10px 8px;border-radius:var(--radius);background:var(--accent-soft)}.ds-p.eu,.ds-p.eu+.ds-p{border-top-color:transparent}.ds-p.eu :is(.nota,small){color:var(--ink)}
 .ds-p .pf-av{width:36px;height:36px;font-size:15px}.ds-p.eu .pf-av{background:var(--surface)}
 .ds-lug{position:relative;flex:none;width:30px;text-align:center;font:900 28px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--muted)}
 .ds-lug.p1{font-size:38px;color:var(--ink)}.ds-lug.p2,.ds-lug.p3{color:var(--ink)}
@@ -87,10 +87,10 @@ body.desafia .topo .des{position:relative;flex:none;display:grid;place-items:cen
 
 /* ---------- últimos dias, recados e opções ---------- */
 .ds-fe{list-style:none;margin:0 0 6px;padding:0}.ds-fe li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:48px;padding:4px 0}
-.ds-re{display:flex;gap:0;flex:none;margin-right:-8px}.ds-fe .pf-av{width:36px;height:36px;font-size:15px}
+.ds-re{display:flex;gap:0;flex:none;margin-right:-8px}.ds-fe .ds-re{margin-left:auto}.ds-fe .pf-quem{flex:1 1 96px}.ds-fe .pf-av{width:36px;height:36px;font-size:15px}
 .ds-r{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;padding:0 8px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--ink);font:600 14px/1 var(--body);font-variant-numeric:tabular-nums}
 /* reação que ninguém deu fica apagada; a sua acende */
-button.ds-r{cursor:pointer}button.ds-r[aria-pressed=false]:not(.tem)>span:first-child{filter:grayscale(1);opacity:.55}.ds-r>span:first-child{font-size:18px}@media (hover:hover){button.ds-r:hover{background:var(--surface2)}}button.ds-r[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-ink)}
+button.ds-r{cursor:pointer}button.ds-r[aria-pressed=false]:not(.tem)>span:first-child{filter:grayscale(1);opacity:.7}.ds-r>span:first-child{font-size:18px}@media (hover:hover){button.ds-r:hover{background:var(--surface2)}}button.ds-r[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-ink)}
 .ds-rec{display:flex;flex-direction:column-reverse;max-height:46vh;overflow-y:auto;overscroll-behavior:contain}
 .ds-x{align-self:flex-start;min-height:32px;padding:4px 0 0;border:0;background:transparent;color:var(--muted);font:600 13px/1 var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 form[data-form=ds-recado]{display:flex;flex-direction:column;align-items:flex-start;gap:10px}form[data-form=ds-recado] .campo{width:100%}form[data-form=ds-recado] textarea{min-height:64px}
