@@ -5,12 +5,17 @@
   var T = window.TEMA, P = T._;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var MODOS = [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']];
+  var CANTOS = [['padrao', 'Padrão'], ['redondos', 'Redondos'], ['retos', 'Retos']];
   var TAMANHOS = [['normal', 'Padrão'], ['grande', 'Grande'], ['maior', 'Maior']];
 
   function corAtual(p) { if (p.cor === 'custom') return P.daCustom(p.custom); return T.CORES.filter(function (c) { return c.id === p.cor; })[0] || T.CORES[0]; }
   // Cores da miniatura de cada aparência, na cor escolhida agora.
   function mini(c, modo, preto) { var o = {}, k; for (k in c) o[k] = c[k]; o.modo = modo; o.preto = preto; var p = P.paleta(o); return '--m-bg:' + p.bg + ';--m-sf:' + p.surface + ';--m-ln:' + p.line + ';--m-ink:' + p.ink + ';--m-ac:' + p.accent; }
   function minis(p) { var c = corAtual(p); return {claro: mini(c, 'claro', false), escuro: mini(c, 'escuro', p.preto)}; }
+  // Estilos prontos: o marcado é o que bate com tudo o que está escolhido agora.
+  function estiloDe(p) { var e = T.ESTILOS.filter(function (x) { return Object.keys(x.v).every(function (k) { return p[k] === x.v[k]; }); })[0]; return e ? e.id : ''; }
+  function comEstilo(p) { var o = {}, k; for (k in p) o[k] = p[k]; o.estilo = estiloDe(p); return o; }
+  function arteEstilo(e) { var v = e.v, c = corAtual(v), claro = v.modo !== 'escuro'; return '<span class="aj-mini ' + v.cantos + '" aria-hidden="true" style="' + mini(c, claro ? 'claro' : 'escuro', v.preto) + '"><span class="aj-tela"><i></i><i></i><i></i></span></span>'; }
   function radio(grupo, valor, marcado, cls, dentro, extra) { return '<button type="button" role="radio" class="' + cls + '" aria-checked="' + (marcado ? 'true' : 'false') + '" tabindex="' + (marcado ? '0' : '-1') + '" data-tema="' + grupo + '" data-v="' + esc(valor) + '"' + (extra || '') + '>' + dentro + '</button>'; }
 
   // Interruptor (liga e desliga). o = {id, rotulo, nota, ligado, attrs: 'data-a="..."'}
@@ -66,7 +71,7 @@
 
   function valorAparencia() { var p = T.ler(); return MODOS.filter(function (x) { return x[0] === p.modo; })[0][1] + ' · ' + (p.cor === 'custom' ? 'Cor sua' : corAtual(p).nome); }
   function aparencia() {
-    var p = T.ler(), m = minis(p), sis = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var p = comEstilo(T.ler()), m = minis(p), sis = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var modos = MODOS.map(function (x) {
       var arte = x[0] === 'auto' ? '<span class="aj-mini meio" aria-hidden="true"><span class="aj-tela" data-mini="claro" style="' + m.claro + '"><i></i><i></i><i></i></span><span class="aj-tela" data-mini="escuro" style="' + m.escuro + '"><i></i><i></i><i></i></span></span>'
         : '<span class="aj-mini" aria-hidden="true"><span class="aj-tela" data-mini="' + x[0] + '" style="' + m[x[0]] + '"><i></i><i></i><i></i></span></span>';
@@ -74,12 +79,16 @@
     }).join('');
     var cores = T.CORES.map(function (c) { return radio('cor', c.id, p.cor === c.id, 'aj-cor', '<i class="aj-anilha" aria-hidden="true"></i><span>' + esc(c.nome) + '</span>', ' style="--c:' + c.claro + ';--ce:' + c.escuro + '"'); }).join('');
     var cu = P.daCustom(p.custom);
+    var estilos = T.ESTILOS.map(function (e) { return radio('estilo', e.id, p.estilo === e.id, 'aj-modo', arteEstilo(e) + '<b>' + esc(e.nome) + '</b>'); }).join('');
     return '<section class="card aj" data-aj="aparencia"><h2>Aparência</h2>' +
+      '<div class="aj-g"><p class="rot" id="aj-re">Estilos prontos</p><div class="aj-modos" role="radiogroup" aria-labelledby="aj-re">' + estilos + '</div><p class="nota">Um toque muda tudo. Abaixo, você ajusta cada parte.</p></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rm">Tema</p><div class="aj-modos" role="radiogroup" aria-labelledby="aj-rm">' + modos + '</div><p class="nota">O automático acompanha o tema claro ou escuro do aparelho.</p></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rc">Cor</p><div class="aj-cores" role="radiogroup" aria-labelledby="aj-rc">' + cores +
         '<label class="aj-cor aj-livre' + (p.cor === 'custom' ? ' on' : '') + '" style="--c:' + cu.claro + ';--ce:' + cu.escuro + '"><input type="color" data-tema="custom" value="' + esc(p.custom.toLowerCase()) + '" aria-label="Escolher outra cor"><i class="aj-anilha" aria-hidden="true"></i><span>Outra</span></label></div>' +
-        '<p class="nota">A cor vale para botões, barras e destaques. As cores de cada treino continuam as das anilhas.</p></div>' +
+        '<p class="nota">A cor vale para botões, barras e destaques.</p></div>' +
+      interruptor({id: 'aj-treinos', rotulo: 'Minha cor nos treinos', nota: 'Desligado, cada treino tem a cor de uma anilha: vermelho, azul e verde.', ligado: p.treinos === 'cor', attrs: 'data-tema="treinos"'}) +
       '<div class="so-escuro">' + interruptor({id: 'aj-preto', rotulo: 'Preto total', nota: 'Fundo preto puro no tema escuro. Gasta menos bateria em tela OLED.', ligado: p.preto, attrs: 'data-tema="preto"'}) + '</div>' +
+      '<div class="aj-g"><p class="rot" id="aj-rk">Cantos</p><div class="aj-seg" role="radiogroup" aria-labelledby="aj-rk">' + CANTOS.map(function (x) { return radio('cantos', x[0], p.cantos === x[0], 'aj-tam', '<i class="aj-canto ' + x[0] + '" aria-hidden="true"></i>' + x[1]); }).join('') + '</div></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rt">Tamanho</p><div class="aj-seg" role="radiogroup" aria-labelledby="aj-rt">' + TAMANHOS.map(function (x, i) { return radio('tamanho', x[0], p.tamanho === x[0], 'aj-tam t' + i, '<span aria-hidden="true">Aa</span>' + x[1]); }).join('') + '</div></div>' +
       interruptor({id: 'aj-mov', rotulo: 'Menos movimento', nota: sis ? 'Seu aparelho já pede menos movimento, e o app respeita.' : 'Tira as transições e animações do app.', ligado: p.calmo, attrs: 'data-tema="movimento"' + (sis ? ' disabled' : '')}) +
       '<div class="acoes"><button type="button" class="btn sm" data-tema="restaurar">Voltar ao padrão</button></div></section>';
@@ -87,7 +96,7 @@
 
   // Acerta o que está marcado, sem redesenhar (o foco do teclado fica onde estava).
   function sincroniza() {
-    var p = T.ler(), m = null; valorDe('aparencia', valorAparencia());
+    var p = comEstilo(T.ler()), m = null; valorDe('aparencia', valorAparencia());
     Array.prototype.forEach.call(document.querySelectorAll('[data-aj="aparencia"]'), function (r) {
       m = m || minis(p);
       Array.prototype.forEach.call(r.querySelectorAll('[role=radio][data-tema]'), function (b) { var on = String(p[b.dataset.tema]) === b.dataset.v; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
@@ -96,6 +105,7 @@
       var liv = r.querySelector('.aj-livre'), cu = P.daCustom(p.custom), inp = liv && liv.querySelector('input');
       if (liv) { liv.classList.toggle('on', p.cor === 'custom'); liv.style.setProperty('--c', cu.claro); liv.style.setProperty('--ce', cu.escuro); if (inp && document.activeElement !== inp) inp.value = p.custom.toLowerCase(); }
       var sw = r.querySelector('[data-tema=preto]'); if (sw) sw.setAttribute('aria-checked', p.preto ? 'true' : 'false');
+      sw = r.querySelector('[data-tema=treinos]'); if (sw) sw.setAttribute('aria-checked', p.treinos === 'cor' ? 'true' : 'false');
       sw = r.querySelector('[data-tema=movimento]'); if (sw) sw.setAttribute('aria-checked', p.calmo ? 'true' : 'false');
     });
   }
@@ -104,7 +114,9 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('button[data-tema]'); if (!b || b.disabled) return;
     var k = b.dataset.tema, p = T.ler();
-    if (k === 'modo' || k === 'cor' || k === 'tamanho') { var o = {}; o[k] = b.dataset.v; T.definir(o); }
+    if (k === 'estilo') T.definir(T.ESTILOS.filter(function (e) { return e.id === b.dataset.v; })[0].v);
+    else if (k === 'treinos') T.definir({treinos: p.treinos === 'cor' ? 'anilhas' : 'cor'});
+    else if (k === 'modo' || k === 'cor' || k === 'tamanho' || k === 'cantos') { var o = {}; o[k] = b.dataset.v; T.definir(o); }
     else if (k === 'preto') T.definir({preto: !p.preto});
     else if (k === 'movimento') T.definir({movimento: p.movimento === 'reduzido' ? 'auto' : 'reduzido'});
     else if (k === 'restaurar') T.restaurar();

@@ -72,6 +72,7 @@
   }
   // As respostas ficam na conta: o gerador, as trocas e a próxima visita partem delas. O banco guarda só o objetivo-base.
   function guardaRespostas(r) {
+    if (g.JT && r.objetivo) g.JT.definir({objetivo: r.objetivo});      // o banco guarda aqui só o objetivo-base; o exato fica com as escolhas de tela
     if (!N.tem('tb_preferencia_programa') || !r.nivel) return; const o = objetivo(r.objetivo);
     N.grava('tb_preferencia_programa', Object.assign({}, N.linhas('tb_preferencia_programa')[0] || {}, {objetivo: o ? o.base : null, nivel: r.nivel, dias_semana: r.dias.length}, r.lugar ? {equipamentos: equipDe(r.lugar)} : {}));
   }

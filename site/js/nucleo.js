@@ -4,7 +4,7 @@
   const S = g.SEMENTE;
   // tabela → colunas da PK, na ordem mãe → filha (a fila grava nessa ordem e apaga na ordem inversa)
   const TAB = {
-    tb_perfil: ['usuario_id'], tb_preferencia_treino: ['usuario_id'], tb_preferencia_programa: ['usuario_id'], tb_fase: ['fase_id'], tb_meta: ['meta_id'], tb_importacao: ['importacao_id'], tb_medicao: ['medicao_id'],
+    tb_perfil: ['usuario_id'], tb_preferencia_treino: ['usuario_id'], tb_preferencia_programa: ['usuario_id'], tb_preferencia_tela: ['usuario_id'], tb_fase: ['fase_id'], tb_meta: ['meta_id'], tb_importacao: ['importacao_id'], tb_medicao: ['medicao_id'],
     tb_exercicio: ['exercicio_id'], tb_exercicio_musculo: ['exercicio_id', 'grupo_muscular_id'], tb_exercicio_substituto: ['exercicio_id', 'substituto_exercicio_id'],
     tb_plano_guardado: ['plano_guardado_id'], tb_plano: ['plano_id'], tb_plano_orientacao: ['plano_orientacao_id'], tb_treino: ['treino_id'], tb_plano_dia: ['plano_id', 'dia_semana'], tb_treino_exercicio: ['treino_exercicio_id'],
     tb_treino_serie: ['treino_serie_id'], tb_ciclo: ['ciclo_id'], tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'], tb_batimento_sessao: ['sessao_id'],
@@ -29,13 +29,13 @@
   // Textos que a pessoa escreve nas linhas de UNICA, com o tamanho que o banco aceita.
   const NOTAS = {tb_exercicio: {anotacao: 300, dica_execucao: 600}, tb_checkin_semanal: {observacao: 600}};
   // Tabelas em que criar a linha já é uma escolha da pessoa, com a mesma chave nos dois aparelhos. Nas outras (catálogo, importação) os valores de nascença vêm do app: se o banco tem outro, alguém corrigiu.
-  const ESCOLHA = new Set(['tb_perfil', 'tb_preferencia_treino', 'tb_preferencia_programa', 'tb_preferencia_dieta', 'tb_plano_dia', 'tb_aviso', 'tb_regiao_monitorada', 'tb_checkin_resposta']);
+  const ESCOLHA = new Set(['tb_perfil', 'tb_preferencia_treino', 'tb_preferencia_programa', 'tb_preferencia_tela', 'tb_preferencia_dieta', 'tb_plano_dia', 'tb_aviso', 'tb_regiao_monitorada', 'tb_checkin_resposta']);
   // Além da chave, da mãe e da ordem, o que o banco exige para aceitar a linha: a troca de ordem leva só isto e não encosta no resto.
   const OBRIGA = {tb_treino: ['nome'], tb_treino_exercicio: ['exercicio_id', 'series_alvo', 'repeticoes_min', 'repeticoes_max', 'descanso_segundos'], tb_treino_serie: ['tipo_serie_id'], tb_sessao_exercicio: ['exercicio_id'], tb_serie: ['tipo_serie_id']};
   // Só uma linha aberta por conta (sem data de fim).
   const ABERTA = {tb_plano: ['vigente_desde', 'vigente_ate'], tb_fase: ['data_inicio', 'data_fim'], tb_ciclo: ['data_inicio', 'data_fim']};
   // Coluna que diz quando a linha mudou pela última vez: decide quando os dois aparelhos mexeram no mesmo campo.
-  const QUANDO = {tb_medicao: 'registrada_em', tb_perfil: 'atualizado_em', tb_preferencia_treino: 'atualizado_em', tb_preferencia_programa: 'atualizado_em', tb_preferencia_dieta: 'atualizado_em', tb_plano_guardado: 'atualizado_em'};
+  const QUANDO = {tb_medicao: 'registrada_em', tb_perfil: 'atualizado_em', tb_preferencia_treino: 'atualizado_em', tb_preferencia_programa: 'atualizado_em', tb_preferencia_tela: 'atualizado_em', tb_preferencia_dieta: 'atualizado_em', tb_plano_guardado: 'atualizado_em'};
   // Campos que o banco só aceita combinando entre si: [campos, quando não combinam, campo que decide de que lado vêm todos]. Sem o último, vêm do lado daqui.
   const depois = (a, b) => a != null && b != null && (typeof a === 'number' ? a > b : Date.parse(a) > Date.parse(b)), algum = (r, cs) => cs.some(c => r[c] != null);
   const COMBINA = {

@@ -79,3 +79,15 @@ echo "$saida" | grep -q "RESULTADO:"
 # A 012 fica no fim, para a bancada já ter o banco completo.
 roda "$1" -1 -f migracoes/012_mudancas.sql
 echo "ok     a 012 entra de novo"
+
+# O jeito de cada um (019), que precisa da 012: só acrescenta, os testes passam, recusa se desfazer com escolha guardada e volta ao mesmo ponto.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes19"
+roda "$1" -1 -f migracoes/019_preferencia_tela.sql
+saida=$(psql "$1" -q -f testes/testes_preferencia_tela.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:"
+! echo "$saida" | grep -q "^FALHA"
+roda "$1" -f desfazer/019_preferencia_tela.sql
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes19" - && echo "ok     desfazer a 019 volta ao mesmo ponto"
+roda "$1" -1 -f migracoes/019_preferencia_tela.sql
+echo "ok     a 019 entra de novo"

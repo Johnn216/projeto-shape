@@ -16,7 +16,7 @@ Se um campo não servir, avise a frente Banco: não crie campo por conta própri
 
 | Função | Para que serve |
 | --- | --- |
-| `N.pref(tabela)` | A linha de preferência da conta por cima dos padrões. Vale para `tb_preferencia_treino` e `tb_preferencia_programa` |
+| `N.pref(tabela)` | A linha de preferência da conta por cima dos padrões. Vale para `tb_preferencia_treino`, `tb_preferencia_programa` e `tb_preferencia_tela` |
 | `N.apagaArvore(tabela, linha)` | Apaga a linha e tudo que depende dela (treino feito, plano, importação) com um pedido só ao banco. Devolve quantas linhas saíram, ou `false` se algo em uso impede (exercício que está num treino). `N.apaga` continua apagando uma linha |
 | `N.gravaLote([[tabela, linhas], ...])` | Muitas linhas de várias tabelas de uma vez. Tudo ou nada: devolve `false` e não deixa nada se não couber no aparelho. Avisa a tela uma vez só |
 | `N.recusados()` | O que o banco recusou e está guardado na fila: `[{tabela, chave, linha, erro, desde, passageira}]` |
@@ -203,6 +203,19 @@ Os grupos musculares continuam os 10 de hoje.
 | `musculos_foco` | lista de `grupo_muscular_id` | [] |
 | `variedade` | `manter`, `por_ciclo` ou `toda_semana` | `manter` |
 | `exercicios_recusados` | lista de até 500: `catalogo_id` ou, se não houver, `exercicio_id` | [] |
+
+### tb_preferencia_tela (uma linha por conta, migração 019): o jeito de cada um
+
+| Campo | Formato | Padrão |
+| --- | --- | --- |
+| `usuario_id` | chave | |
+| `objetivo` | id de `PRG.OBJETIVOS`, até 30 letras. O banco não confere a lista: id desconhecido o app ignora | null = o app deduz do plano e da fase |
+| `tom` | `parceiro`, `direto` ou `nenhum` | `parceiro` |
+| `treino_foco` | booleano: uma série por tela no treino | false |
+| `hoje_ordem` | lista de até 40 ids de bloco do Hoje, na ordem; `-` na frente = fora da tela | null = ordem do app |
+| `aparencia` | objeto do `TEMA.guardavel()`, até 600 letras | null |
+
+Sem a tabela no banco, `JT` (site/js/jeito.js) guarda o mesmo em `ps2:jeito:<conta>` e leva para a conta quando ela aparecer.
 
 ### tb_plano_guardado: função 20
 
