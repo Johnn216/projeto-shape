@@ -25,7 +25,7 @@ test('comparar: diz o que é novo, o que muda de alvo e o que sai', () => {
 });
 test('comparar: o mesmo plano não tem diferença, em todos os programas prontos', () => { PL.programas().forEach(p => assert.deepEqual(EQ.compara(p.conteudo, p.conteudo).n, {novo: 0, alvo: 0, sai: 0}, p.nome)); });
 test('termo: diz o que a lei pede e a versão cabe no banco', () => {
-  const t = AL.TERMO.pontos('Paula').join(' ') + AL.TERMO.texto('Paula').map(x => x.join(' ')).join(' '); [/dados sensíveis/, /Lei Geral de Proteção/, /Estados Unidos/, /Quem administra o app/, /encerrar o acompanhamento a qualquer momento/, /não confere formação/, /18 anos/, /anota cada acesso/].forEach(r => assert.match(t, r)); assert.ok(AL.TERMO.versao.length <= 40 && /^rascunho/.test(AL.TERMO.versao));
+  const t = AL.TERMO.pontos('Paula').join(' ') + AL.TERMO.texto('Paula').map(x => x.join(' ')).join(' '); [/dados sensíveis/, /Lei Geral de Proteção/, /Estados Unidos/, /Quem administra o app/, /encerrar o acompanhamento a qualquer momento/, /não confere formação/, /18 anos/, /anota cada acesso/, /fase de testes/, /não se responsabilizam por perda de dados, dentro do que a lei permite/].forEach(r => assert.match(t, r)); assert.ok(AL.TERMO.versao.length <= 40 && /^rascunho/.test(AL.TERMO.versao));
 });
 test('equipe de duas pessoas: falta só o que deixa uma ver o que a outra monta, e a conversa', () => {
   const p = (nome, ...xs) => ({nome, permissoes: xs.map(x => ({id: x.replace('+', ''), ligada: x[0] === '+'}))}), t = (...o) => p('Tito', '+treino.prescrever', '+treino.ver', 'saude.ver', ...o), d = (...o) => p('Dora', '+dieta.prescrever', '+dieta.ver', ...o), f = ps => EQ.falta(ps).map(x => [x.p.nome, x.falta.map(y => y.id)]);

@@ -17,4 +17,7 @@ if (nova === antiga) {
   console.error('Troque a VERSAO (por exemplo shape-AAAAMMDDHHMM) antes de juntar na main, senão quem já tem o app instalado fica com arquivos antigos.');
   process.exit(1);
 }
+// Só lembra, não barra: correção pequena não precisa de novidade.
+const novidades = (fs.readFileSync(path.join(__dirname, '..', 'site', 'js', 'novidades.js'), 'utf8').match(/em: '(\d{12})'/) || [])[1];
+if (!antiga || novidades <= antiga.replace(/\D/g, '')) console.log('Lembrete: site/js/novidades.js não tem bloco novo desde a ' + antiga + '. Se mudou algo para quem usa, conte lá.');
 console.log('Versão trocada de ' + antiga + ' para ' + nova + '. ' + mudou.length + ' arquivo(s) de site/ mudaram.');

@@ -88,8 +88,8 @@ const colunas = pag => pag.evaluate(() => {
   const c = document.querySelector('#app > .col'), xs = Array.from(c.children).filter(el => el.getBoundingClientRect().width > 0);
   return {n: new Set(xs.map(el => Math.round(el.getBoundingClientRect().left))).size, partidos: xs.filter(el => el.getClientRects().length > 1).length, esq: xs.map(el => Math.round(el.getBoundingClientRect().left))};
 });
-test('telas largas: todas as abas em duas colunas a partir de 1360 px, numa só abaixo disso e no editor de plano', {timeout: 120000}, async () => {
-  for (const [w, h, n] of [[1280, 720, 1], [1366, 768, 2], [1920, 1080, 2], [2560, 1440, 2]]) {
+test('telas largas: duas colunas a partir de 900 px (Treino, a partir de 1360), numa só abaixo disso e no editor de plano', {timeout: 120000}, async () => {
+  for (const [w, h, n] of [[820, 1180, 1], [899, 700, 1], [900, 700, 2], [1024, 768, 2], [1280, 720, 2], [1366, 768, 2], [1920, 1080, 2], [2560, 1440, 2]]) {
     const {ctx, pag, erros} = await abre({w, h});
     for (const aba of ['hoje', 'evolucao', 'plano']) {
       await vai(pag, aba); const c = await colunas(pag);
@@ -100,8 +100,8 @@ test('telas largas: todas as abas em duas colunas a partir de 1360 px, numa só 
       await vai(pag, 'hoje');
       const lado = await pag.evaluate(() => { const x = s => document.querySelector(s).getBoundingClientRect().left; return {semana: x('#app > .col > .card:has(.semana)'), registro: x('#app > .col > .tiles'), cardio: x('#app > .col > .secs')}; });
       assert.ok(lado.registro > lado.semana && lado.cardio === lado.registro, `${w}px hoje: o registro do dia fica na coluna da direita`);
-      // Treino, Corpo e Dieta têm as próprias duas colunas (.col.grade).
-      for (const aba of ['treino', 'corpo', 'dieta']) { await vai(pag, aba); const cg = await colunas(pag); assert.equal(cg.n, 2, `${w}px ${aba}: esperava 2 colunas de cartões`); assert.equal(cg.partidos, 0, `${w}px ${aba}: um cartão foi partido entre as colunas`); }
+      // Treino, Corpo e Dieta têm as próprias duas colunas (.col.grade); a do Treino só cabe a partir de 1360 px.
+      for (const aba of ['treino', 'corpo', 'dieta'].slice(w < 1360 ? 1 : 0)) { await vai(pag, aba); const cg = await colunas(pag); assert.equal(cg.n, 2, `${w}px ${aba}: esperava 2 colunas de cartões`); assert.equal(cg.partidos, 0, `${w}px ${aba}: um cartão foi partido entre as colunas`); }
       await vai(pag, 'plano'); await pag.click('[data-a="ed-abrir"]'); await pag.waitForSelector('#app.editando');
       assert.equal(await pag.evaluate(() => getComputedStyle(document.querySelector('#app > .col')).columnCount), 'auto', `${w}px: o editor de plano fica numa coluna só`);
       const v = await semVazar(pag); assert.ok(v.pagina <= 0 && v.conteudo <= 1, `${w}px editor: algo rola para o lado`);
@@ -149,7 +149,7 @@ test('cores: cada uma muda o app na hora, fica guardada e volta depois de recarr
   const e = paleta(Object.assign({}, TEMA.CORES.find(c => c.id === 'rosa'), {modo: 'escuro'}));
   assert.deepEqual(await pag.evaluate(() => [document.documentElement.dataset.cor, document.documentElement.dataset.modo, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).colorScheme]), ['rosa', 'escuro', rgb(e.bg), 'dark']);
   await vai(pag, 'ajustes'); await toca(pag, '[data-tema=restaurar]');
-  assert.deepEqual(await pag.evaluate(() => [document.documentElement.dataset.cor, JSON.parse(localStorage.getItem('ps2:tema')).modo]), ['anilha', 'auto']);
+  assert.deepEqual(await pag.evaluate(() => [document.documentElement.dataset.cor, JSON.parse(localStorage.getItem('ps2:tema')).modo]), ['verde', 'escuro']);
   assert.deepEqual(erros, []); await ctx.close();
 });
 
@@ -162,7 +162,7 @@ test('o tema guardado vale desde a primeira pintura (sem piscar a cor antiga)', 
 });
 
 test('tema automático acompanha o aparelho, inclusive com o app aberto', async () => {
-  const {ctx, pag} = await abre({escuro: true});
+  const {ctx, pag} = await abre({escuro: true, tema: {modo: 'auto', cor: 'verde'}});
   assert.equal(await pag.evaluate(() => document.documentElement.dataset.modo), 'escuro');
   await pag.emulateMedia({colorScheme: 'light'}); await pag.waitForFunction(() => document.documentElement.dataset.modo === 'claro');
   await vai(pag, 'ajustes'); await toca(pag, '[data-tema=modo][data-v=escuro]'); await pag.emulateMedia({colorScheme: 'light'}); await assenta(pag);

@@ -86,8 +86,9 @@
       '<div class="aj-g"><p class="rot" id="aj-rm">Tema</p><div class="aj-modos" role="radiogroup" aria-labelledby="aj-rm">' + modos + '</div><p class="nota">O automático acompanha o tema claro ou escuro do aparelho.</p></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rc">Cor</p><div class="aj-cores" role="radiogroup" aria-labelledby="aj-rc">' + cores +
         '<label class="aj-cor aj-livre' + (p.cor === 'custom' ? ' on' : '') + '" style="--c:' + cu.claro + ';--ce:' + cu.escuro + '"><input type="color" data-tema="custom" value="' + esc(p.custom.toLowerCase()) + '" aria-label="Escolher outra cor"><i class="aj-anilha" aria-hidden="true"></i><span>Outra</span></label></div>' +
-        '<p class="nota">A cor vale para botões, barras e destaques.</p></div>' +
+        '<p class="nota">A cor vale para o mostrador do treino, as séries, os botões e as barras.</p></div>' +
       interruptor({id: 'aj-treinos', rotulo: 'Minha cor nos treinos', nota: 'Desligado, cada treino tem a cor de uma anilha: vermelho, azul e verde.', ligado: p.treinos === 'cor', attrs: 'data-tema="treinos"'}) +
+      interruptor({id: 'aj-mostradores', rotulo: 'Minha cor em todos os mostradores', nota: 'Desligado, comida fica em âmbar, e sono e água em azul.', ligado: p.mostradores === 'cor', attrs: 'data-tema="mostradores"'}) +
       '<div class="so-escuro">' + interruptor({id: 'aj-preto', rotulo: 'Preto total', nota: 'Fundo preto puro no tema escuro. Gasta menos bateria em tela OLED.', ligado: p.preto, attrs: 'data-tema="preto"'}) + '</div>' +
       '<div class="aj-g"><p class="rot" id="aj-rk">Cantos</p><div class="aj-seg" role="radiogroup" aria-labelledby="aj-rk">' + CANTOS.map(function (x) { return radio('cantos', x[0], p.cantos === x[0], 'aj-tam', '<i class="aj-canto ' + x[0] + '" aria-hidden="true"></i>' + x[1]); }).join('') + '</div></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rt">Tamanho</p><div class="aj-seg" role="radiogroup" aria-labelledby="aj-rt">' + TAMANHOS.map(function (x, i) { return radio('tamanho', x[0], p.tamanho === x[0], 'aj-tam t' + i, '<span aria-hidden="true">Aa</span>' + x[1]); }).join('') + '</div></div>' +
@@ -117,6 +118,7 @@
     var k = b.dataset.tema, p = T.ler();
     if (k === 'estilo') T.definir(T.ESTILOS.filter(function (e) { return e.id === b.dataset.v; })[0].v);
     else if (k === 'treinos') T.definir({treinos: p.treinos === 'cor' ? 'anilhas' : 'cor'});
+    else if (k === 'mostradores') T.definir({mostradores: p.mostradores === 'cor' ? 'cores' : 'cor'});
     else if (k === 'modo' || k === 'cor' || k === 'tamanho' || k === 'cantos') { var o = {}; o[k] = b.dataset.v; T.definir(o); }
     else if (k === 'preto') T.definir({preto: !p.preto});
     else if (k === 'movimento') T.definir({movimento: p.movimento === 'reduzido' ? 'auto' : 'reduzido'});

@@ -45,7 +45,7 @@ test('sem internet: o app instalado abre, mostra as fontes próprias e guarda o 
   const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
   await t.ctx.setOffline(true); await t.pag.reload();
   await t.pag.waitForSelector('#app .hero .titulo');
-  assert.equal(await t.pag.evaluate(() => document.fonts.ready.then(() => document.fonts.check('800 40px "Big Shoulders Display"') && document.fonts.check('16px "Hanken Grotesk"'))), true, 'as fontes vêm do próprio app');
+  assert.equal(await t.pag.evaluate(() => document.fonts.ready.then(() => document.fonts.check('600 40px "Barlow Semi Condensed"') && document.fonts.check('16px "Barlow"'))), true, 'as fontes vêm do próprio app');
   await t.pag.fill('#h-peso_kg', '81.9'); await t.pag.locator('#h-peso_kg').blur();
   await vai(t.pag, 'treino'); await t.pag.waitForSelector('#app .card');
   // bloqueou o celular logo depois de anotar (antes dos 0,9 s da gravação normal) e o sistema encerrou o app
@@ -82,7 +82,7 @@ test('versão nova: no meio do uso aparece a faixa e a pessoa escolhe a hora; Aj
   await t.pag.evaluate(() => { window.__mesmaPagina = true; });
   await t.pag.click('#novo [data-pwa="atualizar"]');
   await t.pag.waitForFunction(() => !window.__mesmaPagina && window.PWA && window.PWA._est.versao === 'shape-209901010000');
-  assert.equal(await t.pag.locator('#novo').isHidden(), true);
+  assert.equal(await t.pag.locator('#novo [data-pwa="atualizar"]').count(), 0);
   assert.deepEqual(await t.pag.evaluate(() => caches.keys()), ['shape-209901010000'], 'a cópia da versão antiga foi apagada');
 });
 
@@ -91,7 +91,7 @@ test('versão nova: quem acabou de abrir o app e ainda não tocou em nada recebe
   t.estado.sw = ler('sw.js').replace(VERSAO, 'shape-209901020000');
   await t.pag.reload();                       // abre o app: o navegador confere o sw.js e baixa a versão nova por trás
   await t.pag.waitForFunction(() => window.PWA && window.PWA._est.versao === 'shape-209901020000', null, {timeout: 15000});
-  assert.equal(await t.pag.locator('#novo').isHidden(), true, 'sem faixa: já está na versão nova');
+  assert.equal(await t.pag.locator('#novo [data-pwa="atualizar"]').count(), 0, 'já está na versão nova: nada a pedir');
 });
 
 test('troca de versão como no site: a página aberta na versão anterior segue recebendo os arquivos dela, e a nova só os novos (rodada 13)', async () => {
@@ -137,7 +137,7 @@ test('versão nova aberta em outra aba: a que ficou na anterior recarrega sem pe
   await t.pag.waitForTimeout(500); assert.equal(await t.pag.evaluate(() => window.__mesmaPagina), true, 'sozinha, a aba espera a pessoa escolher a hora');
   await t.ctx.setOffline(true); await vai(t.pag, 'corpo'); await t.pag.evaluate(() => { N.grava('tb_medicao', {medicao_id: N.U.uuid(), indicador_id: 'peso_kg', data_medicao: N.U.addDias(N.U.hoje(), -3), valor: 81.3, registrada_em: N.U.agora()}); });
   const nova = await t.ctx.newPage(); await nova.goto(t.url); await nova.waitForFunction(() => window.PWA && window.PWA._est.versao === 'shape-209901030000');
-  await t.pag.waitForFunction(() => !window.__mesmaPagina && window.PWA && window.PWA._est.versao === 'shape-209901030000' && N.linhas('tb_medicao').some(r => r.valor === 81.3)); assert.equal(await t.pag.locator('#novo').isHidden(), true);
+  await t.pag.waitForFunction(() => !window.__mesmaPagina && window.PWA && window.PWA._est.versao === 'shape-209901030000' && N.linhas('tb_medicao').some(r => r.valor === 81.3)); assert.equal(await t.pag.locator('#novo [data-pwa="atualizar"]').count(), 0);
   await t.pag.evaluate(() => { window.__mesmaPagina = true; }); await nova.evaluate(() => { window.__mesmaPagina = true; }); const outra = await t.ctx.newPage(); await outra.goto(t.url); await outra.waitForFunction(() => window.PWA && window.PWA._est.versao); await outra.waitForTimeout(500);
   for (const p of [t.pag, nova]) assert.equal(await p.evaluate(() => window.__mesmaPagina), true, 'abas da mesma versão não recarregam'); assert.deepEqual(t.erros, []);
 });
@@ -222,4 +222,124 @@ test('atalhos do ícone: cada endereço do manifesto abre direto na aba certa', 
     await pag.waitForFunction(x => window.__app && window.__app.E.tab === x && document.querySelector('#app .hero, #app .col'), aba);
     await pag.close();
   }
+});
+
+// ---------- atualização: a versão nova entra antes de a antiga agir, na volta ao app e sem atrapalhar ----------
+const SEIS_H = 6 * 3600000;
+// Anota, em cada abertura, a versão dos arquivos que chegou a ligar o núcleo (ler e gravar os dados).
+const ANOTA_LIGADAS = () => { let n; Object.defineProperty(window, 'N', {configurable: true, get: () => n, set: v => { n = v; const i = v.iniciar; v.iniciar = function () { const l = JSON.parse(sessionStorage.getItem('ligadas') || '[]'); l.push(window.LOTE || 'antiga'); sessionStorage.setItem('ligadas', JSON.stringify(l)); return i.apply(this, arguments); }; }}); };
+const ligadas = p => p.evaluate(() => JSON.parse(sessionStorage.getItem('ligadas')));
+const publica = (t, v, mais) => { t.estado.arq['/js/semente.js'] = ler('js/semente.js') + '\nwindow.LOTE = "nova";'; t.estado.sw = publicado(v) + (mais || ''); };
+const envelhece = p => p.evaluate(h => { const x = JSON.parse(localStorage.getItem('ps2:pwa') || '{}'); x.conferiu = Date.now() - h; localStorage.setItem('ps2:pwa', JSON.stringify(x)); }, SEIS_H + 1000);
+const some = (p, ms) => p.evaluate(async ms => { const v = x => { Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => x}); document.dispatchEvent(new Event('visibilitychange')); }; v('hidden'); window.PWA._est.saiu = Date.now() - ms; v('visible'); }, ms).catch(() => {});      // a página pode recarregar no meio
+async function comNova(v) { const t = await abre({sw: true, publicado: true}); await cadastra(t.pag); await swPronto(t.pag); publica(t, v); await vai(t.pag, 'ajustes'); await t.pag.click('[data-pwa="buscar"]'); await t.pag.waitForSelector('#novo:not([hidden])'); await t.pag.evaluate(() => { window.__mesmaPagina = true; }); return t; }
+const mesma = p => p.evaluate(() => !!window.__mesmaPagina);
+
+test('abrir depois de horas: a versão nova entra antes de a antiga ler ou gravar qualquer coisa', async () => {
+  const t = await abre({sw: true, publicado: true, antes: ANOTA_LIGADAS}); await cadastra(t.pag); await swPronto(t.pag);
+  publica(t, 'shape-209901060000'); await envelhece(t.pag); await t.pag.evaluate(() => sessionStorage.removeItem('ligadas'));
+  await t.pag.goto('about:blank'); await t.pag.goto(t.url + '#corpo'); await t.pag.waitForFunction(() => window.LOTE === 'nova' && window.__app && window.__app.E.tab === 'corpo' && window.T.perfil());
+  assert.deepEqual(await ligadas(t.pag), ['nova'], 'as regras da versão antiga nem ligaram'); assert.deepEqual(t.erros, []);
+});
+
+test('abrir depois de horas com a descida lenta: diz que está atualizando, e dá para abrir assim mesmo', async () => {
+  const t = await abre({sw: true, publicado: true}); await cadastra(t.pag); await swPronto(t.pag);
+  publica(t, 'shape-209901070000', "\nself.addEventListener('install', e => e.waitUntil(new Promise(ok => setTimeout(ok, 5000))));"); await envelhece(t.pag); await t.pag.reload();
+  await t.pag.waitForSelector('[data-pwa="abrir-ja"]'); assert.match(await t.pag.locator('#app').textContent(), /Atualizando o app/);
+  await t.pag.click('[data-pwa="abrir-ja"]'); await t.pag.waitForFunction(() => window.T.perfil() && document.querySelector('#app .hero .titulo')); assert.equal(await t.pag.evaluate(() => window.LOTE), undefined);
+  await t.pag.evaluate(() => { window.__mesmaPagina = true; }); await t.pag.waitForFunction(() => window.PWA && (window.PWA._est.nova || !window.__mesmaPagina), null, {timeout: 15000});
+  await t.pag.waitForTimeout(1500); assert.equal(await mesma(t.pag), true, 'quem escolheu abrir não é recarregado no meio do uso'); assert.equal(await t.pag.locator('#novo [data-pwa="atualizar"]').isVisible(), true, 'a faixa oferece a troca');
+});
+
+test('abrir depois de horas com a rede travada: espera pouco e abre', async () => {
+  const t = await abre({sw: true, publicado: true}); await cadastra(t.pag); await swPronto(t.pag); await envelhece(t.pag);
+  await t.ctx.addInitScript(() => { ServiceWorkerRegistration.prototype.update = () => new Promise(() => {}); });
+  const ini = Date.now(); await t.pag.reload(); await t.pag.waitForFunction(() => window.T.perfil() && document.querySelector('#app .hero .titulo')); assert.ok(Date.now() - ini < 5000, 'levou ' + (Date.now() - ini));
+  const outra = Date.now(); await t.pag.reload(); await t.pag.waitForFunction(() => window.T.perfil() && document.querySelector('#app .hero .titulo')); assert.ok(Date.now() - outra < 1900, 'a abertura seguinte não espera de novo: ' + (Date.now() - outra));
+});
+
+test('versão nova pronta: quem sai do app e volta já encontra a nova, na mesma tela', async () => {
+  const t = await comNova('shape-209901080000'); await some(t.pag, 5000); await t.pag.waitForTimeout(300); assert.equal(await mesma(t.pag), true, 'uma olhada rápida em outro app não recarrega');
+  await some(t.pag, 61000); await t.pag.waitForFunction(() => !window.__mesmaPagina && window.LOTE === 'nova' && window.__app && window.__app.E.tab === 'ajustes');
+});
+
+test('versão nova pronta: não recarrega sozinha com treino em andamento nem com campo por salvar, e "Depois" tira a faixa', async () => {
+  const t = await comNova('shape-209901090000');
+  await t.pag.evaluate(() => { const i = document.createElement('input'); i.id = 'rascunho'; document.querySelector('#app').append(i); i.value = 'digitado'; }); await some(t.pag, 61000); await t.pag.waitForTimeout(300); assert.equal(await mesma(t.pag), true, 'campo digitado');
+  await t.pag.evaluate(() => { document.querySelector('#rascunho').remove(); window.T.sessoesDoDia = () => [{iniciada_em: 'x', concluida_em: null}]; }); await some(t.pag, 61000); await t.pag.waitForTimeout(300); assert.equal(await mesma(t.pag), true, 'treino em andamento');
+  await t.pag.click('#novo [data-pwa="adiar"]'); assert.equal(await t.pag.locator('#novo').isHidden(), true); assert.equal(await t.pag.locator('#pwa-cartao [data-pwa="atualizar"]').count(), 1, 'nos Ajustes continua à mão');
+});
+
+test('versão nova pronta: quem monta um plano ou escolhe opções sem salvar volta ao app e encontra tudo como deixou (rodada 17)', async () => {
+  const t = await comNova('shape-209901120000'), volta = async o => { await some(t.pag, 61000); await t.pag.waitForTimeout(300); assert.equal(await mesma(t.pag), true, o); };
+  await vai(t.pag, 'plano'); await t.pag.evaluate(() => { window.ED.abrir(); window.__app.render(true); }); await t.pag.waitForSelector('#ed-n-0'); const n = await t.pag.evaluate(() => window.__app.E.ui.ed.d.treinos.length);
+  await t.pag.locator('[data-a="ed-t-add"]').first().click(); await volta('plano no editor'); assert.equal(await t.pag.evaluate(() => window.__app.E.ui.ed.d.treinos.length), n + 1);
+  await t.pag.evaluate(() => { window.ED.fecha(); window.__app.render(true); });
+  for (const [html, muda] of [['<select id="x17"><option>a<option>b</select>', 'selectedIndex=1'], ['<input type="radio" id="x17">', 'checked=true'], ['<input type="range" id="x17" max="10" value="0">', 'value=7'], ['<textarea id="x17">já redesenhado com o texto</textarea>', 'dispatchEvent(new Event("input",{bubbles:true}))']]) {
+    await t.pag.evaluate(([h, m]) => { document.querySelector('#app').insertAdjacentHTML('beforeend', h); new Function('document.querySelector("#x17").' + m)(); }, [html, muda]); await volta(html); await t.pag.evaluate(() => document.querySelector('#x17').remove());
+  }
+  await t.pag.evaluate(() => document.querySelector('#app').insertAdjacentHTML('beforeend', '<select><option>a<option>b</select><select><option>a<option selected>b</select>'));
+  await some(t.pag, 61000); await t.pag.waitForFunction(() => !window.__mesmaPagina && window.LOTE === 'nova');      // sem nada por salvar, a troca segue sozinha
+});
+
+test('versão nova pronta: conta nova no meio das perguntas não volta para a primeira; sem resposta nenhuma, atualiza (rodada 17)', async () => {
+  for (const responde of [true, false]) {
+    const t = await abre({sw: true, publicado: true}); await t.pag.waitForSelector(PRIMEIRO); await swPronto(t.pag);
+    await t.pag.locator('.in-topo').click(); if (responde) await t.pag.locator('[data-a="in-r"]').first().click();
+    publica(t, responde ? 'shape-209901130000' : 'shape-209901140000'); await t.pag.evaluate(() => { window.__mesmaPagina = true; return navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => {}); }); await t.pag.waitForFunction(() => window.PWA._est.nova);
+    await some(t.pag, 61000);
+    if (responde) { await t.pag.waitForTimeout(300); assert.equal(await mesma(t.pag), true); assert.equal(await t.pag.evaluate(() => window.__app.E.ui.ini.passo), 'nivel'); }
+    else await t.pag.waitForFunction(() => !window.__mesmaPagina && window.LOTE === 'nova');
+  }
+});
+
+test('depois de atualizar: a faixa conta o que mudou, uma vez; quem acabou de chegar não vê', async () => {
+  const t = await abre({sw: true, publicado: true}); await cadastra(t.pag); await swPronto(t.pag); await t.pag.waitForFunction(() => JSON.parse(localStorage.getItem('ps2:pwa')).vista); assert.equal(await t.pag.locator('#novo').isHidden(), true);
+  t.estado.arq['/js/novidades.js'] = 'window.NOVIDADES = [{em: "209901100000", itens: ["Coisa nova <1>"]}, {em: "202001010000", itens: ["Coisa velha"]}];'; publica(t, 'shape-209901100000');
+  await envelhece(t.pag); await t.pag.reload(); await t.pag.waitForSelector('#novo [data-pwa="novidades"]'); await t.pag.click('#novo [data-pwa="novidades"]');
+  const txt = await t.pag.locator('#pwa-nov').textContent(); assert.match(txt, /Coisa nova <1>/); assert.equal(await t.pag.evaluate(() => document.activeElement.id), 'pwa-nov-t', 'a janela abre no começo da lista, não no botão do fim'); assert.ok(!/Coisa velha/.test(txt)); await t.pag.click('#pwa-nov [data-pwa="fechar"]'); assert.equal(await t.pag.locator('#novo').isHidden(), true);
+  await t.pag.reload(); await swPronto(t.pag); await t.pag.waitForTimeout(1200); assert.equal(await t.pag.locator('#novo').isHidden(), true, 'não volta');
+  await vai(t.pag, 'ajustes'); await t.pag.click('#pwa-cartao [data-pwa="novidades"]'); assert.match(await t.pag.locator('#pwa-nov').textContent(), /Coisa velha/, 'nos Ajustes ficam as anteriores também'); assert.deepEqual(t.erros, []);
+});
+
+test('depois de atualizar com treino em andamento: a faixa do que mudou espera a próxima abertura', async () => {
+  const t = await abre({sw: true, publicado: true}); await cadastra(t.pag); await swPronto(t.pag); await t.pag.waitForFunction(() => JSON.parse(localStorage.getItem('ps2:pwa')).vista);
+  await t.pag.evaluate(() => { const h = N.U.hoje(); window.TR.materializa(h, N.linhas('tb_treino')[0].treino_id); N.grava('tb_sessao', Object.assign({}, N.linhas('tb_sessao').find(x => x.data_sessao === h), {iniciada_em: N.U.agora()})); }); await t.pag.waitForTimeout(1200);
+  t.estado.arq['/js/novidades.js'] = 'window.NOVIDADES = [{em: "209901110000", itens: ["Coisa nova"]}];'; publica(t, 'shape-209901110000'); await envelhece(t.pag); await t.pag.reload(); await t.pag.waitForFunction(() => window.LOTE === 'nova' && window.__app && window.T.perfil());
+  await t.pag.waitForTimeout(1500); assert.equal(await t.pag.locator('#novo').isHidden(), true); assert.notEqual(await t.pag.evaluate(() => JSON.parse(localStorage.getItem('ps2:pwa')).vista), 'shape-209901110000', 'fica para depois');
+});
+
+// ---------- instalar e receber ----------
+const TEL = 'Mozilla/5.0 (Linux; Android 15; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) ';
+test('instalar: link aberto dentro do WhatsApp ou do Instagram manda para o navegador; Samsung e iPhone têm o passo deles', async () => {
+  const w = await abre({ua: TEL.replace('SM-S921B', 'SM-S921B; wv') + 'Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 Instagram 400.0'}); await cadastra(w.pag); assert.match(await w.pag.locator('#pwa-convite').textContent(), /Abrir no Chrome/);
+  const s = await abre({ua: TEL + 'SamsungBrowser/29.0 Chrome/140.0.0.0 Mobile Safari/537.36'}); await cadastra(s.pag); await s.pag.waitForSelector('#pwa-convite:not([hidden])'); assert.match(await s.pag.locator('#pwa-convite').textContent(), /Tela inicial/);
+  const i = await abre({ua: IPHONE}); await cadastra(i.pag); assert.match(await i.pag.locator('#pwa-convite').textContent(), /entre com a sua conta/);
+});
+
+const compartilha = (p, nome, val) => p.evaluate(([nome, val]) => { const f = document.createElement('form'), i = document.createElement('input'); f.method = 'post'; f.action = 'receber'; f.enctype = 'multipart/form-data'; i.name = nome; f.append(i); if (nome === 'arquivo') { i.type = 'file'; const d = new DataTransfer(); d.items.add(new File([val], 'strong.csv', {type: 'text/csv'})); i.files = d.files; } else i.value = val; document.body.append(f); f.submit(); }, [nome, val]);
+const PLANILHA = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n2026-12-01 18:00:00,Peito,1h,Bench Press (Barbell),1,60,8,0,0,,,\n';
+test('Compartilhar para o Shape: planilha abre a prévia da importação e texto vai para a anotação do dia', async () => {
+  const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
+  await compartilha(t.pag, 'arquivo', PLANILHA);
+  await t.pag.waitForSelector('#dd-janela[open]'); assert.match(await t.pag.locator('#dd-janela').textContent(), /Importar do Strong/);
+  assert.equal(await t.pag.evaluate(async () => (await (await caches.open('recebidos')).keys()).length), 0, 'o arquivo não fica guardado');
+  await compartilha(t.pag, 'texto', 'peso 82,1'); await t.pag.waitForFunction(() => { const e = document.querySelector('#rd-txt'); return e && e.value === 'peso 82,1'; }); assert.deepEqual(t.erros, []);
+});
+
+test('Compartilhar para o Shape: a versão nova que chega em seguida, sem toque nenhum, não leva embora a planilha nem a frase (rodada 17)', async () => {
+  const chega = async (t, v) => { publica(t, v); comSw(t); await t.pag.evaluate(() => { window.__mesmaPagina = true; return navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => {}); }).catch(() => {}); await t.pag.waitForFunction(() => window.PWA && (window.PWA._est.nova || window.LOTE === 'nova'), null, {timeout: 15000}); await t.pag.waitForTimeout(500); };
+  const comSw = t => { t.estado.sw = t.estado.sw.replace(/'\.\/#/g, "'./?sw=1#"); };      // aqui na máquina a página só acompanha a versão com ?sw=1
+  const t = await abre({sw: true, publicado: true}); comSw(t); await cadastra(t.pag); await t.pag.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => {})); await t.pag.waitForTimeout(1500); await t.pag.reload(); await swPronto(t.pag);
+  await compartilha(t.pag, 'arquivo', PLANILHA); await t.pag.waitForSelector('#dd-janela[open]'); await swPronto(t.pag); await chega(t, 'shape-209901150000');
+  assert.equal(await t.pag.locator('#dd-janela[open]').count(), 1, 'a prévia continua aberta'); assert.equal(await mesma(t.pag), true);
+  await compartilha(t.pag, 'texto', 'peso 82,1'); await t.pag.waitForFunction(() => (document.querySelector('#rd-txt') || {}).value === 'peso 82,1'); await swPronto(t.pag); await chega(t, 'shape-209901160000');
+  assert.equal(await t.pag.inputValue('#rd-txt'), 'peso 82,1'); assert.equal(await mesma(t.pag), true); assert.deepEqual(t.erros, []);
+});
+
+test('Compartilhar para o Shape: app fechado antes da prévia não deixa a planilha guardada no aparelho (rodada 17)', async () => {
+  const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
+  await t.pag.evaluate(async v => { const f = new FormData(); f.append('arquivo', new File([v], 'strong.csv')); await fetch('receber', {method: 'POST', body: f}); }, PLANILHA); assert.equal(await t.pag.evaluate(() => caches.has('recebidos')), true);
+  await t.pag.goto('about:blank'); await t.pag.goto(t.url); await t.pag.waitForFunction(() => window.T && window.T.perfil() && document.querySelector('#app .hero .titulo'));
+  await t.pag.waitForTimeout(700); assert.equal(await t.pag.evaluate(() => caches.has('recebidos')), false); assert.equal(await t.pag.locator('#dd-janela[open]').count(), 0); assert.deepEqual(t.erros, []);
 });

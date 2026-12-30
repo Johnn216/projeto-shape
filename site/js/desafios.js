@@ -85,8 +85,8 @@
   const op = (grupo, v, on, titulo, txt) => `<button type="button" class="in-op" data-a="ds-poe" data-k="${grupo}" data-v="${esc(v)}" aria-pressed="${on}"><span class="in-t"><b>${esc(titulo)}</b><span>${esc(txt)}</span></span></button>`;
   const chip = (grupo, v, on, txt) => `<button type="button" class="chip${on ? ' on' : ''}" data-a="ds-poe" data-k="${grupo}" data-v="${esc(v)}" aria-pressed="${on}">${esc(txt)}</button>`;
   const grupo = (id, rot, corpo, nota) => `<div role="group" aria-labelledby="${id}"><p class="rot" id="${id}">${rot}</p><div class="chips ds-chips">${corpo}</div>${nota ? `<p class="nota">${nota}</p>` : ''}</div>`;
-  const pct = (a, t) => t > 0 ? Math.round(a / t * 100) : 0, fio = (a, t, cor) => `<span class="ds-fio c-${cor}" aria-hidden="true"><i style="width:${Math.min(100, pct(a, t))}%"></i></span>`;
-  // A semana é uma barra: cada dia que conta põe uma anilha. Nos minutos, a barra enche.
+  const pct = (a, t) => t > 0 ? Math.round(a / t * 100) : 0, fio = (a, t, cor) => t > 0 && t <= 24 && Number.isInteger(a) ? g.PECAS.luzes(Math.min(a, t), t, 'ds-luz c-' + cor) : `<span class="ds-fio c-${cor}" aria-hidden="true"><i style="width:${Math.min(100, pct(a, t))}%"></i></span>`;
+  // A semana é uma fila de luzes: cada dia que conta acende uma. Nos minutos, a barra enche.
   function barra(x, s) {
     if (!s || !(s.cabe > 0)) return ''; const f = Math.min(s.feito == null ? s.vale : s.feito, s.cabe), txt = `${f} de ${un(x, s.cabe)} nesta semana`;
     if (x.conta === 'minutos') return `<div class="barra ds-min c-${x.cor}" role="img" aria-label="${txt}"><i style="width:${pct(f, s.cabe)}%"></i></div>`;
@@ -188,9 +188,13 @@
     if (mal) return `Seu corpo pede calma hoje: ${esc(pr.motivos.join(', '))}. ${x.conta !== 'minutos' && falta <= depois ? 'Dá para descansar e ainda completar a semana.' : 'Descanse. Se precisar de mais dias, use a pausa: eles saem da conta.'}`;
     return x.conta === 'minutos' ? `Faltam ${falta} minutos. Contam até 60 por dia.` : falta === 1 ? 'Falta 1 dia para completar a semana.' : `Faltam ${falta} dias para completar a semana.`;
   }
+  function mostradorSemana(x, s) {
+    const f = Math.min(s.feito, s.cabe), min = x.conta === 'minutos';
+    return g.PECAS.mostrador({nome: '', valor: f, meta: s.cabe, riscos: min ? 6 : Math.max(2, s.cabe), centro: min ? f : `${f} de ${s.cabe}`, sub: min ? 'de ' + s.cabe + ' min' : s.cabe === 1 ? 'dia' : 'dias', rotulo: `${f} de ${un(x, s.cabe)} nesta semana`});
+  }
   function cSemana(x) {
     const p = euDe(x), s = p.semana; if (antes(x) || acabou(x) || !s) return ''; if (p.em_pausa) return ''; const espera = N.pendentes() && T.sessoesDoDia(hoje()).some(y => y.concluida_em) && !p.hoje;
-    return `<section class="card bloco ds-sem c-${esc(x.cor)}"><div class="cab"><h2>Sua semana</h2><span class="ds-num">${Math.min(s.feito, s.cabe)}<small> de ${un(x, s.cabe)}</small></span></div>${barra(x, s)}<p>${s.cabe > 0 ? conselho(x, s) : 'Sobraram poucos dias nesta semana para ter meta. A próxima começa cheia.'}</p>${espera ? '<p class="nota">O treino de hoje ainda está subindo.</p>' : ''}</section>`;
+    return `<section class="card ds-sem c-${esc(x.cor)}">${s.cabe > 0 ? mostradorSemana(x, s) : ''}<div><h2>Sua semana</h2><p>${s.cabe > 0 ? conselho(x, s) : 'Sobraram poucos dias nesta semana para ter meta. A próxima começa cheia.'}</p>${espera ? '<p class="nota">O treino de hoje ainda está subindo.</p>' : ''}</div></section>`;
   }
   const medalha = p => p.posicao && p.posicao <= 3 ? ` p${p.posicao}` : '';
   const situacao = (x, p) => [p.em_pausa ? 'em pausa' : p.hoje && !acabou(x) ? 'contou hoje' : '', p.dias_pausa && !p.em_pausa ? quantos(p.dias_pausa, 'dia', 'dias') + ' de pausa' : p.dias_pausa > 1 ? quantos(p.dias_pausa, 'dia', 'dias') : '', p.entrou > x.inicio ? 'entrou ' + fmtData(p.entrou) : ''].filter(Boolean).join(', ');

@@ -12,8 +12,8 @@
 
   // ---------- termo ----------
   // RASCUNHO: escrito para o app funcionar, sem revisão de advogado. Mudou o texto, muda a versão: ela vai para o banco junto com cada aceite.
-  const TERMO = {versao: 'rascunho-2',
-    pontos: q => [`${q} vê só o que você ligar acima. Você muda ou desliga quando quiser, e vale na hora.`, 'Dor, sono, peso e a ficha são dados de saúde. Eles servem só para montar e acompanhar o seu treino e a sua dieta.', 'O app anota cada acesso, e você vê quem olhou o quê.', 'O app não confere formação nem registro de ninguém, e não substitui consulta médica.'],
+  const TERMO = {versao: 'rascunho-3',
+    pontos: q => [`${q} vê só o que você ligar acima. Você muda ou desliga quando quiser, e vale na hora.`, 'Dor, sono, peso e a ficha são dados de saúde. Eles servem só para montar e acompanhar o seu treino e a sua dieta.', 'O app anota cada acesso, e você vê quem olhou o quê.', 'O app não confere formação nem registro de ninguém, e não substitui consulta médica.', 'O app está em fase de testes, é grátis e pode perder dados. Guarde a sua cópia em Ajustes, Seus dados.'],
     texto: q => [
       ['Quem recebe os seus dados', `${q}, e só as partes que você liberar nesta tela. Outra pessoa só entra na sua equipe com outro convite, que você também precisa aceitar. Se duas pessoas te acompanharem e você ligar “Conversar na equipe” para as duas, uma fica sabendo da outra e de quando ela muda o seu treino ou a sua dieta.`],
       ['Para que servem', 'Montar, ajustar e acompanhar o seu treino e a sua dieta. Quem recebe não pode usar para outra coisa nem passar adiante.'],
@@ -22,6 +22,7 @@
       ['Mudar de ideia', 'Você pode desligar um item ou encerrar o acompanhamento a qualquer momento, em Ajustes, Sua equipe. O acesso termina na hora. O que a pessoa já viu ou anotou fora do app não tem como ser desfeito pelo app.'],
       ['O que fica depois', 'O treino, a dieta e os recados que você recebeu continuam na sua conta. Quem escreveu também guarda uma cópia do que escreveu. A ficha você apaga quando quiser.'],
       ['O que o app não faz', 'O app não confere formação, registro nem experiência de quem convida, e não responde pelo que a pessoa prescreve. Dor no peito, falta de ar, tontura ou qualquer sinal estranho: pare e procure um médico.'],
+      ['Fase de testes', 'O app está em desenvolvimento inicial, é de graça para você e para quem te acompanha, e pode falhar, mudar ou sair do ar. Não existe cópia de segurança garantida: o app e quem o administra não se responsabilizam por perda de dados, dentro do que a lei permite. Este termo não tira nenhum direito que a lei te dá. O resto está em Ajustes, Termo de uso.'],
       ['Idade', 'Por enquanto, só maiores de 18 anos.']]};
 
   // ---------- quem me acompanha ----------

@@ -12,7 +12,7 @@
 .gu p,.gu h1,.gu h2{margin:0}
 .gu:not(.gu-indo)>*{width:100%;max-width:560px;margin-inline:auto;flex:none}
 .gu-cab{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.gu-cab h1{font:900 46px/.9 var(--display);text-transform:uppercase}
+.gu-cab h1{font:700 30px/1.1 var(--body);letter-spacing:-.015em}
 .gu-cab p{margin-top:4px;color:var(--muted);font-variant-numeric:tabular-nums}
 .gu h2{font:700 19px/1.2 var(--body);letter-spacing:-.01em}
 .gu-x{flex:none;display:grid;place-items:center;width:48px;height:48px;margin:-4px -8px 0 0;padding:0;border:0;background:none;color:inherit;cursor:pointer}
@@ -34,25 +34,25 @@
 .gu-av .lkb{display:block}
 .gu-pe{position:sticky;bottom:0;display:flex;flex-direction:column;gap:8px;margin-top:auto;padding-top:8px;background:var(--bg)}
 .gu-pe .btn{width:100%;min-height:52px}
-.gu-pe .btn.pri{min-height:62px;font:800 25px/1 var(--display);letter-spacing:.05em;text-transform:uppercase}
+.gu-pe .btn.pri{min-height:62px;font:700 21px/1 var(--body)}
 .gu-pe svg{width:28px;height:28px}
 
 /* rounds: modelos e os três números */
 .gu-md{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .gu-md button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:58px;padding:6px 4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);cursor:pointer}
-.gu-md b{font:800 19px/1 var(--display)}
+.gu-md b{font:600 19px/1 var(--display)}
 .gu-md small{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .gu-md button[aria-pressed=true]{border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink);background:var(--accent-soft,var(--surface2))}
 .gu-md button[aria-pressed=true] small{color:var(--ink)}
 .gu-sts{display:flex;flex-direction:column;gap:8px}
 .gu-st{display:grid;grid-template-columns:minmax(0,1fr) 56px 88px 56px;align-items:center;gap:6px}
 .gu-st span{font-weight:700}
-.gu-st output{text-align:center;font:900 34px/1 var(--display);font-variant-numeric:tabular-nums}
-.gu-st button,.gu-aj button{height:54px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:800 30px/1 var(--display);cursor:pointer}
+.gu-st output{text-align:center;font:600 34px/1 var(--display);font-variant-numeric:tabular-nums}
+.gu-st button,.gu-aj button{height:54px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 30px/1 var(--display);cursor:pointer}
 
 /* voltou depois de uma parada */
 .gu-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
-.gu-q button{min-height:62px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:800 24px/1 var(--display);cursor:pointer}
+.gu-q button{min-height:62px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font:600 24px/1 var(--display);cursor:pointer}
 .gu-q button:first-child,.gu-q button:last-child:not(:nth-child(2)){grid-column:1/-1}
 
 /* em andamento */
@@ -69,28 +69,28 @@
 .gu-bar .ok{background:currentColor}
 .gu-bar .at{box-shadow:inset 0 0 0 2px currentColor}
 .gu-meio{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-width:0;text-align:center}
-.gu-fase{font:800 32px/1 var(--display);letter-spacing:.05em;text-transform:uppercase}
-.gu-num{--c:4;font:900 min(calc(90vw/(var(--c)*.44)),38dvh)/.86 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gu-fase{font:700 27px/1.1 var(--body)}
+.gu-num{--c:4;font:600 min(calc(90vw/(var(--c)*.44)),38dvh)/.86 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
 .gu-som{display:none;padding:8px 14px;border-radius:99px;background:var(--ink);color:var(--bg);font-weight:700}
 .mudo .gu-som{display:block}
 .gu-ex{display:flex;flex-direction:column;align-items:center;gap:4px;max-width:34ch}
 .gu-ex small{font-size:15px;font-weight:700}
-.gu-ex h1{font:900 clamp(34px,10vw,64px)/.95 var(--display);text-wrap:balance}
+.gu-ex h1{font:600 clamp(34px,10vw,64px)/.95 var(--display);text-wrap:balance}
 .gu-ex p{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
 .gu-ex .gu-nt{font-size:15px;font-weight:600}
 .gu-aj{display:flex;align-items:center;gap:8px;margin-top:8px}
 .gu-aj button{width:56px}
 .gu-bts{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:620px;margin-inline:auto}
 .gu-px{grid-column:1/-1;text-align:center;font-weight:600}
-.gu-bts button{min-height:58px;padding:0 8px;border:2px solid var(--gl);border-radius:var(--radius);background:none;color:inherit;font:800 21px/1 var(--display);letter-spacing:.04em;cursor:pointer}
-.gu-bts .gu-p{grid-column:1/-1;min-height:76px;border-color:currentColor;font-size:29px;text-transform:uppercase}
-.pausado .gu-num{opacity:.55}
+.gu-bts button{min-height:58px;padding:0 8px;border:2px solid var(--gl);border-radius:var(--radius);background:none;color:inherit;font:600 21px/1 var(--display);letter-spacing:.04em;cursor:pointer}
+.gu-bts .gu-p{grid-column:1/-1;min-height:76px;border-color:currentColor;font-size:25px}
+.pausado .gu-num{opacity:.78}
 /* dez segundos finais: moldura que pulsa */
 .gu-indo.final::after{content:"";position:fixed;inset:0;border:12px solid var(--on-accent);pointer-events:none;animation:gu-pulsa 1s ease-in-out infinite}
 @keyframes gu-pulsa{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.gu-indo.final::after{animation:none}}
 .gu-tot{display:flex;flex-wrap:wrap;gap:6px 22px}
-.gu-tot b{font:900 40px/1 var(--display);font-variant-numeric:tabular-nums}
+.gu-tot b{font:600 40px/1 var(--display);font-variant-numeric:tabular-nums}
 
 /* celular deitado: o relógio de um lado, o exercício do outro */
 @media (orientation:landscape) and (max-height:560px){

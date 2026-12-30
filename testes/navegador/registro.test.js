@@ -199,7 +199,7 @@ test('lembretes do treino no aparelho ficam separados por conta', async () => {
 });
 
 // ---------- séries em tabela: o que foi feito e o que falta à vista ----------
-const linhas = pag => pag.locator('.exr.aberto .sr > li').evaluateAll(l => l.map(e => e.classList.contains('sr-p') ? 'agora' : e.classList.contains('ok') && e.querySelector('.sr-ck').getAttribute('aria-pressed') !== 'false' ? 'feita' : 'falta'));
+const linhas = pag => pag.locator('.exr.aberto .sr > li:not(.sr-v)').evaluateAll(l => l.map(e => e.classList.contains('sr-p') ? 'agora' : e.classList.contains('ok') && e.querySelector('.sr-ck').getAttribute('aria-pressed') !== 'false' ? 'feita' : 'falta'));
 test('séries em tabela: feita, a da vez e as que faltam; o ✓ da linha marca com os números dela e desmarca sem perder', async () => {
   const {pag, erros} = await abre({antes: passado}); assert.deepEqual(await linhas(pag), ['agora', 'falta', 'falta', 'falta']); assert.match(await pag.textContent('.exr.aberto .exr-ct'), /0 de 4/);
   await feita(pag); assert.deepEqual(await linhas(pag), ['feita', 'agora', 'falta', 'falta']); assert.equal(await pag.locator('#timer.on').count(), 1);
@@ -238,7 +238,7 @@ test('desenho do corpo: fechado antes do treino, fora do caminho durante e abert
 
 // ---------- círculo da série: o toque faz o que a pessoa vê, e toque dobrado vale um (auditoria, rodada 10) ----------
 const marcadas = pag => pag.evaluate(() => { const s = N.linhas('tb_sessao').find(x => x.data_sessao === N.U.hoje()); return s ? T.exDaSessao(s.sessao_id).flatMap(e => T.seriesDe(e.sessao_exercicio_id)).filter(T.feita).length : 0; });
-const bola = (pag, k) => pag.locator('.exr.aberto .sr > li').nth(k).locator('button.sr-ck');
+const bola = (pag, k) => pag.locator('.exr.aberto .sr > li:not(.sr-v)').nth(k).locator('button.sr-ck');
 // O que chega de fora entra no dado e pede o redesenho, que não acontece com um campo em foco.
 const deFora = (pag, k, novo) => pag.evaluate(([k, novo]) => { const s = N.linhas('tb_sessao').find(x => x.data_sessao === N.U.hoje()), x = T.seriesDe(T.exDaSessao(s.sessao_id)[0].sessao_exercicio_id)[k]; N.grava('tb_serie', Object.assign({}, x, novo)); __app.render(); }, [k, novo]);
 test('círculo atrasado: série feita em outro aparelho não é desmarcada por quem toca para marcar, e o contrário também', async () => {
@@ -256,5 +256,5 @@ for (const ms of [80, 300, 500]) test(`dois toques no mesmo ponto do círculo em
   await pag.locator('.exr-cab').first().click(); await bola(pag, 1).click(); assert.equal(await marcadas(pag), 3); await new Promise(r => setTimeout(r, 700)); await bola(pag, 1).click(); assert.equal(await marcadas(pag), 4); assert.deepEqual(erros, []);
 });
 test('marcar linhas diferentes em seguida, sem esperar, vale para cada uma', async () => {
-  const {pag, erros} = await abre({antes: passado}); await pag.evaluate(() => [1, 2, 3].forEach(k => document.querySelectorAll('.exr.aberto .sr > li')[k].querySelector('.sr-ck').click())); assert.equal(await marcadas(pag), 3); assert.deepEqual(erros, []);
+  const {pag, erros} = await abre({antes: passado}); await pag.evaluate(() => [1, 2, 3].forEach(k => document.querySelectorAll('.exr.aberto .sr > li:not(.sr-v)')[k].querySelector('.sr-ck').click())); assert.equal(await marcadas(pag), 3); assert.deepEqual(erros, []);
 });

@@ -74,6 +74,10 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 ## App instalável e uso sem internet
 
 - `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão. No instante da troca, cada página recebe só arquivos da versão que a entregou: a que veio da anterior continua com a cópia anterior e, ao abrir, vai direto para a nova. Se mesmo assim a página de uma versão receber o `app.js` de outra, ele percebe que falta peça (`PECAS_DO_APP`) e abre de novo uma vez; se não resolver, mostra o botão "Abrir de novo".
+- Quando a versão nova entra: ao abrir o app depois de 6 horas ou mais, ele pergunta ao servidor (até 2 s) e, se saiu versão, espera ela descer e já abre nela, antes de a antiga ler ou gravar qualquer coisa. Com o app aberto, a faixa oferece atualizar; quem sai por mais de um minuto e volta já encontra a nova, menos com treino em andamento ou campo por salvar. Com o app fechado, cada lembrete que chega (e, no Android e no computador, a conferência periódica do navegador) também baixa a versão nova. Só desce de novo o arquivo que mudou.
+- `site/js/novidades.js` guarda o que mudou em cada publicação. Quem publica acrescenta um bloco no alto quando muda algo para quem usa; a faixa mostra uma vez, depois de atualizar, e a lista fica em Ajustes, no cartão "Aplicativo".
+- `node ferramentas/gera-abertura.js` refaz as imagens de abertura do iPhone e do iPad (`site/icons/abertura/`) e as linhas delas no `index.html`. Aparelho com tela de tamanho novo entra na lista desse arquivo.
+- No Android, com o app instalado, dá para mandar planilha ou arquivo de plano pelo menu Compartilhar; no computador, por "Abrir com". A pessoa vê a prévia antes de gravar. O iPhone não permite.
 - `site/js/pwa.js` cuida da instalação guiada por aparelho, do aviso de versão nova, do compartilhar e do cartão "Aplicativo" dos Ajustes. As telas só encaixam `PWA.convite()`, `PWA.cartao()`, `PWA.ajusteTela()` e `PWA.botaoCompartilhar()`.
 - Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
@@ -100,7 +104,7 @@ npm run test:navegador            # o app inteiro no navegador, em tela de celul
 
 Os testes de navegador rodam no modo demonstração e barram qualquer pedido para fora da máquina, então nunca gravam nada no banco. As seções de Hoje, Plano e Ajustes nascem fechadas; o servidor de teste entrega todas abertas, e `secoes.test.js` testa o app como vai ao ar.
 
-Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo pull request. Tela nova? Acrescente um passo em `testes/navegador/app.test.js`.
+Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo pull request. Tela nova? Acrescente um passo em `testes/navegador/app.test.js` e outro em `testes/navegador/tamanhos.test.js`, que confere cada tela nos tamanhos de celular, tablet e computador.
 
 ## Regras da casa
 
