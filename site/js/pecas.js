@@ -46,7 +46,7 @@
     mais: 'M12 5v14M5 12h14'
   };
   // Que ícone abre cada seção (AJ.secao e as seções da Evolução). Seção sem ícone aqui sai sem disco; uma nova pode passar icone: 'nome'.
-  const SECAO = {avisos: 'sino', dia: 'lua', semana7: 'lua', atalhos: 'raio', cardio: 'coracao', meta: 'alvo', prontidao: 'raio', recados: 'recado',
+  const SECAO = {avisos: 'sino', dia: 'lua', semana7: 'lua', atalhos: 'raio', jeito: 'varia', foco: 'alvo', 'h-musculos': 'corpo', 'h-recordes': 'trofeu', cardio: 'coracao', meta: 'alvo', prontidao: 'raio', recados: 'recado',
     'outro-plano': 'troca', guardados: 'pasta', 'enviar-plano': 'enviar', ciclo: 'ciclo', variedade: 'varia', fase: 'fase', metas: 'alvo',
     aquece: 'fogo', 'ori-regra_treino': 'livro', 'ori-cuidado': 'escudo', 'ori-dieta': 'garfo', termos: 'letra', regras: 'regra',
     perfil: 'pessoa', aparencia: 'cores', treino: 'som', carga: 'halter', anilhas: 'anilha', lembretes: 'sino', app: 'celular', equipe: 'pessoas', convites: 'convite', profissionais: 'pessoas', dados: 'dados', conta: 'chave',
