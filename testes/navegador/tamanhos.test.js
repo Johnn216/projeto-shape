@@ -8,7 +8,7 @@ const {iniciar} = require('./servidor'), {PRIMEIRO, monta} = require('./conta'),
 const USA = process.env.TAMANHOS === 'todos' ? TAMANHOS : TAMANHOS.filter(t => t.essencial), PASTA = process.env.TELAS, RELATO = process.env.RELATO;
 const AGORA = '2026-12-28T10:00:00-03:00';      // uma segunda-feira
 let srv, nav;
-test.before(async () => { srv = await iniciar(p => p === '/js/config.js' ? 'window.CONFIG = {};' : null); nav = await chromium.launch(); });
+test.before(async () => { srv = await iniciar(p => p === '/js/config.js' ? 'window.CONFIG = {};' : null); nav = await chromium.launch({args: ['--font-render-hinting=full']}); });   // desenha a letra como no GitHub, onde uma linha no limite quebra
 const fecha = []; test.after(async () => { for (const f of fecha.reverse()) await f().catch(() => {}); await nav.close(); await srv.fechar(); });
 
 // Uma página e o que se anota dela. `tela(nome)` mede a tela aberta em todos os tamanhos.
