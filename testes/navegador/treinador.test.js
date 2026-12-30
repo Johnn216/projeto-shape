@@ -270,3 +270,10 @@ test('rolar a tela com o dedo sobre o controle de dor não dá nota; tocar e arr
   await dedo([0.6, 0], [0.9, 0]); assert.deepEqual(await estado(), ['9', '9', '1'], 'arrastar de lado dá a nota'); await dedo([0.2, 0], [0.22, -150]); assert.deepEqual(await estado(), ['9', '9', '1'], 'rolar depois mantém a nota dada');
   await dedo([0.3, 0], [0.3, 0]); assert.deepEqual(await estado(), ['3', '3', '1'], 'tocar dá a nota'); await fim();
 });
+
+test('15L10: em dia de prontidão moderada, o Hoje não manda ir perto da falha ao lado de "sem ir à falha"', async () => {
+  const {pag, redesenha, fim} = await abre(), frases = async () => { const xs = []; for (const tom of ['parceiro', 'direto']) for (let i = 0; i < 28; i++) { await pag.clock.setFixedTime(new Date(Date.UTC(2026, 11, 28 + i, 13))); xs.push(...await pag.evaluate(tom => { const {N, T, JT} = window, h = N.U.hoje(); if (!T.treinoDoDia(h)) return []; JT.definir({tom}); window.__app.E.virt = {}; if (window.__dor) window.__app.registraDor('ombro_direito', 'dia_a_dia', h, 9); window.__app.render(true); const f = document.querySelector('.fala'); return [T.prontidao(h).nivel + ': ' + (f ? f.textContent.trim() : '')]; }, tom)); } return xs; };
+  await pag.evaluate(() => { const {N} = window; N.grava('tb_fase', Object.assign({}, window.T.fase(), {})); window.JT.definir({objetivo: 'hipertrofia'}); }); await redesenha();
+  const boa = await frases(); assert.ok(boa.some(x => /Perto da falha/.test(x)), 'sem dor a frase existe: ' + boa.join(' | '));
+  await ombroDoi(pag, 9); await pag.evaluate(() => { window.__dor = 1; }); const dor = await frases(); assert.ok(dor.length > 10 && dor.every(x => /^(moderada|baixa)/.test(x)), dor.join(' | ')); assert.deepEqual(dor.filter(x => /falha|últimas repetições|Execução/i.test(x)), []); await fim();
+});
