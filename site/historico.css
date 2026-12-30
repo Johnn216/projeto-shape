@@ -1,12 +1,12 @@
 /* Histórico: lista de treinos, calendário, relatório do mês e retrospectiva. Só variáveis do tema, nenhuma cor fixa. */
 .ht-topo{display:flex;flex-direction:column;gap:12px}
-.ht-topo h1{font:900 52px/.86 var(--display);text-transform:uppercase;letter-spacing:-.005em}
+.ht-topo h1{font:700 30px/1.1 var(--body);letter-spacing:-.015em}
 .ht .seg{--pc:var(--accent)}
 .ht button{color:inherit}
 .ht .btn.pri{color:var(--on-accent)}.ht .btn.perigo{color:var(--bad)}
 .ht svg:where(:not(.mc)),.ht-at svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 /* anilha com a cor do treino, a mesma da semana na tela Hoje */
-.ht-an{display:inline-block;flex:none;width:20px;height:20px;border-radius:50%;border:5px solid var(--pc)}
+.ht-an{display:inline-block;flex:none;width:9px;height:28px;border-radius:2px;background:var(--pc)}
 
 /* atalho nas telas Hoje e Evolução */
 .ht-at{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;margin:2px calc(var(--pad)*-1) calc(var(--pad)*-1);padding:0 var(--pad);border-top:1px solid var(--line);color:var(--ink);text-decoration:none}
@@ -47,7 +47,7 @@
 .ht-ed legend{padding:0 0 6px;font-weight:600;font-size:15px}
 .ht-se{display:grid;grid-template-columns:20px minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;font-size:14px;color:var(--muted)}
 .ht-se label{display:flex;align-items:center;gap:6px;min-width:0}
-.ht-se input{flex:1;width:100%;min-width:0;height:44px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);text-align:center;font:800 22px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.ht-se input{flex:1;width:100%;min-width:0;height:44px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);text-align:center;font:600 22px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
 
 /* mês e ano */
 .ht-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-6px -8px 0}
@@ -67,7 +67,7 @@ button.ht-dia>span{border:4px solid var(--pc);transition:background-color .15s}
 .ht-dia em{position:absolute;top:0;right:calc(50% - 24px);min-width:18px;height:18px;border-radius:9px;background:var(--ink);color:var(--surface);font:700 12px/18px var(--body);text-align:center}
 .ht-leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--muted)}
 .ht-leg span{display:inline-flex;align-items:center;gap:6px}
-.ht-leg .ht-an{width:14px;height:14px;border-width:4px}
+.ht-leg .ht-an{width:12px;height:12px}
 .ht .stats{gap:16px 10px}
 .ht .stat{min-width:0}
 .ht-d{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -86,7 +86,7 @@ button.ht-dia>span{border:4px solid var(--pc);transition:background-color .15s}
 .ht-mt span{color:var(--muted);font-variant-numeric:tabular-nums}
 .ht-ano .ht-g{gap:0}
 .ht-ano .ht-g>*{display:block;width:100%;aspect-ratio:1;padding:0;border:0;background:none;position:relative}
-.ht-ano .ht-g>span::after,.ht-ano .ht-g>button::after{content:"";position:absolute;inset:1.5px;border-radius:50%;background:var(--surface2)}
+.ht-ano .ht-g>span::after,.ht-ano .ht-g>button::after{content:"";position:absolute;inset:1.5px;border-radius:2px;background:var(--surface2)}
 .ht-ano .ht-g>button{cursor:pointer}
 .ht-ano .ht-g>button::after{background:var(--pc)}
 .ht-ano .ht-g>.fut::after{background:none}

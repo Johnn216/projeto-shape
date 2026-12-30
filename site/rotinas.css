@@ -31,7 +31,7 @@
 
 /* cabeçalho das telas de programas e prévia */
 .pt-topo{display:flex;align-items:center;gap:2px}
-.pt-topo h1{font:900 40px/.92 var(--display);text-transform:uppercase;letter-spacing:-.005em;min-width:0;overflow-wrap:anywhere}
+.pt-topo h1{font:700 28px/1.12 var(--body);letter-spacing:-.015em;min-width:0;overflow-wrap:anywhere}
 .pt-v{flex:none;width:44px;height:48px;margin-left:-12px;display:grid;place-items:center;border:0;background:transparent;color:var(--ink);cursor:pointer}
 .pt-v svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .pt-fs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}

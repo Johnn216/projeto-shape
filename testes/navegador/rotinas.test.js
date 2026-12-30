@@ -55,7 +55,7 @@ test('corrida: a prévia mostra os passos, o treino traz o passo do dia e o temp
     e.itens.forEach(it => { const px = RT.dica(it, d, t.treino_id); it.series.forEach((x, j) => { const v = RT.previsto(it, j, px); N.grava('tb_serie', Object.assign({}, x, {repeticoes: v.r || null, tempo_segundos: v.t || null, concluida_em: d + 'T10:00:00Z'})); }); });
     N.grava('tb_sessao', Object.assign({}, N.por('tb_sessao', e.sessao.sessao_id), {iniciada_em: d + 'T09:30:00Z', concluida_em: d + 'T10:10:00Z'})); }); });
   await c('#tabs a[href="#treino"]'); await pag.locator('.exr-cab', {hasText: 'Corrida com pausas andando'}).click(); const card = pag.locator('.exr.aberto');
-  assert.match(await card.locator('.exr-cab small').textContent(), /6 × 1:30 min · descanso 2:00/); assert.match(await card.locator('.coach').textContent(), /Subiu: passo 2 de 9.*Hoje: 6 × 1:30 min/); assert.equal(await card.locator('.sr > li').count(), 6);
+  assert.match(await card.locator('.exr-cab small').textContent(), /6 × 1:30 min · descanso 2:00/); assert.match(await card.locator('.coach').textContent(), /Subiu: passo 2 de 9.*Hoje: 6 × 1:30 min/); assert.equal(await card.locator('.sr > li:not(.sr-v)').count(), 6);
   assert.ok(await pag.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai da tela');
   assert.equal(await pag.evaluate(() => window.T.cardioMin(window.N.U.addDias(window.N.U.hoje(), -7), window.N.U.hoje())), 63); await fim();
 });

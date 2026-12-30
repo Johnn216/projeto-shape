@@ -45,7 +45,7 @@ test('sem internet: o app instalado abre, mostra as fontes próprias e guarda o 
   const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
   await t.ctx.setOffline(true); await t.pag.reload();
   await t.pag.waitForSelector('#app .hero .titulo');
-  assert.equal(await t.pag.evaluate(() => document.fonts.ready.then(() => document.fonts.check('800 40px "Big Shoulders Display"') && document.fonts.check('16px "Hanken Grotesk"'))), true, 'as fontes vêm do próprio app');
+  assert.equal(await t.pag.evaluate(() => document.fonts.ready.then(() => document.fonts.check('600 40px "Barlow Semi Condensed"') && document.fonts.check('16px "Barlow"'))), true, 'as fontes vêm do próprio app');
   await t.pag.fill('#h-peso_kg', '81.9'); await t.pag.locator('#h-peso_kg').blur();
   await vai(t.pag, 'treino'); await t.pag.waitForSelector('#app .card');
   // bloqueou o celular logo depois de anotar (antes dos 0,9 s da gravação normal) e o sistema encerrou o app

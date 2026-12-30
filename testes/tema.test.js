@@ -31,10 +31,11 @@ test('qualquer cor livre vira uma paleta legível', () => {
   for (const c of cores) confere('livre ' + c, daCustom(c));
 });
 
-test('a anilha continua com as cores originais do app', () => {
+test('o verde de fábrica usa as cores do painel aprovado, e o amarelo continua à mão', () => {
   const c = paleta({ ...TEMA.CORES[0], modo: 'claro' }), e = paleta({ ...TEMA.CORES[0], modo: 'escuro' });
-  assert.deepEqual([c.bg, c.surface, c.surface2, c.line, c.ink, c.muted, c.accent, c['on-accent'], c['accent-ink']], ['#E8EBED', '#FFFFFF', '#F1F3F5', '#D2D8DC', '#14171A', '#59616A', '#F5B91A', '#1A1300', '#7A5800']);
-  assert.deepEqual([e.bg, e.surface, e.surface2, e.line, e.ink, e.muted, e.accent, e['on-accent'], e['accent-ink']], ['#131518', '#1C1F23', '#262A2F', '#343A40', '#F2F0EA', '#9BA2A9', '#F5B91A', '#1A1300', '#F5B91A']);
+  assert.deepEqual([c.bg, c.surface, c.surface2, c.line, c.ink, c.muted, c.accent, c['on-accent']], ['#E6EAED', '#FFFFFF', '#F0F3F5', '#CFD6DB', '#14191D', '#55606A', '#16874A', '#FFFFFF']);
+  assert.deepEqual([e.bg, e.surface, e.surface2, e.line, e.ink, e.muted, e.accent, e['on-accent'], e['accent-ink']], ['#14191D', '#20272D', '#2A3239', '#3A454E', '#F1F4F6', '#A9B5BD', '#46D98B', '#08150E', '#46D98B']);
+  assert.equal(TEMA.CORES[0].id, 'verde'); assert.equal(paleta({ ...TEMA.CORES.find(x => x.id === 'amarelo'), modo: 'claro' }).accent, '#F5B91A');
 });
 
 test('site/tema.css está em dia com site/js/tema.js', () => {
@@ -43,13 +44,20 @@ test('site/tema.css está em dia com site/js/tema.js', () => {
 
 test('preferências: valores inválidos caem no padrão e as escolhas ficam guardadas', () => {
   const a = carregaTema({ modo: 'xx', cor: 'nao-existe', custom: 'zzz', tamanho: 'gigante', preto: 'sim' });
-  assert.deepEqual({ ...a.TEMA.ler() }, { modo: 'auto', cor: 'anilha', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: 'anilhas', modoReal: 'claro', calmo: false });
+  assert.deepEqual({ ...a.TEMA.ler() }, { modo: 'escuro', cor: 'verde', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: 'cor', mostradores: 'cores', modoReal: 'escuro', calmo: false });
   a.TEMA.definir({ cor: 'rosa', modo: 'escuro', preto: true }, true);
   assert.equal(a.attrs['data-cor'], 'rosa'); assert.equal(a.attrs['data-modo'], 'escuro'); assert.equal(a.attrs['data-preto'], '');
   assert.equal(JSON.parse(a.memoria['ps2:tema']).cor, 'rosa');
   a.TEMA.definir({ cor: 'custom', custom: '#3366ff' }, true);
   assert.equal(a.estilo['--accent'], paleta({ ...daCustom('#3366FF'), modo: 'escuro', preto: true }).accent);
   a.TEMA.definir({ cor: 'azul' }, true); assert.equal(a.estilo['--accent'], undefined, 'cor pronta não deixa variável solta no <html>');
+});
+
+test('quem tinha o visual antigo sem ter escolhido cor ganha o novo, e o que escolheu continua', () => {
+  const novo = o => carregaTema(o).TEMA.ler(), pega = (o, ...ks) => ks.map(k => o[k]);
+  assert.deepEqual(pega(novo({ modo: 'auto', cor: 'anilha', treinos: 'anilhas', tamanho: 'maior' }), 'modo', 'cor', 'treinos', 'tamanho'), ['escuro', 'verde', 'cor', 'maior']);
+  assert.deepEqual(pega(novo({ modo: 'claro', cor: 'anilha', cantos: 'retos' }), 'modo', 'cor', 'cantos'), ['claro', 'verde', 'retos']);
+  assert.deepEqual(pega(novo({ modo: 'auto', cor: 'rosa', treinos: 'anilhas' }), 'modo', 'cor', 'treinos'), ['auto', 'rosa', 'anilhas']);
 });
 
 test('cada conta guarda o próprio tema no aparelho', () => {
@@ -61,7 +69,7 @@ test('cada conta guarda o próprio tema no aparelho', () => {
 });
 
 test('automático segue o aparelho', () => {
-  assert.equal(carregaTema(null, true).TEMA.ler().modoReal, 'escuro'); assert.equal(carregaTema(null, false).TEMA.ler().modoReal, 'claro');
+  assert.equal(carregaTema({ modo: 'auto' }, true).TEMA.ler().modoReal, 'escuro'); assert.equal(carregaTema({ modo: 'auto' }, false).TEMA.ler().modoReal, 'claro');
   assert.equal(carregaTema({ modo: 'claro' }, true).TEMA.ler().modoReal, 'claro');
 });
 
@@ -71,7 +79,7 @@ test('estilos prontos: cada um muda só aparência que existe, e a tela recebe o
   for (const e of a.TEMA.ESTILOS) {
     for (const k of Object.keys(e.v)) assert.ok(base.includes(k), e.id + ': ' + k);
     a.TEMA.definir(e.v, true); const p = a.TEMA.ler(); for (const k of Object.keys(e.v)) assert.equal(p[k], e.v[k], e.id + ': ' + k);
-    assert.equal(a.attrs['data-cantos'], e.v.cantos === 'padrao' ? undefined : e.v.cantos); assert.equal(a.attrs['data-treinos'], e.v.treinos === 'cor' ? 'cor' : undefined);
+    assert.equal(a.attrs['data-cantos'], e.v.cantos === 'padrao' ? undefined : e.v.cantos); assert.equal(a.attrs['data-treinos'], e.v.treinos === 'cor' ? 'cor' : undefined); assert.equal(a.attrs['data-mostradores'], e.v.mostradores === 'cor' ? 'cor' : undefined);
   }
   a.TEMA.definir({ tamanho: 'maior' }, true); a.TEMA.definir(a.TEMA.ESTILOS[1].v, true); assert.equal(a.TEMA.ler().tamanho, 'maior', 'estilo não mexe no tamanho da letra');
 });
@@ -79,7 +87,7 @@ test('estilos prontos: cada um muda só aparência que existe, e a tela recebe o
 test('aparência que segue a conta: só entra onde a pessoa ainda não escolheu', () => {
   const a = carregaTema({ cor: 'vermelho' }), subiu = []; a.TEMA.aoEscolher(p => subiu.push(p));
   a.TEMA.conta('ana'); assert.equal(a.TEMA.escolhido(), false, 'a cor veio do aparelho, não dela');
-  a.TEMA.recebe({ cor: 'roxo', cantos: 'retos', modo: 'torto' }); assert.equal(a.TEMA.ler().cor, 'roxo'); assert.equal(a.TEMA.ler().modo, 'auto'); assert.equal(a.TEMA.escolhido(), true); assert.equal(subiu.length, 0, 'receber não é escolher');
+  a.TEMA.recebe({ cor: 'roxo', cantos: 'retos', modo: 'torto' }); assert.equal(a.TEMA.ler().cor, 'roxo'); assert.equal(a.TEMA.ler().modo, 'escuro'); assert.equal(a.TEMA.escolhido(), true); assert.equal(subiu.length, 0, 'receber não é escolher');
   a.TEMA.definir({ cor: 'lima' }, true); assert.equal(subiu.length, 1); assert.equal(subiu[0].cor, 'lima'); assert.ok(!('modoReal' in subiu[0]));
   a.TEMA.conta(null); assert.equal(a.TEMA.escolhido(), false);
 });

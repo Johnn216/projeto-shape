@@ -187,9 +187,9 @@
     return (its.length ? `<p class="nota">${dds.length ? 'O cardápio em uso muda ao longo da semana. Na média, soma' : 'O cardápio em uso soma'} ${num(x.kcal, 0)} kcal e ${num(x.p, 0)} g de proteína${dds.length ? ' por dia' : ''}.</p>` : '<p class="nota">O aluno ainda não tem cardápio.</p>') + (m.kcal ? `<p class="nota">Metas de hoje: ${num(m.kcal, 0)} kcal e ${num(m.proteina_g || 0, 0)} g de proteína.</p>` : ''); }
   function semana(a) {
     const ks = area('execucao.ver'), h = hoje(), f7 = (ui().feitos || []).filter(s => s.data > addDias(h, -7)), xs = [];
-    if (a.treinos_7d != null) xs.push([a.treinos_7d + (a.dias_plano ? '<small> de ' + a.dias_plano + '</small>' : ''), 'treinos em 7 dias']); if (ks) xs.push([U.soma(f7.map(s => s.series)), 'séries em 7 dias']);
-    if (a.permissoes.includes('saude.ver')) xs.push([a.dor ? a.dor.intensidade + '<small> de 10</small>' : '0', a.dor ? 'dor: ' + esc(String(a.dor.regiao).toLowerCase()) : 'nenhuma dor']); else if (a.peso_kg != null) xs.push([num(a.peso_kg), 'kg']);
-    return xs.length ? `<section class="card"><h2>Esta semana</h2><div class="stats">${xs.slice(0, 3).map(x => `<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div></section>` : '';
+    if (a.treinos_7d != null) xs.push({valor: a.treinos_7d, meta: a.dias_plano, riscos: Math.min(7, Math.max(2, a.dias_plano || 0)), centro: a.treinos_7d + (a.dias_plano ? ' de ' + a.dias_plano : ''), nome: 'treinos em 7 dias'}); if (ks) xs.push({centro: U.soma(f7.map(s => s.series)), nome: 'séries em 7 dias'});
+    if (a.permissoes.includes('saude.ver')) xs.push({valor: a.dor ? a.dor.intensidade : 0, meta: 10, riscos: 5, cor: 'ruim', centro: a.dor ? a.dor.intensidade + ' de 10' : '0', nome: a.dor ? 'dor: ' + String(a.dor.regiao).toLowerCase() : 'nenhuma dor'}); else if (a.peso_kg != null) xs.push({centro: num(a.peso_kg), nome: 'kg'});
+    return xs.length ? `<section class="card"><h2>Esta semana</h2><div class="stats">${xs.slice(0, 3).map(x => g.PECAS.mostrador({...x, rotulo: x.centro + ' ' + x.nome})).join('')}</div></section>` : '';
   }
   function pagina() {
     const u = ui(), a = aluno(); if (!a) { u.tela = 'lista'; return lista(); }

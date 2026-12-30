@@ -214,7 +214,7 @@
     const txt = bebeu >= alvo ? 'Meta de ' + txtL(alvo) + ' L batida' : 'Meta ' + txtL(alvo) + ' L' + (!r ? '' : r.ok ? ' · no ritmo' : ' · ' + txtMl(Math.max(50, Math.round(r.falta * 20) * 50)) + ' atrás do ritmo');
     return `<div class="rd-l rd-agua">${topo('Água', txt)}<div class="val">${campo('agua_l', dia, h, 'decimal', tem ? bebeu : null, 'Água, em litros')}<span class="un">L</span></div>
       <div class="rd-b">${cs.map(ml => btn('agua', '+' + txtMl(ml).replace(/ (.+)/, '<span>&nbsp;$1</span>'), {v: ml, rot: 'Mais ' + txtMl(ml) + ' de água'})).join('')}${btn('copos', '⋯', {rot: 'Mudar os meus copos', exp: !!u.rdCopos})}</div>
-      <div class="barra ${bebeu >= alvo ? 'good' : ''}"><i style="width:${Math.min(100, bebeu / alvo * 100).toFixed(0)}%"></i></div>
+      <div class="barra ${bebeu >= alvo ? 'good' : 'agua'}"><i style="width:${Math.min(100, bebeu / alvo * 100).toFixed(0)}%"></i></div>
       ${u.rdCopos ? `<form class="rd-f" data-form="rd-copos">${[0, 1, 2].map(i => `<label class="campo" for="rd-c${i}"><span>${['Copo', 'Garrafa', 'Outro'][i]}, ml</span><input id="rd-c${i}" data-rd="c${i}" type="number" inputmode="numeric" min="${LIM_COPO[0]}" max="${LIM_COPO[1]}" value="${u.rdCopos['c' + i] != null ? esc(u.rdCopos['c' + i]) : lugares()[i] || ''}"></label>`).join('')}<button class="btn pri" type="submit">Salvar copos</button></form>` : ''}</div>`;
   }
   function linhaSono(dia, h, tudo) {

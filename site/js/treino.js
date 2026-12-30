@@ -101,7 +101,12 @@
   function linha(it, j, px, un, trava) {
     const x = it.series[j], ok = feita(x), med = px.med, v = ok ? RT.valores(x, med) : Object.assign({}, RT.previsto(it, j, px), (ui().trRasc || {})[x.serie_id]), {rot, nome} = NUMERO(it, j), ant = antes(it, j, px, un);
     const rec = ok && recordesDe(x).length > 0;
-    return `<li class="sr-i${ok ? ' ok' : ''}"><button type="button" class="sr-l${ok ? ' ok' : ''}${RT.aquec(x) ? ' aq' : ''}" data-a="tr-serie" data-s="${esc(x.serie_id)}" aria-label="${nome}${x.tipo_serie_id === 'falha' ? ' até a falha' : ''}, ${ok ? 'feita' : 'prevista'}: ${esc(extenso(v, med, un))}${ok && x.rir != null ? ', sobra ' + sobraTxt(x.rir) : ''}${rec ? ', recorde' : ''}${ant ? '. Última vez ' + esc(ant) : ''}. Tocar para ${ok ? 'corrigir' : 'mudar os números'}"><span class="n">${rot}${x.tipo_serie_id === 'falha' ? 'F' : ''}</span><span class="v">${esc(RT.curto(v, med, un))}${rec ? '<span class="rc" aria-hidden="true">★</span>' : ''}${ok && x.rir != null ? `<small>sobra ${sobraTxt(x.rir)}</small>` : ''}</span><span class="u">${esc(ant)}</span></button>${marca(x, nome, ok, trava)}</li>`;
+    return `<li class="sr-i${ok ? ' ok' : ''}"><button type="button" class="sr-l${ok ? ' ok' : ''}${RT.aquec(x) ? ' aq' : ''}" data-a="tr-serie" data-s="${esc(x.serie_id)}" aria-label="${nome}${x.tipo_serie_id === 'falha' ? ' até a falha' : ''}, ${ok ? 'feita' : 'prevista'}: ${esc(extenso(v, med, un))}${ok && x.rir != null ? ', sobra ' + sobraTxt(x.rir) : ''}${rec ? ', recorde' : ''}${ant ? '. Última vez ' + esc(ant) : ''}. Tocar para ${ok ? 'corrigir' : 'mudar os números'}"><span class="n"><i>${/^\d/.test(rot) ? 'série ' : ''}</i>${rot}${x.tipo_serie_id === 'falha' ? 'F' : ''}</span><span class="v">${esc(RT.curto(v, med, un))}${rec ? '<span class="rc" aria-hidden="true">★</span>' : ''}${ok && x.rir != null ? `<small>sobra ${sobraTxt(x.rir)}</small>` : ''}</span><span class="u">${esc(ant)}</span></button>${marca(x, nome, ok, trava)}</li>`;
+  }
+  // A série aberta também tem a luz dela na fila, com os números logo abaixo. Quem ouve a tela já tem o painel: a luz é só desenho.
+  function daVez(it, j, px, un) {
+    const x = it.series[j], ok = feita(x);
+    return `<li class="sr-v${ok ? ' ok' : ''}" aria-hidden="true"><span class="n"><i>série </i>${NUMERO(it, j).rot}</span><b>${ok ? 'corrigir' : 'agora'}</b><span class="u">${esc(antes(it, j, px, un))}</span></li>`;
   }
   const recordesDe = x => g.CL && !RT.aquec(x) ? g.CL.recordesDaSerie(x.serie_id) : [];
   function degraus(f, txt, passo, rot, max, nome, kgAtual) {
@@ -179,7 +184,7 @@
       <div class="coach ${px.tipo}"><b>${esc(px.titulo)}</b><span>${esc(px.texto)}</span></div>
       <div class="exr-ref">${aq.length && px.mostraAq && !fez && !comAq ? `<span class="exr-u">Aquecimento: ${aq.map(w => C.txtUn(w.kg, un) + ' × ' + w.reps).join(' · ')}</span>` : ''}${te.observacao ? `<span class="exr-u">Nota da rotina: ${esc(te.observacao)}</span>` : ''}${ex.anotacao ? `<span class="exr-u">Sua anotação: ${esc(ex.anotacao)}</span>` : ''}${se.observacao ? `<span class="exr-u">Hoje: ${esc(se.observacao)}</span>` : ''}</div>
       <div class="sr-t"><div class="sr-cab" aria-hidden="true"><span>Série</span><span>Hoje</span><span>${ult ? 'Última ' + fmtData(ult.data) : ''}</span><span>Feita</span></div>
-      <ol class="sr">${it.series.map((x, j) => x.serie_id === at ? painel(it, j, px, ex, un) : linha(it, j, px, un, conc)).join('')}</ol></div>
+      <ol class="sr" style="--n:${it.series.length < 6 ? Math.max(3, it.series.length) : Math.min(5, Math.ceil(it.series.length / 2))}">${it.series.map((x, j) => x.serie_id === at ? daVez(it, j, px, un) + painel(it, j, px, ex, un) : linha(it, j, px, un, conc)).join('')}</ol></div>
       ${recs ? `<p class="sr-rec"><span class="pill good">Recorde</span> ${esc(recs[0].nome)}: ${esc(RT.naUnidade(recs[0].texto, RT.prefs()))}, antes ${esc(RT.naUnidade(recs[0].anterior, RT.prefs()))}</p>` : ''}
       <div class="acoes exr-ms">${n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-mais-serie">+ série</button>' : ''}${n > 1 && !feita(it.series[n - 1]) ? '<button type="button" class="btn sm" data-a="tr-menos-serie">− série</button>' : ''}${!conc && RT.pronto() && med.c && med.r && n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-drop">+ drop</button>' : ''}${aq.length && !comAq && !fez ? '<button type="button" class="btn sm" data-a="tr-aquece">Incluir aquecimento</button>' : ''}</div>
       ${opcoes(it, i, e, px, ex, conc)}</div>`;
@@ -190,7 +195,7 @@
     const alvo = med.r ? faixaReps(te) : med.m ? RT.distTxt(px.dist) : RT.tempoUn(px.tempo), fs = it.series.filter(x => feita(x) && !RT.aquec(x));
     const resumo = (sup ? 'Supersérie · ' : '') + (on ? n + (alvo ? ' × ' + alvo : ' séries') + ' · descanso ' + U.seg2(te.descanso_segundos || 90) + (med.r ? ' · sobra ' + te.rir_alvo : '')
       : f ? fs.map(x => RT.curto(RT.valores(x, med), med, un)).join(' · ') + (f < n ? ' · ' + (n - f === 1 ? 'falta 1' : 'faltam ' + (n - f)) : '') : n + (alvo ? ' × ' + alvo : ' séries') + (med.c && px.carga > 0 ? ' · ' + C.txtUn(px.carga, un) : ''));
-    const pts = `<span class="exr-ct" aria-hidden="true"><b>${f}</b> de ${n}</span>`;
+    const pts = `<span class="exr-ct" aria-hidden="true">${n <= 6 ? g.PECAS.luzes(f, n) : ''}<span><b>${f}</b> de ${n}</span></span>`;
     return `<section class="card exr${on ? ' aberto' : ''}${n && f === n ? ' feito' : ''}${sup ? ' sup' + (gr[gr.length - 1] === it ? ' sup-fim' : '') : ''}" data-se="${esc(id)}">
       <button type="button" class="exr-cab" data-a="tr-abrir" aria-expanded="${on}" aria-label="${esc(ex.nome)}: ${f} de ${n} séries feitas${sup ? ', em supersérie' : ''}"><span class="exr-n">${n && f === n ? IC.ok : i + 1}</span><span class="exr-t"><b>${esc(ex.nome)}</b><small>${esc(resumo)}</small>${aj && !on ? `<span class="pill warn">${aj.tipo === 'parar' ? 'Não faça' : aj.tipo === 'pular' ? 'Pular' : 'Reduzir'}</span>` : ''}</span>${pts}<span class="exr-s">${IC.seta}</span></button>
       ${on ? corpoEx(it, i, cx, e, px, aj, ex, un) : ''}</section>`;
@@ -285,7 +290,7 @@
     if (andando && aberto && u.trVisto !== s.sessao_id) setTimeout(() => rola(aberto), 0);   // voltou para a aba no meio do treino: já cai no exercício da vez
     u.trVisto = s.sessao_id;
     const barra = (vazio ? '' : `<div class="trn-fixo"><div class="trn-barra" role="group" aria-label="Exercícios do treino">${e.itens.map((it, i) => { const {f, n} = ct[i], id = it.se.sessao_exercicio_id;
-      return `<button type="button" class="ani${n && f === n ? ' ok' : ''}${aberto === id ? ' at' : ''}" data-a="tr-ir" data-se="${esc(id)}" style="--f:${(n ? f / n : 0).toFixed(2)};--h:${Math.min(30, 10 + n * 4)}px" aria-label="${i + 1}. ${esc(nomeEx(it.se.exercicio_id))}: ${f} de ${n} séries"><i></i></button>`; }).join('')}</div>
+      return `<button type="button" class="ani${n && f === n ? ' ok' : ''}${aberto === id ? ' at' : ''}" data-a="tr-ir" data-se="${esc(id)}" style="--f:${(n ? f / n : 0).toFixed(2)};--s:${Math.max(1, Math.min(6, n))}" aria-label="${i + 1}. ${esc(nomeEx(it.se.exercicio_id))}: ${f} de ${n} séries"><i></i></button>`; }).join('')}</div>
       <p class="trn-ct" aria-label="${feitas} de ${total} séries feitas"><b>${feitas}</b><span>/${total} séries</span></p></div>`) + (g.GU ? g.GU.entrada(e, cx) : '');
     let fim = '';
     if (!conc && !vazio) fim = u.fim ? formFim(s) : `<button type="button" class="btn${feitas === total ? ' pri' : ''} trn-conc" data-a="tr-concluir"${feitas ? '' : ' disabled'}>Concluir treino</button>${feitas && feitas < total ? `<p class="nota trn-falta">${total - feitas === 1 ? 'Falta 1 série' : 'Faltam ' + (total - feitas) + ' séries'}. Dá para concluir assim mesmo.</p>` : ''}`;
@@ -343,7 +348,7 @@
   let marcou = null;
   function toqueDobrado(sid, b) {
     const t = performance.now(), {top, left} = b.getBoundingClientRect(), m = marcou;
-    if (m && t - m.t < 600 && (m.sid === sid || (Math.abs(m.top - top) < 22 && Math.abs(m.left - left) < 22))) return true;
+    if (m && t - m.t < 600 && (m.sid === sid || (Math.abs(m.top - top) < 44 && Math.abs(m.left - left) < 44))) return true;
     marcou = {sid, t, top, left}; return false;
   }
   function acao(nome, b) {
@@ -371,7 +376,8 @@
       case 'tr-painel': { const k = seid + '|' + b.dataset.v; u.trPainel = u.trPainel === k ? null : k; a.render(true); return true; }
       case 'tr-sub': trocaPor(seid, b.dataset.ex); return true;
       case 'tr-crono': if (cr && cr.sid === sidP) paraCrono(); else iniciaCrono(sidP); a.render(true); return true;
-      case 'tr-feita': concluiSerie(sidP); return true;
+      case 'tr-feita': if (marcou && performance.now() - marcou.t < 600 && feita(N.por('tb_serie', marcou.sid) || {})) return true;   // a tela rolou e o botão parou debaixo do dedo que marcou no ✓
+        concluiSerie(sidP); return true;
       case 'tr-desmarca': return desmarca(sidP);
       case 'tr-mais-serie': case 'tr-menos-serie': { materializa(cx); const ss = T.seriesDe(seid), ult = ss[ss.length - 1];
         if (nome === 'tr-mais-serie') RT.insereSeries(seid, ss.length, [{}]); else if (ss.length > 1 && !feita(ult)) N.apaga('tb_serie', ult);

@@ -58,10 +58,10 @@ test('Plano: semana e treinos primeiro; os exercícios abrem na linha do treino'
 
 test('Ajustes: a linha fechada mostra o valor de agora', async () => {
   const {pag, vai, toca, fim} = await abre(), v = id => pag.textContent(`[data-sec=${id}] .sec-v`); await vai('ajustes');
-  assert.equal(await v('perfil'), '178 cm · 31 anos'); assert.equal(await v('treino'), 'Quilos · descanso de 1:30'); assert.equal(await v('aparencia'), 'Automático · Anilha');
+  assert.equal(await v('perfil'), '178 cm · 31 anos'); assert.equal(await v('treino'), 'Quilos · descanso de 1:30'); assert.equal(await v('aparencia'), 'Escuro · Verde');
   await toca('treino'); await pag.click('[data-pt=unidade][data-v=lb]'); assert.equal(await v('treino'), 'Libras · descanso de 1:30'); assert.match(await v('anilhas'), /^Barra de 45 lb/);
   await pag.selectOption('#pt-descanso', '120'); assert.equal(await v('treino'), 'Libras · descanso de 2:00');
-  await toca('aparencia'); await pag.click('[data-tema=modo][data-v=escuro]'); assert.equal(await v('aparencia'), 'Escuro · Anilha'); await fim();
+  await toca('aparencia'); await pag.click('[data-tema=modo][data-v=claro]'); assert.equal(await v('aparencia'), 'Claro · Verde'); await fim();
 });
 
 test('Hoje: o recado das boas-vindas some depois de uma semana, e uma nota que não coube continua guardada', async () => {

@@ -55,11 +55,11 @@ test('o app cumprimenta pelo nome, muda com o objetivo e para de falar quando a 
 
 test('estilo pronto muda tudo num toque, e mexer em uma cor depois desmarca o estilo', async () => {
   const {pag, vai, seca, fim} = await abre({w: 360, h: 740}); await vai('ajustes'); await seca('aparencia'); const marcado = () => pag.$$eval('[data-tema=estilo][aria-checked=true]', xs => xs.map(x => x.dataset.v));
-  assert.deepEqual(await marcado(), ['anilha']); await pag.click('[data-tema=estilo][data-v=ferro]'); assert.deepEqual(await marcado(), ['ferro']);
+  assert.deepEqual(await marcado(), ['painel']); await pag.click('[data-tema=estilo][data-v=ferro]'); assert.deepEqual(await marcado(), ['ferro']);
   assert.deepEqual(await pag.evaluate(() => { const d = document.documentElement.dataset; return [d.modo, d.cor, d.cantos, d.treinos]; }), ['escuro', 'grafite', 'retos', 'cor']); assert.equal(await pag.evaluate(() => getComputedStyle(document.querySelector('.card')).borderTopLeftRadius), '0px');
   await pag.click('[data-tema=cor][data-v=ciano]'); assert.deepEqual(await marcado(), []); await pag.click('[data-tema=cantos][data-v=redondos]'); assert.ok(await pag.evaluate(() => parseFloat(getComputedStyle(document.querySelector('.card')).borderTopLeftRadius)) >= 14);
   await pag.click('[data-tema=treinos]'); assert.equal(await pag.evaluate(() => document.documentElement.dataset.treinos), undefined); assert.ok(await vaza(pag) <= 0);
-  await pag.click('[data-tema=restaurar]'); assert.deepEqual(await marcado(), ['anilha']); await fim();
+  await pag.click('[data-tema=restaurar]'); assert.deepEqual(await marcado(), ['painel']); await fim();
 });
 
 test('modo foco: um exercício por tela, um botão, do começo ao fim do treino', async () => {
