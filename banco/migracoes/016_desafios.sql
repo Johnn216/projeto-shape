@@ -122,26 +122,57 @@ create trigger tg_desafio_vazio after delete on privado.tb_desafio_participante 
 -- ---------- contas ----------
 create function privado.fn_desafio_hoje() returns date language sql stable set search_path to '' as $$ select (now() at time zone 'America/Sao_Paulo')::date $$;
 
+-- Que atividade anotada à mão pode ser a mesma que um exercício de fôlego feito dentro do treino. É a lista TIPOS_CARDIO do treinador.js: mudou lá, muda aqui.
+-- p_chave: a chave do exercício na biblioteca do app. Exercício próprio não tem chave: na dúvida pode ser qualquer uma, para o mesmo minuto não contar duas vezes.
+create function privado.fn_desafio_folego(p_chave text) returns text language sql immutable set search_path to '' as $$
+  select case
+    when p_chave is null then 'qualquer'
+    when p_chave ~ '^corrida-com-pausas' then 'corrida_caminhada'
+    when p_chave ~ '^(corrida|tiros-de-corrida|tiros-na-subida)' then 'corrida'
+    when p_chave ~ '^caminhada' then 'caminhada'
+    when p_chave ~ '^bicicleta' then 'bike'
+    when p_chave ~ '^eliptico' then 'eliptico'
+    when p_chave ~ '^escada' then 'escada'
+    when p_chave ~ '^(boxe-sombra|saco-de-pancada)' then 'luta_em_pe'
+    when p_chave ~ '^rounds-de-luta' then 'luta'
+    when p_chave ~ '^(cardio-leve|tiros-no-cardio)$' then 'qualquer'
+    else 'nenhum' end
+$$;
+
 -- Os dias que contam de cada pessoa. Vale o dia com treino concluído de pelo menos 5 séries (sem o aquecimento) ou 20 minutos de cardio, somando
 -- o cardio anotado e o tempo feito dentro do treino. Um dia vale um, com um treino ou com três. Treino importado de outro app não conta.
--- minutos: no máximo 60 por dia. A mesma corrida anotada como treino e como cardio conta uma vez.
+-- minutos: no máximo 60 por dia. Atividades diferentes somam; a mesma corrida anotada como treino e como cardio conta uma vez, e vale a maior.
 create function privado.fn_desafio_dias(p_usuarios uuid[], p_de date, p_ate date) returns table (usuario_id uuid, dia date, minutos integer, tipos text[])
 language sql stable security definer set search_path to '' as $$
-  with feito as (
-    select s.usuario_id, s.data_sessao as dia, x.series, x.tempo, x.pesos,
-      greatest(x.tempo, case when s.iniciada_em is null then x.series * 3 else least(240, greatest(0, extract(epoch from s.concluida_em - s.iniciada_em) - coalesce(s.pausa_segundos, 0)) / 60) end) as minutos
-    from public.tb_sessao s cross join lateral (
+  with item as (
+    select s.usuario_id, s.data_sessao as dia, s.sessao_id, ex.catalogo_id as chave, x.series, x.tempo, x.pesos,
+      case when s.iniciada_em is null then null else least(240, greatest(0, extract(epoch from s.concluida_em - s.iniciada_em) - coalesce(s.pausa_segundos, 0)) / 60) end as relogio
+    from public.tb_sessao s join public.tb_sessao_exercicio e on e.sessao_id = s.sessao_id join public.tb_exercicio ex on ex.exercicio_id = e.exercicio_id cross join lateral (
       select count(*) filter (where r.tipo_serie_id <> 'aquecimento') as series, coalesce(sum(r.tempo_segundos), 0) / 60.0 as tempo, coalesce(bool_or(r.repeticoes > 0), false) as pesos
-      from public.tb_sessao_exercicio e join public.tb_serie r on r.sessao_exercicio_id = e.sessao_exercicio_id where e.sessao_id = s.sessao_id and r.concluida_em is not null) x
-    where s.usuario_id = any (p_usuarios) and s.data_sessao between p_de and p_ate and s.concluida_em is not null and s.importacao_id is null and x.series > 0
+      from public.tb_serie r where r.sessao_exercicio_id = e.sessao_exercicio_id and r.concluida_em is not null) x
+    where s.usuario_id = any (p_usuarios) and s.data_sessao between p_de and p_ate and s.concluida_em is not null and s.importacao_id is null
+  ), feito as (
+    select i.usuario_id, i.dia, i.sessao_id, sum(i.series) as series, sum(i.tempo) as tempo, bool_or(i.pesos) as pesos, greatest(sum(i.tempo), coalesce(max(i.relogio), sum(i.series) * 3)) as minutos
+    from item i group by i.usuario_id, i.dia, i.sessao_id having sum(i.series) > 0
   ), treino as (select f.usuario_id, f.dia, sum(f.series) as series, sum(f.tempo) as tempo, sum(f.minutos) as minutos, bool_or(f.pesos) as pesos, bool_or(not f.pesos) as folego from feito f group by f.usuario_id, f.dia),
-  cardio as (select c.usuario_id, c.data_cardio as dia, sum(c.duracao_min) as minutos, array_agg(distinct t.nome order by t.nome) as nomes from public.tb_cardio c join public.tb_tipo_cardio t on t.tipo_cardio_id = c.tipo_cardio_id
-    where c.usuario_id = any (p_usuarios) and c.data_cardio between p_de and p_ate group by c.usuario_id, c.data_cardio)
-  select coalesce(t.usuario_id, c.usuario_id), coalesce(t.dia, c.dia),
-    least(60, case when coalesce(t.tempo, 0) >= 10 then greatest(t.minutos, c.minutos) else coalesce(t.minutos, 0) + coalesce(c.minutos, 0) end)::integer,
-    case when t.pesos then array['Musculação'] else '{}' end || case when t.folego and c.nomes is null then array['Fôlego'] else '{}' end || coalesce(c.nomes, '{}')
-  from treino t full join cardio c on c.usuario_id = t.usuario_id and c.dia = t.dia
-  where coalesce(t.series, 0) >= 5 or greatest(coalesce(t.tempo, 0), 0) + coalesce(c.minutos, 0) >= 20
+  -- O fôlego de cada treino, por atividade. No treino só de fôlego, o descanso entre os tiros também é da atividade: quem anota a corrida à mão anota o tempo todo.
+  parte as (select i.usuario_id, i.dia, privado.fn_desafio_folego(i.chave) as grupo, sum(case when f.pesos then i.tempo else f.minutos * i.tempo / f.tempo end) as minutos
+    from item i join feito f on f.sessao_id = i.sessao_id where i.tempo > 0 group by 1, 2, 3),
+  mao as (select c.usuario_id, c.data_cardio as dia, c.tipo_cardio_id as tipo, t.nome, sum(c.duracao_min) as minutos from public.tb_cardio c join public.tb_tipo_cardio t on t.tipo_cardio_id = c.tipo_cardio_id
+    where c.usuario_id = any (p_usuarios) and c.data_cardio between p_de and p_ate group by 1, 2, 3, 4),
+  -- Primeiro casa a atividade igual; o que sobra casa com quem serve para duas (corrida com pausas, rounds de luta) e, por último, com quem serve para qualquer uma.
+  cardio as (select m.usuario_id, m.dia, sum(m.minutos) as minutos, array_agg(m.nome order by m.nome) as nomes, sum(least(m.minutos, coalesce(p.minutos, 0))) as igual,
+      coalesce(sum(greatest(0, m.minutos - coalesce(p.minutos, 0))) filter (where m.tipo in ('corrida', 'caminhada')), 0) as resta_corrida, coalesce(sum(greatest(0, m.minutos - coalesce(p.minutos, 0))) filter (where m.tipo in ('luta_em_pe', 'luta_de_chao')), 0) as resta_luta
+    from mao m left join parte p on p.usuario_id = m.usuario_id and p.dia = m.dia and p.grupo = m.tipo group by m.usuario_id, m.dia),
+  larga as (select p.usuario_id, p.dia, coalesce(sum(p.minutos) filter (where p.grupo = 'corrida_caminhada'), 0) as corrida, coalesce(sum(p.minutos) filter (where p.grupo = 'luta'), 0) as luta, coalesce(sum(p.minutos) filter (where p.grupo = 'qualquer'), 0) as qualquer
+    from parte p where p.grupo in ('corrida_caminhada', 'luta', 'qualquer') group by p.usuario_id, p.dia),
+  repete as (select c.usuario_id, c.dia, y.casado + least(coalesce(l.qualquer, 0), c.minutos - y.casado) as minutos
+    from cardio c left join larga l on l.usuario_id = c.usuario_id and l.dia = c.dia cross join lateral (select c.igual + least(coalesce(l.corrida, 0), c.resta_corrida) + least(coalesce(l.luta, 0), c.resta_luta) as casado) y)
+  select d.usuario_id, d.dia, least(60, round(d.treino + d.cardio - d.repete))::integer,
+    case when d.pesos then array['Musculação'] else '{}' end || case when d.folego and (d.nomes is null or d.tempo - d.repete >= 1) then array['Fôlego'] else '{}' end || coalesce(d.nomes, '{}')
+  from (select coalesce(t.usuario_id, c.usuario_id) as usuario_id, coalesce(t.dia, c.dia) as dia, coalesce(t.series, 0) as series, coalesce(t.tempo, 0) as tempo, coalesce(t.minutos, 0) as treino, coalesce(c.minutos, 0) as cardio, coalesce(r.minutos, 0) as repete, t.pesos, t.folego, c.nomes
+    from treino t full join cardio c on c.usuario_id = t.usuario_id and c.dia = t.dia left join repete r on r.usuario_id = c.usuario_id and r.dia = c.dia) d
+  where d.series >= 5 or greatest(d.tempo, d.cardio, d.tempo + d.cardio - d.repete) >= 20
 $$;
 
 -- O placar, uma linha por participante. Semana de segunda a domingo; semana cortada (começo, entrada no meio, pausa) tem o alvo diminuído na mesma proporção,
