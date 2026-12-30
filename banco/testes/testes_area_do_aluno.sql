@@ -77,7 +77,7 @@ begin
   res := res || (case when x = '0' then 'ok    ' else 'FALHA ' end || '21 quem não monta mais a dieta não gera aviso de vencimento');
 
   -- 22: de quem é a dieta em uso (o app não mexe nas calorias dela)
-  q := $q$select public.fn_aluno_novidades()->>'dieta_de'$q$; perform pg_temp.como(ana, format('select public.fn_dieta_usar(%L)', pid)); x := pg_temp.como(ana, q); update privado.tb_vinculo_permissao set permissao_id = 'saude.ver' where vinculo_id = vn and permissao_id = 'dieta.prescrever'; y := coalesce(pg_temp.como(ana, q), 'nada'); update privado.tb_vinculo_permissao set permissao_id = 'dieta.prescrever' where vinculo_id = vn and permissao_id = 'saude.ver'; z := coalesce(pg_temp.como(bia, q), 'nada');
+  q := $q$select public.fn_aluno_novidades()->>'dieta_de'$q$; x := pg_temp.como(ana, q); update privado.tb_vinculo_permissao set permissao_id = 'saude.ver' where vinculo_id = vn and permissao_id = 'dieta.prescrever'; y := coalesce(pg_temp.como(ana, q), 'nada'); update privado.tb_vinculo_permissao set permissao_id = 'dieta.prescrever' where vinculo_id = vn and permissao_id = 'saude.ver'; z := coalesce(pg_temp.como(bia, q), 'nada');
   res := res || (case when x = vn::text and y = 'nada' and z = 'nada' then 'ok    ' else 'FALHA ' end || '22 a dieta em uso aponta quem a escreveu só enquanto essa pessoa pode montar a dieta');
 
   -- 23: o aluno diz qual dieta está em uso

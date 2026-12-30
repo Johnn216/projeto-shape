@@ -113,6 +113,14 @@ begin
   if not exists (select 1 from privado.tb_prescricao p where p.prescricao_id = p_id and p.aluno_id = v_uid and p.tipo = 'dieta' and p.situacao <> 'rascunho') then raise exception 'Você não tem acesso a isto.' using errcode = '42501'; end if;
   insert into privado.tb_dieta_em_uso (aluno_id, prescricao_id) values (v_uid, p_id) on conflict (aluno_id) do update set prescricao_id = excluded.prescricao_id;
 end $$;
+-- Responder "aplicada" já põe a dieta em uso. Só na resposta do aluno: renovar uma dieta não a devolve a quem voltou ao cardápio próprio.
+create function privado.fn_dieta_aplicada() returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  insert into privado.tb_dieta_em_uso (aluno_id, prescricao_id) values (new.aluno_id, new.prescricao_id) on conflict (aluno_id) do update set prescricao_id = excluded.prescricao_id;
+  return null;
+end $$;
+revoke all on function privado.fn_dieta_aplicada() from public, anon, authenticated;
+create trigger tg_dieta_aplicada after update of resposta on privado.tb_prescricao for each row when (new.tipo = 'dieta' and new.resposta = 'aplicada') execute function privado.fn_dieta_aplicada();
 create function public.fn_cardapio_guardar(p_id uuid, p_conteudo jsonb) returns void language plpgsql security definer set search_path to '' as $$
 declare v_uid uuid := privado.fn_eu();
 begin

@@ -51,7 +51,7 @@ mostra a `apresentacao` que a própria pessoa declarou.
 | Aluno | `fn_ficha()`, `fn_ficha_salvar(p_respostas)` | Ficha inicial, em partes: `geral`, `treino`, `saude`, `comida`. Vazio apaga. Só guarda para quem tem profissional (013) |
 | Profissional | `fn_ficha_aluno(p_aluno)` | Só as partes liberadas: `treino` com `treino.ver`, `saude` com `saude.ver`, `comida` com `dieta.ver`; `geral` com qualquer uma (013) |
 | Aluno | `fn_aluno_novidades()` | Resposta curta para perguntar ao abrir: recados novos, o que espera resposta, o que vence em 5 dias, qual é a dieta em uso e de quem ela é (013) |
-| Aluno | `fn_dieta_usar(p_id)` | Diz qual dieta recebida está em uso; vazio = voltou a um cardápio próprio (013) |
+| Aluno | `fn_dieta_usar(p_id)` | Diz qual dieta recebida está em uso; vazio = voltou a um cardápio próprio. Responder `aplicada` já marca (013) |
 | Profissional | `fn_prof_recados_novos()` | Recados não lidos por aluno (013) |
 | Aluno e profissional | `fn_equipe_lido(p_ate, p_aluno)` | Marca como lido até a hora do último recado que apareceu na tela (013) |
 | Aluno | `fn_cardapio_guardar(p_id, p_conteudo)`, `fn_cardapios_guardados()` | O cardápio que saiu quando uma dieta entrou. Ficam os cinco últimos (013) |
