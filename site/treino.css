@@ -122,8 +122,7 @@ span.sr-ck{cursor:auto}
 .sr-an-c:empty{display:none}
 .sr-an summary{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;list-style:none;font-size:14px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .sr-an summary::-webkit-details-marker{display:none}
-.sr-an summary::after{content:"+";margin-left:auto;font:800 18px/1 var(--display)}
-.sr-an[open] summary::after{content:"−"}
+.sr-an summary::after{margin-left:auto}
 .sr-an-c{margin:-6px 0}
 .sr-rec{font-size:14px;font-variant-numeric:tabular-nums}
 .sr-n{display:grid;gap:8px}
@@ -159,8 +158,6 @@ span.sr-ck{cursor:auto}
 .exr-mais>*+*{margin-top:8px}
 .exr-mais summary,.trn-or summary{min-height:44px;display:flex;align-items:center;gap:8px;padding:0;list-style:none;font-size:14px}
 .exr-mais summary::-webkit-details-marker,.trn-or summary::-webkit-details-marker{display:none}
-.exr-mais summary::before,.trn-or summary::before{content:"+";width:22px;height:22px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:800 16px/1 var(--display);color:var(--muted);flex:none}
-.exr-mais[open] summary::before,.trn-or[open] summary::before{content:"−"}
 
 .trn-pausa{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 10px 10px 16px;border-radius:var(--radius-lg);background:var(--warn-soft)}
 .trn-rot ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:15px}

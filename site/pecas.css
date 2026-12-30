@@ -24,6 +24,8 @@
 .ed-hero .anilha{right:-84px;background:var(--pc);-webkit-mask:var(--ic-anilha) center/contain no-repeat;mask:var(--ic-anilha) center/contain no-repeat}
 #app[data-tela="hoje"]>.hero :focus-visible{outline-color:currentColor}
 
+#app[data-tela="hoje"]>.faixa{padding-bottom:0;background:none;border:0;text-align:center}
+
 @media (min-width:700px){#app[data-tela="hoje"]>.hero{max-width:648px;padding:28px}}
 @media (min-width:1080px){#app[data-tela="hoje"]>.hero{max-width:728px;margin-top:22px}}
 @media (min-width:1360px){#app[data-tela="hoje"]>.hero{max-width:1088px}}
@@ -39,8 +41,8 @@
 .semana .dia.feito i{background:var(--pb);border-color:var(--pb)}
 .semana .dia.feito i::after{content:"";width:20px;height:20px;background:var(--on-b);-webkit-mask:var(--ic-certo) center/contain no-repeat;mask:var(--ic-certo) center/contain no-repeat}
 .semana .dia.passou i{border:2px dashed var(--muted);opacity:.7}
-.semana .dia.t-descanso:not(.feito) i{border-color:transparent}
-.semana .dia.t-descanso:not(.feito) i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.7}
+.semana .dia.t-descanso:not(.feito,.pausa) i{border-color:transparent}
+.semana .dia.t-descanso:not(.feito,.pausa) i::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--muted);opacity:.7}
 /* pausa (doença, viagem, férias): duas barras, nunca o tracejado de falta */
 .semana .dia.pausa i{border:0;background:var(--controle-2);opacity:1}
 .semana .dia.pausa i::after{content:"";width:10px;height:12px;border:solid var(--ink);border-width:0 3px;border-radius:1px;background:none;opacity:1}
@@ -58,6 +60,25 @@
 .disco{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--controle);color:var(--ink);transition:background-color var(--calmo),color var(--calmo)}
 .disco .ic{width:21px;height:21px}
 :is(.sec[open]>summary,.ev-sb[aria-expanded=true])>.disco{background:var(--accent);color:var(--on-accent)}
+
+/* ---------- o que abre no toque: a mesma seta em todo lugar ----------
+   Sem peso de seletor (:where), para cada tela poder ajustar. .sec e .pf-ft já desenham a sua. */
+:where(main details:not(.sec)>summary){display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer}
+:where(main details:not(.sec)>summary)::-webkit-details-marker{display:none}
+:where(main details:not(.sec)>summary)::after{content:"";flex:none;width:18px;height:18px;background:var(--muted);-webkit-mask:var(--ic-seta) center/contain no-repeat;mask:var(--ic-seta) center/contain no-repeat;transition:transform var(--calmo) var(--sai)}
+:where(main details:not(.sec)[open]>summary)::after{transform:rotate(180deg)}
+
+/* ---------- bloco de cor: um por tela, para o que a tela responde ----------
+   --cb é o fundo e --cb-t o texto. Sem cor própria, usa a cor do app. */
+.bloco{--cb:var(--accent);--cb-t:var(--on-accent)}
+.card.bloco,.bloco{background:var(--cb);color:var(--cb-t);border:0;box-shadow:none}
+.bloco :is(.nota,small,.rot,h2){color:inherit}
+.bloco .btn.pri{background:var(--cb-t);border-color:var(--cb-t);color:var(--cb)}
+.bloco :focus-visible{outline-color:currentColor}
+
+/* escolha marcada leva ✓, além da cor */
+.in-op[aria-pressed=true]::after{content:"";flex:none;width:22px;height:22px;background:var(--ink);-webkit-mask:var(--ic-certo) center/contain no-repeat;mask:var(--ic-certo) center/contain no-repeat}
+.pill:has(.ic){gap:5px}.pill .ic{width:15px;height:15px;stroke-width:2.2}
 
 /* ---------- medidor: a anilha que enche ---------- */
 .medidor{position:relative;display:inline-grid;place-items:center;flex:none;width:var(--m,76px);height:var(--m,76px)}

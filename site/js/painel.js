@@ -68,11 +68,11 @@
     Promise.all(Array.from({length: LIM.juntos}, anda)).then(() => { p.calc = null; pinta(); });
   }
 
-  const QUE = {treino: 'Treino', dieta: 'Dieta', recado: 'Recado'}, SETA = '<svg class="pn-seta" viewBox="0 0 24 12" aria-hidden="true"><path d="M1 6h21M17 1l5 5-5 5"/></svg>';
+  const QUE = {treino: 'Treino', dieta: 'Dieta', recado: 'Recado'}, QUE_IC = {treino: 'halter', dieta: 'garfo', recado: 'recado'}, SETA = '<svg class="pn-seta" viewBox="0 0 24 12" aria-hidden="true"><path d="M1 6h21M17 1l5 5-5 5"/></svg>';
   function decisao(x, i) {
     const p = pn(), k = chave(x), at = `data-k="${esc(k)}"`, indo = p.indo === k, off = !!p.indo, q = esc(primeiro(x.nome)), aberta = p.aberta === k, renova = /^renova:/.test(x.chave), rec = x.tipo === 'recado', id = 'pn-d' + i;
     const mostra = !rec && !renova && (x.muda.length > LIM.muda || x.recado), ve = aberta ? x.muda : x.muda.slice(0, LIM.muda);
-    return `<li class="pn-d" data-chave="${esc(x.chave)}"><p class="pn-quem"><button type="button" class="lkb" data-a="pf-abre" data-id="${esc(x.aluno_id)}">${esc(x.nome)}</button>${lente() === 'tudo' || x.tipo === 'recado' ? `<span class="nota">${QUE[x.tipo]}</span>` : ''}</p>
+    return `<li class="pn-d" data-chave="${esc(x.chave)}"><p class="pn-quem"><button type="button" class="lkb" data-a="pf-abre" data-id="${esc(x.aluno_id)}">${esc(x.nome)}</button>${lente() === 'tudo' || x.tipo === 'recado' ? `<span class="pill">${g.PECAS.icone(QUE_IC[x.tipo])}${QUE[x.tipo]}</span>` : ''}</p>
       <h3 tabindex="-1" id="${id}">${esc(x.titulo)}</h3>${x.de ? `<p class="pn-de"><span>${esc(x.de)}</span>${SETA}<span class="pn-voz">para</span><b>${esc(x.para)}</b> <small>${esc(x.un)}</small></p>` : ''}<p class="nota">${esc(x.porque)}</p>${x.nota ? `<p class="av warn">${esc(x.nota)}</p>` : ''}
       ${rec ? `<label class="campo" for="${id}-t"><span>Recado para ${q}</span><textarea id="${id}-t" rows="3" maxlength="1000" data-pf="pn-txt" ${at}>${esc(p.txt[k] == null ? x.recado : p.txt[k])}</textarea></label>` : ''}
       ${ve.length ? `<ul class="pn-muda">${ve.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}${mostra ? `<button type="button" class="lkb pn-ver" data-a="pf-pn-ver" ${at} aria-expanded="${aberta}">${aberta ? 'Mostrar menos' : x.muda.length > LIM.muda ? 'Ver as ' + x.muda.length + ' mudanças e o recado' : 'Ver o recado'}</button>${aberta ? `<div class="pn-mais">${x.recado ? `<p class="nota">Recado que vai junto, em seu nome:</p><blockquote>${esc(x.recado)}</blockquote>` : ''}</div>` : ''}` : ''}

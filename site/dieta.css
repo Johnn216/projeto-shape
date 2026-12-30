@@ -6,6 +6,11 @@
 @media (min-width:1360px){
   .dt.grade>.navdia,.dt.grade>.dt-res{grid-column:1/-1}
   .dt.grade>.dt-lado{position:sticky;top:22px}
+  /* sem cardápio: as refeições à esquerda e "monte o seu" à direita, em vez de uma coluna vazia */
+  .dt.grade:has(>.dt-monta){grid-template-rows:auto auto auto 1fr}
+  .dt.grade>.dt-monta{grid-column:2;grid-row:3}
+  .dt.grade>.dt-monta+.coluna{grid-column:1;grid-row:3/span 2}
+  .dt.grade>.dt-monta~.dt-lado{grid-column:2;grid-row:4;position:static}
 }
 .dt-aviso{border:1px solid var(--line);border-radius:var(--radius);color:var(--ink)}
 

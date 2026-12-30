@@ -131,7 +131,7 @@
     const t = xs.length ? xs.slice(0, 4).join(', ') + (xs.length > 4 ? ' e mais ' + (xs.length - 4) : '') : 'só o peso do corpo'; return t.charAt(0).toUpperCase() + t.slice(1);
   }
   const valor = () => { const l = atual(), n = todos().length; return l ? 'Agora em ' + l.nome + (n > 1 ? ' · ' + n + ' lugares' : '') : 'Academia, casa e viagem'; };
-  const bt = (a, t, at, cls) => `<button type="button" class="${cls || 'btn sm'}" data-lg="${a}"${at || ''}>${t}</button>`, da = l => ` data-l="${esc(l.lugar_id)}"`;
+  const bt = (a, t, at, cls) => `<button type="button" class="${cls == null ? 'btn sm' : cls}" data-lg="${a}"${at || ''}>${t}</button>`, da = l => ` data-l="${esc(l.lugar_id)}"`;
   function pesos(l, k, rot, jogo) {
     const u = un(), meu = (l[k] || []).map(Number), base = jogo[u].map(v => Math.round(C.paraKg(v, u) * 1000) / 1000), xs = base.concat(meu.filter(m => !base.some(b => Math.abs(b - m) < 0.05))).sort((a, b) => a - b), id = 'lg-' + k + '-' + l.lugar_id.slice(0, 8);
     return `<div class="aj-g"><p class="rot" id="${id}">${rot} que tem lá, ${u}</p><div class="pt-jogo" role="group" aria-labelledby="${id}">${xs.map(v => bt('peso', C.txt(v, u), da(l) + ` data-k="${k}" data-v="${v}" aria-pressed="${meu.some(m => Math.abs(m - v) < 0.05)}"`, 'lg-p')).join('')}</div>

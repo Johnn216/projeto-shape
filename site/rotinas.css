@@ -66,3 +66,5 @@
 /* treinos do plano em uso: uma linha por treino, com a cor dele */
 .pt-ts .pl:first-child>.sec{border-top:0}
 .pt-ts .pt-cor{flex:none;width:18px;height:18px;border-radius:50%;border:5px solid var(--pc)}
+/* número ao lado do nome, mesmo quando o nome quebra em duas linhas */
+.pt-ex{display:flex;align-items:baseline;gap:5px}.pt-ex>:first-child{flex:none;color:var(--muted);font-variant-numeric:tabular-nums}

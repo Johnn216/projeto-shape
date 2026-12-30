@@ -44,13 +44,18 @@
     papel: 'M7 3.5h7l4 4v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM14 3.5v4h4M8.5 12h6.5M8.5 16h4.5',
     calendario: 'M5.5 5.5h13a1.5 1.5 0 0 1 1.5 1.5v11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5V7a1.5 1.5 0 0 1 1.5-1.5zM4 10h16M8.5 3.5v4M15.5 3.5v4',
     mapa: 'M12 20.5c-4-4.3-6-7.6-6-10.2a6 6 0 0 1 12 0c0 2.6-2 5.9-6 10.2zM12 8a2.3 2.3 0 1 0 0 4.6A2.3 2.3 0 0 0 12 8z',
+    pausa: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM9.8 9v6M14.2 9v6',
+    tenis: 'M3.5 17.5V9.5c1.6 1 3.4.6 4.6-1.5l1.6.2 3.6 4.3 5 1.3a2.8 2.8 0 0 1 2.2 2.7v1zM3.5 14.8h9.2M11.6 10.4l-1.4 1.1M13.4 12.5 12 13.6',
+    balanca: 'M6 4.5h12A1.5 1.5 0 0 1 19.5 6v12a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V6A1.5 1.5 0 0 1 6 4.5zM8 10.2a5.6 5.6 0 0 1 8 0l-2.2 2.3h-3.6z',
+    antes: 'M14.5 6l-6 6 6 6',
+    depois: 'M9.5 6l6 6-6 6',
     mais: 'M12 5v14M5 12h14'
   };
   // Que ícone abre cada seção (AJ.secao e as seções da Evolução). Seção sem ícone aqui sai sem disco; uma nova pode passar icone: 'nome'.
-  const SECAO = {avisos: 'sino', dia: 'lua', semana7: 'lua', atalhos: 'raio', jeito: 'varia', foco: 'alvo', 'h-musculos': 'corpo', 'h-recordes': 'trofeu', cardio: 'coracao', meta: 'alvo', prontidao: 'raio', recados: 'recado',
+  const SECAO = {avisos: 'sino', dia: 'lua', semana7: 'lua', atalhos: 'raio', jeito: 'recado', foco: 'alvo', 'h-musculos': 'corpo', 'h-recordes': 'trofeu', cardio: 'coracao', meta: 'alvo', prontidao: 'raio', recados: 'recado',
     'outro-plano': 'troca', guardados: 'pasta', 'enviar-plano': 'enviar', ciclo: 'ciclo', variedade: 'varia', fase: 'fase', metas: 'alvo',
     aquece: 'fogo', 'ori-regra_treino': 'livro', 'ori-cuidado': 'escudo', 'ori-dieta': 'garfo', termos: 'letra', regras: 'regra',
-    lugares: 'mapa', perfil: 'pessoa', aparencia: 'cores', treino: 'som', carga: 'halter', anilhas: 'anilha', lembretes: 'sino', app: 'celular', equipe: 'pessoas', convites: 'convite', profissionais: 'pessoas', dados: 'dados', conta: 'chave',
+    pausa: 'pausa', lugares: 'mapa', perfil: 'pessoa', aparencia: 'cores', treino: 'som', carga: 'halter', anilhas: 'anilha', lembretes: 'sino', app: 'celular', equipe: 'pessoas', convites: 'convite', profissionais: 'pessoas', dados: 'dados', conta: 'chave',
     musculos: 'corpo', treinos: 'barras', aderencia: 'certo', exercicio: 'linha', classes: 'fase', niveis: 'forca', recordes: 'trofeu', checkin: 'calendario', relatorio: 'papel'};
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const icone = nome => ICONES[nome] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[nome]}"/></svg>` : '';
