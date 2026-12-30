@@ -43,9 +43,26 @@ test('compras e marmitas somam o cardápio de cada dia', async () => {
 test('vegano e gastar pouco: marcam as restrições, avisam da B12 e montam a semana na meta; igual todo dia continua existindo', async () => {
   const {ctx, pag, erros} = await abre(320); await pag.click('[data-a="dt-jeito"][data-j="vegano"]'); assert.equal(await pag.getAttribute('[data-a="dt-restr"][data-r="leite"]', 'aria-pressed'), 'true'); assert.match(await pag.locator('form[data-form="dt-montar"]').innerText(), /vitamina B12/);
   await pag.click('[data-a="dt-jeito"][data-j="vegetariano"]'); assert.equal(await pag.getAttribute('[data-a="dt-restr"][data-r="leite"]', 'aria-pressed'), 'false'); assert.equal(await pag.getAttribute('[data-a="dt-restr"][data-r="peixe"]', 'aria-pressed'), 'true'); await pag.click('[data-a="dt-jeito"][data-j="vegano"]'); await pag.click('[data-a="dt-gastar"]'); await cabe(pag, 'vegano'); await foto(pag, '7-vegano', '#dt-jeito-r'); await montar(pag);
-  const xs = await itens(pag); assert.ok(!xs.some(i => /frango|patinho|carne|ovo|leite_integral|iogurte|queijo|azeite/.test(i.id)), xs.map(i => i.id).join()); assert.deepEqual(await foraDaMeta(pag), []); assert.equal(await pag.evaluate(() => N.por('tb_preferencia_dieta', N.uid).gastar_pouco), true);
+  const xs = await itens(pag); assert.ok(!xs.some(i => /frango|patinho|carne|ovo|leite_integral|iogurte|queijo|azeite/.test(i.id)), xs.map(i => i.id).join()); assert.equal(await pag.evaluate(() => N.por('tb_preferencia_dieta', N.uid).gastar_pouco), true);
+  // O limite por alimento não deixa a proteína fechar só com soja e feijão: o cartão diz até onde chega e o que fazer.
+  assert.ok((await foraDaMeta(pag)).length); assert.match(await pag.locator('.dt-preso').innerText(), /(não fecham? a meta|não dá para fechar a meta)[\s\S]*Sem passar de 60 g de proteína de soja[\s\S]*a meta é \d+ g[\s\S]*proteína em pó/i); assert.equal(await pag.locator('.dt-muito').count(), 0); await cabe(pag, 'não fecha'); await foto(pag, '12-nao-fecha', '.dt-lado');
   await pag.click('[data-a="dt-prefs"]'); assert.equal(await pag.getAttribute('[data-a="dt-jeito"][data-j="vegano"]', 'aria-pressed'), 'true'); await pag.click('[data-a="dt-var"][data-v="0"]'); await montar(pag); const ys = await itens(pag); assert.ok(ys.length < 25 && ys.every(i => i.d == null)); assert.ok(await pag.locator('[data-a="dieta-dia"][data-n="1"]').isDisabled());
   await pag.click('[data-a="dt-variar"]'); assert.equal(new Set((await itens(pag)).map(i => i.d)).size, 7); assert.deepEqual(erros, []); await ctx.close();
+});
+test('marcar a lista de compras em outra aba redesenha só a lista, e não apaga o que a pessoa escreve em outra tela', async () => {
+  const {ctx, pag, erros} = await abre(); await montar(pag); await pag.click('[data-a="dt-lc-abre"][data-modo="lista"]'); await pag.waitForSelector('.lc-i');
+  const marca = i => pag.evaluate(i => { const c = 'ps2:compras:' + N.uid, x = {dias: 7, em: N.U.hoje(), tem: {}}; COMPRAS.lista(DT.plano(), 7).flatMap(s => s.itens).slice(0, i).forEach(y => { x.tem[y.id] = 9999; }); localStorage.setItem(c, JSON.stringify(x)); dispatchEvent(new StorageEvent('storage', {key: c})); }, i), feitas = () => pag.locator('.lc-i[aria-checked="true"]').count();
+  assert.equal(await feitas(), 0); await marca(1); assert.ok(await feitas() > 0, 'a lista aberta acompanha a outra aba');
+  await pag.click('#tabs a[href="#corpo"]'); await pag.evaluate(() => { const i = document.createElement('textarea'); i.id = 'meu-texto'; document.querySelector('main').appendChild(i); }); await pag.fill('#meu-texto', 'escrevendo'); await pag.evaluate(() => document.activeElement.blur()); await marca(2);
+  assert.equal(await pag.locator('#meu-texto').count() && await pag.inputValue('#meu-texto'), 'escrevendo'); assert.deepEqual(erros, []); await ctx.close();
+});
+test('cardápio de antes do limite: avisa que tem muito do mesmo alimento, diz o dia, e Montar outro resolve', async () => {
+  for (const [largura, tema, semanal] of [[320, 'escuro', true], [390, 'claro', false]]) {
+    const {ctx, pag, erros} = await abre(largura, tema); if (!semanal) await pag.click('[data-a="dt-var"][data-v="0"]'); await montar(pag); assert.equal(await pag.locator('.dt-muito').count(), 0);
+    await pag.evaluate(s => { const d = s ? 3 : null, x = N.linhas('tb_cardapio_item').find(i => i.tipo_refeicao_id === 'cafe' && (d == null || i.dia_semana === d)), a = DIETA.alimento('ovo_cozido'); N.grava('tb_cardapio_item', Object.assign({}, x, {alimento_id: a.id, medida_id: a.m[0][0], quantidade: 12})); __app.render(true); }, semanal);
+    const t = await pag.locator('.dt-muito').innerText(); assert.match(t, /muito do mesmo alimento/i); assert.match(t, /1\d ovos; o limite que eu uso é 4 por dia[\s\S]*Montar outro/); assert.equal(/quarta/i.test(t), semanal, t); assert.doesNotMatch(await pag.locator('.dt-lado').innerText(), /Fecha a meta/i); await cabe(pag, 'muito'); await foto(pag, '13-muito-do-mesmo-' + largura, '.dt-lado');
+    const outro = pag.locator('[data-a="dt-outro"]'); await outro.click(); await outro.click(); assert.equal(await pag.locator('.dt-muito').count(), 0); assert.deepEqual(erros, []); await ctx.close();
+  }
 });
 test('meta nova ajusta os sete dias juntos; "não como" tira de todos; sem a tabela no banco nada disso aparece', async () => {
   const {ctx, pag, erros} = await abre(); await montar(pag); const antes = await itens(pag);

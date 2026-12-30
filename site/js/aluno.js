@@ -260,9 +260,9 @@
   function usaDieta(id, autor) { conta.profs.forEach(x => { x.dieta = !x.encerrado_em && !!id && x.nome === autor && id; }); poe(K + N.uid, conta.profs); manda('fn_dieta_usar', {p_id: id || null}); }
   const doDia = i => i.dia_semana == null || !N.tem('tb_lugar') ? {} : {dia_semana: +i.dia_semana};      // cardápio que muda ao longo da semana
   function trocaCardapio(itens, metas) {
-    const h = hoje(), velhos = N.linhas('tb_cardapio_item').slice(), kcal = T.meta('kcal', h), pr = T.meta('proteina_g', h);
+    const h = hoje(), D = g.DIETA, todos = N.linhas('tb_cardapio_item').slice(), velhos = D.emUso(todos), mt = D.novaMontagem(todos, Date.now()), kcal = T.meta('kcal', h), pr = T.meta('proteina_g', h);
     if (velhos.length) { const c = {itens: velhos.map(i => ({tipo_refeicao_id: i.tipo_refeicao_id, alimento_id: i.alimento_id, medida_id: i.medida_id, quantidade: +i.quantidade, ordem: i.ordem, ...doDia(i)})), metas: {kcal: kcal || null, proteina_g: pr || null}, de: emUso()}, id = U.uuid(); manda('fn_cardapio_guardar', {p_id: id, p_conteudo: c}); const u = ui(); u.cards = [{cardapio_guardado_id: id, conteudo: c, guardado_em: U.agora()}].concat(u.cards || []).slice(0, 5); }
-    velhos.forEach(i => N.apaga('tb_cardapio_item', i)); itens.forEach(i => N.grava('tb_cardapio_item', Object.assign({cardapio_item_id: U.uuid(), criado_em: U.agora()}, {tipo_refeicao_id: i.tipo_refeicao_id, alimento_id: i.alimento_id, medida_id: i.medida_id, quantidade: i.quantidade, ordem: i.ordem}, doDia(i))));
+    todos.forEach(i => N.apaga('tb_cardapio_item', i)); itens.forEach(i => N.grava('tb_cardapio_item', Object.assign({cardapio_item_id: D.idNa(mt, U.uuid()), criado_em: U.agora()}, {tipo_refeicao_id: i.tipo_refeicao_id, alimento_id: i.alimento_id, medida_id: i.medida_id, quantidade: i.quantidade, ordem: i.ordem}, doDia(i))));
     Object.keys(metas).forEach(k => { if (!(metas[k] > 0)) return; const m = N.de('tb_meta', 'indicador_id', k).find(x => x.vigente_desde === h); N.grava('tb_meta', {meta_id: m ? m.meta_id : U.uuid(), indicador_id: k, valor: metas[k], vigente_desde: h, origem_meta_id: 'usuario', motivo: null, criado_em: m ? m.criado_em : U.agora()}); });
   }
   async function aplica() {

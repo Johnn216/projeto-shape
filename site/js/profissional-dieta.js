@@ -33,7 +33,7 @@
       <div class="dt-qt"><button type="button" class="dt-b" data-a="pf-dt-menos" ${at} aria-label="Menos ${n}">−</button><span class="dt-n" aria-live="polite">${esc(D.fmtQ(it.quantidade))}</span><button type="button" class="dt-b" data-a="pf-dt-mais" ${at} aria-label="Mais ${n}">+</button><select class="dt-med" data-pf="dt-medida" ${at} aria-label="Medida de ${n}">${opMedidas(a, it.medida_id, it.quantidade)}</select></div>${u.troca === it.k ? trocas(it, da) : ''}</div>`;
   }
   function trocas(it, da) {
-    const eq = D.equivalentes(it, {excluidos: u0(), presentes: da.map(x => x.alimento_id)});
+    const eq = D.equivalentes(it, {excluidos: u0(), dia: st().itens, presentes: da.map(x => x.alimento_id)});
     return `<div class="pick dt-troca"><p class="rot">Trocar por</p><div class="pk">${eq.length ? eq.map(e => { const a = D.alimento(e.alimento_id); return `<button type="button" class="pk-i" data-a="pf-dt-troca" data-k="${it.k}" data-al="${esc(a.id)}" data-q="${e.quantidade}"><b>${esc(a.n)}</b><span class="nota">${esc(D.porcao(a, e.medida_id, e.quantidade))}</span></button>`; }).join('') : '<p class="nota">Sem outra opção com as restrições do aluno.</p>'}</div></div>`;
   }
   const u0 = () => Array.from(st().ex);
@@ -53,7 +53,9 @@
     return xs.map(x => `<p class="av warn">${esc(x)}</p>`).join('');
   }
   const soma = () => { const u = st(), t = D.totais(u.itens), ok = temMeta() && D.dentro(t, alvo()); return {t, ok}; };
-  const totais = () => { const {t, ok} = soma(); return `<div class="cab"><h2>Total do dia</h2><span class="pill ${ok ? 'good' : 'warn'}">${ok ? 'Fecha a meta' : 'Fora da meta'}</span></div><p>${num(t.kcal, 0)} kcal e ${num(t.p, 0)} g de proteína, ${num(t.c, 0)} g de carboidrato e ${num(t.g, 0)} g de gordura.</p>`; };
+  const totais = () => { const {t, ok} = soma(); return `<div class="cab"><h2>Total do dia</h2><span class="pill ${ok ? 'good' : 'warn'}">${ok ? 'Fecha a meta' : 'Fora da meta'}</span></div><p>${num(t.kcal, 0)} kcal e ${num(t.p, 0)} g de proteína, ${num(t.c, 0)} g de carboidrato e ${num(t.g, 0)} g de gordura.</p>${avisosTotal(ok)}`; };
+  // O limite por alimento avisa, mas não impede: quem decide é o profissional.
+  const avisosTotal = ok => { const u = st(), m = ok || !temMeta() ? '' : D.motivo(u.itens, alvo(), u0()); return D.excessos(u.itens).slice(0, 2).map(x => `<p class="av warn">O dia tem ${esc(x.texto)}.</p>`).join('') + (m ? `<p class="nota">${esc(m)}</p>` : ''); };
   function tela(topo, rodape) {
     const u = st(), its = ordenados(), tem = its.length > 0, tipos = D.TIPOS.map(t => t.id).filter(t => D.tiposPara(u.refeicoes).includes(t) || its.some(i => i.tipo_refeicao_id === t) || u.pick === t), area = g.PF.area('dieta.ver'), dele = area && (area.tb_cardapio_item || []).some(i => D.alimento(i.alimento_id));
     const avulsos = u0().filter(x => x[0] !== '#').map(D.alimento).filter(Boolean);
@@ -75,7 +77,7 @@
       case 'dt-ref': u.refeicoes = +ds.n; mexeu = false; break;
       case 'dt-nao': u.abreEx = true; mexeu = false; if (u.ex.has(ds.r)) u.ex.delete(ds.r); else u.ex.add(ds.r); break;
       case 'dt-monta': { if (u.itens.length && !conf) { u.conf = true; app().render(true); return true; } const r = D.gerar({kcal: u.kcal, proteina: u.prot, refeicoes: u.refeicoes, excluidos: u0(), variacao: u.itens.length ? ++u.variacao : u.variacao}); if (!r.itens.length) return toast(r.avisos[0]), true; u.itens = r.itens.map(comId); u.pick = u.troca = null; toast(r.ok ? 'Cardápio montado para a meta.' : r.avisos[0]); break; }
-      case 'dt-dele': u.itens = g.PF.area('dieta.ver').tb_cardapio_item.filter(i => D.alimento(i.alimento_id) && (i.dia_semana == null || +i.dia_semana === U.diaSemana(U.hoje()))).sort((x, y) => x.ordem - y.ordem).map(comId); break;
+      case 'dt-dele': u.itens = D.emUso(g.PF.area('dieta.ver').tb_cardapio_item).filter(i => D.alimento(i.alimento_id) && (i.dia_semana == null || +i.dia_semana === U.diaSemana(U.hoje()))).sort((x, y) => x.ordem - y.ordem).map(comId); break;
       case 'dt-mao': u.pick = D.tiposPara(u.refeicoes)[0]; u.busca = u.grupo = ''; foco = '#pf-dt-q'; mexeu = false; break;
       case 'dt-ajusta': { const xs = ordenados(), r = D.ajustar(xs, alvo()); u.itens = r.itens; toast(r.ok ? 'Porções ajustadas para a meta.' : 'Foi o mais perto que deu com esses alimentos.'); break; }
       case 'dt-mais': case 'dt-menos': { if (!it) return true; const al = D.alimento(it.alimento_id), p = D.passo(al, it.medida_id), q = Math.round((it.quantidade + (a === 'dt-mais' ? p : -p)) * 100) / 100; if (q < p - 1e-9 || q > (it.medida_id === 'g' ? 5000 : 99)) return true; it.quantidade = q; foco = `[data-a="pf-${a}"][data-k="${it.k}"]`; break; }
