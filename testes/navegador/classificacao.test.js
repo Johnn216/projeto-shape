@@ -16,8 +16,8 @@ for (const [nome, tela] of [['celular', {width: 360, height: 780}], ['computador
   await pag.clock.install({time: new Date('2026-12-28T10:00:00-03:00')});
   await pag.goto(srv.url); await pag.waitForSelector(PRIMEIRO);
   await monta(pag, {peso_kg: 80, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForSelector('#tabs:not([hidden])');
-  await pag.click('#tabs a[href="#evolucao"]'); await pag.waitForSelector('[data-cl="niveis"]');
-  assert.equal(await pag.locator('[data-cl="classes"]').count(), 0, 'sem treino não há classe');
+  await pag.click('#tabs a[href="#evolucao"]'); await pag.click('[data-a="ev-sec"][data-v="niveis"]'); await pag.waitForSelector('[data-cl="niveis"]');
+  assert.equal(await pag.locator('[data-v="classes"].ev-sb').count(), 0, 'sem treino não há classe');
   await pag.evaluate(() => {
     const N = window.N, T = window.T, U = N.U, ex = (nome, equip) => { const e = N.linhas('tb_exercicio').find(x => x.nome === nome) || {exercicio_id: U.uuid(), nome, tipo_equipamento_id: equip, eh_composto: true}; N.grava('tb_exercicio', e); return e.exercicio_id; };
     N.grava('tb_perfil', Object.assign({}, N.linhas('tb_perfil')[0], {sexo_biologico_id: 'masculino'}));
@@ -27,7 +27,7 @@ for (const [nome, tela] of [['celular', {width: 360, height: 780}], ['computador
       [[120 + 2.5 * i, 6], [80, 8], [0, 60]].forEach((s, k) => { const se = U.uuid(); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: sid, exercicio_id: ids[k], ordem: k + 1}); N.grava('tb_serie', {serie_id: U.uuid(), sessao_exercicio_id: se, ordem: 1, tipo_serie_id: 'trabalho', carga_kg: s[0], repeticoes: s[1], concluida_em: d + 'T10:10:00Z'}); }); }
     window.__app.render(true);
   });
-  await pag.waitForSelector('[data-cl="classes"]');
+  await pag.click('[data-a="ev-sec"][data-v="classes"]'); await pag.click('[data-a="ev-sec"][data-v="recordes"]'); await pag.waitForSelector('[data-cl="classes"]');
   const item = n => pag.locator('[data-cl="classes"] .item', {hasText: n}).textContent();
   assert.match(await item('Agachamento com barra'), /Avançando/);
   assert.match(await item('Supino reto com barra'), /Parado/);
