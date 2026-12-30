@@ -42,13 +42,15 @@
     return {d: dia, ts, tid, s, livre: livre || (!!s && !s.treino_id), hj: dia === h || RT.emCurso(s)};
   }
   const chaveVirt = cx => cx.d + '|' + (cx.tid || 'livre');
-  function estrutura(cx) {
+  // O treino como está gravado. estrutura() é ele com o corte de "tenho 30 minutos" (js/diacurto.js), que só esconde o que não cabe hoje.
+  const estrutura = cx => g.DC.vale(inteira(cx));
+  function inteira(cx) {
     if (cx.s) return RT.monta(cx.s); if (!cx.tid && !cx.livre) return null;
     const v = A().E.virt, k = chaveVirt(cx); return v[k] || (v[k] = RT.rascunho(cx.d, cx.tid));
   }
   function materializa(cx) {
-    const e = estrutura(cx); if (!e || !e.virtual) return e;
-    const r = RT.gravaRascunho(e); delete A().E.virt[chaveVirt(cx)]; if (A().E.tab === 'treino') ui().trSessao = r.sessao.sessao_id; return r;
+    const e = inteira(cx); if (!e || !e.virtual) return g.DC.vale(e);
+    const r = RT.gravaRascunho(e); delete A().E.virt[chaveVirt(cx)]; if (A().E.tab === 'treino') ui().trSessao = r.sessao.sessao_id; return g.DC.vale(r);
   }
   const doTreino = (d, tid) => ({d, tid, s: T.sessaoDe(tid, d), livre: false});
   const zera = u => { paraCrono(); Object.assign(u, {trAberto: null, trSerie: null, trPainel: null, trRasc: {}, trTipo: null, fim: false, confirma: null, trHora: false, trDesfaz: null, trAtualiza: null}); };
@@ -68,7 +70,6 @@
     const p = RT.pendente(it); return p ? p.serie_id : null;
   }
   const semCarga = (med, ex) => !med.c || med.id === 'corpo_lastro' || (ex.tipo_equipamento_id === 'peso_corporal' && med.id !== 'corpo_ajuda');
-  const estimativaMin = e => { const s = e.itens.reduce((n, it) => n + RT.conta(it).n * ((it.te.descanso_segundos || 90) + RT.segSerie(it, e.sessao.data_sessao)), 0); return Math.max(5, Math.round(s / 300) * 5); };
   // Uma série por extenso: 22,5 kg × 10, 1:30 min, 400 m em 1:50 min.
   function extenso(v, med, un) {
     const c = v.c == null ? null : C.txtUn(v.c, un);
@@ -84,7 +85,7 @@
     if (!aberta) return '';
     return `<div class="trn-esc"><label class="campo" for="tr-data"><span>Dia do treino</span><input id="tr-data" data-tr="data" type="date" value="${esc(d)}" max="${hoje()}"></label>
       ${ts.length ? `<div class="seg" role="group" aria-label="Treino">${ts.map(t => `<button type="button" class="t-${a.corDe(t)}" data-a="tr-sel" data-t="${esc(t.treino_id)}" aria-pressed="${t.treino_id === tid}">${esc(t.nome)}</button>`).join('')}</div>` : ''}
-      ${e && cx.livre ? `<label class="campo" for="tr-nome"><span>Nome deste treino</span><input id="tr-nome" data-tr="nome" type="text" maxlength="60" autocomplete="off" value="${esc(nomeSessao(e.sessao))}"></label>` : RT.pronto() ? '<button type="button" class="btn" data-a="tr-livre">Começar um treino livre</button>' : ''}
+      ${e && cx.livre ? `<label class="campo" for="tr-nome"><span>Nome deste treino</span><input id="tr-nome" data-tr="nome" type="text" maxlength="60" autocomplete="off" value="${esc(nomeSessao(e.sessao))}"></label>` : RT.pronto() ? '<button type="button" class="btn" data-a="tr-livre">Começar um treino livre</button>' : ''}${g.GU ? g.GU.botaoRounds() : ''}
       ${doDia.length > 1 || (doDia.length && !atual) ? `<div class="campo"><span>Treinos deste dia</span><div class="acoes">${doDia.map(s => `<button type="button" class="btn sm" data-a="tr-abre" data-s="${esc(s.sessao_id)}" aria-pressed="${s.sessao_id === atual}">${esc(nomeSessao(s))}${s.concluida_em ? ' · feito' : ''}</button>`).join('')}</div></div>` : ''}</div>`;
   }
   // As séries são uma tabela: uma linha por série, na ordem, com o ✓ sempre na mesma coluna. Cheio e verde é feita, vazio é o que falta.
@@ -195,11 +196,11 @@
   // Desenho do corpo com as séries por músculo (js/corpo-mapa.js). Fica fechado antes do treino e some durante ele.
   function corpoDe(peca, id, titulo, aberto) { const h = g.MC && id && g.MC[peca] ? g.MC[peca](id) : ''; return h ? `<details class="dica trn-or trn-mus"${aberto ? ' open' : ''}><summary>${titulo}</summary>${h}</details>` : ''; }
   function resumoFim(s, plano) {
-    const r = T.resumoSessao(s), dv = r.variacaoVolumePct, p = RT.prefs(), recs = g.CL.recordesDoTreino(s.sessao_id), vol = C.txtVolume(r.volume, p.unidade).split(' ');
+    const r = g.DC.resumo(s, T.resumoSessao(s)), dv = r.variacaoVolumePct, p = RT.prefs(), recs = g.CL.recordesDoTreino(s.sessao_id), vol = C.txtVolume(r.volume, p.unidade).split(' ');
     return `<section class="card trn-ok"><p class="trn-selo">Treino concluído</p>
       <div class="stats trn-st"><div class="stat"><b>${r.series}</b><span>${r.series === 1 ? 'série feita' : 'séries feitas'}</span></div><div class="stat"><b>${vol[0]}</b><span>${vol[1]} de volume${dv != null ? ' (' + (dv >= 0 ? '+' : '−') + num(Math.abs(dv), 0) + '%)' : ''}</span></div>${r.cumprimento == null ? '' : `<div class="stat"><b>${r.cumprimento}%</b><span>séries na faixa</span></div>`}${r.minutos == null ? '' : `<div class="stat"><b>${r.minutos}</b><span>${r.minutos === 1 ? 'minuto' : 'minutos'}</span></div>`}</div>
       ${recs.length ? `<div class="trn-rec"><span class="pill good">${recs.length === 1 ? 'Recorde' : recs.length + ' recordes'}</span>${recs.map(x => `<p><b>${esc(nomeEx(x.exercicio_id))}</b> ${esc(x.nome)}: ${esc(RT.naUnidade(x.texto, p))}</p>`).join('')}</div>` : ''}
-      ${s.esforco_percebido || s.observacao ? `<p class="nota">${s.esforco_percebido ? 'Esforço ' + s.esforco_percebido + ' de 10' : ''}${s.esforco_percebido && s.observacao ? ' · ' : ''}${esc(s.observacao || '')}</p>` : ''}
+      ${g.DC.notaFim(r)}${s.esforco_percebido || s.observacao ? `<p class="nota">${s.esforco_percebido ? 'Esforço ' + s.esforco_percebido + ' de 10' : ''}${s.esforco_percebido && s.observacao ? ' · ' : ''}${esc(s.observacao || '')}</p>` : ''}
       ${plano && plano.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(plano.orientacao_cardio)}</p>` : ''}
       ${corpoDe('cartaoSessao', s.sessao_id, 'Músculos deste treino', true)}
       ${g.BT ? g.BT.resumo(s.sessao_id) : ''}
@@ -255,19 +256,19 @@
     u.trVisto = s.sessao_id;
     const barra = vazio ? '' : `<div class="trn-fixo"><div class="trn-barra" role="group" aria-label="Exercícios do treino">${e.itens.map((it, i) => { const {f, n} = ct[i], id = it.se.sessao_exercicio_id;
       return `<button type="button" class="ani${n && f === n ? ' ok' : ''}${aberto === id ? ' at' : ''}" data-a="tr-ir" data-se="${esc(id)}" style="--f:${(n ? f / n : 0).toFixed(2)};--h:${Math.min(30, 10 + n * 4)}px" aria-label="${i + 1}. ${esc(nomeEx(it.se.exercicio_id))}: ${f} de ${n} séries"><i></i></button>`; }).join('')}</div>
-      <p class="trn-ct" aria-label="${feitas} de ${total} séries feitas"><b>${feitas}</b><span>/${total} séries</span></p></div>`;
+      <p class="trn-ct" aria-label="${feitas} de ${total} séries feitas"><b>${feitas}</b><span>/${total} séries</span></p></div>` + (g.GU ? g.GU.entrada(e, cx) : '');
     let fim = '';
     if (!conc && !vazio) fim = u.fim ? formFim(s) : `<button type="button" class="btn${feitas === total ? ' pri' : ''} trn-conc" data-a="tr-concluir"${feitas ? '' : ' disabled'}>Concluir treino</button>${feitas && feitas < total ? `<p class="nota trn-falta">${total - feitas === 1 ? 'Falta 1 série' : 'Faltam ' + (total - feitas) + ' séries'}. Dá para concluir assim mesmo.</p>` : ''}`;
     const orient = !conc && plano && (plano.aquecimento || plano.orientacao_cardio) ? `<details class="dica trn-or"><summary>Aquecimento e depois do treino</summary>${plano.aquecimento ? `<p class="nota">${esc(plano.aquecimento)}</p>` : ''}${plano.orientacao_cardio ? `<p class="nota">Depois do treino: ${esc(plano.orientacao_cardio)}</p>` : ''}</details>` : '';
     const apagar = e.virtual ? '' : `${conc || !temHorario() ? '' : '<button type="button" class="btn sm trn-del" data-a="tr-hora">Corrigir dia e horário</button>'}<button type="button" class="btn sm perigo trn-del" data-a="tr-excluir">${u.confirma === s.sessao_id ? 'Toque de novo para excluir' : 'Excluir este treino'}</button>`;
     const somar = conc ? '' : `<button type="button" class="btn${vazio ? ' pri' : ''} trn-ex" data-a="tr-extra">+ ${tid ? 'Exercício fora do plano' : 'Adicionar exercício'}</button>`;
     // Duas colunas em tela larga (a moldura junta as duas numa só no celular, na mesma ordem): exercícios de um lado, fechar o treino do outro.
-    return `${a.faixa()}<div class="col grade trn t-${a.corDe(tr)}${andando ? ' indo' : ''}"><div class="coluna"><header class="trn-topo"><h1 class="trn-nome" style="--l:${Math.max(...nomeSessao(s).split(/\s+/).map(x => x.length))}">${esc(nomeSessao(s))}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span>${temHorario() && !pausa ? '<button type="button" class="lkb" data-a="tr-pausa">Pausar</button>' : ''} · ` : !conc && !comecou && !vazio ? '~' + estimativaMin(e) + ' min · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
+    return `${a.faixa()}<div class="col grade trn t-${a.corDe(tr)}${andando ? ' indo' : ''}"><div class="coluna"><header class="trn-topo"><h1 class="trn-nome" style="--l:${Math.max(...nomeSessao(s).split(/\s+/).map(x => x.length))}">${esc(nomeSessao(s))}</h1><div class="trn-q"><p class="eyebrow">${quando}</p><p class="trn-sub">${andando && min != null ? `<span id="tr-min">${min} min</span>${temHorario() && !pausa ? '<button type="button" class="lkb" data-a="tr-pausa">Pausar</button>' : ''} · ` : !conc && !comecou && !vazio ? g.DC.tempo(cx, inteira(cx), e) + ' · ' : ''}<button type="button" class="lkb" data-a="tr-escolha" aria-expanded="${!!u.trEscolha}" aria-label="Trocar dia ou treino">${u.trEscolha ? 'Fechar' : 'Trocar'}</button></p></div></header>
       ${escolha(cx, e, u.trEscolha)}${pausa ? '<div class="trn-pausa"><b>Treino em pausa</b><button type="button" class="btn pri" data-a="tr-pausa">Retomar</button></div>' : ''}${barra}${hj && !conc && g.BT ? g.BT.vivo() : ''}
-      ${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : avisosDia(cx, e, pr, aj, comecou)}${u.trHora && !e.virtual ? formHora(s) : ''}
+      ${g.DC.cartao(cx, inteira(cx), e)}${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : avisosDia(cx, e, pr, aj, comecou)}${u.trHora && !e.virtual ? formHora(s) : ''}
       ${u.trDesfaz ? `<div class="crp-des"><span>${esc(u.trDesfaz.nome)} saiu do treino</span><button type="button" class="lkb" data-a="tr-desfaz">Desfazer</button></div>` : ''}${vazio ? '<p class="nota">Treino livre: escolha o primeiro exercício. A carga da última vez já vem preenchida, e no fim ele fica guardado no Histórico.</p>' : ''}
       ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
-      <div class="coluna trn-lado">${somar}${fim}${conc || comecou ? '' : corpoDe('cartaoTreino', tid, 'Músculos do treino de hoje')}${orient}${apagar}</div></div>`;
+      <div class="coluna trn-lado">${somar}${g.DC.botao(cx, inteira(cx), e)}${fim}${conc || comecou ? '' : corpoDe('cartaoTreino', tid, 'Músculos do treino de hoje')}${orient}${apagar}</div></div>`;
   }
 
   // ---------- gravações ----------
@@ -318,6 +319,7 @@
     const a = A(), u = ui(), cx = contexto(), card = b && b.closest ? b.closest('.exr') : null, seid = card && card.dataset.se, p = b && b.closest ? b.closest('.sr-p') : null, sidP = p && p.dataset.s;
     const fica = () => { u.trSerie = null; a.render(true); return true; };
     const desmarca = sid => { const x = N.por('tb_serie', sid); if (x) N.grava('tb_serie', Object.assign({}, x, {concluida_em: null})); delete (u.trRasc || {})[sid]; return fica(); };
+    if (g.DC.acao(nome, b, seid, cx, inteira(cx))) return true;
     switch (nome) {
       case 'tr-escolha': u.trEscolha = !u.trEscolha; a.render(true); return true;
       case 'tr-sel': zera(u); u.treinoSel = b.dataset.t; u.dataTreino = cx.d === hoje() ? null : cx.d; u.trSessao = null; u.trEscolha = false; a.render(true); return true;
