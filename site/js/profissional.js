@@ -68,14 +68,14 @@
   }
   // ---------- quem mais cuida do aluno ----------
   const colegas = () => (aluno() || {}).colegas || [], nomes = () => EQ.lista(colegas().map(c => primeiro(c.nome)));
-  // Abrir a página conta como visto até a publicação mais nova que apareceu. O selo "novo" fica até a pessoa sair da página.
+  // Abrir a página conta como visto até a mudança mais nova que apareceu. O selo "novo" fica até a pessoa sair da página.
   function viu() {
-    const u = ui(), a = aluno(), xs = ((a || {}).mudancas || []).filter(m => m.nova); if (!xs.length) return; const ate = xs.map(m => m.publicada_em).sort((x, y) => new Date(x) - new Date(y)).pop();
-    u.novas = (u.novas || []).concat(xs.map(m => m.publicada_em)); xs.forEach(m => { m.nova = false; }); pede('fn_equipe_vista', {p_ate: ate, p_aluno: a.aluno_id}).catch(() => {});
+    const u = ui(), a = aluno(), xs = ((a || {}).mudancas || []).filter(m => m.nova); if (!xs.length) return; const ate = xs.map(m => m.aplicada_em).sort((x, y) => new Date(x) - new Date(y)).pop();
+    u.novas = (u.novas || []).concat(xs.map(m => m.aplicada_em)); xs.forEach(m => { m.nova = false; }); pede('fn_equipe_vista', {p_ate: ate, p_aluno: a.aluno_id}).catch(() => {});
   }
   function mudanca(m) {
-    const f = m.tipo === 'dieta', x = PR.efeito(m), outro = f ? 'treino' : 'dieta', n = esc(primeiro((aluno() || {}).nome)), st = RESP[m.resposta] || ['', 'aguardando o aluno'], nova = (ui().novas || []).includes(m.publicada_em);
-    return `<div class="pf-mud"><div class="cab"><h3>${f ? 'Dieta' : 'Treino'} de ${esc(primeiro(m.autor_nome))}</h3>${nova ? '<span class="pill warn">novo</span>' : ''}</div><p class="nota">Publicad${f ? 'a' : 'o'} em ${fmtData(PR.diaDe(m.publicada_em))}, ${st[1]}.</p>${x.fatos.length ? `<p>${x.fatos.map(esc).join(' ')}</p>` : pode(m.tipo + '.ver') ? '' : `<p class="nota">Os números aparecem aqui se ${n} ligar “${f ? 'Ver o cardápio' : 'Ver o plano de treino'}” para você.</p>`}${x.dica && pode(outro + '.prescrever') ? `<p class="av">${esc(x.dica)}</p>` : ''}</div>`;
+    const f = m.tipo === 'dieta', x = PR.efeito(m), outro = f ? 'treino' : 'dieta', n = esc(primeiro((aluno() || {}).nome)), nova = (ui().novas || []).includes(m.aplicada_em);
+    return `<div class="pf-mud"><div class="cab"><h3>${f ? 'Dieta' : 'Treino'} de ${esc(primeiro(m.autor_nome))}</h3>${nova ? '<span class="pill warn">novo</span>' : ''}</div><p class="nota">Em uso desde ${fmtData(PR.diaDe(m.aplicada_em))}.</p>${x.fatos.length ? `<p>${x.fatos.map(esc).join(' ')}</p>` : pode(m.tipo + '.ver') ? '' : `<p class="nota">Os números aparecem aqui se ${n} ligar “${f ? 'Ver o cardápio' : 'Ver o plano de treino'}” para você.</p>`}${x.dica && pode(outro + '.prescrever') ? `<p class="av">${esc(x.dica)}</p>` : ''}</div>`;
   }
   function daEquipe() {
     const a = aluno(), xs = colegas(); if (!pode('equipe.conversar')) return {a, xs: [], chama: ''}; const n = esc(primeiro(a.nome)), t = ['treino', 'dieta'].find(x => !pode(x + '.prescrever') && !xs.some(c => c.monta.includes(x)));
