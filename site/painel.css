@@ -4,10 +4,13 @@
 .pn-voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* ---------- o que ver, para quem faz os dois ---------- */
-.pn-lente{display:flex;gap:2px;padding:3px;border-radius:99px;background:var(--surface2);border:1px solid var(--line)}
-.pn-lente button{min-height:44px;margin:-3px 0;padding:0 16px;border:0;background:transparent;border-radius:99px;font-weight:700;font-size:15px;color:var(--muted);cursor:pointer;background-clip:content-box;position:relative;z-index:0}
-.pn-lente button[aria-pressed=true]{color:var(--ink)}
-.pn-lente button[aria-pressed=true]::before{content:"";position:absolute;z-index:-1;inset:3px 0;border-radius:99px;background:var(--surface);box-shadow:0 0 0 1px var(--line)}
+.pn>.pn-topo{grid-column:1/-1}
+.pn-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}.pn-topo .pf-abas{flex:1 1 320px;max-width:620px}
+/* filtro, mais quieto que as abas: só o escolhido tem fundo */
+.pn-lente{display:flex;gap:2px;margin-left:-6px}
+.pn-lente button{min-height:44px;min-width:44px;padding:0 14px;border:0;background:transparent;font-weight:600;font-size:15px;color:var(--muted);cursor:pointer;position:relative;z-index:0}
+.pn-lente button[aria-pressed=true]{color:var(--ink);font-weight:700}
+.pn-lente button[aria-pressed=true]::before{content:"";position:absolute;z-index:-1;inset:5px 0;border-radius:99px;background:var(--controle-2)}
 
 /* ---------- decisões prontas ---------- */
 .pn-l{list-style:none;margin:0;padding:0}
@@ -39,14 +42,15 @@
 .pn-ds{display:grid;grid-template-columns:repeat(7,1fr)}
 .pn-c{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;padding:3px 0}
 .pn-c.hj{background:var(--surface2);border-radius:6px}
-.pn-t,.pn-k{display:block;flex:none;position:relative;box-sizing:border-box}
-.pn-t{width:18px;height:18px;border-radius:5px}
-.pn-t.feito{background:var(--accent);border:2px solid var(--accent-ink)}
-.pn-t.faltou{border:2px solid var(--muted)}
-.pn-t.hoje{border:2px dashed var(--accent-ink)}
-.pn-t.livre::after{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--muted);opacity:.55}
+.pn-k{display:block}.pn-t,.pn-k{flex:none;position:relative;box-sizing:border-box}
+/* as mesmas marcas da semana de Hoje: cheio com ✓, tracejado, anel, ponto e duas barras */
+.pn-t{display:grid;place-items:center;width:20px;height:20px;border-radius:50%}
+.pn-t.feito{background:var(--accent)}.pn-t.feito::after{content:"";width:14px;height:14px;background:var(--on-accent);-webkit-mask:var(--ic-certo) center/contain no-repeat;mask:var(--ic-certo) center/contain no-repeat}
+.pn-t.faltou{border:2px dashed var(--muted)}
+.pn-t.hoje{border:3px solid var(--accent-ink)}
+.pn-t.livre::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.7}
 /* Pausa: duas barrinhas, como o botão de pausar. */
-.pn-t.pausa::after{content:"";position:absolute;inset:4px 5px;border:solid var(--muted);border-width:0 3px}.pn-leg .pn-t.pausa::after{inset:2px 3px}
+.pn-t.pausa::after{content:"";width:9px;height:11px;border:solid var(--muted);border-width:0 3px;border-radius:1px}
 /* A linha do meio é a meta: ponto em cima dela é dentro, barra para cima é acima, para baixo é abaixo. */
 .pn-k{width:100%;max-width:34px;height:28px}
 .pn-k:not(.nada)::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
@@ -57,6 +61,6 @@
 .pn-k.abaixo::after{width:10px;height:var(--a);top:50%;border-radius:0 0 3px 3px;background:var(--pull)}
 .pn-k.nada::after{width:8px;height:2px;top:calc(50% - 1px);background:var(--muted);opacity:.45}
 .pn-leg{list-style:none;margin:0;padding:10px 0 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
-.pn-leg li{display:inline-flex;align-items:center;gap:6px}.pn-leg .pn-k{width:16px;height:26px}.pn-leg .pn-t{width:14px;height:14px;border-radius:4px}.pn-leg .pn-t.livre::after{inset:5px}
+.pn-leg li{display:inline-flex;align-items:center;gap:6px}.pn-leg .pn-k{width:16px;height:26px}.pn-leg .pn-t{width:18px;height:18px}
 @media (hover:hover){.pn-r[data-id]:hover .pn-n b{text-decoration:underline;text-underline-offset:3px}}
 @media (max-width:379px){.pn .pf-abas button{min-width:0;padding:0 6px;font-size:14px}}

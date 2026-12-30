@@ -125,7 +125,7 @@
   // Sem a tela aberta ou sem cardápio devolve vazio, e a Dieta segue normal.
   function tela(pl) {
     const u = st(); if (!u) return ''; if (!proximos(pl, pl.semana ? 7 : 1).some(d => d.length)) { ui().compras = null; return ''; }
-    return `<div class="col dt lc"><div class="lc-topo"><button type="button" class="btn sm" data-a="dt-lc-volta" aria-label="Voltar para a dieta">‹ Dieta</button><h2>${u.modo === 'panela' ? 'Marmitas' : 'Lista de compras'}</h2></div>
+    return `<div class="col dt lc"><div class="lc-topo"><button type="button" class="btn sm" data-a="dt-lc-volta" aria-label="Voltar para a dieta">${g.PECAS.icone('antes')}Dieta</button><h2>${u.modo === 'panela' ? 'Marmitas' : 'Lista de compras'}</h2></div>
       <div class="seg lc-modo" role="group" aria-label="O que você quer ver"><button type="button" data-a="dt-lc-abre" data-modo="lista" aria-pressed="${u.modo !== 'panela'}">Comprar</button><button type="button" data-a="dt-lc-abre" data-modo="panela" aria-pressed="${u.modo === 'panela'}">Cozinhar</button></div>
       ${u.modo === 'panela' ? telaPanela(pl) : telaLista(pl)}</div>`;
   }

@@ -19,7 +19,7 @@ body.desafia .topo .des{position:relative;flex:none;display:grid;place-items:cen
 .ds .pt-topo{gap:10px}.ds .pt-v{margin-right:-8px}
 
 /* ---------- cores e emblema: uma anilha com o desenho no meio ---------- */
-.c-destaque{--c:var(--accent);--c-txt:var(--accent-ink)}.c-vermelha{--c:var(--push)}.c-azul{--c:var(--pull)}.c-verde{--c:var(--legs)}.c-cinza{--c:var(--rest)}
+.c-destaque{--c:var(--accent);--cb:var(--accent);--cb-t:var(--on-accent)}.c-vermelha{--c:var(--push);--cb:var(--push-b);--cb-t:var(--on-b)}.c-azul{--c:var(--pull);--cb:var(--pull-b);--cb-t:var(--on-b)}.c-verde{--c:var(--legs);--cb:var(--legs-b);--cb-t:var(--on-b)}.c-cinza{--c:var(--rest);--cb:var(--rest-b);--cb-t:var(--on-b)}
 .ds-an{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle,var(--surface) 0 56%,var(--c) 57.5% 86%,var(--surface) 87.5% 90%,var(--c) 91.5% 100%)}
 .ds-an svg{width:46%;height:46%;fill:none;stroke:var(--ink);stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .ds-an.m{width:60px;height:60px}.ds-an.g{width:92px;height:92px}
@@ -36,6 +36,11 @@ body.desafia .topo .des{position:relative;flex:none;display:grid;place-items:cen
 .ds-des .ds-barra{height:26px;padding-left:16px;gap:4px;margin-top:6px;max-width:190px}.ds-des .ds-barra::before{height:4px;margin-top:-2px}.ds-des .ds-barra::after{left:9px;width:4px;height:12px;margin-top:-6px}
 .ds-des .ds-barra i{width:10px;height:26px;border-radius:3px}.ds-des .ds-barra i:nth-child(3),.ds-des .ds-barra i:nth-child(4){height:21px}.ds-des .ds-barra i:nth-child(5){height:17px}.ds-des .ds-barra i:nth-child(6){height:14px}
 .ds-des .ds-min{height:8px;margin-top:6px}
+/* no bloco de cor a barra é da cor do texto: cheia é dia feito, vazada é dia que falta */
+.ds-sem{padding:18px 16px}.ds-sem .ds-barra::before,.ds-sem .ds-barra::after{background:currentColor;opacity:.45}
+.ds-sem .ds-barra i{background:var(--cb);border:2px solid currentColor}.ds-sem .ds-barra .on{background:currentColor;border-color:currentColor}
+.ds-sem .ds-min{background:color-mix(in srgb,currentColor 24%,transparent)}.ds-sem .ds-min i{background:currentColor}
+.ds-sem .ds-num{font-size:40px}.ds-sem p{font-weight:600}
 
 /* ---------- lista ---------- */
 .ds-l{list-style:none;margin:0;padding:0}.ds-l li+li,.ds-hoje .ds-des+.ds-des{border-top:1px solid var(--line)}
@@ -62,14 +67,14 @@ body.desafia .topo .des{position:relative;flex:none;display:grid;place-items:cen
 .ds-chips .chip.on{background:var(--accent-soft);border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink)}
 .ds .card>[role=group]+[role=group]{margin-top:6px}
 .ds-curto{max-width:220px}
-.ds-veem{padding:10px 12px;border-left:3px solid var(--good);border-radius:0 6px 6px 0;background:var(--surface2);font-size:14px;display:flex;flex-direction:column;gap:6px}
+.ds-veem{padding:12px 14px;border-radius:var(--radius);background:var(--surface2);font-size:14px;display:flex;flex-direction:column;gap:6px}
 .ds-comb{margin:0;display:flex;flex-direction:column;gap:8px}.ds-comb div{display:flex;gap:12px}.ds-comb dt{flex:none;width:72px;color:var(--muted);font-size:14px}.ds-comb dd{margin:0;font-weight:600}
 
 /* ---------- placar ---------- */
 .ds-num{font:900 34px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.ds-num small{font:600 15px/1 var(--body);color:var(--muted)}.ds-num.g{font-size:56px}
 .ds-pl{list-style:none;margin:0;padding:0}
 .ds-p{display:flex;align-items:center;gap:10px;padding:10px 0;min-width:0}.ds-p+.ds-p{border-top:1px solid var(--line)}
-.ds-p.eu{margin:0 -14px;padding:10px 14px;background:var(--accent-soft)}
+.ds-p.eu{margin:0 -8px;padding:10px 8px;border-radius:var(--radius);background:var(--accent-soft)}.ds-p.eu,.ds-p.eu+.ds-p{border-top-color:transparent}
 .ds-p .pf-av{width:36px;height:36px;font-size:15px}.ds-p.eu .pf-av{background:var(--surface)}
 .ds-lug{position:relative;flex:none;width:30px;text-align:center;font:900 28px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--muted)}
 .ds-lug.p1{font-size:38px;color:var(--ink)}.ds-lug.p2,.ds-lug.p3{color:var(--ink)}
@@ -78,13 +83,14 @@ body.desafia .topo .des{position:relative;flex:none;display:grid;place-items:cen
 .ds-time{display:flex;flex-direction:column;gap:6px;padding:12px 0}.ds-time+.ds-time{border-top:1px solid var(--line)}
 .ds-th{display:flex;align-items:center;gap:10px}.ds-th h3{flex:1;min-width:0;font:800 24px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
 .ds-juntos{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
-.ds-fim{align-items:flex-start;border-width:2px;border-color:var(--accent)}.ds-fim h2{font:900 34px/.95 var(--display);letter-spacing:0;overflow-wrap:anywhere}
+.ds-fim{align-items:flex-start;padding:20px 18px}.ds-fim h2{font:900 34px/.95 var(--display);letter-spacing:0;overflow-wrap:anywhere}
 
 /* ---------- últimos dias, recados e opções ---------- */
 .ds-fe{list-style:none;margin:0 0 6px;padding:0}.ds-fe li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:48px;padding:4px 0}
-.ds-re{display:flex;gap:4px;flex:none}
+.ds-re{display:flex;gap:0;flex:none;margin-right:-8px}.ds-fe .pf-av{width:36px;height:36px;font-size:15px}
 .ds-r{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:44px;min-height:44px;padding:0 8px;border:1px solid transparent;border-radius:99px;background:transparent;color:var(--ink);font:600 14px/1 var(--body);font-variant-numeric:tabular-nums}
-button.ds-r{cursor:pointer}.ds-r>span:first-child{font-size:18px}@media (hover:hover){button.ds-r:hover{background:var(--surface2)}}button.ds-r[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-ink)}
+/* reação que ninguém deu fica apagada; a sua acende */
+button.ds-r{cursor:pointer}button.ds-r[aria-pressed=false]:not(.tem)>span:first-child{filter:grayscale(1);opacity:.55}.ds-r>span:first-child{font-size:18px}@media (hover:hover){button.ds-r:hover{background:var(--surface2)}}button.ds-r[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent-ink)}
 .ds-rec{display:flex;flex-direction:column-reverse;max-height:46vh;overflow-y:auto;overscroll-behavior:contain}
 .ds-x{align-self:flex-start;min-height:32px;padding:4px 0 0;border:0;background:transparent;color:var(--muted);font:600 13px/1 var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 form[data-form=ds-recado]{display:flex;flex-direction:column;align-items:flex-start;gap:10px}form[data-form=ds-recado] .campo{width:100%}form[data-form=ds-recado] textarea{min-height:64px}
@@ -92,4 +98,5 @@ form[data-form=ds-recado]{display:flex;flex-direction:column;align-items:flex-st
 .ds-ops .lista{margin:0;padding:0;list-style:none;gap:0}.ds-ops .lista .item{flex-direction:row;align-items:center}.ds-ops details[open]{padding-bottom:12px}.ds-ops .rot{margin-top:6px}
 .ds-sai{padding-top:4px;border-top:1px solid var(--line)}
 /* a classe .in (inicio.css) prende a tela numa coluna; o placar usa as duas de .grade */
+@media (min-width:1080px){.ds .in-ops:has(>.in-op:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1360px){#app .col.ds.grade{display:grid;max-width:1120px}.ds.grade>.pt-topo,.ds.grade>.av{grid-column:1/-1}}

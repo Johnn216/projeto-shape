@@ -6,7 +6,7 @@ Como as telas são desenhadas. Leia antes de criar tela, cartão ou botão. Se a
 O app é uma sala de anilhas: a cor da anilha do dia (Push vermelho, Pull azul, Pernas verde) é a única cor cheia da tela, no topo de Hoje. O resto é quieto, para o número e a próxima ação aparecerem.
 
 - Um botão amarelo (`.btn.pri`) por bloco: a próxima ação. Os outros são `.btn`, neutros.
-- Feito é cheio com ✓. Falta é anel vazio. Passou sem fazer é tracejado cinza. Vale para semana, série e refeição. Nunca só a cor: sempre a forma junto.
+- Feito é cheio com ✓. Falta é anel vazio. Passou sem fazer é tracejado cinza. Dia livre é ponto. Pausa são duas barras. Vale para semana, série, refeição, calendário e painel do profissional. Nunca só a cor: sempre a forma junto.
 - Sem fotos, sem emoji no lugar de ícone, sem texto todo em maiúsculas fora dos títulos de tela.
 
 ## Cores e medidas (`site/tema.css`)
@@ -35,6 +35,9 @@ O arquivo é gerado: mude `ferramentas/gera-tema.js` ou `site/js/tema.js` e rode
 | Cartão | `<section class="card"><h2>…</h2>…</section>`. Sem borda e sem faixa colorida ao lado |
 | Linha que abre | `AJ.secao({id, titulo, valor, corpo})` em `AJ.grupo(rotulo, [...])`. O ícone vem de `PECAS.SECAO[id]`: para uma seção nova, acrescente o id lá ou passe `icone: 'nome'` |
 | Ícone, ícone no disco | `PECAS.icone('agua')`, `PECAS.disco('agua')`. Lista em `PECAS.ICONES` (`site/js/pecas.js`), traço de 24 por 24 |
+| Bloco de cor | `<section class="card bloco">`: o único bloco cheio da tela, para o que ela responde (a semana do desafio, o vencedor). Cor em `--cb` e texto em `--cb-t`; sem elas, usa a cor do app |
+| O que abre no toque | `<details>` já ganha a seta; não desenhar outra, nem `+` |
+| Setas de dia | `PECAS.icone('antes')` e `PECAS.icone('depois')`, nunca `‹ ›` |
 | Meta do dia | `PECAS.medidor({valor, meta, estado, rotulo, dentro})`: a anilha que enche. `estado`: `''`, `'good'` ou `'warn'`. Tamanho em `--m` |
 | Número com meta | `<div class="tile">` com `.rot`, `.tile-m` (`.val` e medidor) e `<small>` |
 | Escolha entre 2 a 6 opções | `.seg` com `button[aria-pressed]` |
