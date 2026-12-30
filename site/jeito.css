@@ -25,7 +25,7 @@
 
 /* ---------- arrumar o Hoje ---------- */
 .tiles.um{grid-template-columns:1fr}
-.jt-arr{align-self:center;break-inside:avoid}
+.jt-arr{display:flex;justify-content:center;break-inside:avoid}
 .jt-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px}
 .jt-topo h1:focus{outline:none}
 .jt-ls{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
@@ -51,7 +51,7 @@ button.jt-n{cursor:pointer}
 @media (min-width:1360px){#app[data-tela="hoje"]:not(.editando)>.col.jt{columns:auto;max-width:640px;margin-right:auto}}
 
 /* ---------- modo foco ---------- */
-@media (max-width:1079px){body.em-foco header.topo,body.em-foco #tabs{display:none}body.em-foco #timer{padding-bottom:calc(8px + env(safe-area-inset-bottom))}body.em-foco #app{padding-top:env(safe-area-inset-top)}}
+@media (max-width:1079px){body.em-foco header.topo,body.sem-menu #tabs{display:none}body.sem-menu #timer{padding-bottom:calc(8px + env(safe-area-inset-bottom))}body.em-foco #app{padding-top:env(safe-area-inset-top)}}
 .fc-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px}
 .fc-ct{display:flex;align-items:baseline;gap:12px;font-size:14px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .fc-ct b{font:900 26px/1 var(--display);color:var(--ink)}

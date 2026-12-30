@@ -20,7 +20,7 @@
   // O banco ganhou a tabela: o que estava só neste aparelho sobe uma vez, sem passar por cima do que a conta já tem.
   function sobe() {
     const l = N.modo === 'nuvem' && N.logado && N.estado.baixou && naConta() ? local() : null; if (!l) return;
-    const r = N.por(TAB, N.uid) || {}, o = {}; Object.keys(PADRAO).forEach(k => { if (l[k] != null && r[k] == null) o[k] = l[k]; });
+    const r = N.por(TAB, N.uid) || {}, o = {}; Object.keys(PADRAO).forEach(k => { if (l[k] != null && (r[k] == null || r[k] === PADRAO[k])) o[k] = l[k]; });      // valor de fábrica na conta não é escolha
     if (Object.keys(o).length) N.grava(TAB, Object.assign({usuario_id: N.uid}, o));
     try { localStorage.removeItem(KL()); } catch (e) { /* segue */ }
   }
@@ -122,7 +122,7 @@
 
   // ---------- arrumar o Hoje ----------
   const IC = {pega: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>', menos: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg>', mais: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg>'};
-  const botao = () => '<button type="button" class="btn jt-arr" data-a="jt-arruma">Arrumar o Hoje</button>';
+  const botao = () => '<div class="jt-arr"><button type="button" class="btn" data-a="jt-arruma">Arrumar o Hoje</button></div>';
   function arruma() {
     const {vis, fora} = doHoje(), ab = ui().jtAberto, mexeu = !!ler().hoje_ordem;
     const li = (id, i) => { const b = acha(id), n = esc(b.nome), on = ab === id;
@@ -181,7 +181,10 @@
     const xs = F[tom][o.obj][sit].concat(tom === 'parceiro' ? (F_FASE[o.fase] || {})[sit] || [] : []).filter(x => o.carga || x.charAt(0) !== '#').map(x => x.replace(/^#/, ''));
     return xs[((diasEntre('2026-01-01', dia) % xs.length) + xs.length) % xs.length];
   }
-  const como = dia => ({tom: ler().tom, obj: objetivo().id, fase: (T.fase() || {}).tipo_fase_id, leve: !!(T.ciclo(dia) || {}).deload, carga: g.IN.comCarga()});
+  // Meta abaixo do peso saudável, ou perda já encerrada: a dieta está na manutenção, e nenhuma frase fala em perder peso.
+  const semPerda = dia => !!(T.semDeficit() || T.semPerder(dia));
+  const como = dia => { const p = semPerda(dia), obj = objetivo().id, fase = (T.fase() || {}).tipo_fase_id; return Object.assign({obj: p && obj === 'emagrecimento' ? 'saude' : obj, fase: p && fase === 'cutting' ? 'manutencao' : fase}, comoFala(dia)); };
+  const comoFala = dia => ({tom: ler().tom, leve: !!(T.ciclo(dia) || {}).deload, carga: g.IN.comCarga()});
   // "Dona Ana" fica inteiro; nome e sobrenome ficam só com o primeiro.
   function chama() { const xs = String((T.perfil() || {}).nome_exibicao || '').trim().split(/\s+/); return xs.length > 1 && /^(dona|seu|sr\.?|sra\.?|dr\.?|dra\.?|prof\.?|tia|tio|vó|vô)$/i.test(xs[0]) ? xs[0] + ' ' + xs[1] : xs[0] || ''; }
   const saudacao = () => { const h = new Date().getHours(), n = chama(); return n ? (h < 5 || h >= 18 ? 'Boa noite' : h < 12 ? 'Bom dia' : 'Boa tarde') + ', ' + n + '.' : ''; };
@@ -247,10 +250,10 @@
     d.addEventListener('click', ev => {
       const b = ev.target.closest && ev.target.closest('button[data-jt]'); if (!b) return;
       if (b.dataset.jt === 'tom') { definir({tom: b.dataset.v}); pinta(); const n = $(`[data-jt="tom"][data-v="${b.dataset.v}"]`); if (n) n.focus({preventScroll: true}); }
-      else if (b.dataset.jt === 'foco') { definir({treino_foco: !ler().treino_foco}); pinta(); const n = $('button[data-jt="foco"]'); if (n) n.focus({preventScroll: true}); }
+      else if (b.dataset.jt === 'foco') { definir({treino_foco: !ler().treino_foco}); ui().trInteiro = null; pinta(); const n = $('button[data-jt="foco"]'); if (n) n.focus({preventScroll: true}); }
     });
     d.addEventListener('change', ev => { const el = ev.target; if (el.dataset && el.dataset.jt === 'objetivo') { definir({objetivo: el.value}); AJ.valorDe('jeito', valor()); } });
   }
 
-  g.JT = {TAB, PADRAO, BLOCOS, TONS, F, F_FASE, ler, definir, objetivo, bloco, automatica, arranjo, doHoje, monta, botao, arruma, acao, frase, fala, falaFim, chama, valor, cartaoJeito, cartaoFoco, valorFoco, foco: () => !!ler().treino_foco};
+  g.JT = {_: {como}, TAB, PADRAO, BLOCOS, TONS, F, F_FASE, ler, definir, objetivo, bloco, automatica, arranjo, doHoje, monta, botao, arruma, acao, frase, fala, falaFim, chama, valor, cartaoJeito, cartaoFoco, valorFoco, foco: () => !!ler().treino_foco};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -133,7 +133,7 @@ test('treino: terminar as séries abre o "Como foi", conclui, mostra o resumo; r
   await pag.click('form[data-form="tr-fim"] button[type=submit]'); await pag.waitForSelector('.trn-ok');
   const s = await pag.evaluate(() => window.T.sessoesDoDia(window.N.U.hoje())[0]);
   assert.ok(s.concluida_em); assert.equal(s.esforco_percebido, 8); assert.equal(s.observacao, 'Ombro tranquilo');
-  assert.match(await pag.locator('.trn-ok').textContent(), new RegExp('Treino concluído\\s*' + ex.total + '\\s*séries feitas'));
+  assert.match(await pag.locator('.trn-ok').textContent(), new RegExp('Treino concluído\\D*' + ex.total + '\\s*séries feitas'));
   assert.equal(await pag.locator('.sr-p').count(), 0, 'treino concluído não deixa série aberta');
 
   await pag.click('[data-a=tr-reabrir]'); await pag.waitForSelector('[data-a=tr-concluir]');

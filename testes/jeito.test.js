@@ -91,3 +91,13 @@ test('sem a tabela no banco, a escolha fica no aparelho e com a conta na chave',
   try { JT.definir({tom: 'direto'}); JT.definir({treino_foco: true}); assert.equal(JT.ler().tom, 'direto'); assert.equal(JT.foco(), true); assert.equal(N.linhas(JT.TAB).length, 0); assert.ok(localStorage.getItem('ps2:jeito:' + N.uid)); }
   finally { N.tem = tem; localStorage.removeItem('ps2:jeito:' + N.uid); }
 });
+
+test('quem não pode mais perder peso não ouve frase de perder peso', () => {
+  zera(); const {semDeficit, semPerder, fase} = T, um = o => { JT.definir({objetivo: o}); return JT._.como(HOJE); };
+  try {
+    T.fase = () => ({tipo_fase_id: 'cutting'}); T.semDeficit = () => false; T.semPerder = () => null;
+    assert.deepEqual([um(null).obj, um(null).fase, um('emagrecimento').obj], ['emagrecimento', 'cutting', 'emagrecimento']);
+    T.semDeficit = () => true; assert.deepEqual([um(null).obj, um(null).fase, um('emagrecimento').obj, um('forca').obj], ['saude', 'manutencao', 'saude', 'forca']);
+    T.semDeficit = () => false; T.semPerder = () => ({desde: HOJE, kcal: 2000}); assert.deepEqual([um(null).obj, um(null).fase], ['saude', 'manutencao']);
+  } finally { Object.assign(T, {semDeficit, semPerder, fase}); }
+});

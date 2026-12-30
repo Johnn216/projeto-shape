@@ -64,10 +64,10 @@ test('estilo pronto muda tudo num toque, e mexer em uma cor depois desmarca o es
 
 test('modo foco: um exercício por tela, um botão, do começo ao fim do treino', async () => {
   const {pag, vai, fim} = await abre({w: 360, h: 740}); await vai('treino'); assert.equal(await pag.locator('.trn-fc').count(), 0); await pag.click('.trn-lado [data-a=tr-foco]');
-  assert.equal(await pag.locator('.trn-fc .exr').count(), 1); assert.ok(await pag.evaluate(() => document.body.classList.contains('em-foco'))); assert.equal(await pag.locator('.topo').isVisible(), false); assert.equal(await pag.locator('#tabs').isVisible(), false);
-  assert.equal(await pag.locator('.trn-fc .btn.pri:visible').count(), 1); const b = await pag.locator('.trn-fc [data-a=tr-feita]').boundingBox(); assert.ok(b.height >= 60 && b.y + b.height <= 740, JSON.stringify(b)); assert.ok(await vaza(pag) <= 0);
+  assert.equal(await pag.locator('.trn-fc .exr').count(), 1); assert.ok(await pag.evaluate(() => document.body.classList.contains('em-foco'))); assert.equal(await pag.locator('.topo').isVisible(), false); assert.ok(await pag.locator('#tabs').isVisible(), 'antes da primeira série ainda dá para sair pelo menu');
+  assert.equal(await pag.locator('.trn-fc .btn.pri:visible').count(), 1); const b = await pag.locator('.trn-fc [data-a=tr-feita]').boundingBox(); const menu = await pag.locator('#tabs').boundingBox(); assert.ok(b.height >= 60 && b.y + b.height <= menu.y, JSON.stringify([b, menu])); assert.ok(await vaza(pag) <= 0);
   const nome = () => pag.textContent('.fc-nome'), n0 = await nome(); await pag.click('.fc-nav [aria-label^="Próximo"]'); assert.notEqual(await nome(), n0); await pag.click('.fc-nav [aria-label^="Anterior"]'); assert.equal(await nome(), n0);
-  if (await pag.locator('.trn-fc [data-tr=c]').count()) await pag.fill('.trn-fc [data-tr=c]', '40'); await pag.click('.trn-fc [data-a=tr-feita]'); assert.equal(await pag.locator('.fc-pts .ok').count(), 1); assert.match(await pag.textContent('.fc-ct'), /1\/\d+ séries/); assert.ok(await pag.locator('#timer.on').isVisible());
+  if (await pag.locator('.trn-fc [data-tr=c]').count()) await pag.fill('.trn-fc [data-tr=c]', '40'); await pag.click('.trn-fc [data-a=tr-feita]'); assert.equal(await pag.locator('.fc-pts .ok').count(), 1); assert.match(await pag.textContent('.fc-ct'), /1\/\d+ séries/); assert.equal(await pag.locator('#tabs').isVisible(), false); assert.ok(await pag.locator('#timer.on').isVisible());
   const total = await pag.evaluate(() => +document.querySelector('.fc-ct').textContent.match(/\/(\d+)/)[1]);
   for (let i = 1; i < total; i++) { const c = pag.locator('.trn-fc [data-tr=c]'); if (await c.count() && !(await c.inputValue())) await c.fill('20'); await pag.clock.runFor(700); await pag.click('.trn-fc [data-a=tr-feita]'); }
   await pag.waitForSelector('[data-form=tr-fim]'); await pag.click('[data-form=tr-fim] button[type=submit]'); assert.equal(await pag.locator('.trn-fc').count(), 0); assert.ok(await pag.locator('.trn-ok .fala').isVisible()); assert.ok(await pag.locator('#tabs').isVisible()); await fim();
@@ -77,9 +77,29 @@ test('modo foco: volta ao treino inteiro num toque, sem perder nada, e a escolha
   const {pag, vai, seca, fim} = await abre(); await vai('ajustes'); await seca('foco'); await pag.click('button[data-jt=foco]'); assert.equal(await pag.textContent('[data-sec=foco] .sec-v'), 'Ligado'); await vai('treino'); assert.equal(await pag.locator('.trn-fc').count(), 1);
   await pag.fill('.trn-fc [data-tr=c]', '40'); await pag.click('.trn-fc [data-a=tr-feita]'); await pag.click('.fc-mais > summary'); await pag.click('.fc-mais [data-a=tr-painel][data-v=trocar]'); assert.ok(await pag.locator('.fc-mais [data-a=tr-trocar]').isVisible(), 'o que estava aberto continua aberto');
   await pag.click('[data-a=tr-foco]'); assert.equal(await pag.locator('.trn-fc').count(), 0); assert.ok(await pag.locator('.exr').count() > 3); assert.equal(await pag.locator('.sr-i.ok').count(), 1); assert.ok(await pag.locator('#tabs').isVisible());
-  await pag.clock.runFor(1500); await pag.reload(); await pag.waitForSelector('#tabs:not([hidden])'); await vai('treino'); assert.equal(await pag.locator('.trn-fc').count(), 0); await fim();
+  await vai('dieta'); await vai('treino'); assert.equal(await pag.locator('.trn-fc').count(), 0, 'vale até o fim deste treino'); assert.equal(await pag.evaluate(() => JT.foco()), true, 'olhar o treino inteiro não muda a escolha'); await pag.click('.trn-lado [data-a=tr-foco]'); assert.equal(await pag.locator('.trn-fc').count(), 1);
+  await vai('ajustes'); await pag.click('button[data-jt=foco]'); await pag.clock.runFor(1500); await pag.reload(); await pag.waitForSelector('#tabs:not([hidden])'); await vai('treino'); assert.equal(await pag.locator('.trn-fc').count(), 0); await fim();
 });
 
 test('modo foco no computador: o menu ao lado continua e nada vaza', async () => {
   const {pag, vai, fim} = await abre({w: 1440, h: 900}); await pag.evaluate(() => { JT.definir({treino_foco: true}); }); await vai('treino'); assert.equal(await pag.locator('.trn-fc').count(), 1); assert.ok(await pag.locator('#tabs').isVisible()); assert.ok(await vaza(pag) <= 0); await fim();
+});
+
+test('modo foco: tirar exercício tem desfazer, encurtar abre a pergunta, trocar de treino e pausar estão à mão', async () => {
+  const {pag, vai, fim} = await abre(); await pag.evaluate(() => { JT.definir({treino_foco: true}); }); await vai('treino'); const quantos = async () => +(await pag.textContent('.fc-nav .nota')).match(/de (\d+)/)[1], n = await quantos();
+  await pag.click('.fc-mais > summary'); await pag.click('.fc-mais .exr-mais > summary'); await pag.click('.fc-mais [data-a=tr-extra-rm]'); if (await quantos() === n) await pag.click('.fc-mais [data-a=tr-extra-rm]'); assert.equal(await quantos(), n - 1); await pag.click('.trn-fc [data-a=tr-desfaz]'); assert.equal(await quantos(), n);
+  await pag.evaluate(() => { __app.E.ui.dcPainel = true; __app.render(true); }); await pag.click('[data-a=tr-dc-min][data-v="30"]'); assert.equal(await pag.locator('.trn-fc').count(), 1); assert.ok(await pag.evaluate(() => +document.querySelector('.fc-ct').textContent.match(/\/(\d+)/)[1]) < 20);
+  if (!await pag.locator('.fc-mais[open]').count()) await pag.click('.fc-mais > summary'); await pag.click('.fc-mais [data-a=tr-escolha]'); assert.equal(await pag.locator('.trn-fc').count(), 0); await pag.click('[data-a=tr-escolha]'); assert.equal(await pag.locator('.trn-fc').count(), 1);
+  if (await pag.locator('.trn-fc [data-tr=c]').count()) await pag.fill('.trn-fc [data-tr=c]', '40'); await pag.click('.trn-fc [data-a=tr-feita]'); if (!await pag.locator('.fc-mais[open]').count()) await pag.click('.fc-mais > summary'); await pag.click('.fc-mais [data-a=tr-pausa]'); assert.ok(await pag.locator('.trn-fc .trn-pausa').isVisible()); await fim();
+});
+
+test('modo foco no treino livre: dá para somar exercício sem sair dele', async () => {
+  const {pag, vai, fim} = await abre(); await pag.evaluate(() => { JT.definir({treino_foco: true}); }); await vai('treino'); await pag.click('.fc-mais > summary'); await pag.click('.fc-mais [data-a=tr-escolha]'); await pag.click('[data-a=tr-livre]');
+  const soma = async () => { await pag.locator('[data-a=tr-extra]').first().click(); await pag.locator('[data-x=pega]').first().click(); };
+  await soma(); await pag.waitForSelector('.trn-fc'); assert.match(await pag.textContent('.fc-nav .nota'), /1 de 1/); assert.ok(await pag.locator('.trn-fc [data-a=tr-extra]').isVisible()); await soma(); await pag.waitForFunction(() => /2 de 2/.test((document.querySelector('.fc-nav .nota') || {}).textContent)); await fim();
+});
+
+test('estilos prontos: sem estilo marcado, o teclado ainda entra no grupo', async () => {
+  const {pag, vai, seca, fim} = await abre(); await pag.evaluate(() => TEMA.definir({cor: 'azul'}, true)); await vai('ajustes'); await seca('aparencia');
+  assert.equal(await pag.locator('[data-tema=estilo][aria-checked=true]').count(), 0); assert.equal(await pag.locator('[data-tema=estilo][tabindex="0"]').count(), 1); await fim();
 });

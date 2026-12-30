@@ -80,6 +80,7 @@
     var cores = T.CORES.map(function (c) { return radio('cor', c.id, p.cor === c.id, 'aj-cor', '<i class="aj-anilha" aria-hidden="true"></i><span>' + esc(c.nome) + '</span>', ' style="--c:' + c.claro + ';--ce:' + c.escuro + '"'); }).join('');
     var cu = P.daCustom(p.custom);
     var estilos = T.ESTILOS.map(function (e) { return radio('estilo', e.id, p.estilo === e.id, 'aj-modo', arteEstilo(e) + '<b>' + esc(e.nome) + '</b>'); }).join('');
+    if (!p.estilo) estilos = estilos.replace('tabindex="-1"', 'tabindex="0"');      // nenhum estilo marcado: o Tab ainda entra no grupo pelo primeiro
     return '<section class="card aj" data-aj="aparencia"><h2>Aparência</h2>' +
       '<div class="aj-g"><p class="rot" id="aj-re">Estilos prontos</p><div class="aj-modos" role="radiogroup" aria-labelledby="aj-re">' + estilos + '</div><p class="nota">Um toque muda tudo. Abaixo, você ajusta cada parte.</p></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rm">Tema</p><div class="aj-modos" role="radiogroup" aria-labelledby="aj-rm">' + modos + '</div><p class="nota">O automático acompanha o tema claro ou escuro do aparelho.</p></div>' +
