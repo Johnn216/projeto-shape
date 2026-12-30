@@ -115,3 +115,15 @@ test('a tela que se refaz sozinha não tira o foco do botão de quem usa teclado
   const foi = await pag.evaluate(() => document.activeElement.tagName); await pag.waitForTimeout(250); assert.equal(foi, 'BUTTON'); assert.equal(await pag.evaluate(() => document.activeElement.tagName), 'BUTTON');
   await fim();
 });
+
+test('a tela que se refaz logo depois do toque não desfaz o abrir nem o fechar', async () => {
+  const {pag, vai, fim} = await abre();
+  // o navegador só avisa que a seção abriu um instante depois do toque; aqui a tela se refaz antes do aviso
+  const toca = s => pag.evaluate(s => { document.querySelector(s + ' > summary').click(); window.__app.render(); return document.querySelector(s).open; }, s);
+  for (const [tela, s] of [['ajustes', '[data-sec="aparencia"]'], ['plano', '[data-sec="ciclo"]'], ['treino', '.exr-mais']]) {
+    await vai(tela); await pag.waitForSelector(s, {state: 'attached'});
+    assert.equal(await toca(s), true, tela + ': abriu'); await pag.waitForTimeout(100); assert.equal(await pag.evaluate(s => document.querySelector(s).open, s), true, tela + ': continua aberta');
+    assert.equal(await toca(s), false, tela + ': fechou'); await pag.waitForTimeout(100); assert.equal(await pag.evaluate(s => document.querySelector(s).open, s), false, tela + ': continua fechada');
+  }
+  await fim();
+});

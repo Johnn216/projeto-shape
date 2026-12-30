@@ -246,10 +246,15 @@
     const quem = x => x.tagName + '|' + x.id + '|' + JSON.stringify(x.dataset) + '|' + (x.getAttribute('href') || '') + '|' + (x.tagName === 'SUMMARY' && x.parentNode.dataset ? x.parentNode.dataset.sec || '' : ''), iguais = () => Array.from(main.querySelectorAll(a.tagName)).filter(x => quem(x) === q), q = quem(a), i = iguais().indexOf(a);
     return () => { if (document.activeElement && document.activeElement !== document.body) return; const el = iguais()[i]; if (el) el.focus({preventScroll: true}); };
   }
+  // O navegador avisa que um <details> abriu ou fechou (toggle) um instante depois do toque. Se a tela se refaz antes, o aviso se perde e a seção volta ao que era: o render entrega o aviso que falta.
+  let tocada = null;
+  document.addEventListener('click', ev => { const s = ev.target.closest && ev.target.closest('summary'); if (s) tocada = s.parentNode; }, true);
+  document.addEventListener('toggle', ev => { if (ev.target === tocada) tocada = null; }, true);
   function render(forcar) {
     const a = document.activeElement;
     if (!forcar && a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { E.sujo = true; return; }
     if (N.logado) E.tab = abaCerta(E.tab);      // o papel pode chegar, ou acabar, com o app aberto
+    if (tocada) { const x = tocada; tocada = null; if (main.contains(x)) x.dispatchEvent(new Event('toggle')); }
     E.sujo = false; E.rej = N.estado.rejeitados; const lendo = !!a && a.id === 'rec-h', devolve = guardaFoco(a), y = main.scrollTop, v = tela();
     try { main.innerHTML = v(); } catch (e) { console.error(e); main.innerHTML = `<div class="col"><section class="card"><h2>Algo deu errado nesta tela</h2><p class="nota">Seus registros continuam salvos. Erro: ${esc(e && e.message)}</p></section></div>`; }
     const so = soAtende(), nav = !!(N.logado && (T.perfil() || so) && !E.ui.recuperando), eng = $('.topo .eng'), atende = nav && window.PF.ativo();
