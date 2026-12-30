@@ -93,7 +93,7 @@
   // O que foi feito na mesma série da última vez (aquecimento e drop não têm par).
   function antes(it, j, px, un) {
     const x = it.series[j], u = px.ultima; if (!u || RT.aquec(x) || RT.drop(x)) return '';
-    const y = u.series[it.series.slice(0, j).filter(z => !RT.aquec(z) && !RT.drop(z)).length]; return y ? RT.curto(RT.valores(y.feita_kg == null ? y : Object.assign({}, y, {carga_kg: y.feita_kg}), px.med), px.med, un) : '';
+    const y = u.series[it.series.slice(0, j).filter(z => !RT.aquec(z) && !RT.drop(z)).length]; return y && !y.por_fazer ? RT.curto(RT.valores(y, px.med), px.med, un) : '';      // por_fazer: não foi feita naquele dia, e a carga é de um treino mais antigo
   }
   function marca(x, nome, ok, trava) {
     return trava ? `<span class="sr-ck" aria-hidden="true">${ok ? IC.ok : ''}</span>` : `<button type="button" class="sr-ck" data-a="tr-marca" data-s="${esc(x.serie_id)}" aria-pressed="${ok}" aria-label="${nome}: ${ok ? 'feita. Tocar para desmarcar' : 'falta. Tocar para marcar como feita'}">${IC.ok}</button>`;

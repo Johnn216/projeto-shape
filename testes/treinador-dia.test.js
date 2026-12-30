@@ -85,7 +85,7 @@ test('adiar empurra uma semana; pular começa outro ciclo; os dois ajustam o tre
   const {t, te} = nova(); cicloEm(3, 2); let s = RT.gravaRascunho(RT.rascunho(H, t.treino_id)).sessao;
   assert.ok(T.adiaDeload(H)); assert.deepEqual([T.ciclo(H).deload, T.ciclo(H).rir, T.ciclo(U.addDias(SEG, 7)).deload], [false, 1, true]);
   RT.poeDeload(s.sessao_id, false); let e = RT.monta(N.por('tb_sessao', s.sessao_id)); assert.equal(e.itens[0].series.length, te.series_alvo);
-  nova(); cicloEm(3, 2); assert.ok(T.pulaDeload(H)); const c = T.ciclo(H); assert.deepEqual([c.semana, c.deload, c.linha.semanas, N.linhas('tb_ciclo').length, N.linhas('tb_ciclo').filter(x => !x.data_fim).length], [1, false, 3, 2, 1]);
+  nova(); cicloEm(4, 3); assert.ok(T.pulaDeload(H)); const c = T.ciclo(H); assert.deepEqual([c.semana, c.deload, c.linha.semanas, N.linhas('tb_ciclo').length, N.linhas('tb_ciclo').filter(x => !x.data_fim).length], [1, false, 4, 2, 1]);
   assert.ok(N.linhas('tb_ciclo').find(x => x.data_fim).deload_pulado);
 });
 test('adiar tem limite, e encerrar devolve a sobra da rotina', () => {
@@ -94,6 +94,22 @@ test('adiar tem limite, e encerrar devolve a sobra da rotina', () => {
 test('deload agora: sem ciclo abre a semana leve; com ciclo, antecipa', () => {
   nova(); T.deloadAgora(H); assert.equal(T.ciclo(H).deload, true); assert.ok(T.ciclo(U.addDias(SEG, 7)).acabou);
   nova(); cicloEm(6, 2); T.deloadAgora(H); assert.deepEqual([T.ciclo(H).deload, N.linhas('tb_ciclo').length], [true, 1]);
+});
+test('14M4: quem aceita tudo que o app oferece faz uma semana leve a cada 5 ou mais, não uma a cada duas', () => {
+  const {te} = nova(), INI = U.addDias(SEG, -7 * 26), leves = [], aceitos = [];
+  for (let s = 0; s < 26; s++) for (const k of [0, 1, 3, 4]) {
+    const d = U.addDias(INI, 7 * s + k); T.alertas(d).filter(a => a.acao && ['deload', 'ciclo'].includes(a.acao.tipo)).slice(0, 1).forEach(a => { aceitos.push([s, a.titulo, a.texto]); if (a.acao.tipo === 'deload') T.deloadAgora(d); else T.comecaCiclo(d, a.acao.semanas); });
+    const leve = T.modo(d).deload; if (leve && leves[leves.length - 1] !== s) leves.push(s); const sid = sessao(g, d, te, n(te.series_alvo, [40, te.repeticoes_min, 2])); campo(sid, {eh_deload: leve, treino_id: te.treino_id});
+  }
+  assert.ok(leves.length >= 3, 'as semanas leves continuam vindo: ' + leves); leves.slice(1).forEach((x, i) => assert.ok(x - leves[i] >= 5, 'semanas leves: ' + leves.join(', ')));
+  assert.ok(!aceitos.some(a => /Ciclo de 2 semanas/.test(a[1])), JSON.stringify(aceitos));
+});
+test('14M4: semana leve avulsa ou antecipada não encolhe o ciclo seguinte, nem quando é pulada', () => {
+  const fim = () => T.alertas(U.addDias(SEG, 7)).find(a => a.acao && a.acao.tipo === 'ciclo');
+  nova(); T.deloadAgora(H); assert.equal(fim().titulo, 'Semana leve feita'); assert.equal(fim().acao.semanas, 5);
+  nova(); T.comecaCiclo(U.addDias(SEG, -7), 6); T.deloadAgora(H); assert.equal(fim().acao.semanas, 5);
+  nova(); T.comecaCiclo(U.addDias(SEG, -21), 4); assert.deepEqual([fim().titulo, fim().acao.semanas], ['Ciclo de 4 semanas fechado', 4], 'o ciclo que a pessoa escolheu se repete igual');
+  nova(); T.deloadAgora(H); T.pulaDeload(H); assert.equal(T.ciclo(U.addDias(SEG, 7)).deload, false, 'pulou a leve: a semana seguinte não é outra leve');
 });
 test('começo de ciclo pede mais sobra: não manda buscar repetição, e a sobra pedida não vira "sobrou demais"', () => {
   const {te} = nova(); sessao(g, dias(-7), te, n(te.series_alvo, [40, te.repeticoes_min + 2, te.rir_alvo])); cicloEm(5, 0, {rir_inicial: 4});

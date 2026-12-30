@@ -181,7 +181,7 @@
       : {tipo: 'primeira', carga: null, titulo: 'Primeira vez', texto: 'Ache a carga que permite ' + (as.length ? alvo(0).mx : mx) + ' repetições com ' + sobra + ' de sobra. A partir da próxima sessão a carga vem calculada.'});
     const real = base.ultima, nAlvo = as.length || te.series_alvo, pr = g.CALC ? g.CALC.normaliza(N.pref('tb_preferencia_treino')) : null, grau = inc || R.passoLastro;
     const existe = x => { if (x.feita_kg == null) return x; const c = Math.min(x.feita_kg, Math.max(lastro || !(x.carga_kg > 0) ? 0 : grau, arred(x.carga_kg, grau))); return Object.assign({}, x, {carga_kg: g.CALC ? g.CALC.sugerida(c, {incremento_kg: grau}, pr, x.feita_kg) : c}); };      // a proporção cai num peso que se monta
-    const resto = real.series.length < nAlvo ? faltaram(h.slice(0, -1), real.series, lastro ? pesoRef() : 0, nAlvo).map(existe) : [];
+    const resto = real.series.length < nAlvo ? faltaram(h.slice(0, -1), real.series, lastro ? pesoRef() : 0, nAlvo).map(x => Object.assign({}, existe(x), {por_fazer: true})) : [];
     const u = base.ultima = resto.length ? Object.assign({}, real, {series: real.series.concat(resto)}) : real, cargas = u.series.map(x => +x.carga_kg || 0), ref = mediana(cargas), reps = u.series.map(x => x.repeticoes);
     const topo = u.series.length >= nAlvo && reps.every((r, k) => r >= alvo(k).mx), abaixo = baixa(real), rir = media(real.series.filter(x => x.rir != null).map(x => x.rir));
     // O degrau é o da unidade da pessoa: em libras, somar em quilos e converter depois pulava um peso.
@@ -255,10 +255,12 @@
     const c = cicloAberto(); if (c) fecha(c, addDias(ini, -1), extra); const pes = semanas - 1;
     return N.grava('tb_ciclo', {ciclo_id: U.uuid(), data_inicio: ini, semanas, rir_inicial: Math.min(R.sobraCicloMax, R.sobraCiclo + Math.max(1, pes - 1)), rir_final: R.sobraCiclo, semanas_adiadas: 0, deload_pulado: false, data_fim: null});
   }
+  // Tamanho do ciclo depois de c. O menor que a pessoa escolhe tem 4 semanas: menos que isso é a semana leve avulsa ou antecipada, e repetir esse tamanho dava semana leve a cada duas.
+  const tamanhoDoProximo = c => c && c.semanas >= 4 ? c.semanas : 5;
   const comecaCiclo = (data, semanas) => abreCiclo(inicioCiclo(data), Math.max(2, Math.min(12, semanas)));
   function adiaDeload(data) { const c = ciclo(data); if (!c || c.acabou || c.linha.semanas_adiadas >= R.adiaMax) return false; N.grava('tb_ciclo', Object.assign({}, c.linha, {semanas_adiadas: (c.linha.semanas_adiadas || 0) + 1})); return true; }
   // Pular: esta semana deixa de ser a leve e vira a primeira de um ciclo novo.
-  function pulaDeload(data) { const c = ciclo(data); if (!c || !c.deload) return false; abreCiclo(segundaDe(data), c.linha.semanas, {deload_pulado: true}); return true; }
+  function pulaDeload(data) { const c = ciclo(data); if (!c || !c.deload) return false; abreCiclo(segundaDe(data), tamanhoDoProximo(c.linha), {deload_pulado: true}); return true; }
   // Deload nesta semana: encurta o ciclo em curso ou, sem ciclo, abre um que já está na semana leve.
   function deloadAgora(data) {
     const seg = segundaDe(data), c = ciclo(data);
@@ -800,7 +802,8 @@
     const sem = semanasSeguidas(data), ci = ciclo(data), emCiclo = !!ci && !ci.acabou, caiu = queda.length >= R.quedaForcaExercicios + 1 && ![seg, ant, addDias(ant, -7)].some(semanaLeve);      // acabou de sair de uma: outra não resolve
     if (emCiclo && ci.deload) add('ciclo_treino', 'leve:' + ci.linha.ciclo_id + ':' + ci.leve, 'info', 'Semana leve do ciclo', 'Mesmas cargas, metade das séries e ' + R.sobraDeload + ' repetições de sobra. Se não for a hora, adie ou pule na tela de treino.');
     else if ((!emCiclo && sem >= R.semanasParaDeload) || caiu) add('deload', seg, 'info', 'Hora de uma semana de deload', (sem >= R.semanasParaDeload ? sem + ' semanas seguidas de treino. ' : 'A força caiu em ' + queda.length + ' exercícios. ') + 'Nesta semana: mesmas cargas, metade das séries, ' + R.sobraDeload + ' repetições de sobra.', temCiclo() ? {tipo: 'deload'} : null);
-    if (ci && ci.acabou && !ci.linha.data_fim) add('ciclo_treino', 'fim:' + ci.linha.ciclo_id, 'info', 'Ciclo de ' + ci.total + ' semanas fechado', 'Outro igual começa com mais sobra e aperta a cada semana.', {tipo: 'ciclo', semanas: ci.linha.semanas});
+    if (ci && ci.acabou && !ci.linha.data_fim) { const n = tamanhoDoProximo(ci.linha), igual = n === ci.linha.semanas;
+      add('ciclo_treino', 'fim:' + ci.linha.ciclo_id, 'info', igual ? 'Ciclo de ' + ci.total + ' semanas fechado' : 'Semana leve feita', igual ? 'Outro igual começa com mais sobra e aperta a cada semana.' : 'Um ciclo de ' + n + ' semanas começa com mais sobra, aperta a cada semana e fecha em outra semana leve.', Object.assign({tipo: 'ciclo', semanas: n}, igual ? null : {rotulo: 'Começar o ciclo'})); }
     const ve = veredito(ant, data); if (ve && !(ve.nivel === 'sem_treino' && sumiu(data))) add('veredito_semana', ant, 'info', ve.titulo, ve.texto);
     const fora = parado(data) || 0, voltando = sumiu(data);
     if (fora >= R.retorno[R.retorno.length - 1][0] && !diasTreinados(data, data).size) add('retorno_treino', addDias(data, -fora), 'info', 'De volta depois de ' + fora + ' dias', 'As cargas do próximo treino já vêm ' + R.retorno.find(x => fora >= x[0])[1] + '% menores. Em poucos treinos você recupera o que tinha.');
@@ -894,7 +897,7 @@
     return L.join('\n');
   }
   g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
-    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana, parado, sumiu,
+    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, tamanhoDoProximo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana, parado, sumiu,
     atividades, temAtividades, nomeAtividade, diasAtivos, feitoNoDia, semanaUnica, ehPerna, diaForte, doExercicio, pausas, pausa, diasDePausa, MOTIVOS};
   g.T.pisoKcal = pisoKcal;
 })(typeof window !== 'undefined' ? window : globalThis);
