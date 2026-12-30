@@ -37,3 +37,8 @@ jobs:
 
       - name: Migrações e testes
         run: banco/testes/rodar_local.sh "postgresql://postgres:postgres@localhost:5432/postgres"
+
+      - name: Pacote 010 a 021 na ordem do banco real, com o desfazer
+        run: |
+          psql "postgresql://postgres:postgres@localhost:5432/postgres" -qc "create database pacote"
+          banco/testes/pacote.sh "postgresql://postgres:postgres@localhost:5432/pacote"

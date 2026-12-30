@@ -171,7 +171,7 @@ begin
     res := res || (case when i is not distinct from caso.quer then 'ok    ' else 'FALHA ' end || n || ' ' || caso.nome || ' (' || coalesce(i::text, 'não conta') || ')');
   end loop;
   perform pg_temp.treina(ana, seg - 4, 1, 30, 1800, cat => 'corrida-leve'); insert into public.tb_cardio (usuario_id, data_cardio, tipo_cardio_id, duracao_min) values (ana, seg - 4, 'luta_em_pe', 30); select f.tipos::text into x from privado.fn_desafio_dias(array[ana], seg - 4, seg - 4) f;
-  res := res || (case when x = '{Fôlego,"Luta em pé"}' then 'ok    ' else 'FALHA ' end || '63 o dia mostra as duas atividades quando são duas (' || x || ')');
+  res := res || (case when x = array['Fôlego', (select nome from public.tb_tipo_cardio where tipo_cardio_id = 'luta_em_pe')]::text then 'ok    ' else 'FALHA ' end || '63 o dia mostra as duas atividades quando são duas (' || x || ')');
   perform pg_temp.treina(ana, seg - 3, 5, 10, 60, cat => 'prancha'); select f.tipos::text into x from privado.fn_desafio_dias(array[ana], seg - 3, seg - 3) f;
   res := res || (case when x = '{Musculação}' then 'ok    ' else 'FALHA ' end || '64 treino só de prancha aparece como musculação, não como fôlego (' || coalesce(x, 'não conta') || ')');
   delete from public.tb_cardio where usuario_id = ana; delete from public.tb_sessao where usuario_id = ana;
