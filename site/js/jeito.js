@@ -145,8 +145,10 @@
   const refaz = foco => { const m = app().main, y = m.scrollTop; app().render(true); m.scrollTop = y; const el = foco && $(foco, m); if (el) el.focus({preventScroll: true}); };
   function move(id, para, foco) {
     const a = doHoje(), i = a.vis.indexOf(id); para = Math.max(0, Math.min(a.vis.length - 1, para)); if (i < 0 || i === para) return false;
-    a.vis.splice(i, 1); a.vis.splice(para, 0, id); guarda(a); refaz(foco); return true;
+    a.vis.splice(i, 1); a.vis.splice(para, 0, id); guarda(a); refaz(foco); return para + 1;
   }
+  // Pelo teclado e pelos botões não se vê o arrasto: a posição nova é dita.
+  const diz = (id, n) => { if (n) app().toast(`${acha(id).nome}: ${n}º de ${doHoje().vis.length}.`); };
   const seletor = (id, a) => `.jt-l[data-b="${id}"] [data-a="${a}"]`;
 
   // ---------- fala ----------
@@ -224,7 +226,7 @@
       case 'jt-pronto': u.jtHoje = false; a.render(true); a.main.scrollTop = 0; return true;
       case 'jt-auto': definir({hoje_ordem: null}); refaz('.jt h1'); a.toast('Hoje voltou à ordem do app.'); return true;
       case 'jt-pega': case 'jt-abre': if (nome === 'jt-pega' && arrastou) { arrastou = false; return true; } u.jtAberto = u.jtAberto === id ? null : id; refaz(seletor(id, nome)); return true;
-      case 'jt-sobe': case 'jt-desce': { const i = doHoje().vis.indexOf(id); move(id, i + (nome === 'jt-sobe' ? -1 : 1), seletor(id, nome)); const n = $(seletor(id, nome)); if (n && n.disabled) $(seletor(id, 'jt-abre')).focus({preventScroll: true}); return true; }
+      case 'jt-sobe': case 'jt-desce': { const i = doHoje().vis.indexOf(id); diz(id, move(id, i + (nome === 'jt-sobe' ? -1 : 1), seletor(id, nome))); const n = $(seletor(id, nome)); if (n && n.disabled) $(seletor(id, 'jt-abre')).focus({preventScroll: true}); return true; }
       case 'jt-tira': { const x = doHoje(); x.vis.splice(x.vis.indexOf(id), 1); x.fora.unshift(id); guarda(x); refaz(seletor(id, 'jt-poe')); a.toast(acha(id).nome + ' saiu do Hoje.'); return true; }
       case 'jt-poe': { const x = doHoje(); x.fora.splice(x.fora.indexOf(id), 1); x.vis.push(id); guarda(x); refaz(seletor(id, 'jt-abre')); a.toast(acha(id).nome + ' entrou no fim do Hoje.'); return true; }
     }
@@ -251,7 +253,7 @@
     d.addEventListener('keydown', ev => {
       if (ev.key === 'Escape' && arr) return larga(false);
       const h = ev.target.closest && ev.target.closest('.jt-h'), dir = {ArrowUp: -1, ArrowDown: 1}[ev.key]; if (!h || !dir) return;
-      ev.preventDefault(); const id = h.closest('.jt-l').dataset.b; move(id, doHoje().vis.indexOf(id) + dir, seletor(id, 'jt-pega'));
+      ev.preventDefault(); const id = h.closest('.jt-l').dataset.b; diz(id, move(id, doHoje().vis.indexOf(id) + dir, seletor(id, 'jt-pega')));
     });
     d.addEventListener('click', ev => {
       const b = ev.target.closest && ev.target.closest('button[data-jt]'); if (!b) return;

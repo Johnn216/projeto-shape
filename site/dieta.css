@@ -99,6 +99,6 @@ details.dt-manual form{display:flex;flex-direction:column;gap:10px;margin-top:10
 .dt-dias button[aria-pressed="true"]{background:var(--accent-soft,var(--surface2));border-radius:var(--radius-sm,6px)}
 .dt-dias b{flex:none;width:2.4em}
 .dt-dias span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
-.dt-dias small{color:var(--muted);font-size:14px;line-height:1.35}
+.dt-dias small{color:var(--muted);font-size:14px;line-height:1.35}.dt-dias [aria-pressed=true] small{color:var(--ink)}
 .dt form .chip,.dt .navdia .btn{min-height:44px}
 .dt .navdia .btn{min-width:44px}

@@ -53,7 +53,7 @@
 /* ---------- acertos entre peças ---------- */
 .eyebrow::first-letter{text-transform:uppercase}
 /* botão solto sobre o fundo da página é uma folha, como os cartões; dentro do cartão ele é neutro */
-:is(.col,.coluna)>.btn:not(.pri,.trn-del){background:var(--surface);box-shadow:var(--relevo)}
+:is(.col,.coluna)>:is(.btn,.acoes>.btn):not(.pri,.trn-del){background:var(--surface);box-shadow:var(--relevo)}
 
 /* ---------- ícones ---------- */
 .ic{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
@@ -88,6 +88,13 @@
 .medidor .m-v{stroke:var(--accent)}
 .medidor.good .m-v{stroke:var(--good)}.medidor.warn .m-v{stroke:var(--warn)}
 .medidor .m-d{grid-area:1/1;display:grid;place-items:center;text-align:center;line-height:1}
+
+/* ---------- número que cabe no campo ----------
+   --n é a largura do número em em (PECAS.cabe). A letra tem o tamanho cheio (--cheia) até onde dá e só encolhe para não cortar casa decimal. */
+.stp label,.tile>.val:has(>input[data-h]){container-type:inline-size}
+.tile>.val>input[data-h]{--cheia:36px;--resto:26px;appearance:textfield;-moz-appearance:textfield}.sec .tile>.val>input[data-h]{--cheia:28px}
+.tile input::-webkit-inner-spin-button,.tile input::-webkit-outer-spin-button{appearance:none;margin:0}
+.stp input,.tile>.val>input[data-h]{font-size:min(var(--cheia,36px),calc((100cqi - var(--resto,4px))/var(--n,2.1)))}
 
 /* ---------- movimento ----------
    Só responde a um gesto: trocar de tela, abrir uma seção, tocar. Nada se mexe sozinho. app.css desliga tudo para quem pede menos movimento. */
