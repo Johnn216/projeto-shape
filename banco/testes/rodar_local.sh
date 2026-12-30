@@ -76,6 +76,18 @@ saida=$(psql "$1" -q -f testes/testes_profissionais.sql 2>&1 || true)
 echo "$saida" | grep -q "RESULTADO:"
 ! echo "$saida" | grep -q "^FALHA" && echo "ok     os testes da 010 e da 011 passam com a 013 no banco"
 
+# Modelos e renovação (015), em cima da 010 e da 013: o mesmo roteiro.
+roda "$1" -1 -f migracoes/015_modelos_e_renovacao.sql
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     a 015 não muda nenhuma tabela, política ou permissão que já existia"
+saida=$(psql "$1" -q -f testes/testes_modelos.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:"
+! echo "$saida" | grep -q "^FALHA"
+roda "$1" -f desfazer/015_modelos_e_renovacao.sql
+psql "$1" -At -c "select count(*) from pg_class where relname = 'tb_modelo_dieta'" | grep -qx 0
+roda "$1" -1 -f migracoes/015_modelos_e_renovacao.sql
+echo "ok     a 015 se desfaz e entra de novo"
+
 # A 012 fica no fim, para a bancada já ter o banco completo.
 roda "$1" -1 -f migracoes/012_mudancas.sql
 echo "ok     a 012 entra de novo"

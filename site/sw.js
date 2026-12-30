@@ -64,6 +64,7 @@ const CASCA = [
   'js/avisos.js',
   'js/equipe.js',
   'js/profissional-dieta.js',
+  'js/profissional-modelos.js',
   'js/profissional.js',
   'js/aluno.js',
   'js/app.js',
