@@ -32,8 +32,17 @@ test('mesmo músculo em dias seguidos: usa a folga que a pessoa tem, e quando n�
   }
   assert.ok(sobrou > 0); const p = PL.programa('maquinas2').conteudo; assert.ok(IN.repete(IN.encaixa(p, [1, 2])).length); assert.deepEqual(IN.repete(IN.encaixa(p, [1, 2, 3])), [], 'com um dia de sobra, escolhe os que dão descanso');
 });
+test('corrida em dias seguidos conta como falta de descanso, no caminho e na avaliação do plano (11M1)', () => {
+  const corre = (id, ds, folga) => IN.encaixa(PL.programa(id).conteudo, ds, folga);
+  for (const id of ['correr1', 'correr5']) {
+    assert.deepEqual(IN.repete(corre(id, [1, 2, 3])), ['corrida'], id); assert.deepEqual(IN.repete(corre(id, [1, 2, 3], true)), [], id); assert.deepEqual(IN.repete(corre(id, [1, 3, 5])), [], id);
+    contaNova(); PL.usaConteudo(corre(id, [1, 2, 3])); const av = PL.avalia(PL.rascunho()); assert.ok(av.valido, 'avisa, não impede'); assert.ok(av.avisos.some(x => /^Corrida em dias seguidos \(/.test(x.texto)), id);
+  }
+  assert.deepEqual(dias(corre('correr1', [1, 2, 3, 5])).flat().sort(), [1, 3, 5], 'com um dia de sobra, já escolhe os que dão descanso');
+  for (const p of PL.programas()) assert.ok(!IN.repete(p.conteudo).includes('corrida'), p.id + ': nos dias do próprio programa não há o que avisar');
+});
 test('o aviso de dias seguidos segue a mesma régua da avaliação do plano', () => {
-  for (const [id, ds] of [['ab3', [1, 2, 3]], ['ab3', [1, 3, 5]], ['maquinas2', [1, 2]], ['supinf4i', [1, 2, 3, 4]], ['hibrido5', [1, 2, 3, 4, 5]], ['correr1', [1, 2, 3]], ['ppl3', [4, 5, 6]]]) {
+  for (const [id, ds] of [['ab3', [1, 2, 3]], ['ab3', [1, 3, 5]], ['maquinas2', [1, 2]], ['supinf4i', [1, 2, 3, 4]], ['hibrido5', [1, 2, 3, 4, 5]], ['correr1', [1, 2, 3]], ['correr5', [5, 6, 0]], ['correr10', [1, 2, 3, 4, 5]], ['correr21', [1, 2, 3, 4, 5]], ['ppl3', [4, 5, 6]]]) {
     contaNova(); const c = IN.encaixa(PL.programa(id).conteudo, ds); PL.usaConteudo(c); const av = PL.avalia(PL.rascunho()).avisos.filter(x => /em dias seguidos/.test(x.texto));
     assert.equal(IN.repete(c).length, av.length, id + ' ' + ds);
   }

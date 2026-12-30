@@ -324,5 +324,5 @@ test('meta de peso abaixo do saudável: avisa sem impedir, no primeiro acesso e 
   await p2.goto(srv.url); await p2.waitForSelector(PRIMEIRO); await p2.click('[data-a="in-pula"]'); await p2.fill('#i-peso', '60'); await p2.fill('#i-meta', '48'); assert.equal(await p2.locator('#i-meta-b').textContent(), '', 'sem altura não há como saber');
   await p2.fill('#i-altura', '170'); assert.match(await p2.locator('#i-meta-b').textContent(), RE); if (process.env.FOTOS) await p2.screenshot({path: process.env.FOTOS + '/inicio-baixa.png', fullPage: true});
   await p2.fill('#i-meta', '58'); assert.equal(await p2.locator('#i-meta-b').isVisible(), false);
-  await p2.fill('#i-meta', '48'); await p2.fill('#i-nasc', '1995-06-15'); await p2.locator('form[data-form=inicio] [type=submit]').click(); await p2.waitForSelector('#tabs:not([hidden])'); assert.equal(await p2.evaluate(() => +window.T.fase().peso_meta_kg), 48); await c2.close();
+  await p2.fill('#i-meta', '48'); await p2.fill('#i-nasc', '1995-06-15'); await p2.selectOption('#i-sexo', 'feminino'); await p2.locator('form[data-form=inicio] [type=submit]').click(); await p2.waitForSelector('#tabs:not([hidden])'); assert.equal(await p2.evaluate(() => +window.T.fase().peso_meta_kg), 48); await c2.close();
 });

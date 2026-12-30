@@ -15,8 +15,10 @@
   // ---------- regras, sem tela ----------
   // Grupos que o programa treina direto em dois dias seguidos, com a mesma régua de PL.avalia, sem precisar gravar nada.
   const diretos = t => { const v = {}; t.ex.forEach(e => { const it = e.catalogo_id && g.CAT.por(e.catalogo_id); (it ? it.musculos.map(m => [m[0], m[1]]) : e.exercicio_id ? T.musculos(e.exercicio_id).map(m => [m.grupo_muscular_id, m.fator_volume]) : []).forEach(m => { if (+m[1] === 1) v[m[0]] = (v[m[0]] || 0) + (+e.series_alvo || 0); }); }); return Object.keys(v).filter(k => v[k] >= PL.LIM.seriesDiretas); };
+  // 'corrida' entra na lista como se fosse um grupo: também pede descanso (PL.corridas).
+  const cargas = c => { const cs = PL.corridas(c.treinos); return c.treinos.map((t, i) => diretos(t).concat(cs[i] ? 'corrida' : [])); };
   function repete(c) {
-    const em = {}; c.treinos.forEach(t => { const m = diretos(t); (t.dias || []).forEach(x => { em[x] = m; }); });
+    const em = {}, cg = cargas(c); c.treinos.forEach((t, i) => { const m = cg[i]; (t.dias || []).forEach(x => { em[x] = m; }); });
     return Array.from(new Set([].concat.apply([], SEM.map(x => (em[x] || []).filter(k => (em[(x + 1) % 7] || []).includes(k))))));
   }
   // Põe os treinos nos dias que a pessoa marcou, na mesma sequência. Programa com menos dias escolhe entre os dela; com mais dias, completa.
@@ -24,7 +26,7 @@
   function encaixa(c, meus, folga) {
     const vagas = []; c.treinos.forEach((t, i) => (t.dias || []).forEach(x => vagas.push([SEM.indexOf(x), i]))); vagas.sort((a, b) => a[0] - b[0]);
     const n = vagas.length; if (!n || !meus || !meus.length) return c;
-    const quer = new Set(meus.map(x => SEM.indexOf(x))), dir = c.treinos.map(diretos), choca = {}; let melhor = null;
+    const quer = new Set(meus.map(x => SEM.indexOf(x))), dir = cargas(c), choca = {}; let melhor = null;
     c.treinos.forEach((_, i) => c.treinos.forEach((_, j) => { choca[i + '-' + j] = dir[i].filter(k => dir[j].includes(k)).length; }));
     for (let m = 1; m < 128; m++) {
       const ds = [0, 1, 2, 3, 4, 5, 6].filter(i => m & (1 << i)); if (ds.length !== n) continue;
@@ -118,9 +120,9 @@
     numeros(e) {
       const pf = T.perfil() || {}, m = T.medicao('peso_kg', hoje()), perde = e.r.objetivo === 'emagrecimento', n = e.num || {}, v = (id, x) => esc(n[id] != null ? n[id] : x == null ? '' : x), sexo = n['i-sexo'] || pf.sexo_biologico_id, alt = toNum(n['i-altura']), baixa = alt >= 100 && toNum(n['i-meta']) >= 30 && toNum(n['i-meta']) < T.pesoMinimo(alt);
       return moldura('Seu ponto zero', 'Daqui saem as calorias, a proteína e a água do seu dia.', `<form class="card" data-form="inicio"><div class="linha"><label class="campo" for="i-peso"><span>Peso hoje, kg</span><input id="i-peso" type="number" inputmode="decimal" step="any" min="30" max="300" value="${v('i-peso', m && m.valor)}" required></label><label class="campo" for="i-meta"><span>Peso meta, kg</span><input id="i-meta" data-cp="inicio" type="number" inputmode="decimal" step="any" min="30" max="300" value="${v('i-meta')}"${perde ? ' required' : ' placeholder="Manter"'}></label></div>
-        <div class="linha"><label class="campo" for="i-altura"><span>Altura, cm</span><input id="i-altura" data-cp="inicio" type="number" inputmode="decimal" step="any" min="100" max="250" value="${v('i-altura', pf.altura_cm)}" required></label><label class="campo" for="i-nasc"><span>Nascimento</span><input id="i-nasc" type="date" max="${hoje()}" value="${v('i-nasc', pf.data_nascimento)}" required></label></div>${g.CP.avisoBaixa('i-meta-b', baixa)}
+        <div class="linha"><label class="campo" for="i-altura"><span>Altura, cm</span><input id="i-altura" data-cp="inicio" type="number" inputmode="decimal" step="any" min="100" max="250" value="${v('i-altura', pf.altura_cm)}" required></label><label class="campo" for="i-nasc"><span>Nascimento</span><input id="i-nasc" type="date" min="1900-01-01" max="${hoje()}" value="${v('i-nasc', pf.data_nascimento)}" required></label></div>${g.CP.avisoBaixa('i-meta-b', baixa)}
         ${perde ? '' : '<p class="nota">Sem peso meta, a dieta fica em manter o peso de hoje. Dá para mudar depois, em Corpo.</p>'}
-        <label class="campo" for="i-sexo"><span>Sexo biológico (entra na fórmula do gasto)</span><select id="i-sexo">${N.linhas('tb_sexo_biologico').map(s => `<option value="${esc(s.sexo_biologico_id)}"${sexo === s.sexo_biologico_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
+        <label class="campo" for="i-sexo"><span>Sexo biológico (entra na fórmula do gasto)</span><select id="i-sexo" required>${sexo ? '' : '<option value="">Escolha</option>'}${N.linhas('tb_sexo_biologico').map(s => `<option value="${esc(s.sexo_biologico_id)}"${sexo === s.sexo_biologico_id ? ' selected' : ''}>${esc(s.nome)}</option>`).join('')}</select></label>
         <details class="dica"${Object.keys(n).some(k => k.indexOf('ri-') === 0 && n[k]) ? ' open' : ''}><summary>Acompanhar dor em alguma região (opcional)</summary><p class="nota">Marque o que costuma incomodar. O app pergunta a nota de dor depois do treino e alivia os exercícios daquela região quando ela sobe.</p>${N.linhas('tb_regiao_corporal').map(r => `<label class="chk" for="ri-${esc(r.regiao_corporal_id)}"><input id="ri-${esc(r.regiao_corporal_id)}" type="checkbox"${n['ri-' + r.regiao_corporal_id] ? ' checked' : ''} data-reg-ini="${esc(r.regiao_corporal_id)}"> ${esc(r.nome)}</label>`).join('')}</details>
         <div class="acoes"><button class="btn pri" type="submit">${novo() ? 'Continuar' : 'Salvar'}</button>${novo() ? '<button type="button" class="btn" data-a="in-depois">Preencher depois</button>' : ''}</div></form>`);
     },
@@ -142,11 +144,11 @@
   const ficha = p => `<p class="nota">${[p.modalidade, quantos(p.dias, 'dia', 'dias'), 'até ' + p.minutos + ' min', NOME_NIVEL[p.nivel]].filter(Boolean).map(esc).join(' · ')}</p>`;
   // O programa nos dias da pessoa; folga[id] é ela ter aceitado os dias com descanso.
   const semana = p => encaixa(p.conteudo, st().r.dias, !!(st().folga || {})[p.id]);
-  // O que precisa ser lido antes de escolher: o cuidado do programa e o mesmo músculo em dias seguidos, com o conserto em um toque.
+  // O que precisa ser lido antes de escolher: o cuidado do programa e o mesmo músculo ou corrida em dias seguidos, com o conserto em um toque.
   function avisos(p) {
-    const c = semana(p), xs = repete(c), dias = diasDe(c), nomes = xs.map(k => ((N.por('tb_grupo_muscular', k) || {}).nome || k).toLowerCase()), com = xs.length ? encaixa(p.conteudo, st().r.dias, true) : null;
+    const c = semana(p), xs = repete(c), dias = diasDe(c), corre = xs.includes('corrida'), nomes = xs.filter(k => k !== 'corrida').map(k => ((N.por('tb_grupo_muscular', k) || {}).nome || k).toLowerCase()), com = xs.length ? encaixa(p.conteudo, st().r.dias, true) : null;
     return (p.cuidado ? `<p class="av">${esc(p.cuidado)}</p>` : '')
-      + (xs.length ? `<p class="av warn">Nos seus dias (${diasTxt(dias)}), você treina ${esc(nomes.length > 3 ? nomes.slice(0, 3).join(', ') + ' e outros' : lista(nomes))} em dias seguidos, sem descanso.</p>${repete(com).length ? '' : `<div class="acoes"><button type="button" class="btn" data-a="in-folga" data-id="${esc(p.id)}">Trocar para ${diasTxt(diasDe(com))}</button></div>`}` : (st().folga || {})[p.id] ? `<p class="nota">Dias do treino: ${diasTxt(dias)}.</p>` : '');
+      + (xs.length ? `<p class="av warn">Nos seus dias (${diasTxt(dias)}), você ${corre ? 'corre' : ''}${corre && nomes.length ? ' e ' : ''}${nomes.length ? 'treina ' + esc(nomes.length > 3 ? nomes.slice(0, 3).join(', ') + ' e outros' : lista(nomes)) : ''} em dias seguidos, sem descanso.${corre ? ' Deixe um dia de folga entre as corridas.' : ''}</p>${repete(com).length ? '' : `<div class="acoes"><button type="button" class="btn" data-a="in-folga" data-id="${esc(p.id)}">Trocar para ${diasTxt(diasDe(com))}</button></div>`}` : (st().folga || {})[p.id] ? `<p class="nota">Dias do treino: ${diasTxt(dias)}.</p>` : '');
   }
   const cartao = (p, extra) => `<button type="button" class="in-op" data-a="in-ver" data-id="${esc(p.id)}"><span class="in-t"><b>${esc(p.nome)}</b>${extra}${ficha(p)}</span>${VAI}</button>`;
   const tela = () => { const e = st(); return TELAS[e.passo](e); };
