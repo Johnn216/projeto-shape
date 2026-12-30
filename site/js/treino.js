@@ -219,10 +219,10 @@
       ${s.concluida_em ? '<p class="nota">A duração já é sem a pausa.</p>' : ''}<div class="acoes"><button class="btn pri" type="submit">Salvar horário</button><button type="button" class="btn" data-a="tr-hora">Cancelar</button></div></form>`;
   }
   function formFim(s) {
-    const u = ui(), esf = u.trEsf || s.esforco_percebido || 7, regs = T.regioes(), dor = id => (N.linhas('tb_registro_dor').find(x => x.regiao_corporal_id === id && x.momento_dor_id === 'pos_treino' && x.data_registro === s.data_sessao) || {}).intensidade || 0;
+    const u = ui(), esf = u.trEsf || s.esforco_percebido || 7;
     return `<form class="card trn-fim" data-form="tr-fim"><h2>Como foi o treino?</h2>
       <div class="campo"><span id="tr-esf-r">Esforço: <output id="tr-esf-o">${esf}</output> de 10</span><div class="nota10" role="group" aria-labelledby="tr-esf-r">${Array.from({length: 10}, (_, k) => `<button type="button" data-a="tr-esf" data-v="${k + 1}" aria-pressed="${esf === k + 1}">${k + 1}</button>`).join('')}</div><small class="nota">1 é passeio, 10 é não sobrar nada.</small></div>
-      ${regs.map(r => { const v = dor(r.regiao_corporal_id); return `<label class="campo" for="f-d-${esc(r.regiao_corporal_id)}"><span>${esc(r.nome)}: dor <output id="f-d-${esc(r.regiao_corporal_id)}-o">${v}</output> de 10</span><input id="f-d-${esc(r.regiao_corporal_id)}" data-reg="${esc(r.regiao_corporal_id)}" type="range" min="0" max="10" step="1" value="${v}"></label>`; }).join('')}
+      ${T.regioes().map(r => A().campoDor('f-d-' + r.regiao_corporal_id, r, r.nome + ': dor', 'pos_treino', s.data_sessao)).join('')}
       <label class="campo" for="tr-nota"><span>Nota do treino (opcional)</span><textarea id="tr-nota" maxlength="600" placeholder="Algo que incomodou, aparelho trocado, como se sentiu">${esc(s.observacao || '')}</textarea></label>
       <div class="acoes"><button class="btn pri" type="submit">Salvar e concluir</button><button type="button" class="btn" data-a="tr-fim-nao">Voltar</button></div></form>`;
   }
@@ -401,7 +401,7 @@
     const e = materializa(cx), s = RT.retomada(e.sessao);
     N.grava('tb_sessao', Object.assign({}, s, {concluida_em: new Date(RT.termino(s)).toISOString(), esforco_percebido: u.trEsf || s.esforco_percebido || 7, observacao: ($('#tr-nota').value || '').trim().slice(0, 600) || null}));
     RT.esquece(s.sessao_id); RT.limpaVariacao(s.sessao_id);
-    f.querySelectorAll('[data-reg]').forEach(el => a.registraDor(el.dataset.reg, 'pos_treino', cx.d, +el.value));
+    a.gravaDores(f, 'pos_treino', cx.d);
     paraCrono(); Object.assign(u, {fim: false, trAberto: null, trSerie: null, trEsf: null, trDesfaz: null, trHora: false, trSessao: s.sessao_id, trAtualiza: RT.mudancas(s.sessao_id) ? s.sessao_id : null});
     paraTimer(); a.render(true); a.main.scrollTop = 0; vibra([30, 60, 30]); a.toast('Treino concluído.');
     return true;

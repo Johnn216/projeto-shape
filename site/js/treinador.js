@@ -423,7 +423,7 @@
       if (!sinal || o.bateu) o.status = indo < 0 && !o.bateu && firme(-1) && o.ritmoPct - folga > f.ritmo_max_pct_semana ? 'rapido' : 'ok';
       else {      // com o déficit no limite, a dieta rende menos que o piso da fase: não se cobra mais do que ela pede, e a oscilação da balança não conta contra
         const e = esperado(data, b, sinal); o.segue = e.segue; o.dieta = e; o.piso = e.pct > 0 ? Math.min(f.ritmo_min_pct_semana, e.pct) : +f.ritmo_min_pct_semana;
-        o.status = pct + folga < o.piso ? (o.diaFase > 14 ? 'lento' : 'comeco') : (pct - folga > f.ritmo_max_pct_semana && firme(sinal) && !o.baixa) ? 'rapido' : 'ok';
+        o.status = pct + folga < o.piso ? (o.diaFase > 14 ? 'lento' : 'comeco') : (pct - folga > f.ritmo_max_pct_semana && firme(sinal) && !o.baixa && !(sinal > 0 && o.abaixo)) ? 'rapido' : 'ok';      // quem está abaixo do peso saudável precisa ganhar: subir depressa não é erro
       }
       const falta = (atual - f.peso_meta_kg) * -sinal;
       if (sinal !== 0 && !o.bateu && falta > 0 && ritmoKg * -sinal > 0.05) o.previsao = addDias(data, Math.round(falta / Math.abs(ritmoKg) * 7));
@@ -495,7 +495,9 @@
     const gt = gasto(data), t = rumo(fase()) < 0 && (gt.base === 'adaptativo' ? gastoAjuste(gt) : gt.tdee); return Math.max(b || 0, t ? t * (1 - R.deficitMaxPct / 100) : 0);
   }
   const meioRitmo = f => (+f.ritmo_min_pct_semana + +f.ritmo_max_pct_semana) / 200;
-  function ajusteCalorias(data) {
+  // Abaixo do peso saudável o app nunca manda comer menos, em nenhuma fase.
+  function ajusteCalorias(data) { const a = contaAjuste(data); return a && a.sugerida < a.atual && peso(data).abaixo ? null : a; }
+  function contaAjuste(data) {
     const f = fase(), p = peso(data), ml = metaLinha('kcal', data); if (!f || !p || !ml) return null;
     if (p.bateu || (semPerder(data) || {}).kcal) return null;      // meta batida ou peso baixo demais: a dieta já está segurada na manutenção e espera a escolha da pessoa
     const atual = +ml.valor, sinal = rumo(f), gt = gasto(data), volta = gt.base === 'balanca' && !sinal && !p.baixa, tmb = basal(p.atual, data), recente = diasEntre(ml.vigente_desde, data) < R.diasEntreAjustes, ruido = Math.max(R.minAjuste, Math.min(R.passoKcal, 2 * (gt.erro || 0)));      // diferença menor que o erro da conta não é motivo para mexer na dieta
