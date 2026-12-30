@@ -98,8 +98,8 @@ test('telas largas: todas as abas em duas colunas a partir de 1360 px, numa só 
     }
     if (n === 2) {
       await vai(pag, 'hoje');
-      const lado = await pag.evaluate(() => { const x = s => document.querySelector(s).getBoundingClientRect().left; return {prontidao: x('#app > .col > .card'), registro: x('#app > .col > .tiles'), cardio: x('#app > .col > form[data-form="cardio"]')}; });
-      assert.ok(lado.registro > lado.prontidao && lado.cardio === lado.registro, `${w}px hoje: o registro do dia fica na coluna da direita`);
+      const lado = await pag.evaluate(() => { const x = s => document.querySelector(s).getBoundingClientRect().left; return {semana: x('#app > .col > .card:has(.semana)'), registro: x('#app > .col > .tiles'), cardio: x('#app > .col > .secs')}; });
+      assert.ok(lado.registro > lado.semana && lado.cardio === lado.registro, `${w}px hoje: o registro do dia fica na coluna da direita`);
       // Treino, Corpo e Dieta têm as próprias duas colunas (.col.grade).
       for (const aba of ['treino', 'corpo', 'dieta']) { await vai(pag, aba); const cg = await colunas(pag); assert.equal(cg.n, 2, `${w}px ${aba}: esperava 2 colunas de cartões`); assert.equal(cg.partidos, 0, `${w}px ${aba}: um cartão foi partido entre as colunas`); }
       await vai(pag, 'plano'); await pag.click('[data-a="ed-abrir"]'); await pag.waitForSelector('#app.editando');
