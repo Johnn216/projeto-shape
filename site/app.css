@@ -40,7 +40,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .lk{font-size:14px;font-weight:600;color:var(--accent-ink)}
 a.lk[href^="#"]{display:inline-flex;align-items:center;min-height:44px}.cab a.lk[href^="#"]{margin:-10px 0}
-main a:not([class]){color:var(--accent-ink)}
+:where(main a:not([class])){color:var(--accent-ink)}
 .nota{font-size:14px;color:var(--muted)}
 .recado .eyebrow{color:var(--accent-ink)}.recado p.txt{white-space:pre-wrap}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--controle);color:var(--muted);white-space:nowrap}
