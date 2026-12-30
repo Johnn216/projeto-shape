@@ -285,6 +285,15 @@
   // Preferências da conta por cima dos padrões do app: campo que a pessoa nunca mudou vem com o padrão.
   const pref = t => { const o = Object.assign({}, S.PREFERENCIAS[t]), r = linhas(t)[0] || {}; Object.keys(r).forEach(c => { if (r[c] != null) o[c] = r[c]; }); return o; };
 
+  // Faz uma conta com as linhas de outra pessoa no lugar das desta conta: o profissional usa as mesmas regras do aluno (decisoes.js).
+  // tabelas: {tabela: [linhas]}. f roda na hora, sem espera no meio. Nada é gravado, e tentar gravar para a conta: as linhas são de outra pessoa.
+  let emprestado = false; const soLeitura = () => { if (emprestado) throw new Error('Os dados do aluno são só para leitura.'); };
+  function com(tabelas, f) {
+    soLeitura(); const c = C, m = memo, novo = {}; ORDEM.forEach(t => { novo[t] = {}; }); DOM.forEach(t => { novo[t] = c[t]; });
+    Object.keys(tabelas || {}).forEach(t => { if (TAB[t]) (tabelas[t] || []).forEach((r, i) => { const k = chave(t, r); novo[t][/undefined/.test(k) || k in novo[t] ? '~' + i : k] = r; }); });      // o banco não manda a chave de toda linha
+    C = novo; memo = {}; emprestado = true; try { return f(); } finally { C = c; memo = m; emprestado = false; }
+  }
+
   // ---------- escrita (otimista: grava no cache e entra na fila) ----------
   let seq = 0;
   // Muitas linhas no mesmo instante adiantam a contagem: cada aba parte da maior que já viu, para a mudança feita depois ter sempre a hora maior.
@@ -310,7 +319,7 @@
   }
   const comCasas = (t, r) => { const cs = CASAS[t]; let n = r; if (cs) Object.keys(cs).forEach(c => { const v = r[c]; if (typeof v !== 'number' || !isFinite(v)) return; const a = Number(Math.round(Math.abs(v) + 'e' + cs[c]) + 'e-' + cs[c]) * (v < 0 ? -1 : 1); if (a === v || isNaN(a)) return; if (n === r) n = Object.assign({}, r); n[c] = a; }); return n; };
   function grava(t, r) {
-    junta(); mexeu = Date.now(); r = comCasas(t, r);
+    soLeitura(); junta(); mexeu = Date.now(); r = comCasas(t, r);
     if (TAB[t] && !r.usuario_id) r.usuario_id = uid;
     const k = chave(t, r), antes = C[t][k], muda = Object.keys(r).filter(c => !antes || !igual(antes[c], r[c]));
     if (t === 'tb_medicao' && antes && muda.includes('valor') && !muda.includes('registrada_em')) { r = Object.assign({}, r, {registrada_em: U.agora()}); muda.push('registrada_em'); }
@@ -320,7 +329,7 @@
     return C[t][k];
   }
   function apaga(t, r, resumo, leva) {
-    junta();
+    soLeitura(); junta();
     const k = chave(t, r); if (!C[t][k]) return;
     const pk = {}; pkDe(t).forEach(c => { pk[c] = C[t][k][c]; });
     // série que aqui está por fazer pode já ter sido feita em outro aparelho: o banco só apaga se ela continuar por fazer
@@ -369,7 +378,7 @@
       if (!p || !p.b || !(c in p.b)) return; const n = Object.assign({}, p, {b: Object.assign({}, p.b)}); delete n.b[c]; if (n.s) { n.s = Object.assign({}, n.s); delete n.s[c]; } poeFila(kp, Object.keys(n.b).length ? n : null); });      // quem esvazia no banco é a exclusão
   }
   // Apaga a linha e tudo que depende dela com um pedido só: o banco leva o resto junto. Devolve quantas linhas saíram, ou false se algo em uso impede.
-  function apagaArvore(t, r) {
+  function apagaArvore(t, r) { soLeitura();
     junta(); const fora = []; let presa = false;
     const alvo = C[t][chave(t, r)], resumo = alvo && resume(ramo(t, alvo));
     (function desce(t2, r2) {
@@ -385,7 +394,7 @@
     return fora.length + 1;
   }
   // Muitas linhas de uma vez, de várias tabelas: [[tabela, linhas], ...]. Tudo ou nada: se não couber no aparelho, desfaz e devolve false.
-  function gravaLote(lotes) {
+  function gravaLote(lotes) { soLeitura();
     junta();
     const antes = [], cabe = () => poeCache() && (modo === 'local' || gravaFila());
     lotes.forEach(([t, rs]) => rs.forEach(r => {
@@ -999,7 +1008,7 @@
   }
   if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); g.addEventListener('focus', aoMudarVista); }
 
-  g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, baixarTudo, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
+  g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, com, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, baixarTudo, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
     ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
     _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; sinc = null; duvidou = false; semFuncaoEm = 0; ameaca = null; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); aviso = false; uid = 'local'; modo = 'local'; meus.clear(); visto = leV().id; }}};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,6 +4,9 @@
 set -e
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+# No sh, "! comando" e "a && b" não param o roteiro com set -e: por isso estas duas.
+semfalha() { if echo "$saida" | grep -q "^FALHA"; then exit 1; fi; }
+diz() { [ "$1" = 0 ] || exit 1; echo "ok     $2"; }
 roda() { u=$1; shift; psql "$u" -v ON_ERROR_STOP=1 -q "$@" > /dev/null; }
 roda "$1" -f testes/replica_local.sql -f migracoes/004_convites.sql -f migracoes/005_senha_provisoria.sql \
   -f testes/replica_dieta.sql -f migracoes/006_dieta_por_alimento.sql -f testes/replica_treino.sql -f testes/replica_agendador.sql
@@ -28,8 +31,8 @@ psql "$1" -At -f testes/impressao.sql > "$tmp/depois12"
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 # Passa só se os nove blocos chegaram ao fim e nenhuma linha falhou.
 [ "$(echo "$saida" | grep -c "RESULTADO:")" = "9" ]
-diff "$tmp/antes12" "$tmp/depois12" && echo "ok     desfazer a 012 deixa o esquema igual ao de antes"
-! echo "$saida" | grep -q "^FALHA"
+n=0; diff "$tmp/antes12" "$tmp/depois12" || n=1; diz $n "desfazer a 012 deixa o esquema igual ao de antes"
+semfalha
 
 # O desfazer: para enquanto houver treino que o banco antigo não aceita, para se algo se perderia, e com a confirmação deixa o esquema igual ao de antes.
 recusa() { if saida=$(psql "$1" -v ON_ERROR_STOP=1 -q -f "$tmp/desfazer.sql" 2>&1); then echo "FALHA desfez sem avisar"; exit 1; fi; echo "$saida" | grep -q "$2" || { echo "FALHA $saida"; exit 1; }; echo "ok     desfazer recusado: $2"; }
@@ -39,7 +42,7 @@ roda "$1" -c "delete from public.tb_sessao where nome = 'Treino livre'"
 recusa "$1" "preferências: 1"
 roda "$1" -c "set shape.perder_dados = 'sim'" -f "$tmp/desfazer.sql"
 psql "$1" -At -f testes/impressao.sql > "$tmp/depois"
-diff "$tmp/antes" "$tmp/depois" && echo "ok     desfazer deixa o esquema igual ao de antes"
+n=0; diff "$tmp/antes" "$tmp/depois" || n=1; diz $n "desfazer deixa o esquema igual ao de antes"
 # E o pacote entra de novo depois de desfeito.
 roda "$1" -1 -f migracoes/007_treino_completo.sql -f migracoes/008_batimentos_e_avisos.sql -f "$tmp/009.sql"
 echo "ok     o pacote entra de novo depois de desfeito"
@@ -48,45 +51,73 @@ echo "ok     o pacote entra de novo depois de desfeito"
 psql "$1" -At -f testes/impressao.sql > "$tmp/antes"
 roda "$1" -1 -f migracoes/010_profissionais.sql -f migracoes/011_excluir_conta.sql
 psql "$1" -At -f testes/impressao.sql > "$tmp/depois"
-diff "$tmp/antes" "$tmp/depois" && echo "ok     010 e 011 não mudam nenhuma tabela, política ou permissão que já existia"
+n=0; diff "$tmp/antes" "$tmp/depois" || n=1; diz $n "010 e 011 não mudam nenhuma tabela, política ou permissão que já existia"
 saida=$(psql "$1" -q -f testes/testes_profissionais.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 echo "$saida" | grep -q "RESULTADO:"
-! echo "$saida" | grep -q "^FALHA"
+semfalha
 roda "$1" -f desfazer/010_profissionais.sql
 psql "$1" -At -c "select count(*) from pg_class where relnamespace = 'privado'::regnamespace and relkind = 'r'" | grep -qx 2
-psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     desfazer a 010 e a 011 volta ao mesmo ponto"
+n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - || n=1; diz $n "desfazer a 010 e a 011 volta ao mesmo ponto"
 roda "$1" -1 -f migracoes/010_profissionais.sql -f migracoes/011_excluir_conta.sql
 echo "ok     a 010 e a 011 entram de novo depois de desfeitas"
 
 # Área do aluno (013), em cima da 010: o mesmo roteiro.
 roda "$1" -1 -f migracoes/013_area_do_aluno.sql
-psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     a 013 não muda nenhuma tabela, política ou permissão que já existia"
+n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - || n=1; diz $n "a 013 não muda nenhuma tabela, política ou permissão que já existia"
 saida=$(psql "$1" -q -f testes/testes_area_do_aluno.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 echo "$saida" | grep -q "RESULTADO:"
-! echo "$saida" | grep -q "^FALHA"
+semfalha
 psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" > "$tmp/perm"
 roda "$1" -f desfazer/013_area_do_aluno.sql
 psql "$1" -At -c "select count(*) from pg_class where relnamespace = 'privado'::regnamespace and relkind = 'r'" | grep -qx 15
 roda "$1" -1 -f migracoes/013_area_do_aluno.sql
-psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" | diff "$tmp/perm" - && echo "ok     a 013 se desfaz e entra de novo"
+n=0; psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" | diff "$tmp/perm" - || n=1; diz $n "a 013 se desfaz e entra de novo"
 # Com ela no lugar, os testes da 010 e da 011 continuam passando.
 saida=$(psql "$1" -q -f testes/testes_profissionais.sql 2>&1 || true)
 echo "$saida" | grep -q "RESULTADO:"
-! echo "$saida" | grep -q "^FALHA" && echo "ok     os testes da 010 e da 011 passam com a 013 no banco"
+semfalha; diz 0 "os testes da 010 e da 011 passam com a 013 no banco"
+
+# Trabalho em conjunto (014), em cima da 010 e da 013: o mesmo roteiro.
+roda "$1" -1 -f migracoes/014_trabalho_em_conjunto.sql
+n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - || n=1; diz $n "a 014 não muda nenhuma tabela, política ou permissão que já existia"
+saida=$(psql "$1" -q -f testes/testes_trabalho_em_conjunto.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:"
+semfalha
+roda "$1" -f desfazer/014_trabalho_em_conjunto.sql
+n=0; psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" | diff "$tmp/perm" - || n=1; diz $n "a 014 se desfaz sem deixar rastro"
+roda "$1" -1 -f migracoes/014_trabalho_em_conjunto.sql
+for t in profissionais area_do_aluno; do saida=$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)
+  echo "$saida" | grep -q "RESULTADO:"
+  semfalha; diz 0 "os testes de $t passam com a 014 no banco"; done
 
 # Modelos e renovação (015), em cima da 010 e da 013: o mesmo roteiro.
 roda "$1" -1 -f migracoes/015_modelos_e_renovacao.sql
-psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     a 015 não muda nenhuma tabela, política ou permissão que já existia"
+n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - || n=1; diz $n "a 015 não muda nenhuma tabela, política ou permissão que já existia"
 saida=$(psql "$1" -q -f testes/testes_modelos.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 echo "$saida" | grep -q "RESULTADO:"
-! echo "$saida" | grep -q "^FALHA"
+semfalha
 roda "$1" -f desfazer/015_modelos_e_renovacao.sql
 psql "$1" -At -c "select count(*) from pg_class where relname = 'tb_modelo_dieta'" | grep -qx 0
 roda "$1" -1 -f migracoes/015_modelos_e_renovacao.sql
 echo "ok     a 015 se desfaz e entra de novo"
+
+# Painéis (017), em cima da 010: o mesmo roteiro.
+roda "$1" -1 -f migracoes/017_paineis.sql
+n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - || n=1; diz $n "a 017 não muda nenhuma tabela, política ou permissão que já existia"
+saida=$(psql "$1" -q -f testes/testes_paineis.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:"
+semfalha
+roda "$1" -f desfazer/017_paineis.sql
+n=0; psql "$1" -At -c "select count(*) from pg_class where relname = 'tb_decisao' union all select count(*) from pg_trigger where tgname = 'tg_esquece_decisoes' union all select count(*) from pg_proc where proname in ('fn_prof_painel', 'fn_prof_decidir', 'fn_prescricao_ajustar', 'fn_esquece_decisoes', 'fn_pausas')" | grep -qv '^0$' && n=1; diz $n "a 017 se desfaz sem deixar rastro"
+roda "$1" -1 -f migracoes/017_paineis.sql
+for t in profissionais area_do_aluno trabalho_em_conjunto modelos; do saida=$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)
+  echo "$saida" | grep -q "RESULTADO:"
+  semfalha; diz 0 "os testes de $t passam com a 017 no banco"; done
 
 # A 012 fica no fim, para a bancada já ter o banco completo.
 roda "$1" -1 -f migracoes/012_mudancas.sql

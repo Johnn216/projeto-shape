@@ -8,14 +8,14 @@
   const VOLTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', VAI = '<svg class="pf-vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   const REDE = /Sem conexão/, NEGADO = /não tem acesso/i, quantos = (n, a, b) => n + ' ' + (n === 1 ? a : b), primeiro = n => String(n || 'Profissional').trim().split(/\s+/)[0];
   const b = (a, txt, o) => `<button type="button" class="btn${o && o.pri ? ' pri' : ''}${o && o.sm ? ' sm' : ''}${o && o.perigo ? ' perigo' : ''}" data-a="al-${a}"${o && o.at ? ' ' + o.at : ''}${o && o.off ? ' disabled' : ''}>${txt}</button>`;
-  const lista = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
+  const lista = EQ.lista;
 
   // ---------- termo ----------
   // RASCUNHO: escrito para o app funcionar, sem revisão de advogado. Mudou o texto, muda a versão: ela vai para o banco junto com cada aceite.
-  const TERMO = {versao: 'rascunho-1',
+  const TERMO = {versao: 'rascunho-2',
     pontos: q => [`${q} vê só o que você ligar acima. Você muda ou desliga quando quiser, e vale na hora.`, 'Dor, sono, peso e a ficha são dados de saúde. Eles servem só para montar e acompanhar o seu treino e a sua dieta.', 'O app anota cada acesso, e você vê quem olhou o quê.', 'O app não confere formação nem registro de ninguém, e não substitui consulta médica.'],
     texto: q => [
-      ['Quem recebe os seus dados', `${q}, e só as partes que você liberar nesta tela. Outra pessoa só entra na sua equipe com outro convite, que você também precisa aceitar.`],
+      ['Quem recebe os seus dados', `${q}, e só as partes que você liberar nesta tela. Outra pessoa só entra na sua equipe com outro convite, que você também precisa aceitar. Se duas pessoas te acompanharem e você ligar “Conversar na equipe” para as duas, uma fica sabendo da outra e de quando ela muda o seu treino ou a sua dieta.`],
       ['Para que servem', 'Montar, ajustar e acompanhar o seu treino e a sua dieta. Quem recebe não pode usar para outra coisa nem passar adiante.'],
       ['Dados de saúde', 'Peso, medidas, dor, sono, batimentos, alergias e o que você contar na ficha são dados sensíveis pela Lei Geral de Proteção de Dados. Por isso o app pede uma autorização só para eles, na segunda caixa abaixo.'],
       ['Onde ficam', 'No banco de dados do app, num servidor nos Estados Unidos. Quem administra o app tem acesso técnico a esse banco, para manter o serviço funcionando.'],
@@ -89,8 +89,11 @@
     const segue = () => { poe(C, null); if (!T.perfil() && g.PF.ativo()) app().E.ui.pfInicio = true; e.nome = e.c.nome; e.vistas = e.perms.slice(); return le().then(() => { e.ocupado = false; if (T.perfil()) return abreFicha(); e.passo = 'numeros'; g.IN.numeros(depoisDosNumeros); pinta(true); }); };
     // A resposta pode se perder na volta: antes de dizer que não valeu, confere se o vínculo já nasceu.
     const duvida = msg => le().then(() => { if (ativos().some(p => !antes.includes(p.vinculo_id))) return segue(); e.ocupado = false; if (msg) e.falta = msg; else { e.morto = true; poe(C, null); } app().render(true); });
-    pede('fn_convite_aceitar', {p_codigo: e.codigo, p_permissoes: e.perms, p_termo: TERMO.versao, p_maior_de_idade: true}).then(v => v ? segue() : duvida(null), x => REDE.test(x.message) ? (e.ocupado = false, e.falta = x.message, app().render(true)) : duvida(x.message));
+    pede(passa(e).length ? 'fn_convite_aceitar_passando' : 'fn_convite_aceitar', {p_codigo: e.codigo, p_permissoes: e.perms, p_termo: TERMO.versao, p_maior_de_idade: true}).then(v => v ? segue() : duvida(null), x => REDE.test(x.message) ? (e.ocupado = false, e.falta = x.message, app().render(true)) : duvida(x.message));
   }
+  // O que já tem quem monte e passaria para a pessoa nova: só uma monta o treino, e só uma monta a dieta.
+  const passa = e => ['treino', 'dieta'].map(t => ({t, de: quem(t + '.prescrever')})).filter(x => x.de && e.perms.includes(x.t + '.prescrever'));
+  const avisoPassa = (e, q) => { const xs = passa(e); if (!xs.length) return ''; const o = {treino: 'o treino', dieta: 'a dieta'}, des = Array.from(new Set(xs.map(x => x.de))); return `<p class="av warn" id="al-passa">Hoje ${xs.map(x => `quem monta ${o[x.t]} é ${esc(primeiro(x.de))}`).join(', e ')}. Se aceitar assim, passa a ser ${q}. ${esc(lista(des.map(primeiro)))} ${des.length > 1 ? 'continuam' : 'continua'} na sua equipe com o resto que você liberou. Para não trocar, desligue ${lista(xs.map(x => x.t === 'dieta' ? '“Montar a dieta”' : '“Montar o treino”'))} acima.</p>`; };
   function depoisDosNumeros() { abreFicha(); }
   // Só pergunta as partes que alguém vai ver e que ainda estão em branco.
   function abreFicha() {
@@ -121,7 +124,7 @@
         <div class="al-perms">${ped.map(p => liga(p, e.perms.includes(p.id), 'perm-convite')).join('')}</div>${opc.length ? `<details class="dica"${opc.some(p => e.perms.includes(p.id)) ? ' open' : ''}><summary>Não pediu, mas dá para liberar</summary><div class="al-perms">${opc.map(p => liga(p, e.perms.includes(p.id), 'perm-convite')).join('')}</div></details>` : ''}</section>
       <section class="card" id="al-termo"><h2>Antes de aceitar</h2><ul class="al-pontos">${TERMO.pontos(esc(q)).map(x => `<li>${x}</li>`).join('')}</ul><details class="dica"><summary>Ler o termo completo</summary>${TERMO.texto(esc(c.nome)).map(x => `<h3 class="rot">${x[0]}</h3><p>${x[1]}</p>`).join('')}<p class="nota">Versão ${TERMO.versao}.</p></details>
         <label class="chk" for="al-leu"><input id="al-leu" type="checkbox" data-al="leu"${e.leu ? ' checked' : ''}> <span>Li e autorizo ${esc(q)} a usar os itens que liguei, inclusive dados de saúde.</span></label><label class="chk" for="al-idade"><input id="al-idade" type="checkbox" data-al="idade"${e.idade ? ' checked' : ''}> <span>Tenho 18 anos ou mais.</span></label>
-        <p class="av bad" role="alert"${e.falta ? '' : ' hidden'}>${esc(e.falta || '')}</p><div class="acoes">${b('aceita', e.ocupado ? 'Aceitando' : 'Aceitar', {pri: 1, off: e.ocupado})}${b('convite-nao', 'Agora não')}</div></section>`);
+        ${avisoPassa(e, esc(q))}<p class="av bad" role="alert"${e.falta ? '' : ' hidden'}>${esc(e.falta || '')}</p><div class="acoes">${b('aceita', e.ocupado ? 'Aceitando' : 'Aceitar', {pri: 1, off: e.ocupado})}${b('convite-nao', 'Agora não')}</div></section>`);
   }
   const aviso = r => EQ.alerta(r) ? '<p class="av warn">Com um sinal desses, fale com um médico antes de começar ou de aumentar a carga. Conte também a quem monta o seu treino.</p>' : '';
   // "Não como" mora nas preferências da dieta da conta: o cardápio do app e o do profissional partem da mesma lista.
@@ -134,7 +137,7 @@
   }
   function tFim(e) {
     const q = esc(primeiro(e.nome)), t = e.vistas.includes('treino.prescrever'), f = e.vistas.includes('dieta.prescrever'), oque = t && f ? 'o seu treino e a sua dieta' : f ? 'a sua dieta' : t ? 'o seu treino' : null;
-    return moldura('Tudo certo', oque ? 'Agora é com ' + q : 'Vocês estão conectados', oque ? `${q} já pode montar ${oque}. Quando publicar, aparece em Hoje, e você decide quando aplicar.` : `${q} já vê o que você liberou.`, `<div class="acoes in-fim">${b('hoje', 'Ir para o app', {pri: 1})}${!t && g.IN.semTreino() ? b('achar', 'Achar meu programa') : ''}${b('equipe', 'Ver minha equipe')}</div>`);
+    return moldura('Tudo certo', oque ? 'Agora é com ' + q : 'Vocês estão conectados', oque ? `${q} já pode montar ${oque}. Quando publicar, aparece em Hoje, e você decide quando aplicar.` : `${q} já vê o que você liberou.`, `${cJunto()}<div class="acoes in-fim">${b('hoje', 'Ir para o app', {pri: 1})}${!t && g.IN.semTreino() ? b('achar', 'Achar meu programa') : ''}${b('equipe', 'Ver minha equipe')}</div>`);
   }
 
   // ---------- cartões nas outras telas ----------
@@ -161,6 +164,20 @@
     return xs.length ? `<section class="card" id="al-aj"><h2>Sua equipe</h2><p>${esc(lista(xs.map(p => p.nome)))} ${xs.length === 1 ? 'acompanha' : 'acompanham'} você.</p><p class="nota">Veja o que cada pessoa pode ver, mude ou encerre quando quiser.</p><div class="acoes"><a class="btn" href="#equipe">Abrir minha equipe</a></div></section>` : `<section class="card" id="al-aj"><h2>Tem um convite?</h2><p class="nota">Quem cuida do seu treino ou da sua dieta manda um código. Você escolhe o que a pessoa pode ver.</p>${formCodigo()}</section>`;
   }
 
+  // ---------- duas pessoas na equipe ----------
+  // Oferece, num toque, o que falta para uma ver o que a outra monta. Diz item por item o que liga; nada liga sozinho.
+  const J = 'ps2:equipe:junto:', chaveJ = xs => xs.map(x => x.p.vinculo_id + ':' + x.falta.map(y => y.id)).sort().join();
+  function cJunto() {
+    const u = ui(), xs = EQ.falta(ativos()); if (!xs.length || guardado(J + N.uid) === chaveJ(xs)) return ''; const ns = lista(ativos().map(p => esc(primeiro(p.nome))));
+    return `<section class="card" id="al-junto"><h2>Deixar a equipe trabalhar junto</h2><p>${ns} cuidam de você. Para um ajustar pelo que o outro muda, falta liberar:</p><ul class="al-pontos">${xs.map(x => x.falta.map(y => `<li><b>${esc(primeiro(x.p.nome))}: ${esc(y.nome.toLowerCase())}.</b> <span class="nota">${esc(y.descricao)}</span></li>`).join('')).join('')}</ul><p class="nota">Você desliga quando quiser, na página de cada pessoa.</p>${u.erroJ ? `<p class="av bad" role="alert">${esc(u.erroJ)}</p>` : ''}<div class="acoes">${b('junto', u.ligando ? 'Liberando' : 'Liberar', {pri: 1, off: u.ligando})}${b('junto-nao', 'Agora não')}</div></section>`;
+  }
+  function junta() {
+    const u = ui(), c = conta; if (u.ligando) return; u.ligando = true; u.erroJ = null; const xs = EQ.falta(ativos()); app().render(true);
+    const fim = () => { u.ligando = false; app().render(true); };
+    filaP = filaP.then(() => xs.reduce((q, x) => q.then(() => c === conta && pede('fn_vinculo_permissoes', {p_vinculo: x.p.vinculo_id, p_permissoes: Array.from(new Set(ligadas(x.p).concat(x.falta.map(y => y.id)))), p_termo: TERMO.versao})), Promise.resolve()))
+      .then(() => { if (c !== conta) return; return le().then(() => { fim(); toast('Pronto. Agora um vê o que o outro monta.'); }); }, e => { if (c !== conta) return; u.erroJ = REDE.test(e.message) ? 'Sem conexão: a mudança pode não ter valido. Tente de novo.' : e.message; return le().then(fim); });
+  }
+
   // ---------- minha equipe ----------
   const pinta = alto => { const A = app(); A.render(!!alto); if (alto) { A.main.scrollTop = 0; const h = $('.al h1'); if (h) h.focus({preventScroll: true}); } }, naTela = () => app().E.tab === 'equipe';
   function vai(tela, o) { const E = app().E; Object.assign(ui(), {tela, erro: null, sair: false, conf: null}, o); E.tab = 'equipe'; try { if (location.hash !== '#equipe') location.hash = 'equipe'; } catch (e) { /* segue sem o endereço */ } pinta(true); }
@@ -176,7 +193,7 @@
   function inicio() {
     const u = ui(), xs = ativos(), fim = conta.profs.filter(p => p.encerrado_em), ps = u.presc || [], n = u.todas ? 100 : 4, partes = EQ.partes(liberadas()), f = u.ficha && u.ficha.respostas;
     return `<div class="col in al">${topo('Minha equipe', null, xs.length ? '' : 'Ninguém acompanha você agora.')}${u.erroL ? `<p class="av" role="status">${esc(u.erroL)} <button type="button" class="lkb" data-a="al-rele">Atualizar</button></p>` : ''}
-      ${xs.length ? `<section class="card"><ul class="pf-l">${xs.map(p => `<li><button type="button" class="pf-al" data-a="al-prof" data-id="${esc(p.vinculo_id)}"><span class="pf-av" aria-hidden="true">${esc(primeiro(p.nome).charAt(0).toUpperCase())}</span><span class="pf-quem"><b>${esc(p.nome)}</b><span class="nota">${papelTxt(p)} · ${quantos(ligadas(p).length, 'item liberado', 'itens liberados')}</span></span>${VAI}</button></li>`).join('')}</ul></section>
+      ${xs.length ? `<section class="card"><ul class="pf-l">${xs.map(p => `<li><button type="button" class="pf-al" data-a="al-prof" data-id="${esc(p.vinculo_id)}"><span class="pf-av" aria-hidden="true">${esc(primeiro(p.nome).charAt(0).toUpperCase())}</span><span class="pf-quem"><b>${esc(p.nome)}</b><span class="nota">${papelTxt(p)} · ${quantos(ligadas(p).length, 'item liberado', 'itens liberados')}</span></span>${VAI}</button></li>`).join('')}</ul></section>${cJunto()}
       <section class="card"><div class="cab"><h2>Recados</h2>${conta.nov.recados ? `<span class="pill warn">${conta.nov.recados} ${conta.nov.recados === 1 ? 'novo' : 'novos'}</span>` : ''}</div><p class="nota">${com('equipe.conversar').length ? 'Conversa com ' + esc(lista(com('equipe.conversar').map(p => primeiro(p.nome)))) + '.' : 'Ninguém lê seus recados ainda: ligue “Conversar na equipe” na página da pessoa.'}</p><div class="acoes">${b('recados', 'Abrir recados')}</div></section>` : ''}
       ${ps.length ? `<section class="card"><h2>Treinos e dietas recebidos</h2><ul class="pf-l">${ps.slice(0, n).map(linhaP).join('')}</ul>${ps.length > n ? `<div class="acoes">${b('todas', 'Ver os ' + ps.length, {sm: 1})}</div>` : ''}</section>` : u.presc === undefined && !u.erroL ? '<p class="nota" role="status">Buscando o que você recebeu.</p>' : ''}
       ${partes.length || f ? `<section class="card" id="al-fi"><h2>Sua ficha</h2>${f && !EQ.vazia(f) ? `<p class="nota">Preenchida em ${fmtData(PR.diaDe(u.ficha.atualizada_em))}. ${xs.length ? 'Cada pessoa vê só a parte que você liberou.' : 'Ninguém vê agora.'}</p><details class="dica"><summary>Ver o que está nela</summary>${EQ.mostra(f)}</details><div class="acoes">${partes.length ? b('ficha', 'Atualizar') : ''}${b('ficha-apaga', u.conf === 'ficha' ? 'Toque de novo para apagar' : 'Apagar', {perigo: 1})}</div>` : `<p class="nota">Conta o ponto de partida para quem monta: ${lista(partes.map(p => p.nome.toLowerCase()))}.</p><div class="acoes">${b('ficha', 'Preencher', {pri: 1})}</div>`}</section>` : ''}
@@ -291,6 +308,8 @@
       case 'rele': carrega(true); return true;
       case 'todas': u.todas = true; app().render(true); return true;
       case 'prof': vai('prof', {id: ds.id, acessos: undefined, lendoAc: false, maisAc: false}); return true;
+      case 'junto': junta(); return true;
+      case 'junto-nao': poe(J + N.uid, chaveJ(EQ.falta(ativos()))); app().render(true); return true;
       case 'mais-ac': u.maisAc = true; app().render(true); return true;
       case 'perm': mudaPerm(ds.p); return true;
       case 'sair': u.sair = true; app().render(true); foca('[data-a="al-fica"]'); { const x = $('[data-a="al-fica"]'); if (x) x.scrollIntoView({block: 'center'}); } return true;

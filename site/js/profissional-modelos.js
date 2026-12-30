@@ -91,7 +91,7 @@
     pronto.then(() => { if (u.id !== aid || u.tela !== 'abrindo') return; const q = primeiro((g.PF.aluno() || {}).nome); u.tela = 'aluno'; if (!u.presc) { pinta(true); return toast('Não deu para abrir. Tente de novo.'); }
       if (g.PF.rascunhoDe(m.tipo)) { pinta(true); return toast(q + ' já tem um rascunho. Continue ou apague antes.'); } if (m.tipo === 'dieta') abreDieta(m.id); else g.PF.parteDe('modelo', m.id); });
   }
-  const abrindo = () => { const a = g.PF.aluno(); return `<div class="col pf">${g.PF.topo(a ? a.nome : 'Aluno', 'mod-volta')}<p class="nota pf-espera" role="status">Preparando o modelo.</p></div>`; };
+  const abrindo = () => { const a = g.PF.aluno(); return `<div class="col pf">${g.PF.topo(a ? a.nome : 'Aluno', 'mod-volta')}<p class="nota pf-espera" role="status">${g.PN.abrindo() ? 'Abrindo a sugestão.' : 'Preparando o modelo.'}</p></div>`; };
   // Por onde começar a dieta. Só aparece para quem já tem modelo; sem nenhum, o editor abre direto.
   function comecoDieta() {
     const a = g.PF.aluno(), ant = g.PF.publicadaDe('dieta'), op = (de, id, nome, sub) => `<div class="pt-l"><button type="button" class="pt-a" data-a="pf-mod-parte" data-de="${de}" data-id="${esc(id)}"><b>${esc(nome)}</b><span class="nota">${esc(sub)}</span></button></div>`;
@@ -116,8 +116,8 @@
 
   // ---------- abas e ações ----------
   function abas() {
-    const u = ui(), n = vencimentos(u.alunos, hoje()).filter(x => x.n <= PR.LIM.vence).length, xs = [['alunos', 'Alunos'], ['vence', 'Vencimentos' + (n ? ` <span class="pf-n" aria-label="${n} para olhar">${n}</span>` : '')], ['modelos', 'Modelos']];
-    return `<div class="seg pf-abas" role="group" aria-label="O que ver">${xs.map(x => `<button type="button" data-a="pf-aba" data-p="${x[0]}" aria-pressed="${(u.aba || 'alunos') === x[0]}">${x[1]}</button>`).join('')}</div>`;
+    const u = ui(), n = vencimentos(u.alunos, hoje()).filter(x => x.n <= PR.LIM.vence).length, pn = g.PN.existe(), xs = (pn ? [['painel', 'Painel']] : []).concat([['alunos', 'Alunos'], ['vence', (pn ? 'Prazos' : 'Vencimentos') + (n ? ` <span class="pf-n" aria-label="${n} para olhar">${n}</span>` : '')], ['modelos', 'Modelos']]);
+    return `<div class="seg pf-abas" role="group" aria-label="O que ver">${xs.map(x => `<button type="button" data-a="pf-aba" data-p="${x[0]}" aria-pressed="${g.PN.aba() === x[0]}">${x[1]}</button>`).join('')}</div>`;
   }
   const corpo = () => ui().aba === 'vence' ? abaVence() : abaModelos();
   const tela = t => t === 'modelo' ? telaModelo() : t === 'abrindo' ? abrindo() : comecoDieta();
@@ -142,5 +142,5 @@
     if (m.tipo === 'treino') { const r = N.por('tb_plano_guardado', m.id); N.grava('tb_plano_guardado', Object.assign({}, r, {nome, conteudo: Object.assign({}, r.conteudo, {nome}), atualizado_em: U.agora()})); toast('Nome salvo.'); app().render(true); return true; }
     gravaDieta(m.id, nome, m.conteudo).then(() => { toast('Nome salvo.'); app().render(true); }, e => { app().render(true); toast(e.message); }); return true;
   }
-  g.PM = {LIM, novoPrazo, vencimentos, encaixa, nomeSem, carrega, temDietas: () => dietas().length > 0, podeGuardar: t => t === 'treino' ? PL.temGuardados() : temBanco(), abas, corpo, tela, botaoRenova, acao, enviar};
+  g.PM = {LIM, novoPrazo, vencimentos, encaixa, nomeSem, carrega, temDietas: () => dietas().length > 0, podeRenovar: temBanco, podeGuardar: t => t === 'treino' ? PL.temGuardados() : temBanco(), abas, corpo, tela, botaoRenova, acao, enviar};
 })(typeof window !== 'undefined' ? window : globalThis);
