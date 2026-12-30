@@ -222,14 +222,14 @@
     return `<ol class="ge-sem">${Array.from({length: c.total}, (_, i) => { const s = i + 1, leve = s === c.leve; return `<li class="${s < c.semana ? 'foi' : s === c.semana ? 'at' : ''}${leve ? ' leve' : ''}"${s === c.semana ? ' aria-current="step"' : ''}><span>S${s}</span><b>${leve ? 'leve' : T.sobraDaSemana(c.linha, s)}</b></li>`; }).join('')}</ol>`;
   }
   function cartaoCiclo() {
-    if (!T.temCiclo()) return ''; const h = hoje(), c = T.ciclo(h), ab = T.cicloAberto(), futuro = ab && ab.data_inicio > h ? ab : null, on = c && !c.acabou, ult = ab || {}, n = ui().geSem || ult.semanas || 5;
+    if (!T.temCiclo()) return ''; const h = hoje(), c = T.ciclo(h), ab = T.cicloAberto(), futuro = ab && ab.data_inicio > h ? ab : null, on = c && !c.acabou, n = ui().geSem || T.tamanhoDoProximo(ab);
     const comeca = `<div class="linha"><label class="campo" for="ge-sem"><span>Tamanho</span><select id="ge-sem" data-ge="semanas">${uniq(SEMANAS.concat(+n)).sort((a, b) => a - b).map(x => `<option value="${x}"${x === +n ? ' selected' : ''}>${semanasTxt(x)}</option>`).join('')}</select></label><button type="button" class="btn pri" data-a="ge-comeca">Começar</button></div>`;
     const dl = on && c.leve ? addDias(U.segundaDe(h), (c.leve - c.semana) * 7) : null;
     return `<section class="card" id="ge-ciclo"><div class="cab"><h2>Ciclo de semanas</h2>${on ? `<span class="nota">semana ${c.semana} de ${c.total}</span>` : ''}</div>
       ${on ? `${faixaCiclo(c)}<p>${c.deload ? 'Semana leve: metade das séries, mesma carga e ' + c.rir + ' de sobra.' : 'Nesta semana, pare cada série com ' + c.rir + (c.rir === 1 ? ' repetição' : ' repetições') + ' de sobra. A semana leve começa em ' + fmtData(dl) + '.'}</p>
         <div class="acoes">${c.linha.semanas_adiadas < T.R.adiaMax ? '<button type="button" class="btn sm" data-a="ge-adia">Adiar a semana leve</button>' : ''}${c.deload ? '<button type="button" class="btn sm" data-a="ge-pula">Pular a semana leve</button>' : ''}<button type="button" class="btn sm" data-a="ge-encerra">Encerrar o ciclo</button></div>`
       : futuro ? `<p>Começa na segunda, ${fmtData(futuro.data_inicio)}, com ${semanasTxt(futuro.semanas)}.</p><div class="acoes"><button type="button" class="btn sm" data-a="ge-encerra">Cancelar</button></div>`
-      : `<p class="nota">${c ? 'O ciclo de ' + c.total + ' semanas fechou. ' : ''}A cada semana sobra menos repetição no fim da série, e a última é leve, para recuperar. O treino do dia já vem ajustado.</p>${comeca}`}</section>`;
+      : `<p class="nota">${c ? (c.linha.semanas === T.tamanhoDoProximo(c.linha) ? 'O ciclo de ' + c.total + ' semanas fechou. ' : 'A semana leve terminou. ') : ''}A cada semana sobra menos repetição no fim da série, e a última é leve, para recuperar. O treino do dia já vem ajustado.</p>${comeca}`}</section>`;
   }
   function cartaoVariar() {
     if (!temPref()) return ''; const p = pref(), rec = p.exercicios_recusados, V = [['manter', 'Manter os mesmos'], ['por_ciclo', 'Trocar a cada ciclo'], ['toda_semana', 'Variar toda semana']];
@@ -268,7 +268,7 @@
         if (k === 'lugar') r.equipamentos = LUGAR[+v][1].slice(); else if (Array.isArray(r[k])) { r[k] = r[k].includes(v) ? r[k].filter(x => x !== v) : r[k].concat(v); if (k === 'musculos_foco') r[k] = r[k].slice(-FOCOS); if (k === 'equipamentos' && r[k].length > 1) r[k] = r[k].filter(x => x !== 'peso_corporal'); } else r[k] = /^\d+$/.test(v) ? +v : v;
         a.render(true); const el = document.querySelector(`.ge [data-k="${k}"][data-v="${v}"]`); if (el) el.focus({preventScroll: true}); return true; }
       case 'ge-monta': { if (temPref()) gravaPref(r); const m = monta(r, h); if (!m.treinos.length) { a.toast('Com estas respostas não sobrou nenhum exercício. Marque mais equipamentos.'); return true; } u.ge = null; g.ED.abreRascunho({nome: m.nome, treinos: m.treinos}, {aviso: avisoDe(r, m)}); return true; }
-      case 'ge-comeca': { const c = T.comecaCiclo(h, +(u.geSem || (T.cicloAberto() || {}).semanas || 5)); return fica(c.data_inicio > h ? 'O ciclo começa na segunda, ' + fmtData(c.data_inicio) + '.' : 'Ciclo valendo desde segunda.'); }
+      case 'ge-comeca': { const c = T.comecaCiclo(h, +(u.geSem || T.tamanhoDoProximo(T.cicloAberto()))); return fica(c.data_inicio > h ? 'O ciclo começa na segunda, ' + fmtData(c.data_inicio) + '.' : 'Ciclo valendo desde segunda.'); }
       case 'ge-adia': T.adiaDeload(h); return fica('Semana leve adiada em uma semana.');
       case 'ge-pula': T.pulaDeload(h); return fica('Semana leve pulada: um ciclo novo começou nesta semana.');
       case 'ge-encerra': T.encerraCiclo(h); return fica('Ciclo encerrado. A sobra volta a ser a da rotina.');

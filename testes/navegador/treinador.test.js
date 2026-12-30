@@ -229,3 +229,10 @@ test('rodada 5: Cancelar interrompe "Passar para manutenção" que ainda espera 
   assert.equal(await p.evaluate(() => window.T.fase().tipo_fase_id), 'cutting'); assert.equal(await p.evaluate(() => window.N.pendentes()), 0); assert.deepEqual(abertas(), ['cutting 76']);
   nuvem.demora = null; await p.click('[data-a=cp-manter]'); await aviso(p, /Manutenção valendo/); await calmo(p); assert.deepEqual(abertas(), ['manutencao 76']); await fim();
 });
+
+test('13L2: na coluna "Última", a série que não foi feita naquele dia fica vazia, sem a carga de um treino mais antigo', async () => {
+  const {pag, aba, redesenha, fim} = await abre(); await feito(pag, 14); await feito(pag, 7);
+  await pag.evaluate(() => { const {N, T} = window, velho = N.U.addDias(N.U.hoje(), -14); N.linhas('tb_sessao').forEach(s => T.exDaSessao(s.sessao_id).forEach(se => { const xs = T.seriesDe(se.sessao_exercicio_id); xs.forEach((x, k) => N.grava('tb_serie', Object.assign({}, x, s.data_sessao === velho || k < xs.length - 1 ? {carga_kg: 30 + 10 * k} : {carga_kg: null, repeticoes: null, rir: null, concluida_em: null}))); })); });
+  await redesenha(); await aba('treino'); const linhas = await pag.locator('.exr.aberto .sr-l .u').allTextContents(), n = linhas.length; assert.ok(n >= 2, linhas.join('|'));
+  linhas.slice(0, -1).forEach(x => assert.notEqual(x.trim(), '')); assert.equal(linhas[n - 1].trim(), '', 'a última não foi feita naquele dia'); await fim();
+});
