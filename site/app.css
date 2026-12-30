@@ -195,3 +195,34 @@ header.topo .nuvem{margin-left:auto}
 @media (max-width:380px){.edx-g{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .sair-q{display:grid;gap:10px}
 .rec-l{margin:0;padding:0;list-style:none}
+
+/* seções que abrem no toque (AJ.secao) e palavras explicadas (AJ.termo) */
+.secs{padding:4px 14px;gap:0}
+.secs>h2.rot{font:700 12px/1.3 var(--body);letter-spacing:.08em;color:var(--muted);padding:12px 0 6px;margin:0}
+.sec{border-top:1px solid var(--line);min-width:0}
+.secs>.sec:first-child{border-top:0}
+.sec>summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 0;cursor:pointer;list-style:none}
+.sec>summary::-webkit-details-marker{display:none}
+.sec>summary .g{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.sec>summary b{font-weight:700;overflow-wrap:anywhere}
+.sec-v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec[open]>summary .sec-v{white-space:normal}
+.sec-i{flex:none;width:20px;height:20px;fill:none;stroke:var(--muted);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.sec[open]>summary .sec-i{transform:rotate(180deg)}
+.sec-c{display:flex;flex-direction:column;gap:12px;padding:4px 0 16px;min-width:0}
+/* o cartão que mora numa seção perde a moldura e o título, que já está na linha */
+.sec:not(.solta)>.sec-c>.card{border:0;border-radius:0;padding:0;background:none}
+.sec:not(.solta)>.sec-c>.card>h2:first-child,.sec:not(.solta)>.sec-c>.card>.cab:first-child>h2{display:none}
+.sec form[data-form=metas],.sec-c>div:not([class]){display:flex;flex-direction:column;gap:12px}
+.sec-c>.card>.cab:has(>h2:only-child){display:none}
+.sec .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.sec .tile{padding:10px}.sec .tile input{font-size:28px}
+.sec a.lk{align-self:flex-start}
+.tile-p{font-size:13px;color:var(--muted);margin-top:4px}.tile-p b{color:var(--ink)}
+.termo{padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer;position:relative}
+.termo::after{content:"";position:absolute;inset:-13px -6px}
+#termo{width:min(420px,calc(100vw - 32px));padding:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink)}
+#termo::backdrop{background:rgb(0 0 0/.5)}
+#termo>div{display:flex;flex-direction:column;gap:12px;padding:20px}
+#termo h2{font:800 26px/1 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.termos{margin:0}.termos dt{font-weight:700}.termos dd{margin:2px 0 12px;font-size:15px;color:var(--muted)}
+@media (hover:hover){.sec>summary:hover b{color:var(--accent-ink)}}

@@ -21,6 +21,50 @@
   // Linha com texto à esquerda e qualquer controle à direita (já em HTML).
   function linha(rotulo, nota, controle) { return '<div class="aj-linha"><span class="g"><b>' + esc(rotulo) + '</b>' + (nota ? '<small class="nota">' + esc(nota) + '</small>' : '') + '</span>' + (controle || '') + '</div>'; }
 
+  // ---------- seções que abrem no toque (Hoje, Plano e Ajustes) ----------
+  // Fechada, a linha já diz o valor de agora. o = {id, titulo, valor, corpo, antes, fica, solta}.
+  // fica: a escolha de deixar aberta vale também na próxima visita (guardada no aparelho, com a conta na chave). solta: o que está dentro continua como cartões separados.
+  var SETA = '<svg class="sec-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>', FICA = {};
+  var telaUi = function () { return (window.__app && window.__app.E.ui) || {}; }, chaveSec = function () { return 'ps2:secoes:' + window.N.uid; };
+  function lembradas() { try { return JSON.parse(localStorage.getItem(chaveSec()) || '[]'); } catch (e) { return []; } }
+  function aberta(o) { var u = telaUi().sec || {}; if (o.id in u) return u[o.id]; return !!o.fica && lembradas().indexOf(o.id) >= 0; }
+  function secao(o) {
+    if (!o.corpo) return ''; if (o.fica) FICA[o.id] = true;
+    return '<details class="sec' + (o.solta ? ' solta' : '') + '" data-sec="' + esc(o.id) + '"' + (aberta(o) ? ' open' : '') + '><summary>' + (o.antes || '') + '<span class="g"><b>' + esc(o.titulo) + '</b><span class="nota sec-v">' + esc(o.valor || '') + '</span></span>' + SETA + '</summary><div class="sec-c">' + o.corpo + '</div></details>';
+  }
+  // Várias seções num cartão só. As vazias somem, e um grupo sem nenhuma não aparece.
+  function grupo(rotulo, xs) { var ys = xs.filter(Boolean); return ys.length ? '<div class="card secs">' + (rotulo ? '<h2 class="rot">' + esc(rotulo) + '</h2>' : '') + ys.join('') + '</div>' : ''; }
+  function valorDe(id, txt) { var el = document.querySelector('[data-sec="' + id + '"] .sec-v'); if (el) el.textContent = txt; }
+  document.addEventListener('toggle', function (ev) {
+    var el = ev.target, id = el && el.matches && el.matches('details.sec') && el.dataset.sec, u; if (!id || !window.__app) return;
+    u = telaUi(); (u.sec = u.sec || {})[id] = el.open; if (!FICA[id]) return;
+    var xs = lembradas().filter(function (x) { return x !== id; }); if (el.open) xs.push(id); try { localStorage.setItem(chaveSec(), JSON.stringify(xs)); } catch (e) { /* sem espaço: vale só até fechar */ }
+  }, true);
+
+  // ---------- palavras do app, explicadas no toque ----------
+  var TERMOS = {
+    sobra: ['Sobra', 'Quantas repetições você ainda conseguiria fazer quando parou a série. Sobra 2 quer dizer que dava para fazer mais duas. É por ela que o app decide se a carga sobe.'],
+    drop: ['Drop', 'Uma série feita logo depois da outra, sem descanso e com menos peso. Ela não entra na conta da próxima carga.'],
+    superserie: ['Supersérie', 'Dois ou mais exercícios alternados, com o descanso só no fim da volta. Economiza tempo.'],
+    composto: ['Composto e isolado', 'Composto mexe várias articulações e músculos de uma vez, como agachamento e supino. Isolado trabalha um músculo só, como a rosca direta.'],
+    volume: ['Volume', 'Quanto trabalho um músculo recebeu na semana, contado em séries. Pouco não faz crescer; demais atrapalha a recuperação.'],
+    cutting: ['Cutting', 'Fase de emagrecer: comer um pouco menos do que você gasta, com proteína e treino em dia, para perder gordura e segurar o músculo.'],
+    bulking: ['Bulking', 'Fase de ganhar massa: comer um pouco mais do que você gasta, para o peso subir devagar.'],
+    manutencao: ['Manutenção', 'Comer perto do que você gasta, para o peso ficar onde está.'],
+    deload: ['Deload, ou semana leve', 'Uma semana com metade das séries e a mesma carga, para o corpo recuperar antes de voltar a apertar.'],
+    plato: ['Platô', 'Quando a força de um exercício passa semanas sem melhorar. O app avisa e diz o que mais pode estar pesando.'],
+    prontidao: ['Prontidão', 'Quanto o corpo está pronto para o treino de hoje, pelo sono, pela dor, pelos dias seguidos e pelo esforço do último treino.'],
+    aderencia: ['Aderência', 'Nota de 0 a 100 dos últimos 7 dias, juntando treinos, proteína, calorias, cardio e pesagens. As partes aparecem em Evolução.']
+  };
+  function termo(id, txt) { return TERMOS[id] ? '<button type="button" class="termo" data-termo="' + esc(id) + '" aria-haspopup="dialog">' + esc(txt || TERMOS[id][0]) + '</button>' : esc(txt); }
+  function glossario() { return '<dl class="termos">' + Object.keys(TERMOS).map(function (k) { return '<dt>' + esc(TERMOS[k][0]) + '</dt><dd>' + esc(TERMOS[k][1]) + '</dd>'; }).join('') + '</dl>'; }
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest && ev.target.closest('button[data-termo]'), t = b && TERMOS[b.dataset.termo], el = document.getElementById('termo'); if (!t) return;
+    if (!el) { el = document.createElement('dialog'); el.id = 'termo'; el.setAttribute('aria-labelledby', 'termo-t'); document.body.appendChild(el); el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('button')) el.close(); }); }
+    el.innerHTML = '<div><h2 id="termo-t">' + esc(t[0]) + '</h2><p>' + esc(t[1]) + '</p><div class="acoes"><button type="button" class="btn pri">Entendi</button></div></div>'; el.showModal();
+  });
+
+  function valorAparencia() { var p = T.ler(); return MODOS.filter(function (x) { return x[0] === p.modo; })[0][1] + ' · ' + (p.cor === 'custom' ? 'Cor sua' : corAtual(p).nome); }
   function aparencia() {
     var p = T.ler(), m = minis(p), sis = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var modos = MODOS.map(function (x) {
@@ -43,7 +87,7 @@
 
   // Acerta o que está marcado, sem redesenhar (o foco do teclado fica onde estava).
   function sincroniza() {
-    var p = T.ler(), m = null;
+    var p = T.ler(), m = null; valorDe('aparencia', valorAparencia());
     Array.prototype.forEach.call(document.querySelectorAll('[data-aj="aparencia"]'), function (r) {
       m = m || minis(p);
       Array.prototype.forEach.call(r.querySelectorAll('[role=radio][data-tema]'), function (b) { var on = String(p[b.dataset.tema]) === b.dataset.v; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
@@ -75,7 +119,7 @@
     ev.preventDefault(); n.focus(); n.click();
   });
 
-  window.AJ = {aparencia: aparencia, interruptor: interruptor, linha: linha, sincroniza: sincroniza};
+  window.AJ = {secao: secao, grupo: grupo, valorDe: valorDe, termo: termo, glossario: glossario, aparencia: aparencia, valorAparencia: valorAparencia, interruptor: interruptor, linha: linha, sincroniza: sincroniza};
 })();
 
 // Ajustes do treino que seguem a conta (AJ.treino): unidade, som, vibração, descanso, última vez, barra, anilhas e aquecimento.
@@ -153,22 +197,30 @@
     return montagem(conta.kg, eq) + (aq ? '<p class="rot">Aquecimento</p>' + aq : `<p class="nota">${p.aquecimento.length ? 'Carga leve: não precisa de série de aquecimento.' : 'Sem séries de aquecimento nos seus ajustes.'}</p>`);
   }
   function calculadora() {
-    const p = ler(), un = p.unidade, meu = p['anilhas_' + un], jogo = Array.from(new Set(JOGO[un].concat(meu))).sort((a, b) => b - a);
+    const un = ler().unidade;
     if (conta.kg == null && conta.txt == null) conta.kg = C.paraKg(un === 'lb' ? 225 : 100, un);
     const eqs = N.linhas('tb_tipo_equipamento').filter(e => +e.incremento_kg > 0).map(e => [e.tipo_equipamento_id, e.nome]);
     return `<section class="card aj" data-aj="carga"><h2>Calculadora de carga</h2>
       <div class="linha"><label class="campo" for="pt-carga"><span>Carga, ${un}</span><input id="pt-carga" data-pt="carga" type="text" inputmode="decimal" autocomplete="off" maxlength="8" value="${conta.txt != null ? esc(conta.txt) : C.txt(conta.kg, un)}"></label><label class="campo" for="pt-equip"><span>Equipamento</span><select id="pt-equip" data-pt="equip">${opcoes(eqs, conta.equip)}</select></label></div>
-      <div id="pt-saida" aria-live="polite">${saida()}</div>
+      <div id="pt-saida" aria-live="polite">${saida()}</div></section>`;
+  }
+  // As anilhas, a barra e o aquecimento que a calculadora e o treino usam.
+  function equipamento() {
+    const p = ler(), un = p.unidade, meu = p['anilhas_' + un], jogo = Array.from(new Set(JOGO[un].concat(meu))).sort((a, b) => b - a);
+    return `<section class="card aj" data-aj="anilhas"><h2>Anilhas, barra e aquecimento</h2>
       <div class="aj-g"><p class="rot" id="pt-ra">Anilhas da sua academia, ${un}</p><div class="pt-jogo" role="group" aria-labelledby="pt-ra">${jogo.map(a => `<button type="button" data-pt="anilha" data-v="${a}" aria-pressed="${meu.includes(a)}">${peso(a, un)}</button>`).join('')}</div>
         <div class="pt-mais"><label class="campo" for="pt-outra"><span>Outra anilha, ${un}</span><input id="pt-outra" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></label><button type="button" class="btn" data-pt="outra">Incluir</button></div></div>
       <div class="aj-g"><p class="rot">Peso da barra, ${un}</p><div class="linha pt-barras">${Object.keys(NOME_BARRA).map(k => `<label class="campo" for="pt-${k}"><span>${NOME_BARRA[k]}</span><input id="pt-${k}" data-pt="barra" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" maxlength="6" value="${C.txt(p[k], un)}"></label>`).join('')}</div><p class="nota">Quanto a barra soma na carga que você anota. Se você anota só as anilhas, use 0.</p></div>
       <div class="aj-g"><p class="rot">Séries de aquecimento</p>${p.aquecimento.map((a, i) => `<div class="pt-linha${i ? ' seg2' : ''}"><label class="campo" for="pt-aq-p-${i}"><span>% da carga</span><input id="pt-aq-p-${i}" data-pt="aq" data-k="pct" data-i="${i}" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${a.pct}"></label><label class="campo" for="pt-aq-r-${i}"><span>Repetições</span><input id="pt-aq-r-${i}" data-pt="aq" data-k="reps" data-i="${i}" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${a.reps}"></label><button type="button" class="btn" data-pt="aq-menos" data-i="${i}" aria-label="Tirar a série ${i + 1} do aquecimento">Tirar</button></div>`).join('')}
         <p class="nota">0% é a barra vazia.</p><div class="acoes">${p.aquecimento.length < C.LIM.aquecimento ? '<button type="button" class="btn" data-pt="aq-mais">+ série</button>' : ''}<button type="button" class="btn" data-pt="aq-padrao">Voltar ao padrão</button></div></div></section>`;
   }
-  // Redesenha os dois cartões no lugar, sem refazer a tela, e devolve o foco a quem estava com ele.
+  // O que cada seção mostra fechada.
+  const valores = () => { const p = ler(); return {treino: (p.unidade === 'lb' ? 'Libras' : 'Quilos') + ' · descanso de ' + seg2(p.descanso_padrao_segundos), anilhas: 'Barra de ' + C.txt(p.barra_kg, p.unidade) + ' ' + p.unidade + ' · ' + (p.aquecimento.length ? p.aquecimento.length + (p.aquecimento.length === 1 ? ' série' : ' séries') + ' de aquecimento' : 'sem aquecimento')}; };
+  // Redesenha os cartões no lugar, sem refazer a tela, e devolve o foco a quem estava com ele.
+  const mostraValores = () => { const v = valores(); Object.keys(v).forEach(k => AJ.valorDe(k, v[k])); };
   function pinta() {
     const a = d.activeElement, foco = a && a.dataset && a.dataset.pt ? a.id ? '#' + a.id : `[data-pt="${a.dataset.pt}"]` + ['v', 'i'].filter(k => a.dataset[k] != null).map(k => `[data-${k}="${a.dataset[k]}"]`).join('') : null;
-    [['treino', cartao], ['carga', calculadora]].forEach(x => { const el = $(`[data-aj="${x[0]}"]`); if (el) el.outerHTML = x[1](); });
+    [['treino', cartao], ['carga', calculadora], ['anilhas', equipamento]].forEach(x => { const el = $(`[data-aj="${x[0]}"]`); if (el) el.outerHTML = x[1](); }); mostraValores();
     const n = foco && ($(foco) || $('[data-pt="aq-mais"]')); if (n) n.focus({preventScroll: true});
   }
 
@@ -198,13 +250,13 @@
   });
   d.addEventListener('change', ev => {
     const el = ev.target, k = el.dataset && el.dataset.pt, p = ler(); if (!k) return;
-    if (k === 'descanso') definir({descanso_padrao_segundos: +el.value});
+    if (k === 'descanso') { definir({descanso_padrao_segundos: +el.value}); mostraValores(); }
     else if (k === 'ultima') definir({ultima_vez: el.value});
     else if (k === 'equip') { conta.equip = el.value; $('#pt-saida').innerHTML = saida(); }
     else if (k === 'barra') {
       const c = el.dataset.k, v = C.leCarga(el.value, p.unidade, p[c]);
       if (naFaixa(v, 0, C.LIM.barra)) definir({[c]: v}); else toast('A barra vai de 0 a ' + num(C.deKg(C.LIM.barra, p.unidade), 0) + ' ' + p.unidade + '.');
-      el.value = C.txt(ler()[c], p.unidade); $('#pt-saida').innerHTML = saida();
+      el.value = C.txt(ler()[c], p.unidade); $('#pt-saida').innerHTML = saida(); mostraValores();
     } else if (k === 'aq') {
       const i = +el.dataset.i, c = el.dataset.k, v = C.leNumero(el.value), aq = p.aquecimento; if (!aq[i]) return;
       if (c === 'pct' ? !naFaixa(v, 0, C.LIM.pct) : !naFaixa(v, 1, C.LIM.reps)) { el.value = aq[i][c]; return toast(c === 'pct' ? 'A porcentagem vai de 0 a ' + C.LIM.pct + '.' : 'As repetições vão de 1 a ' + C.LIM.reps + '.'); }
@@ -214,5 +266,5 @@
     }
   });
 
-  AJ.treino = {ler, definir, espelha, doAparelho, cartao, calculadora, montagem, aquecimento};
+  AJ.treino = {ler, definir, espelha, doAparelho, cartao, calculadora, equipamento, valores, montagem, aquecimento};
 })(window);
