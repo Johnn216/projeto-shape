@@ -1,9 +1,9 @@
 
-/* Plano: caderno de academia. Números grandes em tipo condensado, cada treino com a cor de uma anilha olímpica (25 vermelha, 20 azul, 10 verde), coluna única de celular.
+/* Painel de instrumentos: mostradores no alto, quadros foscos, luz acesa para o que foi feito e apagada para o que falta. Coluna única de celular.
    As cores e as fontes ficam em tema.css (gerado de js/tema.js); a moldura e a barra lateral, em layout.css. */
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 var(--body);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 var(--body);display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
 h1,h2,h3,p{margin:0}h1,h2,h3{text-wrap:balance}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px}
@@ -11,13 +11,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 
 .topo{display:flex;align-items:center;gap:12px;height:36px;padding:0 14px;flex:1;min-width:0}
-.marca{min-height:36px;font:800 18px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--ink);text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:.42em}
+.marca{min-height:36px;font:700 19px/1 var(--body);letter-spacing:-.01em;color:var(--ink);text-decoration:none;white-space:nowrap;display:inline-flex;align-items:center;gap:.42em}
 /* O símbolo é a anilha cortada em S, na cor que a pessoa escolheu nos Ajustes; o fundo redondo escurece os cortes, para o desenho aparecer também no claro.
    Desenho: #marca-p (pequeno) e #marca-g (grande), no index.html. */
 .simb,.simbolo{fill:var(--accent);background:radial-gradient(circle closest-side,var(--on-accent) 90%,transparent 91%)}
 .simb{width:1.28em;height:1.28em;flex:none}
 .simbolo{position:absolute;right:0;top:50%;width:min(26vw,168px);aspect-ratio:1;transform:translateY(-50%)}
-.marca b{color:var(--accent-ink);font-weight:900}
+.marca b{color:var(--accent-ink);font-weight:700}
 /* quem atende tem o botão Alunos no topo do celular: a marca encolhe para o botão de Ajustes não sair da tela */
 @media (max-width:430px){body.atende .topo .proj{display:none}}
 /* com o troféu dos desafios, "Salvando" e "Carregando" não cabem ao lado do nome inteiro */
@@ -39,7 +39,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .hero .in{max-width:620px;margin:0 auto;position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .hero:is(.aj-hero,.ed-hero){background:none;border:0;padding-bottom:4px}
 .eyebrow{font-size:14px;font-weight:600;color:var(--muted)}
-.titulo{font:900 96px/.8 var(--display);text-transform:uppercase;letter-spacing:-.01em;padding-top:4px;white-space:nowrap}
+.titulo{font:700 32px/1.1 var(--body);letter-spacing:-.015em;overflow-wrap:anywhere}
 .foco{font-size:15px;max-width:min(34ch,calc(100% - 104px))}
 .anilha{position:absolute;right:-104px;top:50%;width:208px;height:208px;margin-top:-104px;border-radius:50%;opacity:.92;
   background:radial-gradient(circle,var(--surface) 0 8%,var(--pc) 8.6% 20%,var(--surface) 20.6% 22.5%,var(--pc) 23% 60%,var(--surface) 60.6% 62.5%,var(--pc) 63% 70%,transparent 70.6%)}
@@ -49,7 +49,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.perigo{color:var(--bad)}
 .btn:disabled{opacity:.5;cursor:default}
 .card{background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--relevo);padding:var(--pad);display:flex;flex-direction:column;gap:10px;min-width:0}
-.card h2{font:700 19px/1.2 var(--body);letter-spacing:-.01em}
+.card h2{font:600 19px/1.2 var(--body);letter-spacing:-.005em}
 .cab{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .lk{font-size:14px;font-weight:600;color:var(--accent-ink)}
 a.lk[href^="#"]{display:inline-flex;align-items:center;min-height:44px}.cab a.lk[href^="#"]{margin:-10px 0}
@@ -58,24 +58,24 @@ a.lk[href^="#"]{display:inline-flex;align-items:center;min-height:44px}.cab a.lk
 .recado .eyebrow{color:var(--accent-ink)}.recado p.txt{white-space:pre-wrap}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--controle);color:var(--muted);white-space:nowrap}
 .pill.good{color:var(--good);background:var(--good-soft)}.pill.warn{color:var(--warn);background:var(--warn-soft)}.pill.bad{color:var(--bad);background:var(--bad-soft)}
-.regua{height:14px;border-radius:3px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 7.142%),var(--surface2);overflow:hidden}
+.regua{height:14px;border-radius:2px;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 7.142%),var(--surface2);overflow:hidden}
 .regua i{display:block;height:100%;background:var(--accent)}
 .pontas{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.pontas b{font:900 30px/1 var(--display);color:var(--ink)}
+.pontas b{font:600 30px/1 var(--display);color:var(--ink)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--relevo);padding:14px;display:flex;flex-direction:column;gap:6px;min-width:0;text-decoration:none;color:var(--ink)}
-.rot{font-size:13px;font-weight:600;color:var(--muted)}
+.rot{font-size:15px;font-weight:600;color:var(--muted)}
 .val{display:flex;align-items:baseline;gap:6px;min-width:0}
-.tile input{width:100%;min-width:0;border:0;border-bottom:2px solid var(--line);border-radius:0;background:transparent;font:900 36px/1 var(--display);padding:2px 0;font-variant-numeric:tabular-nums}
+.tile input{width:100%;min-width:0;border:0;border-bottom:2px solid var(--line);border-radius:0;background:transparent;font:600 36px/1 var(--display);padding:2px 0;font-variant-numeric:tabular-nums}
 .tile input:focus{outline:none;border-bottom-color:var(--accent)}
-.tile .n{font:900 36px/1 var(--display);font-variant-numeric:tabular-nums}
-.tile small{font-size:12px;color:var(--muted)}
+.tile .n{font:600 36px/1 var(--display);font-variant-numeric:tabular-nums}
+.tile small{font-size:13px;color:var(--muted)}
 .tile-m{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.tile-m .val{flex-direction:column;gap:3px}.tile-m .un{white-space:nowrap}.tile-m .medidor{--m:52px}
 .un{font-size:13px;color:var(--muted);font-weight:600;white-space:nowrap}
 .big+.un{white-space:normal;min-width:0}
-.barra{height:8px;background:var(--controle);border-radius:4px;overflow:hidden}
-.barra i{display:block;height:100%;transform-origin:left;background:var(--accent);border-radius:4px}
-.barra.good i{background:var(--good)}.barra.warn i{background:var(--warn)}
+.barra{height:8px;background:var(--controle-2);border-radius:2px;overflow:hidden}
+.barra i{display:block;height:100%;transform-origin:left;background:var(--accent);border-radius:2px}
+.barra.comida i{background:var(--d-comida)}.barra.agua i{background:var(--d-agua)}.barra.good i{background:var(--good)}.barra.warn i{background:var(--warn)}
 /* escolha entre poucas opções: a escolhida é uma peça levantada dentro do trilho */
 .seg{display:flex;gap:2px;padding:3px;border-radius:var(--radius);background:var(--controle)}
 .seg button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:600;color:var(--ink);cursor:pointer;transition:background-color var(--rapido)}
@@ -85,9 +85,9 @@ a.lk[href^="#"]{display:inline-flex;align-items:center;min-height:44px}.cab a.lk
 .sets{display:flex;flex-direction:column;gap:8px}
 .set{display:grid;grid-template-columns:22px 1fr 14px 1fr 46px;align-items:center;gap:8px}
 .set.cabs{font-size:12px;font-weight:600;color:var(--muted);text-align:center}
-.set .n{font:800 20px/1 var(--display);color:var(--muted);text-align:center}
+.set .n{font:600 20px/1 var(--display);color:var(--muted);text-align:center}
 .set input::placeholder{font-size:18px;letter-spacing:-.02em}
-.set input{width:100%;min-width:0;height:46px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);text-align:center;font:800 26px/1 var(--display);font-variant-numeric:tabular-nums;padding:0 4px}
+.set input{width:100%;min-width:0;height:46px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);text-align:center;font:600 26px/1 var(--display);font-variant-numeric:tabular-nums;padding:0 4px}
 .set .x{font-size:14px;color:var(--muted);text-align:center}
 .check{width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:transparent;font-size:20px;font-weight:800;color:var(--muted);cursor:pointer;padding:0}
 .set.ok .check{background:var(--good);border-color:var(--good);color:var(--surface)}
@@ -110,9 +110,9 @@ details.dica{font-size:14px;color:var(--muted)}details.dica summary{cursor:point
 .item .g{flex:1;min-width:0;overflow-wrap:anywhere}
 .item .num{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 .xb{width:38px;height:38px;border:0;background:transparent;color:var(--muted);font-size:22px;cursor:pointer;border-radius:var(--radius-sm);flex:none}
-.big{font:900 64px/.86 var(--display);font-variant-numeric:tabular-nums}
+.big{font:600 64px/.86 var(--display);font-variant-numeric:tabular-nums}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.stat b{display:block;font:800 27px/1 var(--display);font-variant-numeric:tabular-nums}
+.stat b{display:block;font:600 27px/1 var(--display);font-variant-numeric:tabular-nums}
 .stat span{font-size:12px;color:var(--muted)}
 .graf{width:100%;height:auto;display:block}
 .graf text{font:600 11px var(--body);fill:var(--muted)}
@@ -135,25 +135,24 @@ details.dica{font-size:14px;color:var(--muted)}details.dica summary{cursor:point
 .tab td.n,.tab th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:0;padding-left:12px}
 .resp{white-space:pre-wrap;font-size:15px;border-radius:var(--radius);background:var(--surface2);padding:12px 14px}
 .pl h3{font:700 17px/1.2 var(--body);display:flex;align-items:center;gap:8px}
-.pl h3 i{width:14px;height:14px;border-radius:50%;border:4px solid var(--pc);flex:none}
+.pl h3 i{width:9px;height:18px;border-radius:2px;background:var(--pc);flex:none}
 .pl ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:15px}
 .navdia{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.navdia b{font:900 34px/1 var(--display);text-transform:uppercase}
+.navdia b{font:700 24px/1.1 var(--body);letter-spacing:-.01em}
 
 
-#timer{flex:none;display:none;align-items:center;gap:10px;padding:8px 14px;background:var(--ink);color:var(--bg)}
+#timer{flex:none;display:none;align-items:center;gap:10px;padding:8px 14px;background:var(--surface);color:var(--ink);border-top:1px solid var(--line)}
 #timer.on{display:flex}
-#timer b{font:900 32px/1 var(--display);font-variant-numeric:tabular-nums;min-width:66px}
+#timer b{font:600 32px/1 var(--display);font-variant-numeric:tabular-nums;min-width:66px;color:var(--d-agua)}
 #timer span{flex:1;font-size:13px;font-weight:600;min-width:0}
-#timer button{height:36px;padding:0 10px;border-radius:var(--radius-sm);border:1px solid currentColor;background:transparent;color:inherit;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
-#timer.fim{background:var(--accent);color:var(--on-accent)}
-/* navegação: a aba aberta ganha uma pastilha na cor do tema atrás do desenho */
+#timer button{height:36px;padding:0 10px;border-radius:var(--radius-sm);border:1px solid transparent;background:var(--controle);color:inherit;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+#timer.fim{background:var(--accent);color:var(--on-accent);border-top-color:var(--accent)}#timer.fim b{color:inherit}#timer.fim button{background:none;border-color:currentColor}
+/* navegação: um risco na cor do tema acende em cima da aba aberta */
 #tabs{flex:none;display:flex;background:var(--surface);border-top:1px solid var(--line)}
 #tabs a{position:relative;isolation:isolate;flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 0 7px;font-size:11px;font-weight:600;color:var(--muted);text-decoration:none;min-width:0}
-#tabs a::before{content:"";position:absolute;z-index:-1;left:50%;top:4px;width:48px;height:30px;margin-left:-24px;border-radius:15px;background:var(--accent);opacity:0;transform:scaleX(.5);transition:transform var(--calmo) var(--sai),opacity var(--rapido)}
+#tabs a::before{content:"";position:absolute;z-index:-1;left:0;top:-1px;width:100%;height:3px;background:var(--accent-ink);opacity:0;transform:scaleX(.5);transition:transform var(--calmo) var(--sai),opacity var(--rapido)}
 #tabs a[aria-current=page]{color:var(--ink);font-weight:700}
 #tabs a[aria-current=page]::before{opacity:1;transform:none}
-#tabs a[aria-current=page] svg{color:var(--on-accent)}
 #tabs svg{position:relative;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #toast{position:fixed;left:50%;bottom:148px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:14px;font-weight:600;padding:9px 14px;border-radius:var(--radius);opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px);text-align:center;z-index:5}
 #toast.on{opacity:1}
@@ -163,7 +162,7 @@ header.topo .nuvem{margin-left:auto}
 #novo{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:600}
 #novo button{height:32px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid currentColor;background:transparent;color:inherit;font-weight:700;cursor:pointer}
 .set{grid-template-columns:20px 1fr 10px 1fr 54px 44px;gap:6px}
-.set select{width:100%;min-width:0;height:46px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);text-align:center;font:800 20px/1 var(--display);padding:0 2px}
+.set select{width:100%;min-width:0;height:46px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);text-align:center;font:600 20px/1 var(--display);padding:0 2px}
 .set.ok select{background:transparent;border-color:transparent}
 .check{width:44px;height:44px}
 /* conselho do treinador: a cor de fundo e a seta dizem se a carga sobe, desce ou fica */

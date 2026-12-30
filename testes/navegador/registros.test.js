@@ -42,7 +42,7 @@ test('sono: vou dormir e acordei contam a noite; menos de uma hora não vira son
 test('sono: pelos horários, e no dia seguinte o de costume sai num toque', async () => {
   const {pag, v, fim} = await abre(); for (let i = 1; i <= 3; i++) { await pag.click('[data-a=rd-dia][data-n="-1"]'); await pag.click('[data-a=rd-horas]'); await pag.fill('#rd-de', '23:30'); await pag.fill('#rd-ate', '07:00'); await pag.click('[data-form=rd-horas] button'); assert.equal(await v('sono_h', i), 7.5); }
   for (let i = 0; i < 3; i++) await pag.click('[data-a=rd-dia][data-n="1"]'); assert.equal(await pag.locator('[data-a=rd-dia][data-n="1"]').isDisabled(), true); await pag.click('[data-a=rd-costume]'); assert.deepEqual([await v('sono_h'), await v('deitou_min')], [7.5, 690]);
-  await pag.click('[data-sec=semana7] > summary'); assert.match(await pag.textContent('[data-sec=semana7]'), /dormiu em média 7 h 30/); await pag.locator('[data-a=rd-ver]').first().click(); assert.match(await pag.textContent('.rd-nav'), /22\/12/); await fim();
+  await pag.click('[data-sec=semana7] > summary'); assert.match(await pag.textContent('[data-sec=semana7]'), /dormiu em média 7 h 30/); await pag.locator('.rd-sem [data-a=rd-ver]').first().click(); assert.match(await pag.textContent('.rd-nav'), /22\/12/); await fim();
 });
 test('endereços de atalho: água grava na hora, frase espera o toque, recarregar não repete, e valor absurdo é recusado', async () => {
   const {pag, v, fim} = await abre(); const vai = async h => { await pag.evaluate(x => { location.hash = x; }, h); await pag.clock.runFor(100); await pag.waitForFunction(() => location.hash === '#hoje'); };

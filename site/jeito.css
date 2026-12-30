@@ -7,16 +7,20 @@
 :root[data-cantos] :is(.btn,.seg,.pick,.dia,.coach,#toast){border-radius:var(--radius)}
 :root[data-cantos] :is(.campo input,.campo select,.campo textarea,.troca input,.troca select,.set input,.set select,.mini input,.mini select,#timer button,#novo button){border-radius:var(--radius-sm)}
 :root[data-cantos="retos"] :is(.pill,.chip,.barra,.barra i,.regua,.nuvem,.seg button,.in-op,.tile){border-radius:0}
-:root[data-cantos="retos"] #app[data-tela="hoje"]>.hero{border-radius:0}
+:root[data-cantos="retos"] :is(.semana .dia i,.luzes i,.ani i,.disco,.sr-i,.sr-v,#app[data-tela="hoje"]>.hero .btn){border-radius:0}
 :root[data-cantos] .sec:not(.solta)>.sec-c>.card{border-radius:0}
 :root[data-cantos="redondos"] .coach{padding-left:16px}
 
 /* ---------- a cor da pessoa também nos treinos ---------- */
 :root[data-treinos="cor"] :is(.t-push,.t-pull,.t-pernas){--pc:var(--accent);--pb:var(--accent);--on-b:var(--on-accent)}
-:root[data-treinos="cor"] #app[data-tela="hoje"]>.hero:is(.t-push,.t-pull,.t-pernas) .btn.pri{color:var(--accent)}
+/* uma cor por treino: o mostrador e as luzes da semana pegam a do treino, e "feito" volta a ser o verde de certo */
+:root:not([data-treinos="cor"]){--feito:var(--good);--on-feito:var(--surface)}
+:root:not([data-treinos="cor"]) .painel:is(.t-push,.t-pull,.t-pernas) .mst:nth-child(2){--mst:var(--pc)}
+:root:not([data-treinos="cor"]) .semana .dia:is(.t-push,.t-pull,.t-pernas){--dc:var(--pb);--dt:var(--on-b)}
+:root:not([data-treinos="cor"]) .semana .dia:is(.t-push,.t-pull,.t-pernas):not(.feito,.pausa,.passou,.hoje) i{box-shadow:inset 0 -4px 0 var(--pc)}
 
 /* ---------- fala ---------- */
-.fala{font-size:16px;line-height:1.4;max-width:min(34ch,calc(100vw - 136px))}
+.fala{font-size:16px;line-height:1.4;max-width:60ch}
 .fala b{font-weight:700}
 .trn-ok .fala{position:relative;max-width:34ch;font-size:18px;font-weight:600}
 
@@ -57,40 +61,38 @@ button.jt-n{cursor:pointer}
 @media (max-width:1079px){body.em-foco header.topo,body.sem-menu #tabs{display:none}body.sem-menu #timer{padding-bottom:calc(8px + env(safe-area-inset-bottom))}body.em-foco #app{padding-top:env(safe-area-inset-top)}}
 .fc-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:8px}
 .fc-ct{display:flex;align-items:baseline;gap:12px;font-size:14px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.fc-ct b{font:900 26px/1 var(--display);color:var(--ink)}
-.trn-fc .exr{padding:12px;gap:12px;overflow:visible}
+.fc-ct b{font:600 26px/1 var(--display);color:var(--ink)}
+.trn-fc .exr{padding:4px 0 12px;gap:12px;overflow:visible}
 .fc-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:4px;margin:0 -6px;text-align:center}
 .fc-nav .nota{font-variant-numeric:tabular-nums}
-.fc-nome{font:900 clamp(24px,7.4vw,34px)/1 var(--display);overflow-wrap:anywhere;text-wrap:balance}
+.fc-nome{font:700 clamp(21px,6.2vw,28px)/1.12 var(--body);letter-spacing:-.01em;overflow-wrap:anywhere;text-wrap:balance}
 .fc-v{width:44px;height:56px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--ink);cursor:pointer}
 .fc-v:disabled{opacity:.25;cursor:default}
 .fc-v svg,.fc-pts svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.fc-pts{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
-.fc-pts button{width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--muted);font:800 19px/1 var(--display);cursor:pointer}
+.fc-pts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:6px}
+.fc-pts button{width:100%;height:48px;padding:0;display:grid;place-items:center;border:0;background:none;color:var(--muted);font:600 19px/1 var(--display);cursor:pointer}
 .fc-pts button>*{grid-area:1/1}
-.fc-pts button::before{content:"";grid-area:1/1;width:34px;height:34px;border-radius:50%;border:2px solid var(--line)}
+.fc-pts button::before{content:"";grid-area:1/1;width:100%;height:100%;border-radius:var(--radius);background:var(--surface)}
 .fc-pts button{isolation:isolate}.fc-pts button::before{z-index:-1}
-.fc-pts .ok{color:var(--surface)}.fc-pts .ok::before{background:var(--good);border-color:var(--good)}
-.fc-pts .at{color:var(--ink)}.fc-pts .at::before{border:3px solid var(--ink)}
-.fc-pts .ok.at{color:var(--surface)}
+.fc-pts .ok{color:var(--on-feito)}.fc-pts .ok::before{background:var(--feito)}
+.fc-pts .at{color:var(--accent-ink)}.fc-pts .at::before{box-shadow:inset 0 0 0 3px var(--accent-ink)}
+.fc-pts .ok.at{color:var(--on-feito)}.fc-pts .ok.at::before{box-shadow:inset 0 0 0 3px var(--ink)}
 .trn-fc .sr-p{padding:0;border:0;background:none;gap:12px}
 .trn-fc .sr-rot{justify-content:center;margin:-8px 0;text-align:center}
 .trn-fc .sr-rot .sr-ck{display:none}
 .trn-fc .sr-rot>span{flex:0 1 auto}
-.trn-fc .sr-n{display:flex;flex-direction:column;gap:10px}
-.trn-fc .stp{grid-template-columns:72px minmax(0,1fr) 72px}
-.trn-fc .stp-b,.trn-fc .stp label{height:86px}
-.trn-fc .stp-b{font-size:44px}
-.trn-fc .stp input{--cheia:62px;height:58px}
-.trn-fc .stp label span{font-size:13px}
+.trn-fc .sr{display:block}
+.trn-fc .stp-b{height:64px;font-size:40px}
+.trn-fc .stp label{height:112px}
+.trn-fc .stp input{--cheia:80px;height:80px}
 .trn-fc .sr-ok{flex:1 1 100%;min-height:64px;font-size:20px}
 .fc-ok{display:flex;flex-direction:column;gap:12px;padding:20px 0;text-align:center}
-.fc-ok p{font:800 24px/1.1 var(--display)}
+.fc-ok p{font:700 21px/1.2 var(--body)}
 .fc-ok .btn{min-height:64px;font-size:18px}
 .fc-mais[open]{display:flex;flex-direction:column;gap:12px}
 body.em-foco #timer b{font-size:64px;min-width:112px}
 body.em-foco #timer button{height:52px}
-@media (max-width:1079px) and (max-height:700px){.trn-fc .stp-b,.trn-fc .stp label{height:70px}.trn-fc .stp input{--cheia:50px;height:46px}}
+@media (max-width:1079px) and (max-height:700px){.trn-fc .stp-b{height:52px}.trn-fc .stp label{height:76px}.trn-fc .stp input{--cheia:54px;height:50px}}
 .trn-fc .sr-an-c:empty{display:none}
 .fc-mais .exr-ms{padding-top:4px}.fc-mais .exr-at{margin-top:4px}
-@media (max-width:350px){.trn-fc .stp{grid-template-columns:58px minmax(0,1fr) 58px}.trn-fc .stp label span{font-size:11px;letter-spacing:.02em;text-align:center}}
+@media (max-width:350px){.trn-fc .stp label span{font-size:12px}}

@@ -149,7 +149,7 @@ test('cores: cada uma muda o app na hora, fica guardada e volta depois de recarr
   const e = paleta(Object.assign({}, TEMA.CORES.find(c => c.id === 'rosa'), {modo: 'escuro'}));
   assert.deepEqual(await pag.evaluate(() => [document.documentElement.dataset.cor, document.documentElement.dataset.modo, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).colorScheme]), ['rosa', 'escuro', rgb(e.bg), 'dark']);
   await vai(pag, 'ajustes'); await toca(pag, '[data-tema=restaurar]');
-  assert.deepEqual(await pag.evaluate(() => [document.documentElement.dataset.cor, JSON.parse(localStorage.getItem('ps2:tema')).modo]), ['anilha', 'auto']);
+  assert.deepEqual(await pag.evaluate(() => [document.documentElement.dataset.cor, JSON.parse(localStorage.getItem('ps2:tema')).modo]), ['verde', 'escuro']);
   assert.deepEqual(erros, []); await ctx.close();
 });
 
@@ -162,7 +162,7 @@ test('o tema guardado vale desde a primeira pintura (sem piscar a cor antiga)', 
 });
 
 test('tema automático acompanha o aparelho, inclusive com o app aberto', async () => {
-  const {ctx, pag} = await abre({escuro: true});
+  const {ctx, pag} = await abre({escuro: true, tema: {modo: 'auto', cor: 'verde'}});
   assert.equal(await pag.evaluate(() => document.documentElement.dataset.modo), 'escuro');
   await pag.emulateMedia({colorScheme: 'light'}); await pag.waitForFunction(() => document.documentElement.dataset.modo === 'claro');
   await vai(pag, 'ajustes'); await toca(pag, '[data-tema=modo][data-v=escuro]'); await pag.emulateMedia({colorScheme: 'light'}); await assenta(pag);

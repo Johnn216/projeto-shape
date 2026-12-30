@@ -56,7 +56,7 @@
   // ---------- telas de entrada ----------
   function vLogin() {
     const rec = E.ui.recuperando;
-    return `<section class="hero t-push"><div class="in"><p class="eyebrow">Seu treinador de bolso</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/3.6))">Shape</h1><p class="foco">Treino, dieta e peso em um lugar, com a carga de cada exercício calculada pelo seu histórico.</p><svg class="simbolo" viewBox="0 0 100 100" aria-hidden="true"><use href="#marca-g"/></svg></div></section>
+    return `<section class="hero t-push"><div class="in"><p class="eyebrow">Seu treinador de bolso</p><h1 class="titulo" >Shape</h1><p class="foco">Treino, dieta e peso em um lugar, com a carga de cada exercício calculada pelo seu histórico.</p><svg class="simbolo" viewBox="0 0 100 100" aria-hidden="true"><use href="#marca-g"/></svg></div></section>
     <div class="col">${rec ? `<form class="card" data-form="nova-senha"><h2>Nova senha</h2><label class="campo" for="l-nova"><span>Senha nova</span><input id="l-nova" type="password" autocomplete="new-password" minlength="6" required></label><button class="btn pri" type="submit">Salvar senha</button></form>`
       : `<form class="card" data-form="login"><h2>Entrar</h2>${window.AL.avisoLogin()}${window.DS.avisoLogin()}<label class="campo" for="l-email"><span>E-mail</span><input id="l-email" type="email" autocomplete="email" required></label><label class="campo" for="l-senha"><span>Senha</span><input id="l-senha" type="password" autocomplete="current-password" minlength="6" required></label>
       <p class="nota" id="l-msg" role="alert">${esc(E.ui.msgLogin || '')}</p><div class="acoes"><button class="btn pri" type="submit">Entrar</button><button type="button" class="btn" data-a="criar-conta">Criar conta</button><button type="button" class="btn sm" data-a="esqueci">Esqueci a senha</button></div>
@@ -73,6 +73,18 @@
   }
   // Há quantos dias a conta existe: as metas nascem com ela. A nota da semana só aparece depois de uma semana inteira de uso.
   function diasDeUso(d) { const xs = N.linhas('tb_meta').map(m => m.vigente_desde).sort(); return xs.length ? diasEntre(xs[0], d) : 0; }
+  // Os três mostradores do alto: o que já comeu, os treinos da semana e a noite. Quem ainda não tem plano nem meta não vê um painel zerado.
+  function painelDoDia(d, tm, kcal, mk, feitos) {
+    const seg = segundaDe(d), dias = Array.from({length: 7}, (_, i) => T.treinoDoDia(addDias(seg, i))).filter(Boolean).length, meta = dias || T.meta('treinos_semana', d) || 0, s = T.medicao('sono_h', d), ms = T.meta('sono_h', d) || 7.5;
+    if (!meta && !mk) return ''; const h = x => { const m = Math.round(x * 60); return Math.floor(m / 60) + 'h' + (m % 60 ? U.pad(m % 60) : ''); }, M = window.PECAS.mostrador;
+    return `<section class="painel t-${corDe(tm)}" aria-label="Painel do dia">${M({nome: 'Comida', cor: 'comida', valor: kcal, meta: mk, centro: num(kcal, 0), sub: mk ? 'de ' + num(mk, 0) : 'kcal', href: '#dieta', rotulo: `Comida: ${num(kcal, 0)}${mk ? ' de ' + num(mk, 0) : ''} kcal. Abrir a dieta`})}${M({nome: 'Treino', valor: feitos, meta, riscos: Math.min(7, Math.max(2, meta)), centro: meta ? feitos + ' de ' + meta : String(feitos), sub: 'na semana', href: '#treino', rotulo: `Treino: ${feitos}${meta ? ' de ' + meta : ''} ${meta === 1 || (!meta && feitos === 1) ? 'treino' : 'treinos'} na semana. Abrir o treino`})}${M({nome: 'Sono', cor: 'agua', valor: s ? +s.valor : 0, meta: ms, centro: s ? h(+s.valor) : '–', sub: 'de ' + h(ms), acao: `data-a="rd-ver" data-v="${d}"`, rotulo: `Sono: ${s ? h(+s.valor) : 'não anotado'}, meta de ${h(ms)}. Abrir o registro do dia`})}</section>`;
+  }
+  // As últimas pesagens num risco só, sem eixo: a curva com números fica em Corpo.
+  function riscoPeso(d) {
+    const xs = T.medicoes('peso_kg').filter(m => m.data_medicao <= d).slice(-14).map(m => +m.valor); if (xs.length < 3) return '';
+    const a = Math.min(...xs), b = Math.max(...xs), v = b - a || 1;
+    return `<svg class="risco" viewBox="0 0 140 28" preserveAspectRatio="none" aria-hidden="true"><path d="M${xs.map((x, i) => (2 + 136 * i / (xs.length - 1)).toFixed(1) + ' ' + (25 - 22 * (x - a) / v).toFixed(1)).join('L')}"/></svg>`;
+  }
   // Sem carga no plano (corrida, luta, peso do corpo), o conselho do dia não fala de carga.
   const SEM_CARGA = {baixa: 'Vá mais leve hoje, num ritmo em que dê para conversar.', moderada: 'Treino normal, sem forçar no fim.', boa: 'Dia para fazer o treino inteiro, como está no plano.'};
   function vHoje() {
@@ -106,9 +118,9 @@
     const pecas = {
       semana: `<section class="card"><div class="cab"><h2>Semana</h2>${diasDeUso(d) >= 7 && !faz && !parou && ad.nota != null ? `<span class="nota">${window.AJ.termo('aderencia', 'aderência ' + ad.nota + ' de 100')}</span>` : ''}</div>${semana(d, tre)}<p>${esc(fecha[0])}</p>${window.HT.atalho()}</section>`,
       desafios: window.DS.cartaoHoje(),
-      peso: tile('peso_kg', 'Peso de hoje', 'Em jejum, ao acordar', 'decimal', p ? `<span class="tile-p"><b>Média</b> ${num(p.atual)} kg</span>` : ''),
-      calorias: `<a class="tile" href="#dieta"><span class="rot">Calorias</span><div class="tile-m"><div class="val"><span class="n">${num(nut.kcal, 0)}</span><span class="un">${mk ? 'de ' + num(mk, 0) : 'kcal'}</span></div>${mk ? window.PECAS.medidor({valor: nut.kcal, meta: mk, estado: kAc ? 'warn' : kOk ? 'good' : ''}) : ''}</div><small>${!mk ? 'Sem meta ainda' : kAc ? 'Acima da meta' : kOk ? 'Na meta' : 'Faltam ' + num(Math.max(0, mk - nut.kcal), 0) + ' kcal'}</small>
-         <span class="tile-p"><b>Proteína</b> ${num(nut.prot, 0)}${mp ? ' de ' + num(mp, 0) : ''} g</span>${barra(nut.prot, mp, pOk ? 'good' : '')}</a>`,
+      peso: tile('peso_kg', 'Peso de hoje', 'Em jejum, ao acordar', 'decimal', p ? `${riscoPeso(d)}<span class="tile-p"><b>Média</b> ${num(p.atual)} kg</span>` : ''),
+      calorias: `<a class="tile" href="#dieta"><span class="rot">Proteína</span><div class="val"><span class="n">${num(nut.prot, 0)}</span><span class="un">${mp ? 'de ' + num(mp, 0) + ' g' : 'g'}</span></div>${barra(nut.prot, mp, pOk ? 'good' : 'comida')}<small>${!mp ? 'Sem meta ainda' : pOk ? 'Meta batida' : 'Faltam ' + num(Math.max(0, mp - nut.prot), 0) + ' g'}</small>
+         <span class="tile-p"><b>Calorias</b> ${!mk ? num(nut.kcal, 0) + ' kcal' : kAc ? 'acima da meta' : kOk ? 'na meta' : 'faltam ' + num(Math.max(0, mk - nut.kcal), 0)}</span></a>`,
       dia: window.RD.cartao(d),
       avisos: S({id: 'avisos', solta: true, titulo: mais.length === 1 ? 'Mais 1 aviso do treinador' : 'Mais ' + mais.length + ' avisos do treinador', valor: graves ? graves + (graves === 1 ? ' pede atenção' : ' pedem atenção') : (x => x && x.titulo)(mais[0]), corpo: mais.map(cartaoAlerta).join('')}),
       semana7: S(window.RD.secao(d)),
@@ -117,7 +129,7 @@
       prontidao: S({id: 'prontidao', titulo: 'Prontidão', valor: 'Boa para treinar', corpo: boa ? `${conselho}<p class="nota">O que é ${window.AJ.termo('prontidao', 'prontidão')}?</p>${window.GE.botaoProntidao(d, pr)}` : ''}),
       recados: S({id: 'recados', titulo: 'Recados guardados', valor: antigos.length + (antigos.length === 1 ? ' recado' : ' recados'), corpo: antigos.map(r => `<div class="recado">${recado(r)}</div>`).join('')})
     };
-    return `<section class="hero t-${corDe(parou ? null : tm)}"><div class="in"><p class="eyebrow">${U.DIAS[U.diaSemana(d)]}, ${fmtData(d)}, semana ${sem}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 72px)/${(Math.max(3, nome.length) * 0.72).toFixed(2)}))">${esc(nome)}</h1>${fala}${cta}</div><div class="anilha"></div></section>${faixa()}
+    return `${painelDoDia(d, tm && !parou ? tm : null, nut.kcal, mk, tre.size)}<section class="hero t-${corDe(parou ? null : tm)}"><div class="in"><p class="eyebrow">${U.DIAS[U.diaSemana(d)]}, ${fmtData(d)}, semana ${sem}</p><h1 class="titulo">${esc(nome)}</h1>${fala}${cta}</div></section>${faixa()}
     <div class="col">${window.AL.cartoes('hoje')}${numeros}${perna}${E.ui.rdPediu && !window.JT.noHoje('dia') ? window.RD.cartao(d) : ''}
     ${boa ? '' : `<section class="card" id="prontidao"><div class="cab"><h2>Prontidão</h2><span class="pill warn">${pr.nivel}</span></div>${conselho}${window.GE.botaoProntidao(d, pr)}</section>`}
     ${um ? cartaoAlerta(um) : ''}

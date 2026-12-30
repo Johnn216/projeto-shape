@@ -4,16 +4,16 @@
 (function () {
   'use strict';
   var raiz = document.documentElement, K = 'ps2:tema';
-  var PADRAO = {modo: 'auto', cor: 'anilha', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: 'anilhas'};
+  var PADRAO = {modo: 'escuro', cor: 'verde', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: 'cor', mostradores: 'cores'};
   var MODOS = ['auto', 'claro', 'escuro'], TAMANHOS = {normal: 1, grande: 1.1, maior: 1.2};
   // Cada cor tem o tom do tema claro e o do escuro; "tom" diz o quanto ela tinge os fundos (0 = cinza puro).
-  // A anilha é o visual original, com os cinzas escritos à mão; o grafite usa os mesmos cinzas.
+  // O verde é o visual com que o app nasce, sobre os cinzas de BASE; amarelo e grafite usam os mesmos cinzas.
   var CORES = [
-    {id: 'anilha', nome: 'Anilha', claro: '#F5B91A', escuro: '#F5B91A', tom: 0, base: true, fixo: {claro: {'on-accent': '#1A1300', 'accent-ink': '#7A5800'}, escuro: {'on-accent': '#1A1300'}}},
+    {id: 'verde', nome: 'Verde', claro: '#16874A', escuro: '#46D98B', tom: 0, base: true, fixo: {escuro: {'on-accent': '#08150E'}}},
+    {id: 'amarelo', nome: 'Amarelo', claro: '#F5B91A', escuro: '#F5B91A', tom: 0, base: true, fixo: {claro: {'on-accent': '#1A1300', 'accent-ink': '#7A5800'}, escuro: {'on-accent': '#1A1300'}}},
     {id: 'rosa', nome: 'Rosa', claro: '#D6297B', escuro: '#FF86B4', tom: 1},
     {id: 'vermelho', nome: 'Vermelho', claro: '#D42A35', escuro: '#FF6B66', tom: 0.5},
     {id: 'laranja', nome: 'Laranja', claro: '#F0700F', escuro: '#FF9447', tom: 0.6},
-    {id: 'verde', nome: 'Verde', claro: '#16874A', escuro: '#4FD08F', tom: 0.6},
     {id: 'azul', nome: 'Azul', claro: '#2563EB', escuro: '#78ADFF', tom: 0.7},
     {id: 'roxo', nome: 'Roxo', claro: '#7C3AED', escuro: '#B79CFF', tom: 0.8},
     {id: 'ciano', nome: 'Ciano', claro: '#0E7C8B', escuro: '#4FD3E3', tom: 0.7},
@@ -23,21 +23,24 @@
   ];
   // Estilos prontos: um toque muda tudo de uma vez. O primeiro é o app como ele nasce.
   var ESTILOS = [
-    {id: 'anilha', nome: 'Anilha', v: {modo: 'auto', cor: 'anilha', preto: false, cantos: 'padrao', treinos: 'anilhas'}},
-    {id: 'neon', nome: 'Neon', v: {modo: 'escuro', cor: 'lima', preto: true, cantos: 'padrao', treinos: 'cor'}},
-    {id: 'noite', nome: 'Noite', v: {modo: 'escuro', cor: 'azul', preto: false, cantos: 'redondos', treinos: 'cor'}},
-    {id: 'ferro', nome: 'Ferro', v: {modo: 'escuro', cor: 'grafite', preto: false, cantos: 'retos', treinos: 'cor'}},
-    {id: 'chiclete', nome: 'Chiclete', v: {modo: 'claro', cor: 'rosa', preto: false, cantos: 'redondos', treinos: 'cor'}},
-    {id: 'brasa', nome: 'Brasa', v: {modo: 'escuro', cor: 'laranja', preto: true, cantos: 'retos', treinos: 'cor'}}
+    {id: 'painel', nome: 'Painel', v: {modo: 'escuro', cor: 'verde', preto: false, cantos: 'padrao', treinos: 'cor', mostradores: 'cores'}},
+    {id: 'dia', nome: 'De dia', v: {modo: 'claro', cor: 'verde', preto: false, cantos: 'padrao', treinos: 'cor', mostradores: 'cores'}},
+    {id: 'anilha', nome: 'Anilha', v: {modo: 'auto', cor: 'amarelo', preto: false, cantos: 'padrao', treinos: 'anilhas', mostradores: 'cores'}},
+    {id: 'neon', nome: 'Neon', v: {modo: 'escuro', cor: 'lima', preto: true, cantos: 'padrao', treinos: 'cor', mostradores: 'cor'}},
+    {id: 'noite', nome: 'Noite', v: {modo: 'escuro', cor: 'azul', preto: false, cantos: 'redondos', treinos: 'cor', mostradores: 'cores'}},
+    {id: 'ferro', nome: 'Ferro', v: {modo: 'escuro', cor: 'grafite', preto: false, cantos: 'retos', treinos: 'cor', mostradores: 'cor'}},
+    {id: 'chiclete', nome: 'Chiclete', v: {modo: 'claro', cor: 'rosa', preto: false, cantos: 'redondos', treinos: 'cor', mostradores: 'cor'}},
+    {id: 'brasa', nome: 'Brasa', v: {modo: 'escuro', cor: 'laranja', preto: true, cantos: 'retos', treinos: 'cor', mostradores: 'cor'}},
+    {id: 'uva', nome: 'Uva', v: {modo: 'escuro', cor: 'roxo', preto: false, cantos: 'redondos', treinos: 'cor', mostradores: 'cores'}}
   ];
-  // Cinzas originais do app, por aparência, e as cores de estado (certo, atenção, erro).
+  // Cinzas do app, por aparência, e as cores de estado (certo, atenção, erro).
   var BASE = {
-    claro: {bg: '#E8EBED', surface: '#FFFFFF', surface2: '#F1F3F5', line: '#D2D8DC', ink: '#14171A', muted: '#59616A'},
-    escuro: {bg: '#131518', surface: '#1C1F23', surface2: '#262A2F', line: '#343A40', ink: '#F2F0EA', muted: '#9BA2A9'},
-    preto: {bg: '#000000', surface: '#0D0F11', surface2: '#191C1F', line: '#2A2F34', ink: '#F2F0EA', muted: '#9BA2A9'}
+    claro: {bg: '#E6EAED', surface: '#FFFFFF', surface2: '#F0F3F5', line: '#CFD6DB', ink: '#14191D', muted: '#55606A'},
+    escuro: {bg: '#14191D', surface: '#20272D', surface2: '#2A3239', line: '#3A454E', ink: '#F1F4F6', muted: '#A9B5BD'},
+    preto: {bg: '#000000', surface: '#101417', surface2: '#1B2126', line: '#2F383F', ink: '#F1F4F6', muted: '#A9B5BD'}
   };
   // No claro, um pouco mais escuras que as originais, para passarem de 4,5:1 também sobre o fundo da página.
-  var ESTADOS = {claro: {good: '#0C7647', warn: '#A34F0C', bad: '#C02633'}, escuro: {good: '#4FD08F', warn: '#FFA94D', bad: '#FF7B7B'}};
+  var ESTADOS = {claro: {good: '#0C7647', warn: '#A34F0C', bad: '#C02633'}, escuro: {good: '#46D98B', warn: '#FFB43A', bad: '#FF8C8C'}};
 
   // ---------- contas de cor (OKLCH), para montar uma paleta inteira a partir de uma cor só ----------
   function hexRgb(h) { h = String(h || '').trim().replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); if (!/^[0-9a-f]{6}$/i.test(h)) return null; var n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
@@ -71,7 +74,7 @@
     else if (!esc) { p.bg = hex(0.936, 0.013 * t, h); p.surface = hex(0.993, 0.004 * t, h); p.surface2 = hex(0.962, 0.009 * t, h); p.line = hex(0.872, 0.014 * t, h); p.ink = hex(0.2, 0.014 * t, h); p.muted = ate(0.5, 0.02 * t, h, p.bg, 4.6, -0.01); }
     else {
       if (o.preto) { p.bg = '#000000'; p.surface = hex(0.155, 0.008 * t, h); p.surface2 = hex(0.215, 0.01 * t, h); p.line = hex(0.29, 0.012 * t, h); }
-      else { p.bg = hex(0.19, 0.01 * t, h); p.surface = hex(0.238, 0.012 * t, h); p.surface2 = hex(0.288, 0.014 * t, h); p.line = hex(0.352, 0.016 * t, h); }
+      else { p.bg = hex(0.21, 0.012 * t, h); p.surface = hex(0.267, 0.015 * t, h); p.surface2 = hex(0.312, 0.017 * t, h); p.line = hex(0.385, 0.018 * t, h); }
       p.ink = hex(0.953, 0.008 * t, h); p.muted = ate(0.71, 0.018 * t, h, p.surface2, 4.6, 0.01);
     }
     var escuroTxt = hex(0.17, Math.min(0.04, C * 0.3), h), e = ESTADOS[esc ? 'escuro' : 'claro'], f = esc ? 0.2 : 0.13;
@@ -79,7 +82,7 @@
     // Na faixa em que nem texto branco nem escuro chega a 4,5:1 sobre a cor, ela anda um pouco até um dos dois passar.
     if (Math.max(contraste(escuroTxt, p.accent), contraste('#FFFFFF', p.accent)) < 4.5) p.accent = esc ? ate(lch(p.accent)[0], C, h, escuroTxt, 4.5, 0.005) : ate(lch(p.accent)[0], C, h, '#FFFFFF', 4.5, -0.005);
     p['on-accent'] = contraste(escuroTxt, p.accent) >= contraste('#FFFFFF', p.accent) ? escuroTxt : '#FFFFFF';
-    p['accent-soft'] = mistura(p.surface, p.accent, esc ? 0.2 : 0.14);
+    p['accent-soft'] = mistura(p.surface, p.accent, esc ? 0.18 : 0.14);
     p['accent-ink'] = esc ? ate(Math.max(L, 0.74), C, h, [p.surface2, p['accent-soft']], 4.6, 0.01) : ate(Math.min(L, 0.6), C, h, [p.bg, p['accent-soft']], 4.6, -0.01);
     p['good-soft'] = mistura(p.surface, e.good, f); p['warn-soft'] = mistura(p.surface, e.warn, f); p['bad-soft'] = mistura(p.surface, e.bad, f);
     var fx = o.fixo && o.fixo[esc ? 'escuro' : 'claro']; if (fx) for (k in fx) p[k] = fx[k];
@@ -95,11 +98,14 @@
   };
   function limpa(o) {
     var p = {}, k; for (k in PADRAO) p[k] = PADRAO[k]; o = o || {};
+    // 'anilha' era o visual de fábrica até 12/2026, e ficava guardado mesmo sem ninguém escolher: vira o de agora. O amarelo tem o próprio nome.
+    if (o.cor === 'anilha') o = {modo: o.modo === 'auto' ? null : o.modo, custom: o.custom, preto: o.preto, tamanho: o.tamanho, movimento: o.movimento, cantos: o.cantos};
     if (MODOS.indexOf(o.modo) >= 0) p.modo = o.modo;
     if (o.cor === 'custom' || CORES.some(function (c) { return c.id === o.cor; })) p.cor = o.cor;
     if (hexRgb(o.custom)) p.custom = '#' + String(o.custom).trim().replace('#', '').toUpperCase();
     p.preto = o.preto === true; if (TAMANHOS[o.tamanho]) p.tamanho = o.tamanho; if (o.movimento === 'reduzido') p.movimento = 'reduzido';
-    if (o.cantos === 'redondos' || o.cantos === 'retos') p.cantos = o.cantos; if (o.treinos === 'cor') p.treinos = 'cor';
+    if (o.cantos === 'redondos' || o.cantos === 'retos') p.cantos = o.cantos;
+    if (o.treinos === 'cor' || o.treinos === 'anilhas') p.treinos = o.treinos; if (o.mostradores === 'cor') p.mostradores = 'cor';
     return p;
   }
   var prefs = limpa(ls.get(K)), contaId = null, ouvintes = [], escolhas = [];
@@ -115,6 +121,7 @@
     if (prefs.movimento === 'reduzido') raiz.setAttribute('data-movimento', 'reduzido'); else raiz.removeAttribute('data-movimento');
     if (prefs.cantos !== 'padrao') raiz.setAttribute('data-cantos', prefs.cantos); else raiz.removeAttribute('data-cantos');
     if (prefs.treinos === 'cor') raiz.setAttribute('data-treinos', 'cor'); else raiz.removeAttribute('data-treinos');
+    if (prefs.mostradores === 'cor') raiz.setAttribute('data-mostradores', 'cor'); else raiz.removeAttribute('data-mostradores');
     if (prefs.cor === 'custom') { var o = daCustom(prefs.custom); o.modo = modo; o.preto = prefs.preto; var p = paleta(o); VARS.forEach(function (v) { st.setProperty('--' + v, p[v]); }); }
     else VARS.forEach(function (v) { st.removeProperty('--' + v); });
     var m = document.querySelector('meta[name="theme-color"]');
@@ -155,7 +162,7 @@
     // Avisa só quando a pessoa escolhe algo, com as escolhas: é o que sobe para a conta.
     aoEscolher: function (f) { escolhas.push(f); },
     aoMudar: function (f) { ouvintes.push(f); },
-    restaurar: function () { TEMA.definir({modo: PADRAO.modo, cor: PADRAO.cor, preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: 'anilhas'}); },
+    restaurar: function () { TEMA.definir({modo: PADRAO.modo, cor: PADRAO.cor, preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: PADRAO.treinos, mostradores: PADRAO.mostradores}); },
     // Para o gerador de tema.css e para os testes.
     _: {paleta: paleta, daCustom: daCustom, contraste: contraste, hex: hex, lch: lch, mistura: mistura, VARS: VARS, ESTADOS: ESTADOS}
   };

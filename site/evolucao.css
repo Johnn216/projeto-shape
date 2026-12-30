@@ -1,12 +1,12 @@
 /* Evolução: resposta, seções, mapa do corpo, barras de treinos e gráfico do exercício. Só variáveis do tema, nenhuma cor fixa.
    Os quatro níveis (sem treino, abaixo, na faixa, acima) usam a mesma pintura no mapa, na legenda e nas barras. O de cima é listrado, para não depender só da cor. */
 /* resposta e três números */
-.ev-r h1{font:900 34px/1 var(--display);text-transform:uppercase;letter-spacing:-.005em;overflow-wrap:anywhere}
+.ev-r h1{font:700 26px/1.12 var(--body);letter-spacing:-.015em;overflow-wrap:anywhere}
 .ev-r.good h1{color:var(--good)}.ev-r.warn h1{color:var(--warn)}.ev-r.bad h1{color:var(--bad)}
 .ev-r.good{background:var(--good-soft)}.ev-r.warn{background:var(--warn-soft)}.ev-r.bad{background:var(--bad-soft)}.ev-r:is(.good,.warn,.bad) :is(.rot,.ev-tres span){color:var(--ink)}.ev-r:is(.good,.warn,.bad) .ev-tres>*{background:var(--surface)}
 .ev-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .ev-tres>*{display:flex;flex-direction:column;gap:3px;min-width:0;min-height:64px;padding:12px 10px;border:0;border-radius:var(--radius);background:var(--surface2);color:var(--ink);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
-.ev-tres b{font:800 24px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ev-tres b{font:600 24px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ev-tres span{font-size:12px;line-height:1.25;color:var(--muted)}
 
 /* seções: uma linha que abre no toque. O cartão de dentro perde a moldura e o título, que já estão na linha. */
@@ -75,7 +75,7 @@
 
 /* número lido, em cima dos dois gráficos */
 .ev-lido{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
-.ev-lido b{font:900 32px/1 var(--display);color:var(--ink)}
+.ev-lido b{font:600 32px/1 var(--display);color:var(--ink)}
 
 /* barras: a altura é calculada sobre o espaço livre, então 5 e 6 treinos nunca saem iguais */
 .ev-cols{position:relative;display:flex;height:150px}
