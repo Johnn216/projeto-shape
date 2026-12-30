@@ -27,6 +27,13 @@
     const r = N.linhas('tb_registro_dor').find(x => x.regiao_corporal_id === regiao && x.momento_dor_id === momento && x.data_registro === data);
     N.grava('tb_registro_dor', {registro_dor_id: r ? r.registro_dor_id : U.uuid(), regiao_corporal_id: regiao, momento_dor_id: momento, data_registro: data, intensidade});
   }
+  // Controle de dor, no fim do treino e no check-in. Abre sem nota: só vira registro se a pessoa mexer. Gravar 0 por ela apagaria a dor de ontem, e os exercícios proibidos voltariam.
+  function campoDor(id, r, rotulo, momento, data) {
+    const x = N.linhas('tb_registro_dor').find(y => y.regiao_corporal_id === r.regiao_corporal_id && y.momento_dor_id === momento && y.data_registro === data), d = x ? null : T.dor(hoje()).find(y => y.id === r.regiao_corporal_id), tem = d && d.agora != null;
+    return `<label class="campo" for="${esc(id)}"><span>${esc(rotulo)} <output id="${esc(id)}-o">${x ? x.intensidade : '–'}</output> de 10</span><input id="${esc(id)}" data-reg="${esc(r.regiao_corporal_id)}" type="range" min="0" max="10" step="1" value="${x ? x.intensidade : tem ? d.agora : 0}">${x ? '' : `<small class="nota">${tem ? `Sem mexer, continua valendo a última nota: ${d.agora}, em ${fmtData(d.ultima.data_registro)}.` : 'Sem mexer, nenhuma nota é gravada.'}</small>`}</label>`;
+  }
+  const mexeuDor = el => { el.dataset.mexeu = 1; const o = $('#' + el.id + '-o'); if (o) o.textContent = el.value; };
+  const gravaDores = (form, momento, data) => form.querySelectorAll('[data-reg]').forEach(el => { if (el.dataset.mexeu) registraDor(el.dataset.reg, momento, data, +el.value); });
   // ---------- aviso do treinador (Hoje e Evolução) ----------
   const cartaoAlerta = a => `<section class="card alerta ${a.grav}"><div class="cab"><span class="pill ${GRAV[a.grav][0]}">${GRAV[a.grav][1]}</span></div><h3>${esc(a.titulo)}</h3><p class="nota">${esc(a.texto)}</p>${window.DT.emComida(a.acao)}${window.AL.avisoMeta(a)}<div class="acoes">` +
     (a.acao && !window.AL.travaMeta(a) ? `<button type="button" class="btn sm pri" data-a="aplicar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${esc(a.acao.rotulo || 'Aplicar')}</button>${a.acao.outra ? `<button type="button" class="btn sm" data-a="aplicar" data-o="1" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${esc(a.acao.outra.rotulo)}</button>` : ''}` : '') + `<button type="button" class="btn sm" data-a="dispensar" data-r="${esc(a.regra)}" data-c="${esc(a.chave)}">${a.acao && a.acao.outra ? 'Depois' : a.grav === 'vitoria' ? 'Ok' : 'Dispensar'}</button></div></section>`;
@@ -300,8 +307,10 @@
     if (ev.target.dataset.pf && window.PF.campo(ev)) return;
     if (ev.target.dataset.al && window.AL.campo(ev)) return;
     const el = ev.target;
+    if (el.dataset.reg) return mexeuDor(el);
     if (el.type === 'range') { const o = $('#' + el.id + '-o'); if (o) o.textContent = el.value; }
   });
+  main.addEventListener('pointerup', ev => { if (ev.target.type === 'range' && ev.target.dataset.reg) mexeuDor(ev.target); });      // tocar no número em que o controle já está também é dar a nota
   main.addEventListener('change', ev => {
     if (ev.target.dataset.ed && window.ED.campo(ev)) return;
     if (ev.target.dataset.dt && window.DT.campo(ev)) return;
@@ -332,7 +341,7 @@
     else if (f === 'checkin') { const sg = segundaDe(h), ck = N.linhas('tb_checkin_semanal').find(x => x.data_inicio_semana === sg), id = ck ? ck.checkin_semanal_id : U.uuid();
       N.grava('tb_checkin_semanal', {checkin_semanal_id: id, data_inicio_semana: sg, observacao: $('#ck-nota').value.trim().slice(0, 600) || null, registrado_em: ck ? ck.registrado_em : U.agora()});
       ev.target.querySelectorAll('[data-dim]').forEach(el => N.grava('tb_checkin_resposta', {checkin_semanal_id: id, dimensao_bem_estar_id: el.dataset.dim, nota: +el.value}));
-      ev.target.querySelectorAll('[data-reg]').forEach(el => registraDor(el.dataset.reg, 'dia_a_dia', sg, +el.value)); render(true); toast('Check-in salvo.'); }
+      gravaDores(ev.target, 'dia_a_dia', sg); render(true); toast('Check-in salvo.'); }
     else if (f === 'metas') { let n = 0; ev.target.querySelectorAll('[data-ind]').forEach(el => { const x = toNum(el.value), at = +(T.metaLinha(el.dataset.ind, h) || {}).valor, i = N.por('tb_indicador', el.dataset.ind); if (x == null || (x === at && (!el.dataset.mexeu || T.meta(el.dataset.ind, h) === at))) return; if (i && (x < i.valor_minimo || x > i.valor_maximo)) return toast(i.nome + ' fora da faixa.'); defineMeta(el.dataset.ind, x, 'usuario', null); n++; }); render(true); toast(n ? 'Metas salvas.' : 'Nada mudou.'); }
     else if (f === 'perfil') { N.grava('tb_perfil', Object.assign({}, T.perfil(), {altura_cm: v('p-altura'), data_nascimento: $('#p-nasc').value || null, sexo_biologico_id: $('#p-sexo').value || null})); render(true); toast('Perfil salvo.'); }
   });
@@ -356,5 +365,5 @@
     render(true); if (N.modo === 'nuvem' && N.logado) N.baixar();
     setInterval(() => { if (E.tab === 'hoje' && E.dia !== hoje()) { E.dia = hoje(); render(); } }, 60000); E.dia = hoje();
   })();
-  window.__app = {E, render, mudouPapel, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, faixa, descreve, cartaoAlerta, corDe, semana, prefs, salvaPrefs, toast, main};
+  window.__app = {E, render, mudouPapel, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, campoDor, gravaDores, mexeuDor, faixa, descreve, cartaoAlerta, corDe, semana, prefs, salvaPrefs, toast, main};
 })();

@@ -128,3 +128,11 @@ test('9M1: quem se pesa uma vez por semana também é avisado de que saiu do pes
   assert.equal(aviso(7, i => i === 70 ? 61 : 58), undefined, 'uma pesagem alta sozinha não avisa'); assert.match(aviso(7, i => 58 - i * 0.05).titulo, /abaixo do que/);
   N.linhas('tb_fase').slice().forEach(l => N.apaga('tb_fase', l)); assert.equal(T.peso(dia(70)).fase || null, null); assert.ok(Array.isArray(T.alertas(dia(70))), 'conta com pesagens e sem meta de peso'); assert.doesNotThrow(() => [T.gasto(dia(70)), T.ajusteCalorias(dia(70))]);
 });
+test('14M2: quem está abaixo do peso saudável e ganhando não é mandado comer menos', () => {
+  const p = {peso_kg: 46, peso_meta_kg: 54, altura_cm: 165, data_nascimento: '2004-06-06', sexo_biologico_id: 'feminino'}, poe = f => { conta(p); const k = T.meta('kcal', INI); for (let i = 0; i < 63; i++) { N.grava('tb_medicao', pesa(dia(i), f(i) + [0.1, -0.1, 0.2, -0.2, 0, 0.1, -0.1][i % 7])); N.grava('tb_refeicao', come(dia(i), k)); } };
+  for (const [nome, f] of [['0,45 kg por semana', i => 46 + i * 0.45 / 7], ['0,6 kg por semana', i => 46 + i * 0.6 / 7], ['água do ciclo', i => 46 + (i % 28 >= 20 ? 0.9 * (i % 28 - 20) / 7 : i % 28 < 3 ? 0.5 : 0)]]) {
+    poe(f); let magra = 0; for (let i = 14; i < 63; i++) { const d = dia(i), w = T.peso(d); if (!w.abaixo) continue; magra++; const a = T.ajusteCalorias(d), onde = nome + ', dia ' + i; assert.ok(!a || a.sugerida > a.atual, onde + ' ' + JSON.stringify(a)); assert.notEqual(w.status, 'rapido', onde); assert.equal(T.alertas(d).filter(x => /rápido demais/.test(x.titulo)).length, 0, onde); } assert.ok(magra > 30, nome);
+  }
+  // No peso saudável a descida continua valendo.
+  const s = {peso_kg: 60, peso_meta_kg: 66, altura_cm: 165, data_nascimento: '2004-06-06', sexo_biologico_id: 'feminino'}; conta(s); const k = T.meta('kcal', INI); for (let i = 0; i < 40; i++) { N.grava('tb_medicao', pesa(dia(i), 60 + i * 0.1)); N.grava('tb_refeicao', come(dia(i), k)); } const a = T.ajusteCalorias(dia(40)); assert.ok(a && a.sugerida < a.atual, JSON.stringify(a));
+});
