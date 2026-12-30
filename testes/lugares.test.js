@@ -71,6 +71,60 @@ test('halteres até 10 kg: a carga para em 10 e as repetições sobem com o mesm
   const te = so('rosca-direta-com-halteres'), casa = lugar('casa', {halteres_kg: [5, 10]}); feito(te, dias(-3), [[14, 10, 2], [14, 10, 2], [14, 9, 2]]); const px = dica(te, casa);
   assert.equal(px.carga, 10); assert.deepEqual(px.reps, [27, 27, 25], '14 kg x 10 com 2 de sobra vale 10 kg x 29 até a falha (Epley)'); assert.equal(px.noLugar, true); assert.match(px.texto, /Casa/);
 });
+// Uma pessoa treinando no mesmo lugar por n treinos, fazendo o que o app pede até onde a força deixa. f = força de verdade (1RM), que sobe 1% por treino.
+function vida(pesos, ini, f, o) {
+  o = Object.assign({n: 30, dita: true, un: 'kg'}, o); const te = so('rosca-direta-com-halteres'); if (o.un === 'lb') AJ.treino.definir({unidade: 'lb'}); const casa = lugar('casa', {halteres_kg: pesos}); vai(casa); const l = g.LU.por(casa.lugar_id), out = []; let c = ini, alvo = 12, px = null;
+  for (let k = 0; k < o.n; k++) { const dt = dias(-3 * (o.n - k)); f *= 1.01; if (k) { px = RT.dica({se: {exercicio_id: te.exercicio_id}, te, dia: Object.assign(T.modo(dt), {lugar: l})}, dt, te.treino_id); c = px.carga; alvo = px.reps ? Math.max.apply(null, px.reps) : px.mais ? out[k - 1].fez + px.mais : px.tipo === 'manter' && c === out[k - 1].c ? Math.max(12, out[k - 1].fez) : 12; }
+    const da = Math.floor(30 * (f / c - 1)), fez = Math.max(1, Math.min(da, alvo)); feito(te, dt, Array(3).fill([c, fez, o.dita ? Math.max(0, Math.min(5, da - fez)) : null]), l.lugar_id); out.push({c, fez, da, px}); }
+  return out;
+}
+const subiu = (xs, c) => xs.findIndex(x => Math.abs(x.c - c) < 0.05);
+test('halteres espaçados: o app manda pegar o próximo que existe quando a pessoa aguenta, anotando a sobra ou não', () => {
+  for (const [pesos, f] of [[[8, 12, 16, 20], 16], [[10, 14, 18, 22], 20], [[10, 16, 24], 20], [[6, 10, 16], 12], [[4, 6, 8, 10], 8], [[5, 7, 9, 14], 9]]) for (const dita of [true, false]) { const xs = vida(pesos, pesos[0], f, {dita}), rot = pesos.join('/') + (dita ? '' : ' sem anotar') + ': ' + xs.map(x => x.c + 'x' + x.fez).join(' ');
+    const k = subiu(xs, pesos[1]); assert.ok(k > 0, rot); assert.ok(xs[k].da >= 7, 'cedo demais, ' + rot); assert.ok(k <= (dita ? 12 : 21), 'demorou, ' + rot);
+    xs.forEach(x => assert.ok(pesos.includes(x.c), 'peso que não existe lá: ' + rot)); }
+});
+test('salto do dobro: chega a 30 repetições e o app manda experimentar o próximo, sem insistir se não der', () => {
+  for (const dita of [true, false]) { const xs = vida([5, 10], 5, 12, {dita}), k = subiu(xs, 10); assert.ok(k > 0 && xs[k - 1].fez === 30, xs.map(x => x.c + 'x' + x.fez).join(' ')); assert.match(xs[k].px.texto, /30 repetições com 5 kg.*[Ee]xperimente 10 kg/); }
+  const fraco = vida([5, 10], 5, 9.2, {dita: false, n: 34}), vezes = fraco.filter((x, i) => i && x.c === 10 && fraco[i - 1].c === 5).length; assert.ok(vezes <= 2, 'insistiu ' + vezes + ' vezes: ' + fraco.map(x => x.c + 'x' + x.fez).join(' '));
+});
+test('o texto só fala de peso que existe no lugar, e só diz "vai até" do maior', () => {
+  for (const pesos of [[8, 12, 16, 20], [5, 10], [6, 10, 16], [10]]) for (const dita of [true, false]) vida(pesos, pesos[0], pesos[0] * 1.9, {dita}).slice(1).forEach(({px}) => {
+    const ate = /vai até (\d+)/.exec(px.texto); if (ate) assert.equal(+ate[1], pesos[pesos.length - 1], px.texto); (px.texto.match(/\d+(,\d+)? kg/g) || []).forEach(t => assert.ok(pesos.includes(parseFloat(t.replace(',', '.'))), pesos.join('/') + ': ' + px.texto)); });
+});
+test('no maior peso do lugar, a conta segue em repetições e o texto diz que é o maior', () => {
+  const te = so('rosca-direta-com-halteres'), casa = lugar('casa', {halteres_kg: [5, 10]}); vai(casa); feito(te, dias(-3), [[10, 12, 2], [10, 12, 2], [10, 12, 2]], casa.lugar_id); const px = RT.dica({se: {exercicio_id: te.exercicio_id}, te, dia: Object.assign(T.modo(H), {lugar: g.LU.por(casa.lugar_id)})}, H, te.treino_id);
+  assert.equal(px.carga, 10); assert.match(px.texto, /maior peso|vai até 10 kg/); assert.doesNotMatch(px.texto, /próximo peso|12 kg/); assert.match(px.texto, /13 repetições|1 repetição a mais/);
+});
+test('voltando de uma pausa, a retomada também passa pelos pesos do lugar, sem salto que a pessoa não aguenta', () => {
+  const te = so('rosca-direta-com-halteres'), casa = lugar('casa', {halteres_kg: [8, 12, 16, 20]}); vai(casa); const l = g.LU.por(casa.lugar_id), px = data => RT.dica({se: {exercicio_id: te.exercicio_id}, te, dia: Object.assign(T.modo(data), {lugar: l})}, data, te.treino_id);
+  [-80, -77, -74].forEach(d => feito(te, dias(d), [[16, 10, 2], [16, 10, 2], [16, 10, 2]], l.lugar_id)); feito(te, dias(-6), [[8, 12, 2], [8, 12, 2], [8, 12, 2]], l.lugar_id); let a = px(H); assert.equal(a.carga, 8, '12 kg ainda não: ' + a.texto); assert.ok(!/1[24] kg/.test(a.texto) || /12 kg/.test(a.texto));
+  feito(te, dias(-3), [[8, 29, 2], [8, 29, 2], [8, 29, 2]], l.lugar_id); a = px(H); assert.equal(a.carga, 12, a.texto);
+});
+// O que o cartão do exercício mostra no lugar l, com as cargas já preenchidas em cada série.
+const cartao = (te, l, dia, ordem1) => { const it = {se: {exercicio_id: te.exercicio_id}, te, dia: Object.assign(T.modo(H), {lugar: l}, dia), series: [{ordem: 1}, {ordem: 2}, {ordem: 3}].map(x => Object.assign({tipo_serie_id: 'trabalho'}, x))}, px = RT.dica(it, H, te.treino_id); return Object.assign({cheias: it.series.map((_, i) => RT.previsto(it, i, px))}, px); };
+const casaCom = o => { const l = lugar('casa', o); vai(l); return g.LU.por(l.lugar_id); }, tres = (c, r, rir) => Array(3).fill([c, r, rir]);
+test('peso bem maior já vem com as repetições que a pessoa deve conseguir, não com as do peso leve', () => {
+  let te = so('rosca-direta-com-halteres'), l = casaCom({halteres_kg: [5, 10]}); [-6, -3].forEach(d => feito(te, dias(d), tres(5, 30), l.lugar_id)); let px = cartao(te, l); assert.equal(px.carga, 10); px.cheias.forEach(v => assert.ok(v.c === 10 && v.r >= 1 && v.r <= 8, JSON.stringify(px.cheias)));
+  te = so('rosca-direta-com-halteres'); l = casaCom({halteres_kg: [8, 12, 16]}); feito(te, dias(-3), tres(8, 29, 2), l.lugar_id); px = cartao(te, l); assert.equal(px.carga, 12); px.cheias.forEach(v => assert.ok(v.c === 12 && v.r >= 8 && v.r <= 12, JSON.stringify(px.cheias)));
+});
+test('voltando de uma pausa, limite que não atrapalha não muda a retomada', () => {
+  for (const [cat, c0, c1, o] of [['supino-reto-com-barra', 30, 20, {barra_max_kg: 100}], ['rosca-direta-com-halteres', 16, 10, {halteres_kg: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]}]]) {
+    const te = so(cat), casa = casaCom({}); [-80, -77, -74].forEach(d => feito(te, dias(d), tres(c0, 10, 2), casa.lugar_id)); feito(te, dias(-3), tres(c1, 10, 2), casa.lugar_id); const livre = cartao(te, casa); assert.ok(livre.carga > c1, livre.texto);
+    g.LU.poe(casa, o); const px = cartao(te, g.LU.por(casa.lugar_id)); assert.equal(px.carga, livre.carga, px.texto); assert.equal(px.texto, livre.texto); }
+});
+test('faixa acima de 30 repetições: o app não pede menos do que a pessoa já faz', () => {
+  const te = so('rosca-direta-com-halteres', {repeticoes_min: 40, repeticoes_max: 50}), l = casaCom({halteres_kg: [6, 12]}); feito(te, dias(-3), tres(6, 50, 1), l.lugar_id); for (const x of [null, l]) { const px = cartao(te, x); px.cheias.forEach(v => assert.ok(v.r >= 50, JSON.stringify(px.cheias))); }
+});
+test('semana que pede mais sobra não é hora de experimentar um peso muito maior', () => {
+  for (const rir of [undefined, 4]) { const te = so('rosca-direta-com-halteres'), l = casaCom({halteres_kg: [5, 10]}); [-6, -3].forEach(d => feito(te, dias(d), tres(5, 30, rir), l.lugar_id)); const px = cartao(te, l, {rir: 4}); assert.equal(px.carga, 5, px.texto); }
+});
+test('o aquecimento também só usa peso que existe no lugar', () => {
+  const te = so('supino-reto-com-halteres', {ordem: 1}), l = casaCom({halteres_kg: [8, 12, 16]}); feito(te, dias(-3), tres(8, 29, 2), l.lugar_id); const px = cartao(te, l); assert.equal(px.carga, 12); assert.deepEqual(px.aquecimento.map(a => a.kg), [8]);
+});
+test('em libras também: 5, 8 e 12 lb não pulam peso', () => {
+  const lb = v => g.CALC.paraKg(v, 'lb'), pesos = [5, 8, 12, 20].map(lb), xs = vida(pesos, pesos[0], pesos[0] * 2, {un: 'lb'}); assert.ok(subiu(xs, pesos[1]) > 0, xs.map(x => x.c.toFixed(2) + 'x' + x.fez).join(' ')); xs.forEach(x => assert.ok(pesos.some(p => Math.abs(p - x.c) < 0.05), 'pediu ' + x.c)); xs.slice(1).forEach(({px}) => assert.doesNotMatch(px.texto, / kg/));
+});
 test('sem limite no lugar, ou com o peso que existe, a sugestão é a de sempre', () => {
   const te = so('rosca-direta-com-halteres'), casa = lugar('casa'); feito(te, dias(-3), [[14, 10, 2], [14, 10, 2], [14, 10, 2]]); const livre = dica(te); assert.equal(dica(te, casa).carga, livre.carga); g.LU.poe(g.LU.por(casa.lugar_id), {halteres_kg: [livre.carga]}); const px = dica(te, g.LU.por(casa.lugar_id)); assert.equal(px.carga, livre.carga); assert.ok(!px.noLugar);
 });
