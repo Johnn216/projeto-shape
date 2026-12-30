@@ -5,6 +5,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 
 let srv, nav;
 test.before(async () => { srv = await iniciar(); nav = await chromium.launch(); });
@@ -53,9 +54,8 @@ async function abre(modo, tela, bancoAntigo) {
   return {ctx, pag, erros, fora};
 }
 async function cadastra(pag) {
-  await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click();
+  await pag.waitForSelector(PRIMEIRO);
+  await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'});
   await pag.waitForSelector('#tabs:not([hidden])');
   await pag.click('#tabs a[href="#dieta"]');
   await pag.waitForSelector('form[data-form="dt-montar"]');
@@ -266,7 +266,7 @@ test('dieta com conta na nuvem: o que o app manda gravar cabe nas tabelas, e vol
   await pag.waitForSelector('.dt-ref.feito[data-tipo="cafe"]');
   const e = await estado(pag), ord = l => l.map(x => JSON.stringify(x)).sort();
   assert.deepEqual(ord(e.plano), ord(guardado.plano)); assert.deepEqual(ord(e.refeicoes), ord(guardado.refeicoes));
-  assert.equal(await pag.locator('form[data-form="inicio"]').count(), 0);
+  assert.equal(await pag.locator(PRIMEIRO).count(), 0);
 
   // montar outro apaga o cardápio antigo no banco antes de gravar o novo
   await pag.evaluate(() => { window.__LOG.length = 0; });
@@ -309,7 +309,7 @@ test('app publicado antes da migração 006: o resto sincroniza, a dieta espera 
   const meio = await estado(pag), ord = l => l.map(x => JSON.stringify(x)).sort();
   assert.equal(meio.plano.length, antes.plano.length); assert.deepEqual(ord(meio.refeicoes), ord(antes.refeicoes));
   assert.equal(await pag.evaluate(() => window.N.pendentes()), nDieta);
-  assert.equal(await pag.locator('form[data-form="inicio"]').count(), 0, 'o cadastro não volta');
+  assert.equal(await pag.locator(PRIMEIRO).count(), 0, 'o cadastro não volta');
 
   // a migração entra no banco: na próxima abertura a fila sobe inteira
   await pag.evaluate(() => localStorage.setItem('__antigo', '0'));

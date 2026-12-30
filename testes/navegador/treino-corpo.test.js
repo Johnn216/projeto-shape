@@ -4,6 +4,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 
 const SEGUNDA = '2026-12-28T10:00:00-03:00', DOMINGO = '2027-01-03T10:00:00-03:00';
 let srv, nav;
@@ -23,9 +24,8 @@ async function abre(opc) {
   });
   await pag.clock.install({time: new Date(opc.agora || SEGUNDA)});
   await pag.goto(srv.url);
-  await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click();
+  await pag.waitForSelector(PRIMEIRO);
+  await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'});
   await pag.waitForSelector('#tabs:not([hidden])');
   return {ctx, pag, erros, fora};
 }
@@ -86,7 +86,7 @@ test('treino: mais e menos, sobra opcional, corrigir e desmarcar uma série', as
   const ex = await primeiro(pag);
   assert.equal(await pag.inputValue('.sr-p [data-tr=c]'), '20', 'carga do treinador já preenchida');
   assert.equal(await pag.inputValue('.sr-p [data-tr=r]'), '9', 'mesma carga: uma repetição a mais que a última vez');
-  assert.match(await pag.locator('.exr.aberto .exr-ref').textContent(), /Última vez/);
+  assert.match(await pag.locator('.exr.aberto .sr-cab').textContent(), /Última \d/);
 
   // encostar o dedo e rolar a tela (o navegador cancela o toque) não pode mudar o número
   await pag.evaluate(() => { const b = document.querySelector('.stp[data-f=c] .stp-b[data-stp="1"]'); b.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true})); b.dispatchEvent(new PointerEvent('pointercancel', {bubbles: true})); });
@@ -184,13 +184,13 @@ test('treino: trocar o exercício, mais e menos série, exercício fora do plano
   await pag.click('[data-a=tr-mais-serie]'); await pag.waitForFunction(n => document.querySelectorAll('.exr.aberto .sr > li').length === n, ex.series + 1);
   await pag.click('[data-a=tr-menos-serie]'); await pag.waitForFunction(n => document.querySelectorAll('.exr.aberto .sr > li').length === n, ex.series);
 
-  await pag.click('.exr.aberto .exr-mais summary');
+  await pag.click('.exr.aberto [data-a=tr-painel][data-v=anotar]');
   await pag.fill('.exr.aberto [data-tr=anot]', 'banco no 4'); await pag.locator('.exr.aberto [data-tr=anot]').blur();
   assert.equal(await pag.evaluate(n => window.N.linhas('tb_exercicio').find(x => x.nome === n).anotacao, ex.nome), 'banco no 4');
-  const troca = pag.locator('.exr.aberto [data-tr=trocar]');
+  await pag.click('.exr.aberto [data-a=tr-painel][data-v=trocar]'); const troca = pag.locator('.exr.aberto [data-a=tr-sub]');
   if (await troca.count()) {
-    const novo = await troca.locator('option').nth(1).textContent();
-    await troca.selectOption({index: 1});
+    const novo = await troca.first().textContent();
+    await troca.first().click();
     await pag.waitForFunction(n => document.querySelector('.exr.aberto .exr-t b').textContent === n, novo);
     assert.equal(await pag.evaluate(() => { const N = window.N, se = N.linhas('tb_sessao_exercicio').sort((a, b) => a.ordem - b.ordem)[0]; return N.por('tb_exercicio', se.exercicio_id).nome; }), novo, 'a troca vale só para a sessão de hoje');
   }
@@ -321,8 +321,8 @@ test('meta de peso abaixo do saudável: avisa sem impedir, no primeiro acesso e 
   await pag.evaluate(() => { const {N} = window, U = N.U, f = window.T.fase(); N.grava('tb_fase', Object.assign({}, f, {tipo_fase_id: 'cutting', data_inicio: U.addDias(U.hoje(), -30)})); for (let i = 9; i >= 1; i--) N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: U.addDias(U.hoje(), -i), valor: 82.5, origem_medicao_id: 'manual'}); window.__app.render(true); });
   const tend = pag.locator('section.card', {has: pag.locator('h2', {hasText: 'Tendência'})}), tt = await tend.textContent(); assert.match(tt, /Manutenção/); assert.doesNotMatch(tt, /No ritmo|meta/); assert.equal(await tend.locator('.regua').count(), 0); await aba(pag, 'hoje'); assert.match(await pag.textContent('main'), /Meta de 50 kg/); assert.equal(await pag.locator('main .regua').count(), 0, 'Hoje também não conta o caminho'); await aba(pag, 'corpo'); if (process.env.FOTOS) await pag.screenshot({path: process.env.FOTOS + '/corpo-baixa.png', fullPage: true}); assert.deepEqual(erros, []); await ctx.close();
   const c2 = await nav.newContext({viewport: {width: 360, height: 740}, locale: 'pt-BR'}), p2 = await c2.newPage(); await c2.route('**/js/config.js', x => x.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'})); await c2.route(/fonts\./, x => x.fulfill({contentType: 'text/css', body: ''}));
-  await p2.goto(srv.url); await p2.waitForSelector('form[data-form=inicio]'); await p2.fill('#i-peso', '60'); await p2.fill('#i-meta', '48'); assert.equal(await p2.locator('#i-meta-b').textContent(), '', 'sem altura não há como saber');
+  await p2.goto(srv.url); await p2.waitForSelector(PRIMEIRO); await p2.click('[data-a="in-pula"]'); await p2.fill('#i-peso', '60'); await p2.fill('#i-meta', '48'); assert.equal(await p2.locator('#i-meta-b').textContent(), '', 'sem altura não há como saber');
   await p2.fill('#i-altura', '170'); assert.match(await p2.locator('#i-meta-b').textContent(), RE); if (process.env.FOTOS) await p2.screenshot({path: process.env.FOTOS + '/inicio-baixa.png', fullPage: true});
   await p2.fill('#i-meta', '58'); assert.equal(await p2.locator('#i-meta-b').isVisible(), false);
-  await p2.fill('#i-meta', '48'); await p2.fill('#i-nasc', '1995-06-15'); await p2.locator('form[data-form=inicio] button').last().click(); await p2.waitForSelector('#tabs:not([hidden])'); assert.equal(await p2.evaluate(() => +window.T.fase().peso_meta_kg), 48); await c2.close();
+  await p2.fill('#i-meta', '48'); await p2.fill('#i-nasc', '1995-06-15'); await p2.selectOption('#i-sexo', 'feminino'); await p2.locator('form[data-form=inicio] [type=submit]').click(); await p2.waitForSelector('#tabs:not([hidden])'); assert.equal(await p2.evaluate(() => +window.T.fase().peso_meta_kg), 48); await c2.close();
 });

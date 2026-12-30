@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 
 let srv, nav;
 test.before(async () => { srv = await iniciar(); nav = await chromium.launch(); });
@@ -13,9 +14,8 @@ async function abre(largura) {
   pag.on('pageerror', e => erros.push(e.message));
   await ctx.route('**/*', r => { const u = new URL(r.request().url()); return u.hostname !== '127.0.0.1' ? r.abort() : u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); });
   await pag.clock.install({time: new Date('2026-12-28T10:00:00-03:00')});
-  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.goto(srv.url); await pag.waitForSelector(PRIMEIRO);
+  await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForSelector('#tabs:not([hidden])');
   return {pag, fim: async () => { assert.deepEqual(erros, []); await ctx.close(); }};
 }
 // Treino de hoje concluído, com n séries de 100 kg × 10 no primeiro exercício.
