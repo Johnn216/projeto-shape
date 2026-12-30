@@ -1,4 +1,4 @@
-# Aluno e profissional no mesmo app (migrações 010, 011 e 013)
+# Aluno e profissional no mesmo app (migrações 010, 011, 013 e 015)
 
 ## Por que tudo passa por função
 
@@ -54,6 +54,8 @@ mostra a `apresentacao` que a própria pessoa declarou.
 | Profissional | `fn_prof_recados_novos()` | Recados não lidos por aluno (013) |
 | Aluno e profissional | `fn_equipe_lido(p_ate, p_aluno)` | Marca como lido até a hora do último recado que apareceu na tela (013) |
 | Aluno | `fn_cardapio_guardar(p_id, p_conteudo)`, `fn_cardapios_guardados()` | O cardápio que saiu quando uma dieta entrou. Ficam os cinco últimos (013) |
+| Profissional | `fn_modelos_dieta()`, `fn_modelo_dieta_salvar(p_id, p_nome, p_conteudo)`, `fn_modelo_dieta_apagar(p_id)` | Modelos de dieta de quem chama, até 100. O id vem do app: repetir o pedido não cria outro (015) |
+| Profissional | `fn_prescricao_renovar(p_aluno, p_tipo, p_valida_ate)` | Publica de novo o mesmo conteúdo com outro prazo. Só do que o aluno já aplicou: a resposta passa junto e ele não aplica de novo. Devolve até quando vale (015) |
 
 `conteudo` do treino: o mesmo formato de `tb_plano_guardado.conteudo`. Da dieta: `{"itens": [linhas de tb_cardapio_item sem usuario_id], "metas": {"kcal", "proteina_g"}}`.
 
@@ -68,6 +70,9 @@ mostra a `apresentacao` que a própria pessoa declarou.
 - Com a dieta de um profissional em uso (`AL.dietaDe()`), nenhum toque automático muda calorias ou porções: o aviso do treinador aparece sem o botão de aplicar, e o cartão do cardápio fica sem "Ajustar porções" e "Montar outro". O aluno ainda edita à mão. Vale até o vínculo ou a permissão `dieta.prescrever` acabar. Botão novo desse tipo entra em `AL.barra`.
 - Sem internet, a resposta ao profissional, a ficha e o cardápio guardado esperam em `ps2:equipe:saida:<conta>`. Mudar permissão e encerrar exigem internet: só valem quando o banco confirma.
 - O termo está em `AL.TERMO`, com versão. É um RASCUNHO, sem revisão de advogado. Mudou o texto, muda a versão: ela é gravada em cada aceite.
+- Modelos e vencimentos: `site/js/profissional-modelos.js` (`PM`). Modelo de treino mora em `tb_plano_guardado`, sem cargas; o de dieta, no banco, só pelas funções da 015. Nenhum guarda o nome do aluno.
+- Dieta de modelo se ajusta ao aluno (`PM.encaixa`): porções para a meta dele e troca do que ele não come. O que não tem troca aparece marcado no editor.
+- Renovar oferece a mesma duração de antes, a partir de hoje, quando faltam 15 dias ou menos. Sem a 015 no banco, o botão e os modelos de dieta não aparecem.
 
 ## Quando o vínculo acaba
 
