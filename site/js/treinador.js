@@ -105,7 +105,9 @@
   // A semana até o dia: os sete dias, a soma e como ela está perto do normal da pessoa, no mesmo trecho das 4 semanas anteriores. normal null = ainda sem base (menos de 3 semanas anotadas, ou começo da semana).
   function semanaUnica(data) {
     const A = R.ativ, seg = segundaDe(data), dias = Array.from({length: 7}, (_, i) => { const d = addDias(seg, i); return {data: d, itens: d <= data ? feitoNoDia(d) : []}; }), itens = [].concat.apply([], dias.map(x => x.itens)), pontos = soma(itens.map(x => x.pontos || 0));
-    const antes = diasEntre(seg, data) < 3 ? [] : Array.from({length: A.semanas}, (_, i) => -7 * (i + 1)).filter(k => !diasDePausa(addDias(seg, k), addDias(data, k))).map(k => pontosDe(addDias(seg, k), addDias(data, k))).filter(x => x > 0);
+    // Enquanto o dia não tem nada anotado, a comparação vai até ontem: de manhã, o treino da noite ainda não falta.
+    const ate = feitoNoDia(data).length ? data : addDias(data, -1);
+    const antes = diasEntre(seg, data) < 3 ? [] : Array.from({length: A.semanas}, (_, i) => -7 * (i + 1)).filter(k => !diasDePausa(addDias(seg, k), addDias(ate, k))).map(k => pontosDe(addDias(seg, k), addDias(ate, k))).filter(x => x > 0);
     const normal = antes.length >= A.minSemanas ? media(antes) : null, r = normal ? pontos / normal : null;
     return {seg, dias, pontos, semEsforco: itens.filter(x => x.pontos == null).length, normal, nivel: r == null ? null : r > A.acima ? 'acima' : r < A.abaixo ? 'abaixo' : 'normal'};
   }
@@ -207,7 +209,7 @@
     const antes = inc > 0 && ref > 0 && !abaixo && u.series.length >= nAlvo && (topo || (rir != null && rir >= pedida)) ? antesDaPausa(todas, ref, data) : null;
     if (antes) { const nova = Math.max(Math.min(antes, maisUm(ref)), Math.min(antes, arred(ref + Math.min((antes - ref) / 2, ref * R.retomada.pct / 100), inc))), f = nova / ref;
       // Nenhuma série sobe mais que um degrau ou os 10% da retomada: o salto da série do meio, num aparelho de degrau grande, levava a mais pesada além da carga de antes (13M2).
-      return fim({tipo: 'subir', retomada: antes, carga: nova, titulo: 'Retomando a carga', texto: 'Antes da pausa eram ' + kg(antes) + ' kg. Hoje: ' + (escada ? 'um pouco mais em cada série' : kg(nova) + ' kg') + ', e assim por diante até chegar lá.'}, c => c > 0 ? Math.min(Math.max(maisUm(c), arred(c * (1 + R.retomada.pct / 100), inc)), Math.max(arred(c * f, inc), maisUm(c) <= c * f ? maisUm(c) : c)) : c); }
+      return fim({tipo: 'subir', retomada: antes, carga: nova, titulo: 'Retomando a carga', texto: 'Antes da pausa eram ' + kg(antes) + ' kg. ' + (!escada && nova >= antes ? 'Hoje você volta a essa carga.' : 'Hoje: ' + (escada ? 'um pouco mais em cada série' : kg(nova) + ' kg') + ', e assim por diante até chegar lá.')}, c => c > 0 ? Math.min(Math.max(maisUm(c), arred(c * (1 + R.retomada.pct / 100), inc)), Math.max(arred(c * f, inc), maisUm(c) <= c * f ? maisUm(c) : c)) : c); }
     // Dentro do ciclo a sobra cai 1 e as repetições sobem 1: é o mesmo esforço, sem pedir força nova. Por isso o ciclo seguinte recomeça 1 repetição acima do anterior, a não ser que a pessoa tenha anotado menos sobra do que o combinado.
     const recomeca = folga => reps.map((r, k) => Math.max(Math.min(r, alvo(k).mn), Math.min(Math.max(r, alvo(k).mx), r - folga + (rir == null || rir >= pedida ? 1 : 0))));
     const sobrou = !abaixo && rir != null && inc > 0 && pedida < 4 && rir >= Math.max(3.5, pedida + R.proximaFolga), calma = dia.rir != null && sobra > pedida, mais = rir >= 3.5 ? 3 : Math.max(1, Math.min(3, Math.round((rir || 0) - sobra)));      // sobrou mais do que o pedido: a diferença vira repetição
@@ -734,9 +736,9 @@
     const mc = parte(meta('cardio_min_semana', data) || 150, 5), cm = cardioMin(seg, data), fezHoje = cardioMin(data, data) > 0, faltaC = Math.max(0, mc - cm), diasC = Math.max(1, restam - (fezHoje ? 1 : 0));
     const cardioHoje = faltaC && !fezHoje && !parou ? Math.min(60, Math.ceil(faltaC / diasC / 5) * 5) : 0, frases = [];
     if (parou) frases.push('Em pausa: nada a cumprir até ' + fmtData(addDias(parou.data_volta, -1)) + '.', cm ? 'Atividades da semana: ' + cm + ' min.' : 'Sem meta de cardio durante a pausa.');
-    else frases.push(faltam && !feitos.size && sumiu(data) ? 'Comece por um treino curto. O resto da semana vem depois.' : !faltam ? 'Treinos da semana fechados: ' + feitos.size + ' de ' + mt + '.' : cabem ? 'Faltam ' + faltam + (faltam === 1 ? ' treino' : ' treinos') + ' em ' + livres + (livres === 1 ? ' dia' : ' dias') + '.'
+    else frases.push(faltam && !feitos.size && sumiu(data) ? 'Comece por um treino curto. O resto da semana vem depois.' : !faltam ? 'Treinos da semana fechados: ' + feitos.size + ' de ' + mt + '.' : cabem ? (faltam === 1 ? 'Falta ' : 'Faltam ') + faltam + (faltam === 1 ? ' treino' : ' treinos') + ' em ' + livres + (livres === 1 ? ' dia' : ' dias') + '.'
       : livres > 0 ? 'Não cabem mais os ' + faltam + ' treinos que faltam em ' + livres + (livres === 1 ? ' dia' : ' dias') + '. Priorize ' + (prioridade.length > 1 ? prioridade.slice(0, -1).join(', ') + ' e ' + prioridade[prioridade.length - 1] : prioridade[0]) + ', que ' + (prioridade.length === 1 ? 'está mais atrasado' : 'estão mais atrasados') + ' na semana.' : 'A semana fechou com ' + feitos.size + ' de ' + mt + ' treinos.');
-    if (!parou) frases.push(!faltaC ? 'Cardio da semana fechado: ' + cm + ' de ' + mc + ' min.' : cardioHoje ? 'Cardio: faltam ' + faltaC + ' min. ' + cardioHoje + ' min hoje ' + (cardioHoje >= faltaC ? 'fecham a meta.' : 'mantêm o ritmo para fechar no domingo.') : 'Cardio: faltam ' + faltaC + ' min' + (restam > 1 ? ' em ' + (restam - 1) + (restam - 1 === 1 ? ' dia.' : ' dias.') : '.'));
+    if (!parou) frases.push(!faltaC ? 'Cardio da semana fechado: ' + cm + ' de ' + mc + ' min.' : cardioHoje ? 'Cardio: faltam ' + faltaC + ' min. ' + cardioHoje + ' min hoje ' + (cardioHoje >= faltaC ? 'fecham a meta.' : restam > 1 ? 'mantêm o ritmo para fechar no domingo.' : 'já ajudam. Na segunda a conta recomeça.') : 'Cardio: faltam ' + faltaC + ' min' + (restam > 1 ? ' em ' + (restam - 1) + (restam - 1 === 1 ? ' dia.' : ' dias.') : '.'));
     return {restam, livres, treinos: {feitos: feitos.size, meta: mt, faltam, cabem, prioridade, pendentes: pend}, cardio: {feito: cm, meta: mc, falta: faltaC, hoje: cardioHoje}, frases};
   }
 
@@ -804,13 +806,15 @@
     else if ((!emCiclo && sem >= R.semanasParaDeload) || caiu) add('deload', seg, 'info', 'Hora de uma semana de deload', (sem >= R.semanasParaDeload ? sem + ' semanas seguidas de treino. ' : 'A força caiu em ' + queda.length + ' exercícios. ') + 'Nesta semana: mesmas cargas, metade das séries, ' + R.sobraDeload + ' repetições de sobra.', temCiclo() ? {tipo: 'deload'} : null);
     if (ci && ci.acabou && !ci.linha.data_fim) { const n = tamanhoDoProximo(ci.linha), igual = n === ci.linha.semanas;
       add('ciclo_treino', 'fim:' + ci.linha.ciclo_id, 'info', igual ? 'Ciclo de ' + ci.total + ' semanas fechado' : 'Semana leve feita', igual ? 'Outro igual começa com mais sobra e aperta a cada semana.' : 'Um ciclo de ' + n + ' semanas começa com mais sobra, aperta a cada semana e fecha em outra semana leve.', Object.assign({tipo: 'ciclo', semanas: n}, igual ? null : {rotulo: 'Começar o ciclo'})); }
-    const ve = veredito(ant, data); if (ve && !(ve.nivel === 'sem_treino' && sumiu(data))) add('veredito_semana', ant, 'info', ve.titulo, ve.texto);
+    // Para quem está voltando, a semana vazia já passou: nem no dia em que o app chama de volta, nem depois que a pessoa veio.
+    const vazia = !diasTreinados(ant, addDias(ant, 6)).size && !diasAtivos(ant, addDias(ant, 6)).size && diasTreinados(seg, data).size > 0;
+    const ve = veredito(ant, data); if (ve && !(ve.nivel === 'sem_treino' && (sumiu(data) || vazia))) add('veredito_semana', ant, 'info', ve.titulo, ve.texto);
     const fora = parado(data) || 0, voltando = sumiu(data);
-    if (fora >= R.retorno[R.retorno.length - 1][0] && !diasTreinados(data, data).size) add('retorno_treino', addDias(data, -fora), 'info', 'De volta depois de ' + fora + ' dias', 'As cargas do próximo treino já vêm ' + R.retorno.find(x => fora >= x[0])[1] + '% menores. Em poucos treinos você recupera o que tinha.');
+    if (fora >= R.retorno[R.retorno.length - 1][0] && !diasTreinados(data, data).size) add('retorno_treino', addDias(data, -fora), 'info', 'De volta depois de ' + fora + ' dias', (g.IN && !g.IN.comCarga() ? 'Vá mais leve no próximo treino.' : 'As cargas do próximo treino já vêm ' + R.retorno.find(x => fora >= x[0])[1] + '% menores.') + ' Em poucos treinos você recupera o que tinha.');
     if (g.CL) g.CL.platos(data).filter(x => !(N.por('tb_exercicio', x.id) || {}).progressao_desligada).slice(0, 2).forEach(x => add('plato', x.id + ':' + seg, 'info', 'Platô: ' + x.nome, x.texto + ' ' + causaPlato(x.id, data).texto));
     fo.filter(x => x.recorde).slice(0, 3).forEach(x => add('recorde', x.id + ':' + x.ultimaData, 'vitoria', 'Recorde: ' + x.nome, cargaUn(x.melhorSerie.carga_kg) + ' × ' + x.melhorSerie.repeticoes + ' em ' + fmtData(x.ultimaData) + ', sua melhor força estimada até aqui.'));
-    if (semanaCheia && !voltando) {      // para quem está voltando, a semana vazia já passou
-      const v = semanaLeve(ant) ? [] : volume(ant), baixo = v.filter(x => x.planejado > 0 && x.status === 'abaixo'), alto = v.filter(x => x.status === 'acima');
+    if (semanaCheia && !voltando && !vazia) {
+      const v = semanaLeve(ant) ? [] : volume(ant), baixo = v.filter(x => x.planejado > 0 && Math.round(x.feito) < Math.min(x.min, Math.round(x.planejado))), alto = v.filter(x => x.status === 'acima');
       if (baixo.length) add('volume_baixo', ant, 'info', 'Volume baixo na semana passada', baixo.map(x => x.nome + ' ' + num(x.feito, 0) + ' de ' + x.min).join(' · ') + ' séries.');
       if (alto.length) add('volume_alto', ant, 'info', 'Volume alto na semana passada', alto.map(x => x.nome + ' ' + num(x.feito, 0) + ' (teto ' + x.max + ')').join(' · ') + '. ' + (sinal < 0 ? 'No emagrecimento, mais série não é mais músculo.' : 'Acima do teto, mais série cansa mais do que constrói.'));
       const tr = diasTreinados(ant, addDias(ant, 6)).size, mt = meta('treinos_semana', data) || 6;

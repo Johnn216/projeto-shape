@@ -85,7 +85,8 @@
     const numeros = window.IN.cartaoNumeros(), perna = numeros ? '' : window.SM.cartaoPerna(d), um = al[0] && ((!numeros && !perna) || al[0].grav === 'atencao') ? al[0] : null, mais = al.filter(a => a !== um), graves = mais.filter(a => a.grav === 'atencao').length;
     const boa = pr.nivel === 'boa', conselho = `<p>${esc(window.IN.comCarga() ? pr.conselho : SEM_CARGA[pr.nivel])}</p>${pr.motivos.length ? `<p class="nota">Pesou hoje: ${esc(pr.motivos.join(', '))}.</p>` : ''}`;
     const tituloMeta = p && p.fase ? `${T.semDeficit() ? 'Meta de' : p.fase.tipo_fase_id === 'manutencao' ? 'Manter' : 'Rumo aos'} ${U.kg(+p.fase.peso_meta_kg)} kg` : '';
-    const fala = nf && !s.concluida_em ? '' : window.JT.fala({sit: s && s.concluida_em ? 'feito' : t ? 'treino' : 'descanso', quieto: falta || !!faz || !!parou || pr.nivel === 'baixa'}, d);
+    // Em dia de "sem ir à falha", a frase de quem quer o máximo do treino diria o contrário.
+    const fala = nf && !s.concluida_em ? '' : window.JT.fala({sit: s && s.concluida_em ? 'feito' : t ? 'treino' : 'descanso', quieto: falta || !!faz || !!parou || pr.nivel === 'baixa' || (pr.nivel === 'moderada' && !!t && !(s && s.concluida_em))}, d);
     // O que fica sempre no alto é o que pede resposta. O resto segue a ordem da pessoa (js/jeito.js).
     const pecas = {
       semana: `<section class="card"><div class="cab"><h2>Semana</h2>${diasDeUso(d) >= 7 && !faz && !parou && ad.nota != null ? `<span class="nota">${window.AJ.termo('aderencia', 'aderência ' + ad.nota + ' de 100')}</span>` : ''}</div>${semana(d, tre)}<p>${esc(fecha[0])}</p>${window.HT.atalho()}</section>`,
