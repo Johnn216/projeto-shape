@@ -466,6 +466,11 @@
   const kcalManter = (gt, atual) => { const t = gastoFirme(gt); return t ? Math.max(arred(t, 50), atual ? atual - R.passoKcal : 0) : null; };
   // Para mexer na dieta, janela curta pesa menos: com 14 dias a fórmula ainda vale mais da metade; com 28, um quarto; com 56, quase nada.
   function gastoAjuste(gt) { const w = gt.janela * gt.janela / (gt.janela * gt.janela + R.pesoFormula); return gt.formula ? arred(gt.tdee * w + gt.formula * (1 - w), 10) : gt.tdee; }
+  // O mínimo de calorias que o cardápio do dia pode somar. Emagrecendo: o basal ou 20% abaixo do gasto, o que for maior. Com a dieta segurada na manutenção (meta batida, meta ou peso abaixo do saudável), a própria meta: ali não há déficit nenhum a aceitar.
+  function pisoKcal(data) {
+    const m = meta('kcal', data), p = peso(data), b = p && basal(p.atual, data); if (semDeficit() || (semPerder(data) || {}).kcal || (p && pesoMinimo() && p.atual < pesoMinimo())) return Math.max(m || 0, b || 0);
+    const gt = gasto(data), t = rumo(fase()) < 0 && (gt.base === 'adaptativo' ? gastoAjuste(gt) : gt.tdee); return Math.max(b || 0, t ? t * (1 - R.deficitMaxPct / 100) : 0);
+  }
   const meioRitmo = f => (+f.ritmo_min_pct_semana + +f.ritmo_max_pct_semana) / 200;
   function ajusteCalorias(data) {
     const f = fase(), p = peso(data), ml = metaLinha('kcal', data); if (!f || !p || !ml) return null;
@@ -807,4 +812,5 @@
   }
   g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
     refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
+  g.T.pisoKcal = pisoKcal;
 })(typeof window !== 'undefined' ? window : globalThis);
