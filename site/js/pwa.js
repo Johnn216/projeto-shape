@@ -67,7 +67,7 @@
   const HORA = 3600000; let tocou = false, ultimaBusca = Date.now(), registro = null;
   ['pointerdown', 'keydown'].forEach(t => d.addEventListener(t, () => { tocou = true; }, {capture: true, passive: true}));
   function chegouNova() {
-    if (est.abrindo || (!tocou && d.visibilityState === 'visible')) return location.reload();
+    if (est.abrindo || (!tocou && d.visibilityState === 'visible' && !porSalvar())) return location.reload();
     est.nova = true; est.baixando = false; faixa('nova'); pinta();
   }
   let estreia = true;      // primeira vez do app neste navegador: não há versão anterior para comparar
@@ -77,8 +77,16 @@
   };
   function faixa(qual) { const el = $('#novo'); if (!el) return; el.innerHTML = qual ? FAIXAS[qual] : ''; el.hidden = !qual; }
   const treinando = () => { try { return g.T.sessoesDoDia(g.N.U.hoje()).some(s => s.iniciada_em && !s.concluida_em); } catch (e) { return false; } };
-  // Recarregar sozinho só quando não atrapalha: sem treino em andamento, sem janela aberta e sem campo digitado que ainda não foi salvo.
-  const ocupado = () => treinando() || !!$('dialog[open],#guiado') || Array.from(d.querySelectorAll('input,textarea')).some(el => !/^(checkbox|radio|hidden|file|range|color)$/.test(el.type) && el.value !== el.defaultValue);
+  // O que a pessoa fez e ainda não foi guardado: recarregar agora apagaria. Vale o que está nas telas (janela aberta, campo, lista, opção ou régua mudados) e o que vive só na memória: plano no editor, perguntas da conta nova, prévia de um
+  // plano, cardápio de um aluno, frase por anotar, arquivo recebido. Tela que guarda rascunho novo em E.ui entra em rascunho(). Na dúvida, não recarrega: a faixa oferece a troca.
+  const mexidos = new Set(); d.addEventListener('input', ev => { if (ev.target.id) mexidos.add(ev.target.id); }, true);
+  const padrao = el => { const i = Array.from(el.options).findIndex(o => o.defaultSelected); return i < 0 ? 0 : i; };
+  const mudou = el => el.type === 'hidden' || el.type === 'file' ? false : el.type === 'checkbox' || el.type === 'radio' ? el.checked !== el.defaultChecked : el.type === 'select-one' ? el.selectedIndex > -1 && el.selectedIndex !== padrao(el)
+    : el.type === 'range' || el.type === 'color' ? el.hasAttribute('value') && el.value !== el.defaultValue : el.value !== el.defaultValue || (el.type === 'textarea' && !!el.value && mexidos.has(el.id));      // texto longo redesenhado já vem com o rascunho dentro: vale ter sido digitado
+  const rascunho = () => { const u = g.__app && g.__app.E.ui, i = u && u.ini; return !!u && !!(u.ed || u.edAluno || u.pfDieta || u.pt || u.ge || u.rdTxt || (i && i.passo !== 'pronto' && (i.trilha.length || i.num))); };
+  const porSalvar = () => recebendo || !!arquivo || !!(g.RD && g.RD.esperando()) || rascunho() || !!$('dialog[open],#guiado') || Array.from(d.querySelectorAll('input,textarea,select')).some(mudou);
+  // Recarregar sozinho só quando não atrapalha: sem treino em andamento e sem nada por salvar.
+  const ocupado = () => treinando() || porSalvar();
 
   // Abertura depois de horas: pergunta ao servidor, por até 2 s, se saiu versão nova. Se saiu, espera ela descer e abre direto nela; a tela diz o que está acontecendo e deixa abrir assim mesmo. Sem internet ou sem resposta, abre como está.
   const espera = (p, ms) => Promise.race([p, new Promise(ok => setTimeout(ok, ms, null))]);
@@ -236,18 +244,25 @@
 
   // ---------- arquivo que chega de fora: Compartilhar (Android, pelo sw.js) e "Abrir com" (computador) ----------
   // Espera a pessoa estar na conta dela e entrega a quem já sabe ler: planilha de treinos (js/dados.js) ou arquivo de plano (js/planos-tela.js). Nada é gravado sem ela confirmar.
-  let arquivo = null, chegou = 0;
+  // Enquanto espera, o arquivo continua na gaveta do sw.js: uma recarga no meio não o perde. Ele sai dela na entrega, e o que sobrou de um app fechado antes da hora é apagado na abertura seguinte.
+  let arquivo = null, chegou = 0, recebendo = false;
+  const esvazia = () => caches.delete('recebidos').catch(() => {});
   async function chegouArquivo() {
-    if (location.hash !== '#recebido') return entrega();
-    try { history.replaceState(null, '', location.pathname + location.search + '#hoje'); const c = await caches.open('recebidos'), r = await c.match('./arquivo'); if (r) { await c.delete('./arquivo'); arquivo = new File([await r.blob()], decodeURIComponent(r.headers.get('X-Nome') || '')); chegou = Date.now(); } } catch (e) { /* sem arquivo: abre o app */ }
-    entrega();
+    if (!g.caches) return entrega();
+    if (location.hash !== '#recebido') { if (!arquivo) esvazia(); return entrega(); }
+    recebendo = true;
+    try { const r = await (await caches.open('recebidos')).match('./arquivo'); if (r) { arquivo = new File([await r.blob()], decodeURIComponent(r.headers.get('X-Nome') || '')); chegou = Date.now(); } } catch (e) { /* sem arquivo: abre o app */ }
+    history.replaceState(null, '', location.pathname + location.search + '#hoje'); recebendo = false; entrega();
   }
   async function entrega() {
     if (!arquivo) return;
-    if (est.abrindo || !g.__app || !g.N.logado || !g.T.perfil()) { if (Date.now() - chegou < HORA / 6) setTimeout(entrega, 500); else arquivo = null; return; }
-    const f = arquivo; arquivo = null;
-    if (/^\s*\{/.test(await f.slice(0, 200).text())) { g.__app.ir('plano'); return void g.PT.recebe(f); }
-    if (g.N.tem('tb_importacao')) g.DD.recebe(f); else toast('Esta conta ainda não recebe planilhas.');
+    if (est.abrindo || !g.__app || !g.N.logado || !g.T.perfil()) { if (Date.now() - chegou < HORA / 6) setTimeout(entrega, 500); else { arquivo = null; esvazia(); } return; }
+    const f = arquivo; arquivo = null; recebendo = true;
+    try {
+      if (g.caches) await esvazia();
+      if (/^\s*\{/.test(await f.slice(0, 200).text())) { g.__app.ir('plano'); await g.PT.recebe(f); }
+      else if (g.N.tem('tb_importacao')) await g.DD.recebe(f); else toast('Esta conta ainda não recebe planilhas.');
+    } finally { recebendo = false; }
   }
   if (g.launchQueue) g.launchQueue.setConsumer(async p => { if (p.files && p.files.length) try { arquivo = await p.files[0].getFile(); chegou = Date.now(); entrega(); } catch (e) { toast('Não deu para abrir este arquivo.'); } });
 
