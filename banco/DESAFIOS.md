@@ -9,8 +9,10 @@ Sem a migração no banco, a área não aparece e nada quebra. Depende da 010 (`
 - A semana tem teto (`alvo`) e sempre sobra pelo menos um dia de folga. Treino a mais, carga e número de séries não somam.
 - `conta`: `dias` (mesma meta para todos), `meta` (cada um escolhe a sua, de 2 a 6 dias) ou `minutos` (até 60 por dia).
 - `formato`: `individual`, `equipes` (2 a 4; vale a parte cumprida) ou `juntos` (sem ranking, meta de 80% do possível do grupo).
-- A posição compara a parte cumprida do que era possível para cada pessoa. Quem entrou depois da metade, ou pausou mais da metade, fica sem posição.
+- A posição compara a parte cumprida do que era possível para cada pessoa. Quem entrou depois ou pausou muito fica sem posição até ter pelo menos metade do que era possível para os outros até ali.
 - Pausa (doença, dor, viagem): vale para todos os desafios da pessoa, pode começar até 3 dias atrás, tira os dias da conta. O motivo não é perguntado nem guardado.
+
+- Registro com data de dias atrás conta no dia dele, enquanto a tela do app deixar anotar.
 
 ## Quem vê o quê
 
@@ -41,5 +43,5 @@ Limites: 50 pessoas por desafio, 10 desafios em andamento por pessoa, 12 semanas
 
 ## Testar e desfazer
 
-`banco/testes/testes_desafios.sql` (40 testes) roda no `rodar_local.sh`. As telas: `testes/navegador/desafios.test.js`, que aceita `BANCO=postgresql://...`.
+`banco/testes/testes_desafios.sql` (41 testes) roda no `rodar_local.sh`. As telas: `testes/navegador/desafios.test.js`, que aceita `BANCO=postgresql://...`.
 `banco/desfazer/016_desafios.sql` recusa se houver desafio gravado; para apagar mesmo assim, `set shape.perder_dados = 'sim'` antes.

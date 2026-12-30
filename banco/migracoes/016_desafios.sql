@@ -96,8 +96,16 @@ create table privado.tb_desafio_recado (
 create index ix_desafio_recado on privado.tb_desafio_recado (desafio_id, criado_em desc);
 create index ix_desafio_recado_autor on privado.tb_desafio_recado (participante_id, criado_em);
 
+-- Quem foi tirado: o app não entrega mais o código do desafio para essa pessoa na lista de revanches. Ela só volta se alguém passar o código novo.
+create table privado.tb_desafio_tirado (
+  desafio_id uuid not null references privado.tb_desafio (desafio_id) on delete cascade,
+  usuario_id uuid not null references auth.users (id) on delete cascade,
+  primary key (desafio_id, usuario_id)
+);
+create index ix_desafio_tirado_usuario on privado.tb_desafio_tirado (usuario_id);
+
 do $$ declare t text; begin
-  foreach t in array array['tb_desafio', 'tb_desafio_equipe', 'tb_desafio_participante', 'tb_desafio_alvo', 'tb_desafio_pausa', 'tb_desafio_reacao', 'tb_desafio_recado'] loop
+  foreach t in array array['tb_desafio', 'tb_desafio_equipe', 'tb_desafio_participante', 'tb_desafio_alvo', 'tb_desafio_pausa', 'tb_desafio_reacao', 'tb_desafio_recado', 'tb_desafio_tirado'] loop
     execute format('alter table privado.%I enable row level security', t);
     execute format('revoke all on table privado.%I from public, anon, authenticated', t);
   end loop;
@@ -168,7 +176,7 @@ set jit to off as $$
 $$;
 
 -- Com a posição. Vale a parte cumprida do que era possível; no empate, mais pontos na frente. Na meta pessoal não há desempate: quem cumpre a própria meta fica em primeiro, seja ela 2 ou 6 dias.
--- Quem entrou depois da metade ou passou mais da metade em pausa aparece sem posição. No formato "juntos" ninguém tem posição.
+-- Quem teve menos da metade da contagem dos outros até agora, por entrar depois ou por pausa, aparece sem posição até alcançar essa metade. No formato "juntos" ninguém tem posição.
 create function privado.fn_desafio_tabela(p_desafio uuid) returns table (participante_id uuid, usuario_id uuid, pontos integer, possivel integer, semana jsonb, semanas jsonb, em_pausa boolean, dias_pausa integer, hoje boolean, posicao integer)
 language sql stable security definer set search_path to '' as $$
   with x as (select t.*, d.formato, d.conta, t.possivel > 0 and t.possivel * 2 >= t.inteiro as vale from privado.fn_desafio_placar(p_desafio) t cross join privado.tb_desafio d where d.desafio_id = p_desafio)
@@ -284,7 +292,7 @@ begin
     -- revanche de um desafio em que estive, ainda sem mim
     'convites', coalesce((select jsonb_agg(jsonb_build_object('codigo', d.codigo, 'nome', d.nome, 'emblema', d.emblema, 'cor', d.cor, 'inicio', d.inicio) order by d.criado_em desc) from privado.tb_desafio d
       where d.aberto and d.fim >= v_hoje and d.criado_em > now() - interval '14 days' and exists (select 1 from privado.tb_desafio_participante p where p.desafio_id = d.anterior_id and p.usuario_id = v_uid)
-        and not exists (select 1 from privado.tb_desafio_participante p where p.desafio_id = d.desafio_id and p.usuario_id = v_uid)), '[]'));
+        and not exists (select 1 from privado.tb_desafio_participante p where p.desafio_id = d.desafio_id and p.usuario_id = v_uid) and not exists (select 1 from privado.tb_desafio_tirado t where t.desafio_id = d.desafio_id and t.usuario_id = v_uid)), '[]'));
 end $$;
 
 -- O desafio aberto na tela. Os outros aparecem pelo número da participação, que só vale dentro deste desafio: nunca pela conta ou pelo e-mail.
@@ -349,6 +357,7 @@ declare v uuid;
 begin
   select desafio_id into v from privado.tb_desafio_participante where participante_id = p_participante; perform privado.fn_desafio_exige_dono(v);
   if exists (select 1 from privado.tb_desafio_participante where participante_id = p_participante and usuario_id = privado.fn_eu()) then raise exception 'Para sair, use Sair do desafio.' using errcode = 'P0001'; end if;
+  insert into privado.tb_desafio_tirado select p.desafio_id, p.usuario_id from privado.tb_desafio_participante p where p.participante_id = p_participante on conflict do nothing;
   delete from privado.tb_desafio_participante where participante_id = p_participante; update privado.tb_desafio set codigo = privado.fn_desafio_codigo() where desafio_id = v;
 end $$;
 create function public.fn_desafio_apagar(p_id uuid) returns void language plpgsql security definer set search_path to '' as $$

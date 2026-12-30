@@ -66,15 +66,17 @@
   // ---------- navegação ----------
   const naTela = () => app().E.tab === 'desafios', foca = s => { const x = $(s); if (x) x.focus({preventScroll: true}); };
   const pinta = alto => { const A = app(); A.render(!!alto); if (alto) { A.main.scrollTop = 0; foca('.ds h1'); } };
-  function vai(tela, o) { const E = app().E; Object.assign(ui(), {tela, erro: null, conf: null, ocupado: false}, o); E.tab = 'desafios'; try { if (location.hash !== '#desafios') location.hash = 'desafios'; } catch (e) { /* segue sem o endereço */ } pinta(true); }
+  function vai(tela, o) { const E = app().E; Object.assign(ui(), {tela, erro: null, erroF: null, conf: null, ocupado: false, pausando: false}, o); E.tab = 'desafios'; try { if (location.hash !== '#desafios') location.hash = 'desafios'; } catch (e) { /* segue sem o endereço */ } pinta(true); }
   function volta() { Object.assign(ui(), {codigo: null, x: null, id: null}); vai('inicio'); atualiza().then(() => { if (naTela() && ui().tela === 'inicio') app().render(); }); }
-  function abre(id) { vai('desafio', {id, x: null, codigo: null, txt: '', todosFeitos: false, opc: null}); leUm(); }
+  function abre(id) { vai('desafio', {id, x: null, codigo: null, txt: '', rid: null, mandando: false, meu: null, dono: null, todosFeitos: false, opc: null}); leUm(); }
   function leUm(quieto) {
-    const u = ui(), id = u.id; if (!id || u.lendo === id) return Promise.resolve(); u.lendo = id;
-    return pede('fn_desafio', {p_id: id}).then(r => { u.lendo = null; if (u.id !== id) return; const igual = JSON.stringify(Object.assign({}, r, {lido_em: 0})) === JSON.stringify(Object.assign({}, u.x, {lido_em: 0})); u.x = r; u.erro = null; const m = conta.desafios.find(y => y.id === id); if (m) m.novos = 0; marca(); if (naTela() && u.tela === 'desafio' && !igual) app().render(!quieto); },
-      e => { u.lendo = null; if (u.id !== id) return; if (/não está neste desafio/.test(e.message)) { toast('Este desafio não está mais na sua lista.'); return volta(); } u.erro = e.message; if (naTela() && !u.x) app().render(true); });
+    const u = ui(), id = u.id; if (!id) return Promise.resolve(); if (u.lendo === id) { if (!quieto) u.denovo = true; return Promise.resolve(); } u.lendo = id; u.denovo = false;
+    const solta = () => { if (u.lendo === id) u.lendo = null; };
+    return pede('fn_desafio', {p_id: id}).then(r => { solta(); if (u.id !== id) return; if (u.denovo) return leUm(); const igual = JSON.stringify(Object.assign({}, r, {lido_em: 0})) === JSON.stringify(Object.assign({}, u.x, {lido_em: 0})); u.x = r; u.erro = null; const m = conta.desafios.find(y => y.id === id); if (m) m.novos = 0; marca(); if (naTela() && u.tela === 'desafio' && (!quieto || !igual)) app().render(!quieto); },
+      e => { solta(); if (u.id !== id) return; if (/não está neste desafio/.test(e.message)) { toast('Este desafio não está mais na sua lista.'); return volta(); } u.erro = e.message; if (naTela() && !u.x) app().render(true); });
   }
   // Pede ao banco e só mostra a mudança depois do sim dele.
+  // Cada resposta redesenha a tela na hora, para o botão não ficar preso se a leitura seguinte falhar.
   function faz(nome, args, depois) { const u = ui(); if (u.ocupado) return; u.ocupado = true; u.erroF = null; app().render(true); return pede(nome, args).then(r => { u.ocupado = false; return depois(r); }, e => { u.ocupado = false; u.erroF = e.message; app().render(true); const m = $('.ds [role=alert]'); if (m) m.scrollIntoView({block: 'nearest'}); else toast(e.message); }); }
 
   // ---------- peças ----------
@@ -96,7 +98,7 @@
   const formCodigo = () => `<form data-form="ds-codigo" class="linha"><label class="campo" for="ds-cod"><span>Código do desafio</span><input id="ds-cod" type="text" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" data-ds="cod" value="${esc(ui().cod || '')}" placeholder="ABCD-2345"></label><button class="btn" type="submit">Abrir</button></form>`;
   const regras = () => `<details class="dica ds-regras"><summary>Como os pontos funcionam</summary><ul>
     <li>O dia conta com um treino concluído de 5 séries ou mais, sem o aquecimento, ou com 20 minutos de cardio.</li><li>Cada dia vale um só. Treinar duas vezes, com mais carga ou mais séries não soma.</li><li>A semana tem teto e sempre sobra pelo menos um dia de folga. Chegou à meta, descansar não custa nada.</li>
-    <li>O placar compara a parte da meta que cada pessoa cumpriu. Quem entrou depois ou pausou não fica devendo os dias em que não estava.</li><li>Quem entrou depois da metade, ou pausou mais da metade, aparece sem posição.</li><li>Treino importado de outro app não conta.</li></ul></details>`;
+    <li>O placar compara a parte da meta que cada pessoa cumpriu. Quem entrou depois ou pausou não fica devendo os dias em que não estava.</li><li>Quem entrou depois ou pausou muito aparece sem posição até ter pelo menos metade da contagem dos outros.</li><li>Treino importado de outro app não conta.</li></ul></details>`;
 
   function pausa() {
     const p = conta.pausa, u = ui(), h = hoje();
@@ -179,9 +181,10 @@
   const chamada = x => `Bora treinar comigo? Entre no desafio “${x.nome}” no Projeto Shape: ${endereco(x)} (código ${bonito(x.codigo)}). Se você ainda não tem conta no app, me avise.`;
   // Folga e corpo cansado: o placar nunca é motivo para treinar. O que o treinador sabe de dor e sono fica só neste aparelho.
   function conselho(x, s) {
-    const h = hoje(), fez = euDe(x).hoje || T.sessoesDoDia(h).some(y => y.concluida_em), falta = s.cabe - Math.min(s.feito, s.cabe), pr = T.prontidao(h), mal = pr.nivel === 'baixa' || pr.motivos.some(m => /com dor|dias seguidos/.test(m)), depois = Math.min(diasEntre(h, addDias(s.de, 6)), diasEntre(h, x.fim));
+    const h = hoje(), fez = euDe(x).hoje, parou = typeof T.pausa === 'function' && !!T.pausa(h), falta = s.cabe - Math.min(s.feito, s.cabe), pr = T.prontidao(h), mal = pr.nivel === 'baixa' || pr.motivos.some(m => /com dor|dias seguidos/.test(m)), depois = Math.min(diasEntre(h, addDias(s.de, 6)), diasEntre(h, x.fim));
     if (falta <= 0) return 'Semana completa. Treinar mais não soma pontos: aproveite a folga.';
     if (fez) return `Hoje já contou. ${x.conta === 'minutos' ? `Faltam ${falta} minutos` : falta === 1 ? 'Falta 1 dia' : `Faltam ${falta} dias`} até ${fmtData(addDias(h, depois))}.`;
+    if (parou) return 'Seu treino está pausado no app. Pause os desafios também, e esses dias saem da conta.';
     if (mal) return `Seu corpo pede calma hoje: ${esc(pr.motivos.join(', '))}. ${x.conta !== 'minutos' && falta <= depois ? 'Dá para descansar e ainda completar a semana.' : 'Descanse. Se precisar de mais dias, use a pausa: eles saem da conta.'}`;
     return x.conta === 'minutos' ? `Faltam ${falta} minutos. Contam até 60 por dia.` : falta === 1 ? 'Falta 1 dia para completar a semana.' : `Faltam ${falta} dias para completar a semana.`;
   }
@@ -202,7 +205,7 @@
     const corpo = x.formato === 'juntos' ? cJuntos(x) + `<ul class="ds-pl">${x.pessoas.slice().sort((a, c) => a.nome.localeCompare(c.nome, 'pt-BR')).map(p => linha(x, p, true)).join('')}</ul>`
       : x.formato === 'equipes' ? times(x).map(e => `<div class="ds-time"><div class="ds-th"><span class="ds-lug${e.lugar && e.lugar <= 3 ? ' p' + e.lugar : ''}">${e.lugar || '–'}</span><h3>${esc(e.nome)}</h3><span class="ds-pts"><b>${pct(e.a, e.t)}%</b><small>da meta</small></span></div>${fio(e.a, e.t, x.cor)}${e.ps.length ? `<ul class="ds-pl">${e.ps.map(p => linha(x, p, true)).join('')}</ul>` : '<p class="nota">Ninguém nesta equipe ainda.</p>'}</div>`).join('')
       : `<ol class="ds-pl">${x.pessoas.map(p => linha(x, p)).join('')}</ol>`;
-    return `<section class="card" id="ds-placar"><h2>${acabou(x) ? 'Resultado' : x.formato === 'juntos' ? 'O grupo' : 'Placar'}</h2>${corpo}${so ? '<p class="nota">Só você por enquanto. Chame os amigos.</p>' : ''}${sem && x.formato === 'individual' ? '<p class="nota">Sem posição: entrou depois da metade ou passou mais da metade em pausa.</p>' : ''}</section>`;
+    return `<section class="card" id="ds-placar"><h2>${acabou(x) ? 'Resultado' : x.formato === 'juntos' ? 'O grupo' : 'Placar'}</h2>${corpo}${so ? '<p class="nota">Só você por enquanto. Chame os amigos.</p>' : ''}${sem && x.formato === 'individual' ? '<p class="nota">Sem posição por enquanto: teve menos da metade dos dias dos outros, por entrar depois ou por pausa.</p>' : ''}</section>`;
   }
   const nomes = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
   function cFim(x) {
@@ -273,7 +276,7 @@
   }
   function acao(nome, el) {
     const a = nome.slice(3), u = ui(), ds = el.dataset, x = u.x; if (!['tira', 'troca', 'encerra', 'apaga', 'sai', 'rec-apaga'].includes(a)) u.conf = null;
-    const muda = (dados, ok) => faz('fn_desafio_mudar', {p_id: x.id, p_dados: dados}, () => { toast(ok); atualiza(); return leUm(); });
+    const muda = (dados, ok) => faz('fn_desafio_mudar', {p_id: x.id, p_dados: dados}, () => { toast(ok); app().render(true); atualiza(); return leUm(); });
     switch (a) {
       case 'inicio': volta(); return true;
       case 'abre': abre(ds.id); return true;
@@ -298,7 +301,7 @@
       case 'aberto': u.opc = 'dono'; muda({aberto: !x.aberto}, x.aberto ? 'Fechado para gente nova.' : 'Aberto para gente nova.'); return true;
       case 'troca': u.opc = 'dono'; if (confirma('troca', '[data-a="ds-troca"]')) muda({codigo: true}, 'Código trocado. O antigo não vale mais.'); return true;
       case 'encerra': u.opc = 'dono'; if (confirma('encerra', '[data-a="ds-encerra"]')) muda({encerrar: true}, 'O desafio termina hoje.'); return true;
-      case 'tira': u.opc = 'dono'; if (confirma(ds.id, `[data-a="ds-tira"][data-id="${ds.id}"]`)) faz('fn_desafio_tirar', {p_participante: ds.id}, () => { toast('Pessoa tirada do desafio.'); atualiza(); return leUm(); }); return true;
+      case 'tira': u.opc = 'dono'; if (confirma(ds.id, `[data-a="ds-tira"][data-id="${ds.id}"]`)) faz('fn_desafio_tirar', {p_participante: ds.id}, () => { toast('Pessoa tirada do desafio.'); x.pessoas = x.pessoas.filter(p => p.id !== ds.id); app().render(true); atualiza(); return leUm(); }); return true;
       case 'apaga': u.opc = 'dono'; if (confirma('apaga', '[data-a="ds-apaga"]')) faz('fn_desafio_apagar', {p_id: x.id}, () => { toast('Desafio apagado.'); volta(); }); return true;
       case 'sai': if (confirma('sai', '[data-a="ds-sai"]')) faz('fn_desafio_sair', {p_id: x.id}, () => { toast('Você saiu do desafio.'); volta(); }); return true;
       case 'rec-apaga': if (confirma(ds.id, `[data-a="ds-rec-apaga"][data-id="${ds.id}"]`)) faz('fn_desafio_apagar_recado', {p_recado: ds.id}, () => { x.recados = x.recados.filter(r => r.id !== ds.id); app().render(true); }); return true;
@@ -314,9 +317,9 @@
     const f = ev.target.dataset.form, u = ui(), x = u.x;
     if (f === 'ds-codigo') { const c = limpo(u.cod); if (c.length !== 8) return toast('O código tem 8 letras e números.'); u.cod = ''; return verConvite(c); }
     if (f === 'ds-pausa') { const de = addDias(hoje(), -(u.pde || 0)); return void faz('fn_desafio_pausar', {p_de: de, p_ate: u.pate || null}, () => { u.pausando = false; conta.pausa = {de, ate: u.pate || null}; toast('Pausado. Cuide de você.'); app().render(true); atualiza(); return u.tela === 'desafio' ? leUm() : null; }); }
-    if (f === 'ds-meu') { u.opc = 'meu'; const m = u.meu; if (!(m.nome || '').trim()) return erra('Escreva como você quer aparecer.', '#ds-eu-nome'); const dados = {nome: m.nome.trim(), tipo: !!m.tipo, minutos: !!m.minutos}; if (x.conta === 'meta' && +m.meta !== +x.eu.meta) dados.meta = +m.meta; return void faz('fn_desafio_meu', {p_id: x.id, p_dados: dados}, () => { poe(NOME + N.uid, dados.nome); u.meu = null; u.opc = null; toast('Salvo.'); return leUm(); }); }
-    if (f === 'ds-dono') { u.opc = 'dono'; const n = u.dono.nome.trim(); if (n.length < 2) return erra('Dê um nome ao desafio.', '#ds-d-nome'); return void faz('fn_desafio_mudar', {p_id: x.id, p_dados: {nome: n}}, () => { u.dono = null; toast('Nome salvo.'); atualiza(); return leUm(); }); }
-    if (f === 'ds-recado') { const t = (u.txt || '').trim(); if (!t || u.mandando) return; u.mandando = true; if (!u.rid) u.rid = U.uuid(); app().render(true); return void pede('fn_desafio_escrever', {p_id: x.id, p_recado: u.rid, p_texto: t}).then(() => { u.mandando = false; u.txt = ''; u.rid = null; app().render(true); return leUm(); }, e => { u.mandando = false; app().render(true); toast(e.message); }); }
+    if (f === 'ds-meu') { u.opc = 'meu'; const m = u.meu; if (!(m.nome || '').trim()) return erra('Escreva como você quer aparecer.', '#ds-eu-nome'); const dados = {nome: m.nome.trim(), tipo: !!m.tipo, minutos: !!m.minutos}; if (x.conta === 'meta' && +m.meta !== +x.eu.meta) dados.meta = +m.meta; return void faz('fn_desafio_meu', {p_id: x.id, p_dados: dados}, () => { poe(NOME + N.uid, dados.nome); Object.assign(x.eu, dados); u.meu = null; u.opc = null; toast('Salvo.'); app().render(true); return leUm(); }); }
+    if (f === 'ds-dono') { u.opc = 'dono'; const n = u.dono.nome.trim(); if (n.length < 2) return erra('Dê um nome ao desafio.', '#ds-d-nome'); return void faz('fn_desafio_mudar', {p_id: x.id, p_dados: {nome: n}}, () => { x.nome = n; u.dono = null; toast('Nome salvo.'); app().render(true); atualiza(); return leUm(); }); }
+    if (f === 'ds-recado') { const t = (u.txt || '').trim(); if (!t || u.mandando) return; u.mandando = true; if (!u.rid || u.rid.t !== t) u.rid = {id: U.uuid(), t}; /* repetir o mesmo recado não duplica; recado mudado é outro */ app().render(true); return void pede('fn_desafio_escrever', {p_id: x.id, p_recado: u.rid.id, p_texto: t}).then(() => { u.mandando = false; u.txt = ''; u.rid = null; app().render(true); return leUm(); }, e => { u.mandando = false; app().render(true); toast(e.message); }); }
   }
   if (d) {
     d.addEventListener('visibilitychange', () => { if (g.__app) espia(); }); g.addEventListener('online', () => { if (g.__app && daConta()) { conta.em = 0; espia(); } });
