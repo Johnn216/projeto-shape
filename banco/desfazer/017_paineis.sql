@@ -5,4 +5,5 @@ drop trigger tg_esquece_decisoes on privado.tb_vinculo;
 drop function privado.fn_esquece_decisoes();
 drop function privado.fn_pausas(uuid, date);
 drop table privado.tb_decisao;
+update privado.tb_permissao set descricao = 'Treinos, cargas, cardio e as notas que você escreve neles.' where permissao_id = 'execucao.ver';
 notify pgrst, 'reload schema';

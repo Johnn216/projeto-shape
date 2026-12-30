@@ -50,6 +50,9 @@ begin
   ok := ok and pg_temp.como(null, 'select count(*) from public.fn_prof_alunos()') = nada and pg_temp.como(null, 'select count(*) from public.fn_prescricoes()') = nada;
   res := res || (case when ok then 'ok    ' else 'FALHA ' end || '04 sessão sem identidade não vê nada');
 
+  x := pg_temp.como(bia, format('select public.fn_equipe_escrever(%L, %L)', 'oi', ana)); y := pg_temp.como(bia, format('select count(*) from public.fn_equipe_recados(%L)', ana));
+  res := res || (case when x = nada and y = nada and not exists (select 1 from privado.tb_recado_equipe where aluno_id = ana) then 'ok    ' else 'FALHA ' end || '52 antes do primeiro acompanhamento do app, ninguém escreve nem lê recado de outra pessoa');
+
   -- 05 a 07: ninguém se promove
   x := pg_temp.como(ana, $q$select public.fn_dona_profissional('ana@exemplo.invalid', 'treino', 'Ana')$q$); y := pg_temp.como(ana, 'select count(*) from public.fn_dona_profissionais()'); z := pg_temp.como(ana, $q$select public.fn_prof_convidar('treino')$q$);
   res := res || (case when x = nada and y = nada and z = nada then 'ok    ' else 'FALHA ' end || '05 aluno não vira profissional sozinho, não lista profissionais e não convida');
@@ -135,7 +138,7 @@ begin
   res := res || (case when x = 'Pessoa do treino30' and y = nada and z = nada and q = 'fixa' then 'ok    ' else 'FALHA ' end || '27 publicada leva o nome do autor, vale 30 dias e não muda mais');
   x := pg_temp.como(bia, format('select public.fn_prescricao_responder(%L, %L)', pid, 'aplicada')); y := pg_temp.como(tre, format('select public.fn_prescricao_responder(%L, %L)', pid, 'aplicada')); perform pg_temp.como(ana, format('select public.fn_prescricao_responder(%L, %L)', pid, 'aplicada'));
   res := res || (case when x = nada and y = nada and (select resposta from privado.tb_prescricao where prescricao_id = pid) = 'aplicada' and exists (select 1 from public.tb_plano where plano_id = pl and nome = 'Plano da Ana') then 'ok    ' else 'FALHA ' end || '28 só o aluno aceita, e publicar não mexe no plano que está na conta dele');
-  pid2 := pg_temp.como(tre, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', ana, 'treino', 'Treino 2', '{"v":2}'))::uuid; perform pg_temp.como(tre, format('select public.fn_prescricao_publicar(%L)', pid2));
+  pid2 := pg_temp.como(tre, format('select public.fn_prescricao_salvar(%L, %L, %L, %L)', ana, 'treino', 'Treino 2', '{"v":2}'))::uuid; perform pg_temp.como(tre, format('select public.fn_prescricao_publicar(%L, %L)', pid2, 'Cuide do sono.'));
   select count(*) into n from privado.tb_prescricao where aluno_id = ana and situacao = 'publicada';
   res := res || (case when n = 1 and (select situacao from privado.tb_prescricao where prescricao_id = pid) = 'substituida' then 'ok    ' else 'FALHA ' end || '29 a nova substitui a anterior, que continua no histórico');
 
@@ -143,9 +146,19 @@ begin
   cod := pg_temp.como(nut, $q$select public.fn_prof_convidar('dieta')$q$);
   vn := pg_temp.como(ana, format('select public.fn_convite_aceitar(%L, array[%L, %L, %L], %L, true)', cod, 'dieta.ver', 'dieta.prescrever', 'equipe.conversar', 'v1'))::uuid;
   x := pg_temp.como(nut, format('select count(*) from public.fn_prescricoes(%L)', ana)); perform pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L, %L, %L, %L], %L)', vn, 'dieta.ver', 'dieta.prescrever', 'equipe.conversar', 'treino.ver', 'v1')); y := pg_temp.como(nut, format('select string_agg(titulo, %L) from public.fn_prescricoes(%L)', ',', ana));
-  res := res || (case when x = '0' and y = 'Treino 2' then 'ok    ' else 'FALHA ' end || '30 quem cuida da dieta só vê o treino publicado se o aluno liberar');
+  q := format('select count(*) || coalesce(max(titulo), $$-$$) || coalesce(max(recado), $$ sem recado$$) from public.fn_prescricoes(%L)', ana); ok := y is null; perform pg_temp.como(ana, format('select public.fn_prescricao_responder(%L, %L)', pid2, 'recusada')); ok := ok and pg_temp.como(nut, q) = '0- sem recado';
+  perform pg_temp.como(ana, format('select public.fn_prescricao_responder(%L, %L)', pid2, 'aplicada')); y := pg_temp.como(nut, q);
+  res := res || (case when x = '0' and y like '1Treino 2%' then 'ok    ' else 'FALHA ' end || '30 quem cuida da dieta só vê o treino em uso se o aluno liberar (' || coalesce(y, '-') || ')');
+  res := res || (case when ok and y = '1Treino 2 sem recado' then 'ok    ' else 'FALHA ' end || '48 o colega recebe só o plano que o aluno aplicou, sem o recado de quem escreveu');
+  x := pg_temp.como(ana, 'select string_agg(recado, $$/$$ order by recado) from public.fn_prescricoes()'); y := pg_temp.como(tre, format('select string_agg(recado, $$/$$ order by recado) from public.fn_prescricoes(%L)', ana));
+  res := res || (case when x = 'Bora!/Cuide do sono.' and y = x then 'ok    ' else 'FALHA ' end || '49 aluno e autor continuam lendo o recado da prescrição');
   perform pg_temp.como(tre, format('select public.fn_equipe_escrever(%L, %L)', 'Subi o volume de pernas.', ana)); x := pg_temp.como(nut, format('select texto from public.fn_equipe_recados(%L)', ana)); y := pg_temp.como(ana, 'select texto from public.fn_equipe_recados()'); z := pg_temp.como(con, format('select count(*) from public.fn_equipe_recados(%L)', ana));
   res := res || (case when x = y and x like 'Subi%' and z = nada then 'ok    ' else 'FALHA ' end || '31 os recados chegam aos dois profissionais e ao aluno, e a mais ninguém');
+  select coalesce(sum(vezes), 0) into n from privado.tb_acesso_dia where vinculo_id = vn and permissao_id = 'equipe.conversar'; perform pg_temp.como(nut, format('select public.fn_equipe_escrever(%L, %L)', 'Certo.', ana)); perform pg_temp.como(nut, format('select count(*) from public.fn_equipe_recados(%L)', ana));
+  res := res || (case when (select vezes from privado.tb_acesso_dia where vinculo_id = vn and permissao_id = 'equipe.conversar') = n + 2 then 'ok    ' else 'FALHA ' end || '53 cada visita conta uma vez no registro de acesso, com quantos vínculos houver'); delete from privado.tb_recado_equipe where texto = 'Certo.';
+  insert into privado.tb_recado_equipe (aluno_id, autor_id, autor_nome, texto, criado_em) values (ana, ana, 'Ana', 'De antes', now() - interval '3 days'); q := format('select string_agg(texto, $$/$$ order by criado_em) from public.fn_equipe_recados(%L)', ana);
+  x := pg_temp.como(nut, q); update privado.tb_vinculo set iniciado_em = now() - interval '5 days' where vinculo_id = vt; y := pg_temp.como(tre, q); z := pg_temp.como(ana, q); update privado.tb_vinculo set iniciado_em = now() where vinculo_id = vt;
+  res := res || (case when x like 'Subi%' and y like 'De antes/Subi%' and z = y then 'ok    ' else 'FALHA ' end || '47 cada profissional lê os recados a partir do próprio acompanhamento, e o aluno lê todos (' || coalesce(x, '-') || ')');
   cod := pg_temp.como(con, $q$select public.fn_prof_convidar('consultoria')$q$); x := pg_temp.como(ana, format('select public.fn_convite_aceitar(%L, array[%L], %L, true)', cod, 'treino.prescrever', 'v1'));
   y := pg_temp.como(bia, format('select public.fn_convite_aceitar(%L, array[%L, %L], %L, true)', cod, 'treino.prescrever', 'dieta.prescrever', 'v1'));
   res := res || (case when x = 'erro:P0001' and y like '%-%' then 'ok    ' else 'FALHA ' end || '32 só uma pessoa monta o treino de cada aluno; a consultoria monta treino e dieta com um vínculo só');
@@ -183,14 +196,24 @@ begin
   res := res || (case when ok then 'ok    ' else 'FALHA ' end || '38 encerrado o vínculo, nenhuma porta continua aberta, e estranho não encerra o dos outros');
   x := pg_temp.como(ana, $q$select string_agg(titulo, ',' order by titulo) from public.fn_prescricoes()$q$); y := pg_temp.como(tre, format($q$select string_agg(titulo, ',' order by titulo) from public.fn_prescricoes(%L)$q$, ana));
   res := res || (case when x = 'Treino 1,Treino 2' and y = x then 'ok    ' else 'FALHA ' end || '39 o aluno fica com os treinos que recebeu, quem escreveu fica com cópia, e o rascunho some');
+  q := format('select coalesce(max(resposta), $$nada$$) from public.fn_prescricoes(%L) where prescricao_id = %L', ana, pid2); x := pg_temp.como(tre, q);
+  update privado.tb_prescricao set resposta = 'recusada', respondida_em = now() + interval '1 hour' where prescricao_id = pid2; y := pg_temp.como(tre, q); z := pg_temp.como(ana, q);
+  res := res || (case when x = 'aplicada' and y = 'nada' and z = 'recusada' then 'ok    ' else 'FALHA ' end || '50 quem saiu não fica sabendo da resposta que o aluno deu depois do fim (' || coalesce(y, '-') || ')');
   x := pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L], %L)', vt, 'treino.ver', 'v1'));
   res := res || (case when x = nada then 'ok    ' else 'FALHA ' end || '40 vínculo encerrado não volta sem convite novo');
 
   -- 41 a 43: apagar a conta
   x := pg_temp.como(ana, $q$select public.fn_excluir_minha_conta('errada')$q$); y := pg_temp.como(dona, $q$select public.fn_excluir_minha_conta('senha-da-dona')$q$);
   res := res || (case when x = 'erro:28P01' and y in ('erro:P0001', 'erro:28P01') and exists (select 1 from auth.users where id = dona) then 'ok    ' else 'FALHA ' end || '41 apagar a conta pede a senha certa, e a conta dona não se apaga');
+  perform pg_temp.como(con, $q$select public.fn_prof_convidar('consultoria', null, 'novo@exemplo.invalid')$q$); perform pg_temp.como(dona, $q$select public.fn_convidar('amiga@exemplo.invalid')$q$);
+  -- o mesmo e-mail que a dona já tinha convidado: cancelar o do profissional, ou apagar a conta dele, não mexe no convite dela
+  perform pg_temp.como(con, $q$select public.fn_prof_convidar('consultoria', null, 'amiga@exemplo.invalid')$q$); perform pg_temp.como(con, $q$select public.fn_prof_cancelar_convite(convite_id) from public.fn_prof_convites() order by expira_em desc limit 1$q$);
+  perform pg_temp.como(con, $q$select count(public.fn_prof_cancelar_convite(convite_id)) from public.fn_prof_convites()$q$); z := (select count(*) from privado.tb_convite where email in ('amiga@exemplo.invalid', 'novo@exemplo.invalid'))::text;
+  res := res || (case when z = '1' and exists (select 1 from privado.tb_convite where email = 'amiga@exemplo.invalid') then 'ok    ' else 'FALHA ' end || '54 cancelar o convite do profissional fecha só o cadastro que ele abriu; o que a dona já tinha liberado fica');
+  perform pg_temp.como(con, $q$select public.fn_prof_convidar('consultoria', null, 'novo@exemplo.invalid')$q$); perform pg_temp.como(con, $q$select public.fn_prof_convidar('consultoria', null, 'amiga@exemplo.invalid')$q$); ok := exists (select 1 from privado.tb_convite where email = 'novo@exemplo.invalid');
   perform pg_temp.como(con, $q$select public.fn_excluir_minha_conta('senha-de-teste')$q$); x := pg_temp.como(bia, 'select nome || (encerrado_em is not null) from public.fn_meus_profissionais()');
   res := res || (case when x = 'Pessoa da consultoriatrue' and not exists (select 1 from auth.users where id = con) then 'ok    ' else 'FALHA ' end || '42 profissional que apaga a conta sai do vínculo, e o aluno continua sabendo quem foi');
+  res := res || (case when ok and not exists (select 1 from privado.tb_convite where email = 'novo@exemplo.invalid') and exists (select 1 from privado.tb_convite where email = 'amiga@exemplo.invalid') then 'ok    ' else 'FALHA ' end || '51 profissional que apaga a conta leva os convites em aberto, e os da dona ficam');
   x := pg_temp.como(ana, $q$select public.fn_excluir_minha_conta('senha-de-teste')$q$);
   ok := not exists (select 1 from auth.users where id = ana) and not exists (select 1 from privado.tb_prescricao where aluno_id = ana) and not exists (select 1 from privado.tb_vinculo where aluno_id = ana) and not exists (select 1 from privado.tb_convite where email = 'ana@exemplo.invalid');
   for tb in select tablename from pg_policies where schemaname = 'public' and policyname like 'dono%' loop execute format('select not exists (select 1 from public.%I where usuario_id = %L)', tb, ana) into q; ok := ok and q::boolean; end loop;

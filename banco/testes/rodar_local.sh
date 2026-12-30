@@ -106,6 +106,7 @@ roda "$1" -1 -f migracoes/015_modelos_e_renovacao.sql
 echo "ok     a 015 se desfaz e entra de novo"
 
 # Painéis (017), em cima da 010: o mesmo roteiro.
+psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" > "$tmp/perm17"
 roda "$1" -1 -f migracoes/017_paineis.sql
 n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - || n=1; diz $n "a 017 não muda nenhuma tabela, política ou permissão que já existia"
 saida=$(psql "$1" -q -f testes/testes_paineis.sql 2>&1 || true)
@@ -113,7 +114,7 @@ echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 echo "$saida" | grep -q "RESULTADO:"
 semfalha
 roda "$1" -f desfazer/017_paineis.sql
-n=0; psql "$1" -At -c "select count(*) from pg_class where relname = 'tb_decisao' union all select count(*) from pg_trigger where tgname = 'tg_esquece_decisoes' union all select count(*) from pg_proc where proname in ('fn_prof_painel', 'fn_prof_decidir', 'fn_prescricao_ajustar', 'fn_esquece_decisoes', 'fn_pausas')" | grep -qv '^0$' && n=1; diz $n "a 017 se desfaz sem deixar rastro"
+n=0; psql "$1" -At -c "select count(*) from pg_class where relname = 'tb_decisao' union all select count(*) from pg_trigger where tgname = 'tg_esquece_decisoes' union all select count(*) from pg_proc where proname in ('fn_prof_painel', 'fn_prof_decidir', 'fn_prescricao_ajustar', 'fn_esquece_decisoes', 'fn_pausas')" | grep -qv '^0$' && n=1; psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" | diff "$tmp/perm17" - || n=1; diz $n "a 017 se desfaz sem deixar rastro"
 roda "$1" -1 -f migracoes/017_paineis.sql
 for t in profissionais area_do_aluno trabalho_em_conjunto modelos; do saida=$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)
   echo "$saida" | grep -q "RESULTADO:"
