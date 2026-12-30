@@ -98,7 +98,7 @@ Nada é publicado sem o toque do profissional, e nada entra em uso sem o aluno a
 
 - Só uma monta o treino e só uma monta a dieta. O convite da segunda diz de quem sai antes de o aluno aceitar.
 - Uma só sabe da outra se o aluno ligou `equipe.conversar` para as duas. É essa permissão que explica isso a ele.
-- O aviso de mudança sai quando o aluno aplica, sem ninguém escrever nada. A prescrição recusada ou à espera não aparece para o colega. Renovar o mesmo conteúdo não avisa.
+- O aviso de mudança sai quando o aluno aplica, sem ninguém escrever nada. A prescrição recusada, à espera ou que ele deixou de usar não aparece para o colega: na dieta vale `tb_dieta_em_uso`; no treino, o nome do plano em uso. A comparação só usa o que foi aplicado depois do começo do acompanhamento de quem olha. Renovar o mesmo conteúdo não avisa.
 - As contas são `privado.fn_numeros` e `PR.numeros`: mudou uma, mude a outra. As frases e as dicas estão em `PR.efeito` (dica a partir de 10% nas calorias e 20% nas séries).
 - `EQ.falta` diz o que o aluno ainda pode ligar para uma ver o que a outra monta. O app oferece num cartão e nada liga sozinho.
 - Os recados são um só fio, e o aluno lê todos.
@@ -106,7 +106,8 @@ Nada é publicado sem o toque do profissional, e nada entra em uso sem o aluno a
 ## Recados e prescrições: quem lê o quê
 
 - Recados: o aluno lê todos. Cada profissional lê a partir do começo do próprio acompanhamento.
-- Prescrição: o aluno e quem escreveu leem tudo, com o recado. Quem só tem `treino.ver` ou `dieta.ver` lê a que o aluno aplicou, sem o recado.
+- Prescrição: o aluno e quem escreveu leem tudo, com o recado. Outro profissional não recebe o documento: com `treino.ver` ou `dieta.ver`, lê o plano e o cardápio em uso por `fn_aluno_dados`.
+- A resposta do aluno (aplicou ou recusou) chega a quem escreveu enquanto essa pessoa puder ver ou montar aquela parte (`privado.fn_resposta_ate`).
 - `privado.fn_exige` vai sempre numa linha só dela, antes da consulta, nunca dentro de um `where`.
 
 ## Quando o vínculo acaba

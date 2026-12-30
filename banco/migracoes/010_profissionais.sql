@@ -359,8 +359,15 @@ begin
 end $$;
 
 -- A prescrição publicada deste autor para este aluno e o rascunho aberto. Vazio quando não há nenhum dos dois.
+-- Até quando as respostas do aluno (aplicou, recusou) chegam a quem escreveu: sem fim enquanto ele puder ver ou montar aquela parte; depois, até o momento em que deixou de poder.
+create function privado.fn_resposta_ate(p_autor uuid, p_aluno uuid, p_tipo text) returns timestamptz language sql stable security definer set search_path to '' as $$
+  select case when privado.fn_vinculo_com(p_autor, p_aluno, p_tipo || '.prescrever') is not null or privado.fn_vinculo_com(p_autor, p_aluno, p_tipo || '.ver') is not null then 'infinity'::timestamptz
+    else (select f.em from privado.tb_consentimento f join (select c.consentimento_id, c.vinculo_id from privado.tb_consentimento c join privado.tb_vinculo v on v.vinculo_id = c.vinculo_id
+        where v.profissional_id = p_autor and v.aluno_id = p_aluno and c.permissoes && array[p_tipo || '.prescrever', p_tipo || '.ver'] order by c.consentimento_id desc limit 1) u on f.vinculo_id = u.vinculo_id and f.consentimento_id > u.consentimento_id
+      order by f.consentimento_id limit 1) end
+$$;
 create function privado.fn_resumo_prescricao(p_autor uuid, p_aluno uuid, p_tipo text) returns jsonb language sql stable security definer set search_path to '' as $$
-  select case when count(*) > 0 then jsonb_build_object('publicada_em', max(p.publicada_em), 'valida_ate', max(p.valida_ate), 'resposta', max(p.resposta), 'rascunho', bool_or(p.situacao = 'rascunho')) end
+  select case when count(*) > 0 then jsonb_build_object('publicada_em', max(p.publicada_em), 'valida_ate', max(p.valida_ate), 'resposta', max(p.resposta) filter (where p.respondida_em <= privado.fn_resposta_ate(p_autor, p_aluno, p_tipo)), 'rascunho', bool_or(p.situacao = 'rascunho')) end
   from privado.tb_prescricao p where p.autor_id = p_autor and p.aluno_id = p_aluno and p.tipo = p_tipo and p.situacao in ('publicada', 'rascunho')
 $$;
 
@@ -595,25 +602,18 @@ begin
   if not found then raise exception 'Você não tem acesso a isto.' using errcode = '42501'; end if;
 end $$;
 
--- Aluno: as dele, sem rascunho. Autor: as que escreveu, mesmo depois do fim do vínculo, com a resposta só até ele. Outro profissional: a que o aluno aplicou, sem o recado de quem escreveu, se o aluno liberou ver treino ou cardápio.
+-- Aluno: as dele, sem rascunho. Autor: as que escreveu, mesmo depois do fim do vínculo, com a resposta até onde fn_resposta_ate diz.
+-- Outro profissional não recebe nada daqui: o plano e o cardápio em uso saem de fn_aluno_dados.
 create function public.fn_prescricoes(p_aluno uuid default null) returns table (prescricao_id uuid, aluno_id uuid, tipo text, titulo text, conteudo jsonb, recado text, situacao text, resposta text,
   autor_nome text, autor_apresentacao text, sou_autor boolean, publicada_em timestamptz, valida_ate date, atualizada_em timestamptz)
 language plpgsql security definer set search_path to '' as $$
 #variable_conflict use_column
-declare v_uid uuid := privado.fn_eu(); v_aluno uuid := coalesce(p_aluno, v_uid); v_treino boolean := false; v_dieta boolean := false; v_ate timestamptz := 'infinity'; v uuid;
+declare v_uid uuid := privado.fn_eu(); v_aluno uuid := coalesce(p_aluno, v_uid); v_treino timestamptz := 'infinity'; v_dieta timestamptz := 'infinity';
 begin
-  if v_aluno <> v_uid then
-    v := privado.fn_vinculo_com(v_uid, v_aluno, 'treino.ver'); if v is not null then v_treino := true; perform privado.fn_anota_acesso(v, 'treino.ver'); end if;
-    v := privado.fn_vinculo_com(v_uid, v_aluno, 'dieta.ver'); if v is not null then v_dieta := true; perform privado.fn_anota_acesso(v, 'dieta.ver'); end if;
-    -- v_ate: até quando as respostas do aluno chegam a quem pergunta. Acompanhando agora, sem fim.
-    if not exists (select 1 from privado.tb_vinculo x join privado.tb_profissional_papel pp on pp.usuario_id = x.profissional_id and pp.papel_id = x.papel_id and not pp.suspenso where x.profissional_id = v_uid and x.aluno_id = v_aluno and x.encerrado_em is null) then
-      select max(x.encerrado_em) into v_ate from privado.tb_vinculo x where x.profissional_id = v_uid and x.aluno_id = v_aluno;
-    end if;
-  end if;
-  return query select p.prescricao_id, p.aluno_id, p.tipo, p.titulo, p.conteudo, case when v_uid in (p.aluno_id, p.autor_id) then p.recado end, p.situacao, case when p.respondida_em <= v_ate then p.resposta end, p.autor_nome, p.autor_apresentacao, coalesce(p.autor_id = v_uid, false), p.publicada_em, p.valida_ate, p.atualizada_em
+  if v_aluno <> v_uid then v_treino := privado.fn_resposta_ate(v_uid, v_aluno, 'treino'); v_dieta := privado.fn_resposta_ate(v_uid, v_aluno, 'dieta'); end if;
+  return query select p.prescricao_id, p.aluno_id, p.tipo, p.titulo, p.conteudo, p.recado, p.situacao, case when p.respondida_em <= case p.tipo when 'treino' then v_treino else v_dieta end then p.resposta end, p.autor_nome, p.autor_apresentacao, coalesce(p.autor_id = v_uid, false), p.publicada_em, p.valida_ate, p.atualizada_em
     from privado.tb_prescricao p
-    where p.aluno_id = v_aluno and ((v_aluno = v_uid and p.situacao <> 'rascunho') or p.autor_id = v_uid
-      or (p.situacao = 'publicada' and p.resposta = 'aplicada' and ((p.tipo = 'treino' and v_treino) or (p.tipo = 'dieta' and v_dieta))))
+    where p.aluno_id = v_aluno and ((v_aluno = v_uid and p.situacao <> 'rascunho') or p.autor_id = v_uid)
     order by p.publicada_em desc nulls first, p.atualizada_em desc limit 100;
 end $$;
 
@@ -651,7 +651,7 @@ end $$;
 -- ---------- permissões de execução ----------
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_catalog.pg_proc p where p.pronamespace = 'privado'::regnamespace and p.proname in ('fn_eu', 'fn_vinculo_com', 'fn_anota_acesso', 'fn_exige', 'fn_exige_dona', 'fn_grava_permissoes', 'fn_limpa_convites',
-      'fn_acha_convite', 'fn_so_acrescenta', 'fn_prescricao_fixa', 'fn_exercicios', 'fn_resumo_prescricao') loop
+      'fn_acha_convite', 'fn_so_acrescenta', 'fn_prescricao_fixa', 'fn_exercicios', 'fn_resumo_prescricao', 'fn_resposta_ate') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
   end loop;
   for f in select p.oid::regprocedure from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('fn_dona_profissional', 'fn_dona_suspender', 'fn_dona_profissionais', 'fn_meus_papeis', 'fn_prof_convidar', 'fn_prof_convites',
