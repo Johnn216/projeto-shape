@@ -1,6 +1,19 @@
 // Telas e eventos. Os dados vêm do núcleo (N) e as decisões do treinador (T).
 (function () {
   'use strict';
+  // No instante em que uma versão nova assume, o navegador pode entregar a página da versão anterior com este arquivo já da nova: faltam as peças que a página antiga não carrega e a tela parava em "Abrindo seu diário".
+  // Nada foi lido nem anotado ainda. Espera até 1 s a troca terminar (às vezes ela só termina quando esta página sai) e abre de novo UMA vez; se ainda faltar peça, deixa um botão, para nunca recarregar em laço. Toda peça do index.html entra nesta lista (um teste confere).
+  const PECAS_DO_APP = 'TEMA SEMENTE N T CATALOGO DES CAT CL PROGRAMAS PRG PL GE CORPO MC EX ED PT ALIMENTOS DIETA COMPRAS DT PR CALC PECAS AJ LU RT DC TR GU CP IN DD SM HT EV PWA IMG BT AV EQ PD PM DP PN PF AL RD DS JT'.split(' ');
+  if (PECAS_DO_APP.some(k => !window[k])) return void abreDeNovo();
+  try { sessionStorage.removeItem('ps2:meio'); } catch (e) { /* sem memória da aba */ }
+  async function abreDeNovo() {
+    const sw = navigator.serviceWorker; let ja = true; try { ja = !!sessionStorage.getItem('ps2:meio'); sessionStorage.setItem('ps2:meio', '1'); } catch (e) { /* sem como lembrar que já recarregou: só o botão */ }
+    const assentou = async () => { const r = sw && await sw.getRegistration(); return !r || !!(!r.installing && !r.waiting && r.active && r.active.state === 'activated'); };
+    for (let i = 0; !ja && i < 4 && !await assentou().catch(() => true); i++) await new Promise(ok => setTimeout(ok, 250));
+    if (!ja && (navigator.onLine || (sw && sw.controller))) return location.reload();      // sem internet só recarrega quando a cópia guardada responde
+    const onde = document.querySelector('#app .foco'); if (!onde) return;
+    onde.textContent = 'O app estava trocando de versão. O que você anotou está guardado.'; onde.insertAdjacentHTML('afterend', '<div class="acoes"><button type="button" class="btn pri">Abrir de novo</button></div>'); onde.nextElementSibling.firstChild.onclick = () => location.reload();
+  }
   const N = window.N, T = window.T, U = N.U, {esc, num, kg, fmtData, addDias, hoje, toNum, diasEntre, segundaDe} = U;
   const $ = (s, r) => (r || document).querySelector(s), main = $('#app');
   const E = {tab: 'hoje', ui: {}, sujo: false, virt: {}};
