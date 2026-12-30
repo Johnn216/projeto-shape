@@ -72,3 +72,9 @@ test('sono e força no histórico de verdade: noites curtas com menos repetiçõ
   const pior = roda(3), igual = roda(0); assert.equal(pior.clara, true, JSON.stringify(pior)); assert.ok(pior.dif > 5); assert.equal(igual.clara, false); assert.equal(igual.dif, 0);
 });
 test('as horas de deitar e acordar só valem quando as listas do banco já as têm', () => { contaNova(); assert.equal(RD.temHoras(), true); const x = N.por('tb_indicador', 'deitou_min'); assert.deepEqual([+x.valor_minimo, +x.valor_maximo], [0, 2160]); });
+
+test('água do dia: soma os goles, o último total vale no lugar do que veio antes, e o teto é 15 L', () => {
+  const r = (id, h, ml, tot) => ({agua_id: id, ml, eh_total: !!tot, registrado_em: '2026-12-28T' + h + ':00Z'}), ml = xs => T.somaAgua(xs).ml, a = r('a', '10:00', 500), b = r('b', '11:00', 200), t = r('t', '12:00', 2000, 1), c = r('c', '13:00', 125);
+  assert.equal(ml([]), 0); assert.equal(ml([a, b]), 700); assert.equal(ml([c, t, b, a]), 2125); assert.equal(ml([t, r('u', '12:30', 300, 1), c]), 425); assert.equal(ml([a, r('z', '14:00', 14900)]), 15000);
+  assert.deepEqual(T.somaAgua([c, t, b, a]).contam.map(x => x.agua_id), ['t', 'c']); assert.equal(ml([r('b', '12:00', 100), r('a', '12:00', 900, 1)]), 1000, 'na mesma hora, decide o código, como no banco'); assert.equal(T.temAgua(), false, 'sem conta, vale o total');
+});

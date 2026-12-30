@@ -21,9 +21,18 @@ function criar(o) {
     apaga: (t, uid, m) => { tab[t] = (tab[t] || []).filter(r => !(r.usuario_id === uid && casa(r, m))); return {error: null}; },
     rpc: (nome, args, uid) => { chamadas.push([nome, args]); return o.rpc && o.rpc[nome] ? o.rpc[nome](args, uid) : {data: null, error: null}; }
   };
+  // Como os gatilhos da 021: a água do dia em tb_medicao é a conta das linhas de tb_agua; o total que o app antigo escreve vira uma linha "eh_total", e apagar o total apaga as linhas do dia.
+  const agua = () => {
+    if (o.faltam.includes('tb_agua')) return; const l = tab.tb_agua = tab.tb_agua || [], ms = tab.tb_medicao = tab.tb_medicao || [], era = agua.era || (agua.era = new Map()), ch = (u, d) => u + '|' + d, dias = new Set(l.map(r => ch(r.usuario_id, r.data_agua)).concat(ms.filter(m => m.indicador_id === 'agua_l').map(m => ch(m.usuario_id, m.data_medicao)), Array.from(era.keys())));
+    dias.forEach(k => { const [u, d] = k.split('|'), m = ms.find(x => x.usuario_id === u && x.indicador_id === 'agua_l' && x.data_medicao === d), v = m ? +m.valor : null, dele = () => tab.tb_agua.filter(r => r.usuario_id === u && r.data_agua === d);
+      if (v !== (era.has(k) ? era.get(k) : null)) { if (v == null) tab.tb_agua = tab.tb_agua.filter(r => !(r.usuario_id === u && r.data_agua === d)); else tab.tb_agua.push({agua_id: crypto.randomUUID(), usuario_id: u, data_agua: d, ml: Math.round(v * 1000), eh_total: true, registrado_em: new Date(Math.max(Date.now(), ...dele().map(r => Date.parse(r.registrado_em) + 1))).toISOString()}); }
+      const xs = dele().sort((a, b) => Date.parse(a.registrado_em) - Date.parse(b.registrado_em)), i = xs.map(r => r.eh_total).lastIndexOf(true), soma = xs.length ? Math.round(Math.min(15000, xs.slice(Math.max(0, i)).reduce((t, r) => t + r.ml, 0)) / 10) / 100 : null;
+      if (soma == null) { if (m) tab.tb_medicao = tab.tb_medicao.filter(x => x !== m); era.delete(k); } else { if (!m) ms.push({medicao_id: crypto.randomUUID(), usuario_id: u, indicador_id: 'agua_l', data_medicao: d, valor: soma, registrada_em: new Date().toISOString(), importacao_id: null}); else if (+m.valor !== soma) { m.valor = soma; m.registrada_em = new Date().toISOString(); } era.set(k, soma); } });
+  };
+  ['grava', 'apaga'].forEach(k => { const f = ops[k]; ops[k] = (t, ...a) => { const r = f(t, ...a); if (!r.error && (t === 'tb_agua' || t === 'tb_medicao')) agua(); return r; }; });
   Object.assign(ops, o.ops);      // ops: outro banco atende os pedidos (banco-equipe.js liga um Postgres de verdade)
-  const nuvem = {tab, quebra, o, chamadas, demora: null, troca: p => p === '/vendor/supabase.js' ? '(' + cliente + ')();' : p === '/js/config.js' ? "window.CONFIG = {url: 'https://falso.supabase.co', chave: 'publica'};" : null,
-    liga: async (ctx, uid) => { await ctx.exposeFunction('__nuvem', async (op, ...a) => { if (fora.has(ctx)) return {rede: true}; const r = await ops[op](...a), ms = nuvem.demora && nuvem.demora(op, a, ctx); if (ms) await new Promise(ok => setTimeout(ok, ms)); return r; });      // demora: a resposta sai do banco na hora e chega ms depois
+  const nuvem = {tab, quebra, o, chamadas, demora: null, perde: null, troca: p => p === '/vendor/supabase.js' ? '(' + cliente + ')();' : p === '/js/config.js' ? "window.CONFIG = {url: 'https://falso.supabase.co', chave: 'publica'};" : null,
+    liga: async (ctx, uid) => { await ctx.exposeFunction('__nuvem', async (op, ...a) => { if (fora.has(ctx)) return {rede: true}; const r = await ops[op](...a); if (nuvem.perde && nuvem.perde(op, a, ctx)) return {rede: true}; const ms = nuvem.demora && nuvem.demora(op, a, ctx); if (ms) await new Promise(ok => setTimeout(ok, ms)); return r; });      // perde: o banco gravou, mas a resposta não voltou; demora: a resposta sai do banco na hora e chega ms depois
       await ctx.addInitScript(u => { if (!sessionStorage.getItem('falso')) { sessionStorage.setItem('falso', '1'); if (!localStorage.getItem('falso:saiu')) localStorage.setItem('falso:uid', u); } }, uid); },
     cai: ctx => fora.add(ctx), volta: ctx => fora.delete(ctx)};
   return nuvem;

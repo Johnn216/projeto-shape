@@ -86,3 +86,45 @@ test('botões dos lembretes: o app recolhe o que é desta conta, no dia certo e 
   await Promise.all([pag.evaluate(() => window.RD.recolhe()), pag.evaluate(() => window.RD.recolhe())]); await espera(async () => await v('agua_l') === 0.7, 'a água dos avisos'); assert.equal(await v('agua_l', 1), 0.3); await pag.evaluate(() => window.RD.recolhe()); assert.equal(await v('agua_l'), 0.7);
   await espera(() => (nuvem.tab.tb_medicao || []).some(m => m.indicador_id === 'agua_l' && +m.valor === 0.7), 'a água subir'); await fim();
 });
+
+// Dois aparelhos na mesma conta. A água é a soma do que foi tocado nos dois, e não o total de quem gravou por último.
+async function dois(o) {
+  const nuvem = criar(Object.assign({}, o)), s = await iniciar(nuvem.troca, {fechadas: true}), erros = [], ctxs = []; soltos.push(s);
+  const abre1 = async monte => { const ctx = await nav.newContext({viewport: {width: 390, height: 844}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', serviceWorkers: 'block'}), pag = await ctx.newPage(); ctxs.push(ctx); ctx.setDefaultTimeout(10000); pag.on('pageerror', e => erros.push(e.message)); await nuvem.liga(ctx, UID); await pag.goto(s.url); if (monte) await monta(pag);
+    await pag.waitForFunction(() => window.N && window.N.estado.baixou && window.T.perfil() && !window.N.pendentes()); if (!nuvem.o.faltam.length) await pag.waitForFunction(() => window.T.temAgua()); await pag.waitForSelector('#rd-dia');
+    return {pag, ctx, agua: ml => pag.click(`[data-a=rd-agua][data-v="${ml}"]`), frase: async t => { await pag.fill('#rd-txt', t); await pag.press('#rd-txt', 'Enter'); }, v: ind => pag.evaluate(i => { const m = window.T.medicao(i || 'agua_l', window.N.U.hoje()); return m ? +m.valor : null; }, ind), baixa: () => pag.evaluate(() => window.N.baixarNova()),
+      calmo: () => pag.waitForFunction(async () => { if (window.N.pendentes()) await window.N.enviar(); return !window.N.pendentes(); }), volta: async () => { nuvem.volta(ctx); await pag.evaluate(async () => { await window.N.baixar(); await window.N.enviar(); }); }}; };
+  const a = await abre1(true), b = await abre1(), noBanco = ind => { const m = (nuvem.tab.tb_medicao || []).find(x => x.indicador_id === (ind || 'agua_l')); return m ? +m.valor : null; };
+  return {a, b, nuvem, noBanco, igual: async v => { for (const x of [a, b]) { await x.calmo(); } for (const x of [a, b]) await x.baixa(); assert.deepEqual([noBanco(), await a.v(), await b.v()], [v, v, v]); }, fim: async () => { assert.deepEqual(erros, []); for (const c of ctxs) await c.close(); }};
+}
+test('água em dois aparelhos: o toque do que estava parado soma ao que o outro anotou', async () => {
+  const {a, b, igual, fim} = await dois(); await a.agua(500); await a.agua(500); await a.calmo(); assert.equal(await b.v(), null, 'o segundo ainda não sabe'); await b.agua(200); await igual(1.2);
+  await b.frase('bebi 300 ml'); await a.agua(200); await igual(1.7); await fim();
+});
+test('água em dois aparelhos sem internet: soma tudo quando a rede volta, e o envio repetido não conta duas vezes', async () => {
+  const {a, b, nuvem, igual, fim} = await dois(); nuvem.cai(a.ctx); nuvem.cai(b.ctx); await a.agua(500); await a.agua(500); await b.agua(200); let perdeu = 0; nuvem.perde = op => op === 'cria' && perdeu++ < 2; await a.volta(); await b.volta(); await espera(() => perdeu >= 2, 'a resposta perdida'); nuvem.perde = null; await igual(1.2); await fim();
+});
+test('água em dois aparelhos: desfazer tira só o próprio toque, e o total escrito à mão vale dali em diante', async () => {
+  const {a, b, igual, fim} = await dois(); await a.agua(500); await a.calmo(); await b.agua(200); await b.calmo(); await a.pag.click('[data-a=rd-desfaz]'); await igual(0.2);
+  await b.pag.fill('#h-agua_l', '1'); await b.pag.press('#h-agua_l', 'Tab'); await b.pag.waitForFunction(() => +window.T.medicao('agua_l', window.N.U.hoje()).valor === 1); await b.calmo(); await a.agua(200); await igual(1.2);
+  await b.pag.evaluate(() => { window.__app.registra('agua_l', window.N.U.hoje(), null); }); await igual(null); await fim();
+});
+test('água: a frase escrita logo ao abrir entra, sem esperar a conta', async () => {
+  const {a, b, nuvem, igual, fim} = await dois(); await a.agua(500); await a.agua(500); await a.calmo(); nuvem.demora = (op, x, ctx) => ctx === b.ctx && op === 'le' ? 1500 : 0; await b.pag.reload(); await b.pag.waitForSelector('#rd-txt'); await b.frase('bebi 200 ml'); nuvem.demora = null; await espera(async () => await b.pag.inputValue('#rd-txt') === '', 'a frase ser aceita'); await b.pag.waitForFunction(() => window.N.estado.baixou); await igual(1.2); await fim();
+});
+test('água: o aparelho parado mostra sozinho o que o outro anotou', async () => {
+  const {a, b, fim} = await dois(); await a.agua(500); await a.calmo(); for (let i = 0; i < 40 && await b.v() !== 0.5; i++) await new Promise(r => setTimeout(r, 500)); assert.equal(await b.v(), 0.5); await fim();
+});
+test('água com o banco ainda sem a tabela dos goles: grava o total, como antes', async () => {
+  const {a, b, nuvem, igual, fim} = await dois({faltam: ['tb_agua']}); await a.agua(500); await a.calmo(); await b.baixa(); await b.agua(200); await igual(0.7); await b.pag.click('[data-a=rd-desfaz]'); await igual(0.5); assert.equal(nuvem.tab.tb_agua, undefined); await fim();
+});
+test('cochilo num aparelho que não sabia da noite anotada no outro soma, e não apaga a noite', async () => {
+  const {a, b, noBanco, fim} = await dois(); await a.pag.fill('#h-sono_h', '7.5'); await a.pag.press('#h-sono_h', 'Tab'); await a.pag.waitForFunction(() => window.T.medicao('sono_h', window.N.U.hoje())); await a.calmo(); assert.equal(await b.v('sono_h'), null);
+  await b.pag.evaluate(() => { const U = window.N.U, D = Date, h = U.hoje(); const agora = new D(h + 'T15:30:00').getTime(), ini = D.now(); window.Date = class extends D { constructor(...x) { if (x.length) super(...x); else super(agora + D.now() - ini); } static now() { return agora + D.now() - ini; } }; localStorage.setItem('ps2:cama:' + window.N.uid, JSON.stringify({em: new D(h + 'T14:00:00').toISOString()})); window.__app.render(true); });
+  await b.pag.click('[data-a=rd-acordei]'); await espera(() => noBanco('sono_h') === 9, 'a noite de 7,5 mais o cochilo de 1,5'); await fim();
+});
+test('água: o que subiu pelo total antes de o banco guardar os goles aparece, e a planilha importada também', async () => {
+  const {a, b, nuvem, noBanco, fim} = await dois({faltam: ['tb_agua']}); await a.agua(500); await a.calmo(); nuvem.cai(a.ctx); await a.agua(200); assert.equal(await a.v(), 0.7); nuvem.o.faltam.length = 0; nuvem.volta(a.ctx); await a.pag.reload(); await a.pag.waitForFunction(() => window.T && window.T.temAgua());
+  assert.equal(await a.v(), 0.7); await a.agua(200); await a.calmo(); assert.equal(noBanco(), 0.9);
+  await a.pag.evaluate(() => { const N = window.N; N.grava('tb_medicao', {medicao_id: N.U.uuid(), indicador_id: 'agua_l', data_medicao: N.U.addDias(N.U.hoje(), -3), valor: 1.5, registrada_em: N.U.agora()}); }); await a.pag.waitForFunction(() => { const m = window.T.medicao('agua_l', window.N.U.addDias(window.N.U.hoje(), -3)); return m && +m.valor === 1.5; }); await fim();
+});

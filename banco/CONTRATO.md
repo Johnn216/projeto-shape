@@ -34,7 +34,7 @@ Entre aparelhos e abas:
 - Linha criada de novo com a mesma chave de uma que foi apagada (ou debaixo dela, ou que a exclusão levaria junto, como as sessões de uma importação desfeita) só sobe depois que a exclusão for atendida. Apagar algo que já está debaixo de uma exclusão na fila não gera outro pedido.
 - Número é arredondado para as casas que o banco guarda na hora de gravar (peso 80,4567 vira 80,46). Sem isso, a exclusão com a internet caindo parecia mudança de outro aparelho.
 - Limite: se o outro aparelho devolveu o campo exatamente ao valor de antes, não dá para saber se o envio sem resposta tinha entrado, e a mudança daqui é mandada de novo.
-- Com o app à vista, a cada 15 s (60 s depois de 10 min sem registrar nada) ele pergunta se os treinos de ontem e hoje mudaram, e só baixa se mudaram. Dois aparelhos que começam o mesmo treino dentro desses 15 s, ou sem internet, ainda criam dois registros.
+- Com o app à vista, a cada 15 s (60 s depois de 10 min sem registrar nada) ele pergunta se os treinos e as medidas (água, sono, passos, peso) de ontem e hoje mudaram, e só baixa se mudaram. Dois aparelhos que começam o mesmo treino dentro desses 15 s, ou sem internet, ainda criam dois registros.
 - Coluna nova obrigatória e sem padrão em `tb_treino`, `tb_treino_exercicio`, `tb_treino_serie`, `tb_sessao_exercicio` ou `tb_serie` precisa entrar em `OBRIGA` (`js/nucleo.js`).
 - `registrada_em` de `tb_medicao` passa a ser a hora da última correção do valor.
 - Treino, exercício ou fechamento apagado em um aparelho e mexido em outro volta inteiro. Sem mexida, some dos dois.
@@ -322,6 +322,12 @@ Nomes e formatos de `../aparelho/contrato-banco.md`, sem mudança. O que ficou d
 - **Batimentos:** como no contrato.
 - **`tb_aviso`:** `usuario_id, tipo_aviso_id, ativo, horario, fuso`. Fuso desconhecido é recusado. `fechar_semana` sai no domingo, se o check-in daquela semana ainda não foi feito.
 - **Lembretes da 021:** `agua_manha` e `agua_tarde` (só para quem está atrás da meta espalhada das 7h às 21h) e `dormir`. O texto não diz quanto a pessoa bebeu ou dormiu. Os botões do aviso anotam sem abrir o app: o service worker guarda em IndexedDB (`shape-registros`) e `js/registros.js` recolhe quando o app abre.
+- **Água (021), `tb_agua`:** `agua_id`, `usuario_id`, `data_agua`, `ml`, `eh_total`, `registrado_em`. Cada toque é uma linha, com o código criado no aparelho: dois aparelhos somam, reenviar não repete e desfazer apaga só a linha dele. `eh_total` é o total escrito à mão: vale no lugar do que veio antes, e os goles seguintes somam nele. Teto de 15 L por dia.
+  - O banco mantém o total do dia em `tb_medicao` (`agua_l`), por gatilho. Lembretes, painéis e a versão anterior do app leem de lá. Total gravado direto em `tb_medicao` (versão anterior, planilha) vira uma linha `eh_total`; total apagado leva as linhas do dia.
+  - No app, ler sempre por `T.medicao('agua_l', dia)` e `T.medicoes('agua_l')`, e gravar por `registra()` (total) ou `T.poeAgua(dia, ml)` (gole). Não gravar `agua_l` em `tb_medicao`.
+  - `T.temAgua()` diz se a soma vale neste aparelho. Ela só liga depois de uma descida com a fila vazia (`N.estado.limpa`); sem conta, ou sem a 021 no banco, vale o total em `tb_medicao`, como antes.
+  - Limite: a versão anterior do app continua gravando o total, e pode apagar o gole do outro aparelho se estiver desatualizada.
+- **Cochilo:** soma ao `sono_h` do dia. Com internet, o app confere o banco antes de somar. Dois aparelhos sem internet ainda ficam com o último valor de sono, passos e peso, que são valores do dia e não somas.
 - **Horários do sono (021):** indicadores `deitou_min` e `acordou_min` em `tb_medicao`, em minutos contados do meio-dia da véspera (23:00 = 660, 6:30 = 1110). Só valem quando `RD.temHoras()` é verdadeiro. `sono_h` continua sendo a duração.
 - **`tb_aparelho_push`:** só pelas funções `fn_registrar_aparelho(p_endereco, p_p256dh, p_auth, p_nome)` e `fn_remover_aparelho(p_endereco)`. A conta só lê as próprias linhas. Até 10 aparelhos por conta; o mais antigo sai.
 - **Envio:** o agendador roda a cada 15 minutos e só chama a função de borda `enviar-avisos` quando há aviso vencido. Ela recebe o segredo no cabeçalho `x-avisos-segredo` e chama, com a chave de serviço:

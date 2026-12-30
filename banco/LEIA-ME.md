@@ -30,7 +30,7 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `018_semana_unica_e_pausa.sql` | Luta e esporte na lista de cardio, esforço de 1 a 10, perna poupada no treino do dia e pausa por doença, lesão, viagem ou férias (os lembretes param nela). Depende da 008 e da 012; desfazer antes da 012 | **não aplicada**, espera o sim do Johnn |
 | `019_preferencia_tela.sql` | `tb_preferencia_tela`: objetivo, jeito de falar, modo foco, ordem do Hoje e aparência seguem a conta. Depende da 012; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `020_lugares_e_cardapio_da_semana.sql` | Lugares de treino e cardápio que muda ao longo da semana. Depende da 010 e da 012; desfazer antes delas | **não aplicada**, espera o sim do Johnn |
-| `021_registros_do_dia.sql` | Horários de deitar e de acordar, lembretes de água e de dormir. Depende da 008 e da 009; desfazer antes delas | **não aplicada**, espera o sim do Johnn |
+| `021_registros_do_dia.sql` | Horários de deitar e de acordar, lembretes de água e de dormir, e a água guardada gole a gole (`tb_agua`). Depende da 008, da 009 e da 012; desfazer antes delas | **não aplicada**, espera o sim do Johnn |
 
 Os campos da 007 e da 008 estão explicados em `CONTRATO.md`, junto com os da 018 e da 020; as funções da 010, da 011, da 013, da 014, da 015 e da 017, em `PROFISSIONAIS.md`; as da 016, em `DESAFIOS.md`.
 
@@ -88,7 +88,7 @@ BANCO="postgresql://usuario@host:porta/banco" node --test testes/navegador/aluno
 
 ## Desfazer
 
-A 021 se desfaz com `desfazer/021_registros_do_dia.sql`, que para se houver horário de sono anotado (as horas de sono ficam). Sem ela, o app anota as horas de sono e a água do mesmo jeito; só não guarda a que horas a pessoa deitou nem mostra os três lembretes. A função de borda `enviar-avisos` precisa ser publicada de novo junto: a antiga não conhece os lembretes novos e não os envia.
+A 021 se desfaz com `desfazer/021_registros_do_dia.sql`, que para se houver horário de sono anotado (as horas de sono e o total de água de cada dia ficam). Sem ela, o app anota as horas de sono e a água do mesmo jeito; só não guarda a que horas a pessoa deitou nem mostra os três lembretes. A função de borda `enviar-avisos` precisa ser publicada de novo junto: a antiga não conhece os lembretes novos e não os envia.
 
 A 012 se desfaz com `desfazer/012.sql`, sem perder registro: o app volta a baixar a conta inteira.
 

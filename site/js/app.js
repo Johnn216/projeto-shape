@@ -27,9 +27,11 @@
 
   // ---------- gravações com chave natural ----------
   function registra(ind, data, valor) {
-    const m = T.medicao(ind, data), i = N.por('tb_indicador', ind);
+    const m = T.medicao(ind, data), i = N.por('tb_indicador', ind), gotas = ind === 'agua_l' && T.temAgua();
+    if (valor == null && gotas) { N.linhas('tb_agua').filter(r => r.data_agua === data).forEach(r => N.apaga('tb_agua', r)); const imp = N.de('tb_medicao', 'indicador_id', ind).find(x => x.data_medicao === data && x.importacao_id); if (imp) N.apaga('tb_medicao', imp); return true; }
     if (valor == null) { if (m) N.apaga('tb_medicao', m); return true; }
     if (i && (valor < i.valor_minimo || valor > i.valor_maximo)) { toast(i.nome + ' fora da faixa: de ' + num(i.valor_minimo, 0) + ' a ' + num(i.valor_maximo, 0) + ' ' + i.unidade + '.'); return false; }
+    if (gotas) { T.poeAgua(data, valor * 1000, true); return true; }
     N.grava('tb_medicao', {medicao_id: m ? m.medicao_id : U.uuid(), indicador_id: ind, data_medicao: data, valor, registrada_em: m ? m.registrada_em : U.agora()}); return true;
   }
   function defineMeta(ind, valor, origem, motivo) {
@@ -201,7 +203,7 @@
 
   // ---------- moldura ----------
   // O que o banco recusou, em palavras. Quase tudo se resolve sozinho; o que sobra (ex.: série de um treino que não existe mais) a pessoa vê e pode descartar.
-  const NOME_REG = {tb_serie: 'Série', tb_sessao_exercicio: 'Exercício no treino', tb_sessao: 'Treino', tb_batimento_sessao: 'Batimentos do treino', tb_medicao: 'Medida', tb_exercicio: 'Exercício', tb_plano: 'Plano', tb_plano_guardado: 'Plano guardado', tb_treino: 'Rotina', tb_treino_exercicio: 'Exercício na rotina', tb_treino_serie: 'Série na rotina',
+  const NOME_REG = {tb_serie: 'Série', tb_sessao_exercicio: 'Exercício no treino', tb_sessao: 'Treino', tb_batimento_sessao: 'Batimentos do treino', tb_medicao: 'Medida', tb_agua: 'Água', tb_exercicio: 'Exercício', tb_plano: 'Plano', tb_plano_guardado: 'Plano guardado', tb_treino: 'Rotina', tb_treino_exercicio: 'Exercício na rotina', tb_treino_serie: 'Série na rotina',
     tb_plano_dia: 'Dia do plano', tb_refeicao: 'Refeição', tb_cardapio_item: 'Item do cardápio', tb_cardio: 'Cardio', tb_pausa: 'Pausa', tb_registro_dor: 'Nota de dor', tb_meta: 'Meta', tb_fase: 'Fase', tb_ciclo: 'Ciclo', tb_perfil: 'Perfil', tb_checkin_semanal: 'Check-in da semana', tb_checkin_resposta: 'Resposta do check-in', tb_importacao: 'Importação', tb_aviso: 'Lembrete',
     tb_lugar: 'Lugar de treino', tb_preferencia_treino: 'Ajustes do treino', tb_preferencia_programa: 'Respostas do programa', tb_preferencia_tela: 'Seu jeito de usar o app', tb_preferencia_dieta: 'Preferências da dieta', tb_exercicio_musculo: 'Músculo de um exercício', tb_exercicio_substituto: 'Troca de exercício', tb_plano_orientacao: 'Orientação do plano', tb_regiao_monitorada: 'Região com dor', tb_recado: 'Recado do treinador', tb_alerta_dispensado: 'Aviso dispensado'};
   const recusadas = () => N.modo === 'nuvem' ? N.recusados().filter(x => !x.passageira) : [];

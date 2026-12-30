@@ -4,7 +4,7 @@
   const S = g.SEMENTE;
   // tabela → colunas da PK, na ordem mãe → filha (a fila grava nessa ordem e apaga na ordem inversa)
   const TAB = {
-    tb_perfil: ['usuario_id'], tb_lugar: ['lugar_id'], tb_preferencia_treino: ['usuario_id'], tb_preferencia_programa: ['usuario_id'], tb_preferencia_tela: ['usuario_id'], tb_fase: ['fase_id'], tb_meta: ['meta_id'], tb_importacao: ['importacao_id'], tb_medicao: ['medicao_id'],
+    tb_perfil: ['usuario_id'], tb_lugar: ['lugar_id'], tb_preferencia_treino: ['usuario_id'], tb_preferencia_programa: ['usuario_id'], tb_preferencia_tela: ['usuario_id'], tb_fase: ['fase_id'], tb_meta: ['meta_id'], tb_importacao: ['importacao_id'], tb_medicao: ['medicao_id'], tb_agua: ['agua_id'],
     tb_exercicio: ['exercicio_id'], tb_exercicio_musculo: ['exercicio_id', 'grupo_muscular_id'], tb_exercicio_substituto: ['exercicio_id', 'substituto_exercicio_id'],
     tb_plano_guardado: ['plano_guardado_id'], tb_plano: ['plano_id'], tb_plano_orientacao: ['plano_orientacao_id'], tb_treino: ['treino_id'], tb_plano_dia: ['plano_id', 'dia_semana'], tb_treino_exercicio: ['treino_exercicio_id'],
     tb_treino_serie: ['treino_serie_id'], tb_ciclo: ['ciclo_id'], tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'], tb_batimento_sessao: ['sessao_id'],
@@ -100,7 +100,8 @@
   // ---------- estado ----------
   // vez: conta as trocas de conta. Quem esperou a rede confere por ela, e não pela conta: a mesma pessoa pode ter saído e voltado, com outra no meio, e o que foi lido na espera pode ser da outra.
   let vez = 0, C = {}, P = {}, V = {}, memo = {}, sb = null, sess = null, uid = null, modo = 'local', cfgN = null;
-  let estado = {sinc: 'local', baixou: false, erro: null, rejeitados: 0};
+  let estado = {sinc: 'local', baixou: false, limpa: false,      // limpa: a última descida começou e terminou com a fila vazia, então o que está aqui é o que está no banco
+    erro: null, rejeitados: 0};
   const ouvintes = [];
   const emite = (tipo, extra) => ouvintes.forEach(f => { try { f(tipo, extra); } catch (e) { console.error(e); } });
   const ls = {
@@ -747,7 +748,7 @@
   // A conta inteira, mesmo que a marca valha. É o "Sincronizar agora" dos Ajustes.
   const baixarTudo = () => { duvida(); return baixarNova(); };
   async function desce() {
-    const v = vez; let tinhaDuvida = false;
+    const v = vez, limpa = !pendentes(); let tinhaDuvida = false;
     try {
       junta(); mexidas.clear(); levadas.clear();
       presas().forEach(k => { P[k].prox = 0; });      // abriu o app, voltou a rede ou tocou em sincronizar: tenta de novo tudo que foi recusado
@@ -799,7 +800,7 @@
       if (duvidou) sinc = null;      // a dúvida apareceu no meio desta descida: a próxima baixa tudo
       else if (so) { if (deixou) sinc = maisVelha(sinc, de); else if (sinc && sinc.e === de.e && sinc.n >= de.n) sinc = Object.assign(marca, {em: Math.min(sinc.em, de.em)}); }      // o guardado de outra aba pode ter trazido uma marca anterior à do pedido: vale ela
       else sinc = deixou ? maisVelha(sinc, marca) : marca;
-      estado.baixou = true; estado.sinc = 'ok'; estado.erro = null; estado.rejeitados = conta(); ultima = Date.now(); falhas = 0; vigia();
+      estado.baixou = true; estado.limpa = limpa && !mexidas.size && !pendentes(); estado.sinc = 'ok'; estado.erro = null; estado.rejeitados = conta(); ultima = Date.now(); falhas = 0; vigia();
       if (!nada || sujaC.size) guardaCache(); if (sujaP.size || pendentes()) salvaPend(); emite('dados'); if (pendentes()) agenda(100);
       return true;
     } catch (e) {
@@ -842,18 +843,20 @@
   }
 
   // ---------- outro aparelho aberto ao mesmo tempo ----------
-  // Com o app à vista, um pedido pequeno pergunta de tempos em tempos se os treinos de ontem e hoje mudaram; só se mudaram é que baixa. Sem isto, dois aparelhos abertos não se viam e abriam dois registros do mesmo treino.
+  // Com o app à vista, um pedido pequeno pergunta de tempos em tempos se os treinos e os registros (água, sono, peso) de ontem e hoje mudaram; só se mudaram é que baixa. Sem isto, dois aparelhos abertos não se viam e abriam dois registros do mesmo treino.
   let tV = null, mexeu = Date.now(), vistaEm = 0, diferenca = null, insistiu = null;
   const vigia = () => { clearTimeout(tV); if (modo === 'nuvem' && sess) tV = setTimeout(() => espia().then(vigia), Date.now() - mexeu < 6e5 ? 15000 : 60000); };
   async function espia() {
     if (modo !== 'nuvem' || !sess || !estado.baixou || descida || ocupado || (g.document && g.document.visibilityState === 'hidden') || (g.navigator && g.navigator.onLine === false)) return;
     const v = vez, desde = U.addDias(hoje(), -1), dif = []; vistaEm = Date.now();
-    const compara = (t, daqui, la) => { const m = new Map(la.map(r => [chave(t, r), r])), naFila = k => !!P[t + SEP + k];
-      la.forEach(r => { const k = chave(t, r), l = C[t][k]; if (!naFila(k) && (!l || !igual(l.concluida_em, r.concluida_em))) dif.push(k + (r.concluida_em || '')); });
+    const compara = (t, daqui, la, c) => { const m = new Map(la.map(r => [chave(t, r), r])), naFila = k => !!P[t + SEP + k]; c = c || 'concluida_em';
+      la.forEach(r => { const k = chave(t, r), l = C[t][k]; if (!naFila(k) && (!l || !igual(l[c], r[c]))) dif.push(k + (r[c] == null ? '' : r[c])); });
       daqui.forEach(l => { const k = chave(t, l); if (!m.has(k) && !naFila(k)) dif.push('-' + k); }); };
     try {
       const a = await comPrazo(sb.from('tb_sessao').select('sessao_id,concluida_em').gte('data_sessao', desde).limit(500), 8000); if (a.error || v !== vez || descida) return;
       compara('tb_sessao', a.data.length < 500 ? linhas('tb_sessao').filter(r => r.data_sessao >= desde) : [], a.data);
+      const d = await comPrazo(sb.from('tb_medicao').select('medicao_id,valor').gte('data_medicao', desde).limit(200), 8000); if (d.error || v !== vez || descida) return;
+      if (d.data.length < 200) compara('tb_medicao', linhas('tb_medicao').filter(r => r.data_medicao >= desde), d.data, 'valor');
       const itens = [].concat(...a.data.filter(r => r.concluida_em == null).map(r => de('tb_sessao_exercicio', 'sessao_id', r.sessao_id).map(x => x.sessao_exercicio_id))).slice(0, 60);
       if (!dif.length && itens.length) {
         const b = await comPrazo(sb.from('tb_serie').select('serie_id,concluida_em').in('sessao_exercicio_id', itens).limit(1000), 8000); if (b.error || v !== vez || descida) return;
@@ -1010,6 +1013,6 @@
   if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); g.addEventListener('focus', aoMudarVista); }
 
   g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, com, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, baixarTudo, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
-    ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
+    ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get emprestado() { return emprestado; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
     _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; sinc = null; duvidou = false; semFuncaoEm = 0; ameaca = null; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); aviso = false; uid = 'local'; modo = 'local'; meus.clear(); visto = leV().id; }}};
 })(typeof window !== 'undefined' ? window : globalThis);
