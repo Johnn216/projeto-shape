@@ -65,7 +65,7 @@
     const b = ev.target.closest && ev.target.closest('button[data-av]'); if (!b || b.disabled) return;
     if (b.dataset.av === 'aqui') { if (ligado()) { await desliga(); pinta(); toast('Avisos desligados neste aparelho.'); } else await liga(); return; }
     if (b.dataset.av === 'tipo') { const id = b.dataset.v, l = linha(id), at = !(l && l.ativo); grava(id, {ativo: at}); pinta(); if (at && !ligado() && tem() && g.Notification.permission !== 'denied') await liga(); return; }
-    if (b.dataset.av === 'teste') { try { (await pronto()).showNotification('Hoje é dia de treino', {body: 'É assim que o aviso aparece. Toque para abrir o treino.', icon: 'icons/icon-192.png', badge: 'icons/aviso-96.png', tag: 'teste', lang: 'pt-BR', data: {tela: 'treino'}}); } catch (e) { toast('O aparelho não mostrou o aviso.'); } }
+    if (b.dataset.av === 'teste') { try { (await pronto()).showNotification('Hoje é dia de treino', {body: 'É assim que o aviso aparece. Toque para abrir o treino.', icon: 'icons/marca-192.png', badge: 'icons/aviso-96.png', tag: 'teste', lang: 'pt-BR', data: {tela: 'treino'}}); } catch (e) { toast('O aparelho não mostrou o aviso.'); } }
   });
   d.addEventListener('change', ev => { const el = ev.target, id = el.dataset && el.dataset.avH; if (!id) return; if (!/^\d\d:\d\d/.test(el.value)) { el.value = hora(id); return; } grava(id, {horario: el.value.slice(0, 5)}); });
 

@@ -27,6 +27,14 @@ test('manifesto: cada atalho do ícone abre uma aba que existe e tem ícone do t
   }
 });
 
+test('marca: todo ícone citado existe, o do app está na casca, e o do iPhone e o do aviso têm o tamanho certo', () => {
+  const usados = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/avisos.js'].flatMap(f => Array.from(ler(f).matchAll(/icons\/[\w.-]+/g)).map(m => m[0]));
+  assert.ok(usados.length > 8); for (const u of usados) assert.ok(existe(u), 'ícone que não existe: ' + u);
+  assert.ok(manifesto.icons.some(i => casca.includes(i.src)), 'o ícone do app abre sem internet');
+  const apple = /rel="apple-touch-icon" href="([^"]+)"/.exec(ler('index.html'))[1], t = png(apple), av = png('icons/aviso-96.png'); assert.deepEqual([t.l, t.a, av.l, av.a], [180, 180, 96, 96]);
+  for (const id of ['marca-p', 'marca-g']) assert.match(ler('index.html'), new RegExp('<path id="' + id + '"'), 'o topo, a tela de entrada, a imagem do treino e ferramentas/gera-marca.js usam #' + id);
+});
+
 test('manifesto: telas do aviso de instalação existem, têm o tamanho declarado e seguem as regras do Chrome', () => {
   const porForma = {};
   for (const s of manifesto.screenshots) {

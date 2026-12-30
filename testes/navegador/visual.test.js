@@ -261,6 +261,17 @@ const auditoria = () => {
   return Array.from(ruins).map(x => x.join(' = '));
 };
 
+test('topo com o símbolo: cabe em celular estreito, também para quem atende, que tem o botão Alunos', async () => {
+  for (const w of [320, 360, 390]) {
+    const {pag, ctx} = await abre({w});
+    for (const atende of [false, true]) for (const txt of ['Salvo', 'Sem internet', 'Enviando 12']) {
+      const m = await pag.evaluate(([a, t]) => { document.body.classList.toggle('atende', a); document.querySelector('#nuvem').textContent = t; const r = s => document.querySelector(s).getBoundingClientRect(); return {simb: r('.simb'), marca: r('.marca').right, nuvem: r('#nuvem').left, eng: r('.topo .eng').right}; }, [atende, txt]);
+      assert.ok(m.simb.width >= 20 && m.marca <= m.nuvem && m.eng <= w, `${w}px, ${txt}${atende ? ', quem atende' : ''}: ${JSON.stringify(m)}`);
+    }
+    await ctx.close();
+  }
+});
+
 test('contraste na tela: todas as telas, em todas as cores, no claro, no escuro e no preto total', {timeout: 600000}, async () => {
   const {ctx, pag} = await abre(), falhas = [];
   // um pouco de conteúdo, para as telas mostrarem estados com cor (série feita)
