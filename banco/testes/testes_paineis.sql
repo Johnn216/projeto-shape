@@ -79,6 +79,13 @@ begin
   z := pg_temp.como(nut, format(ajusta, ana, 'dieta', pid, '{"v":3}', null, h + 30, 'kcal'));
   res := res || (case when z = 'erro:P0001' then 'ok    ' else 'FALHA ' end || '18 uma sugestão feita sobre a versão antiga não passa por cima da nova');
 
+  -- 22: a pausa, com a tabela da 018 (criada aqui se ela ainda não entrou; tudo volta atrás no fim)
+  ok := to_regclass('public.tb_pausa') is not null or pg_temp.como(tre, 'select (pausas is null)::text from public.fn_prof_painel()') = 'true';
+  create table if not exists public.tb_pausa (usuario_id uuid, motivo text, data_inicio date, data_volta date);
+  insert into public.tb_pausa (usuario_id, motivo, data_inicio, data_volta) values (ana, 'doenca', h - 2, h + 3), (ana, 'viagem', h - 90, h - 80), (ana, 'ferias', h + 20, h + 30);
+  x := pg_temp.como(tre, 'select pausas::text from public.fn_prof_painel()');
+  res := res || (case when ok and x::jsonb = jsonb_build_array(jsonb_build_object('de', h - 2, 'volta', h + 3)) and pg_temp.como(nut, 'select (pausas is null)::text from public.fn_prof_painel()') = 'true' then 'ok    ' else 'FALHA ' end || '22 a pausa chega só com as datas, e só para quem vê os treinos feitos (' || coalesce(x, '-') || ')');
+
   -- 19 a 21: o fim
   perform pg_temp.como(ana, format('select public.fn_vinculo_permissoes(%L, array[%L], %L)', vn, 'dieta.ver', 'v1')); x := pg_temp.como(nut, $q$select (comida is null and peso is null and metas is not null)::text from public.fn_prof_painel()$q$);
   res := res || (case when x = 'true' then 'ok    ' else 'FALHA ' end || '19 permissão retirada some do painel na hora');

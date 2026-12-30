@@ -99,7 +99,7 @@
   // ---------- lista ----------
   const iniciais = n => String(n || '?').trim().split(/\s+/).filter((x, i, v) => i === 0 || i === v.length - 1).map(x => x.charAt(0).toUpperCase()).join('');
   function linha(a, ms) {
-    const bem = [a.treinos_7d != null ? (a.dias_plano ? a.treinos_7d + ' de ' + quantos(a.dias_plano, 'treino', 'treinos') : quantos(a.treinos_7d, 'treino', 'treinos')) + ' em 7 dias' : null, a.peso_kg != null ? num(a.peso_kg) + ' kg' : null].filter(Boolean).join(' · ');
+    const pausa = PR.emPausa(a, hoje()), bem = [pausa ? 'Em pausa até ' + fmtData(addDias(pausa.volta, -1)) : null, pausa ? null : a.treinos_7d != null ? (a.dias_plano ? a.treinos_7d + ' de ' + quantos(a.dias_plano, 'treino', 'treinos') : quantos(a.treinos_7d, 'treino', 'treinos')) + ' em 7 dias' : null, a.peso_kg != null ? num(a.peso_kg) + ' kg' : null].filter(Boolean).join(' · ');
     return `<li><button type="button" class="pf-al" data-a="pf-abre" data-id="${esc(a.aluno_id)}"><span class="pf-av" aria-hidden="true">${esc(iniciais(a.nome))}</span><span class="pf-quem"><b>${esc(a.nome)}</b>${ms.length ? ms.slice(0, 2).map(m => `<span class="pf-mot${m.g >= 3 ? ' forte' : ''}">${esc(m.t)}</span>`).join('') : `<span class="nota">${bem || 'Tudo em dia'}</span>`}</span>${VAI}</button></li>`;
   }
   function filtrados() { const u = ui(), q = g.CAT.sem(u.q || ''), h = hoje(); return u.alunos.filter(a => !q || g.CAT.sem(a.nome).includes(q)).map(a => ({a, ms: PR.motivos(a, h)})).sort((x, y) => (y.ms[0] ? y.ms[0].g : 0) - (x.ms[0] ? x.ms[0].g : 0) || y.ms.length - x.ms.length || x.a.nome.localeCompare(y.a.nome, 'pt-BR')); }

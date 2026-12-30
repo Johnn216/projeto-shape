@@ -32,13 +32,16 @@
 
   // ---------- quem precisa de atenção ----------
   const diaDe = iso => iso ? U.iso(new Date(iso)) : null, dias = n => n + (n === 1 ? ' dia' : ' dias');
+  // Pausa por doença ou viagem: a.pausas = [{de, volta}], de fn_prof_painel; volta é o dia em que treina de novo. emPausa devolve a de agora ou null.
+  const emPausa = (a, x) => (a.pausas || []).find(p => p.de <= x && x < p.volta) || null;
   // a: linha de fn_prof_alunos. Devolve os motivos, do mais urgente ao menos: [{g, t, k, tipo}]; k diz de que motivo se trata. Vazio = em dia. Só fala do que o aluno liberou.
   function motivos(a, h) {
     const xs = [], pode = p => (a.permissoes || []).includes(p);
     if (a.dor && a.dor.intensidade >= LIM.dorForte) xs.push({k: 'dor', g: 4, t: 'Dor ' + a.dor.intensidade + ' de 10: ' + String(a.dor.regiao || '').toLowerCase()});
     if (a.recados > 0) xs.push({k: 'recados', g: 3, t: a.recados === 1 ? '1 recado novo' : a.recados + ' recados novos'});
     (a.mudancas || []).filter(m => m.nova).forEach(m => xs.push({k: 'mudanca', g: 2, t: m.autor_nome.trim().split(/\s+/)[0] + ' publicou ' + (m.tipo === 'dieta' ? 'uma dieta nova' : 'um treino novo')}));
-    if (pode('execucao.ver')) { const n = diasEntre(a.ultimo_treino || diaDe(a.desde) || h, h); if (n >= LIM.parado) xs.push({k: 'parado', g: 3, t: a.ultimo_treino ? 'Sem treinar há ' + dias(n) : 'Nenhum treino registrado ainda'}); }
+    if (pode('execucao.ver') && !emPausa(a, h)) { const n = diasEntre([a.ultimo_treino || diaDe(a.desde) || h].concat((a.pausas || []).map(p => p.volta)).sort().pop(), h);      // a contagem recomeça no dia da volta
+      if (n >= LIM.parado) xs.push({k: 'parado', g: 3, t: a.ultimo_treino ? 'Sem treinar há ' + dias(n) : 'Nenhum treino registrado ainda'}); }
     Object.keys(TIPOS).forEach(tipo => {
       if (!pode(tipo + '.prescrever')) return; const r = a[tipo], o = tipo === 'treino' ? 'O treino' : 'A dieta', f = tipo === 'dieta';
       if (!r || !r.publicada_em) return void xs.push({k: 'falta', tipo, g: 2, t: r && r.rascunho ? (f ? 'Dieta em rascunho' : 'Treino em rascunho') + ', falta publicar' : 'Falta montar ' + o.toLowerCase()});
@@ -132,5 +135,5 @@
   // ---------- convite ----------
   const codigo = c => String(c || '').slice(0, 5) + '-' + String(c || '').slice(5);
   const convite = (c, nome, url) => 'Oi' + (nome ? ', ' + nome.trim().split(/\s+/)[0] : '') + '! Vou te acompanhar pelo app Shape. Abra ' + url + '#convite-' + c + ', entre ou crie a sua conta e use o código ' + codigo(c) + '. Ele vale por 7 dias, e você escolhe o que eu posso ver.';
-  g.PR = {LIM, PAPEL, treino, dieta, confere, motivos, junta, numeros, efeito, chamaColega, treinosFeitos, seriesTxt, ultimas, chaveDe, planoEmUso, pesos, faseDe, comeu, metasDe, metasPeloCorpo, codigo, convite, diaDe};
+  g.PR = {LIM, PAPEL, treino, dieta, confere, motivos, emPausa, junta, numeros, efeito, chamaColega, treinosFeitos, seriesTxt, ultimas, chaveDe, planoEmUso, pesos, faseDe, comeu, metasDe, metasPeloCorpo, codigo, convite, diaDe};
 })(typeof window !== 'undefined' ? window : globalThis);

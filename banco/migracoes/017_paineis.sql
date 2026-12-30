@@ -21,10 +21,19 @@ create function privado.fn_esquece_decisoes() returns trigger language plpgsql s
 begin delete from privado.tb_decisao where autor_id = old.profissional_id and aluno_id = old.aluno_id; return null; end $$;
 create trigger tg_esquece_decisoes after update of encerrado_em on privado.tb_vinculo for each row when (old.encerrado_em is null and new.encerrado_em is not null) execute function privado.fn_esquece_decisoes();
 
+-- Os períodos de pausa (doença, viagem) dos últimos 28 dias, só com as datas: o motivo é assunto da pessoa. A tabela chega com a 018; sem ela, a resposta é vazia.
+create function privado.fn_pausas(p_aluno uuid, p_hoje date) returns jsonb language plpgsql stable security definer set search_path to '' as $$
+declare r jsonb;
+begin
+  if to_regclass('public.tb_pausa') is null then return null; end if;
+  execute 'select jsonb_agg(jsonb_build_object(''de'', data_inicio, ''volta'', data_volta) order by data_inicio) from public.tb_pausa where usuario_id = $1 and data_inicio <= $2 and data_volta > $2 - 28' into r using p_aluno, p_hoje;
+  return r;
+end $$;
+
 -- ---------- a semana de todos os alunos, numa ida só ----------
 -- Só o que cada aluno liberou; o resto vem vazio. dias_plano: dias da semana do plano em uso (0 = domingo). treinos: dias com treino concluído em 28 dias.
--- comida: soma de cada dia anotado em 14 dias. peso: média dos últimos 7 dias e a de quatro semanas atrás. ultimo_recado: o último que quem pergunta escreveu.
-create function public.fn_prof_painel() returns table (aluno_id uuid, dias_plano integer[], treinos date[], comida jsonb, metas jsonb, peso jsonb, ultimo_recado timestamptz, decisoes jsonb)
+-- comida: soma de cada dia anotado em 14 dias. peso: média dos últimos 7 dias e a de quatro semanas atrás. ultimo_recado: o último que quem pergunta escreveu. pausas: para quem vê os treinos feitos, para uma pausa não parecer falta.
+create function public.fn_prof_painel() returns table (aluno_id uuid, dias_plano integer[], treinos date[], comida jsonb, metas jsonb, peso jsonb, ultimo_recado timestamptz, decisoes jsonb, pausas jsonb)
 language plpgsql security definer set search_path to '' as $$
 #variable_conflict use_column
 declare v_uid uuid := privado.fn_eu(); v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
@@ -37,7 +46,7 @@ begin
     where v.profissional_id = v_uid and v.encerrado_em is null and vp.permissao_id in ('treino.ver', 'execucao.ver', 'corpo.ver', 'dieta.ver', 'refeicao.ver')
   on conflict (vinculo_id, permissao_id, dia) do nothing;
   return query
-    select v.aluno_id, pd.dias, tr.dias, rf.dias, mt.metas, ps.peso, rc.ultimo, dc.lista
+    select v.aluno_id, pd.dias, tr.dias, rf.dias, mt.metas, ps.peso, rc.ultimo, dc.lista, case when 'execucao.ver' = any (pm.lista) then privado.fn_pausas(v.aluno_id, v_hoje) end
     from privado.tb_vinculo v
       join privado.tb_profissional_papel pp on pp.usuario_id = v.profissional_id and pp.papel_id = v.papel_id and not pp.suspenso
       cross join lateral (select coalesce(array_agg(vp.permissao_id), '{}') as lista from privado.tb_vinculo_permissao vp
@@ -102,6 +111,6 @@ do $$ declare f regprocedure; begin
     execute format('grant execute on function %s to authenticated', f);
   end loop;
 end $$;
-revoke all on function privado.fn_esquece_decisoes() from public, anon, authenticated;
+revoke all on function privado.fn_esquece_decisoes(), privado.fn_pausas(uuid, date) from public, anon, authenticated;
 
 notify pgrst, 'reload schema';

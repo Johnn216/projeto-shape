@@ -45,6 +45,8 @@
 .pn-t.faltou{border:2px solid var(--muted)}
 .pn-t.hoje{border:2px dashed var(--accent-ink)}
 .pn-t.livre::after{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--muted);opacity:.55}
+/* Pausa: duas barrinhas, como o botão de pausar. */
+.pn-t.pausa::after{content:"";position:absolute;inset:4px 5px;border:solid var(--muted);border-width:0 3px}.pn-leg .pn-t.pausa::after{inset:2px 3px}
 /* A linha do meio é a meta: ponto em cima dela é dentro, barra para cima é acima, para baixo é abaixo. */
 .pn-k{width:100%;max-width:34px;height:28px}
 .pn-k:not(.nada)::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}

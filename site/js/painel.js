@@ -17,7 +17,7 @@
   const pn = () => { const u = ui(); return u.pn || (u.pn = {linhas: null, dos: {}, feitas: [], txt: {}, aberta: null, indo: null, falhas: 0}); };
   const existe = () => !!pn().linhas, aba = () => { const a = ui().aba; return a && (a !== 'painel' || existe()) ? a : existe() ? 'painel' : 'alunos'; };
   // Dois vínculos com a mesma pessoa viram uma linha só, como em PR.junta.
-  function recebe(ls) { const p = pn(); if (!Array.isArray(ls)) return; const o = {}; ls.forEach(l => { const a = o[l.aluno_id]; if (!a) o[l.aluno_id] = Object.assign({}, l); else Object.keys(l).forEach(k => { if (a[k] == null) a[k] = l[k]; }); }); p.linhas = o; Object.keys(p.dos).forEach(id => { if (!o[id]) delete p.dos[id]; }); }
+  function recebe(ls) { const p = pn(); if (!Array.isArray(ls)) return; const o = {}; ls.forEach(l => { const a = o[l.aluno_id]; if (!a) o[l.aluno_id] = Object.assign({}, l); else Object.keys(l).forEach(k => { if (a[k] == null) a[k] = l[k]; }); }); p.linhas = o; (ui().alunos || []).forEach(a => { a.pausas = (o[a.aluno_id] || {}).pausas || []; }); Object.keys(p.dos).forEach(id => { if (!o[id]) delete p.dos[id]; }); }
   const dois = () => { const ps = g.PF.papeis(); return ps.includes('consultoria') || (ps.includes('treino') && ps.includes('dieta')); };
   function lente() { if (!dois()) return g.PF.papeis()[0] === 'dieta' ? 'dieta' : 'treino'; let x = null; try { x = localStorage.getItem(K); } catch (e) { /* sem memória no aparelho: abre em Tudo */ } return LENTE[x] ? x : 'tudo'; }
 
@@ -27,13 +27,13 @@
   function motivos(a, w, l, decs, h) {
     const cobre = m => decs.some(x => (m.k === 'dor' && /^dor:/.test(x.chave)) || (m.k === 'vence' && x.tipo === m.tipo && x.pronta)), serve = m => m.tipo ? l === 'tudo' || m.tipo === l : l !== 'dieta' || !['dor', 'parado'].includes(m.k);
     const xs = PR.motivos(a, h).filter(m => serve(m) && !cobre(m)), c = w && w.comida;
-    if (l !== 'treino' && c && a.dieta && a.dieta.resposta === 'aplicada') { const ult = c.length ? c[c.length - 1].data : null, n = diasEntre(ult || PR.diaDe(a.desde), h); if (n >= LIM.semComida) xs.push({k: 'comida', g: 2, t: ult ? 'Sem anotar comida há ' + n + ' dias' : n >= 14 ? 'Nada anotado do que comeu em 14 dias' : 'Ainda não anotou o que come'}); }
+    if (l !== 'treino' && c && !PR.emPausa(a, h) && a.dieta && a.dieta.resposta === 'aplicada') { const ult = c.length ? c[c.length - 1].data : null, n = diasEntre([ult || PR.diaDe(a.desde)].concat((a.pausas || []).map(x => x.volta)).sort().pop(), h); if (n >= LIM.semComida) xs.push({k: 'comida', g: 2, t: ult ? 'Sem anotar comida há ' + n + ' dias' : n >= 14 ? 'Nada anotado do que comeu em 14 dias' : 'Ainda não anotou o que come'}); }
     return xs.sort((x, y) => y.g - x.g);
   }
-  // Um aluno nos últimos 7 dias, hoje incluído. treino: feito, faltou, hoje, livre. comida: {pct, st: dentro, acima, abaixo, hoje, nada}. null = não liberou.
+  // Um aluno nos últimos 7 dias, hoje incluído. treino: feito, faltou, hoje, livre, pausa. comida: {pct, st: dentro, acima, abaixo, hoje, nada}. null = não liberou.
   function semana(w, h) {
     const dias = [6, 5, 4, 3, 2, 1, 0].map(i => addDias(h, -i)), fez = w.treinos && new Set(w.treinos), plano = w.dias_plano && new Set(w.dias_plano), meta = w.metas && +w.metas.kcal || 0, prot = w.metas && +w.metas.proteina_g || 0, come = w.comida && new Map(w.comida.map(c => [c.data, c]));
-    return {dias, meta, prot, treino: fez && dias.map(x => { const p = !!plano && plano.has(diaSemana(x)); return fez.has(x) ? 'feito' : p ? x === h ? 'hoje' : 'faltou' : 'livre'; }),
+    return {dias, meta, prot, treino: fez && dias.map(x => { const p = !!plano && plano.has(diaSemana(x)); return fez.has(x) ? 'feito' : PR.emPausa(w, x) ? 'pausa' : p ? x === h ? 'hoje' : 'faltou' : 'livre'; }),
       comida: come && dias.map(x => { const c = come.get(x); if (!c || !(+c.kcal > 0)) return {st: 'nada'}; const pct = meta ? +c.kcal / meta : null; return {kcal: +c.kcal, prot: +c.proteina_g || 0, pct, st: x === h ? 'hoje' : pct == null ? 'sem meta' : pct > 1 + LIM.dentro ? 'acima' : pct < 1 - LIM.dentro ? 'abaixo' : 'dentro'}; })};
   }
   // Treinos: o previsto que já passou, mais o de hoje se foi feito. Treinar além do plano não compensa a falta de outro aluno.
@@ -81,7 +81,7 @@
   const feita = x => `<li class="pn-f" data-k="${esc(chave(x))}"><p tabindex="-1"><b>${esc(x.titulo)}</b>, ${esc(primeiro(x.nome))}. <span class="nota">${esc(x.fim)}</span></p>${x.estado === 'recusada' ? b('volta', 'Desfazer', {at: `data-k="${esc(chave(x))}"`, off: !!pn().indo}) : ''}</li>`;
 
   // ---------- a semana de cada um ----------
-  const FEZ = {feito: 'treinou', faltou: 'faltou ao treino', hoje: 'treino de hoje por fazer', livre: 'sem treino marcado'}, COMEU = {dentro: 'na meta', acima: 'acima da meta', abaixo: 'abaixo da meta', hoje: 'até agora', 'sem meta': 'sem meta', nada: 'comida não anotada'};
+  const FEZ = {feito: 'treinou', faltou: 'faltou ao treino', hoje: 'treino de hoje por fazer', livre: 'sem treino marcado', pausa: 'em pausa'}, COMEU = {dentro: 'na meta', acima: 'acima da meta', abaixo: 'abaixo da meta', hoje: 'até agora', 'sem meta': 'sem meta', nada: 'comida não anotada'};
   const curto = n => { const p = String(n || 'Aluno').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1].charAt(0).toUpperCase() + '.' : p[0]; };
   const comida = c => c.st === 'nada' ? COMEU.nada : num(c.kcal, 0) + ' kcal, ' + (c.pct != null && c.st !== 'hoje' ? Math.round(c.pct * 100) + '% da meta' : COMEU[c.st]);
   // Altura da barra: de 10% a 50% fora da meta vira de 4 a 12 px.
@@ -89,8 +89,8 @@
   const pesoTxt = w => { const p = w.peso; return p && p.agora != null ? num(+p.agora) + ' kg' + (p.antes == null ? '' : Math.abs(p.agora - p.antes) < 0.1 ? ' (igual)' : ' (' + (+p.agora > +p.antes ? '+' : '−') + num(Math.abs(p.agora - p.antes)) + ')') : ''; };
   const treinosTxt = c => c.treino ? c.treino.feitos + (c.treino.faltas || c.treino.hoje === 'hoje' ? ' de ' + (c.treino.feitos + c.treino.faltas + (c.treino.hoje === 'hoje' ? 1 : 0)) : '') + ' treinos' : '';
   function linhaSemana(x, l) {
-    const {a, w, s, c} = x, t = l !== 'dieta' && s.treino, k = l !== 'treino' && s.comida, peso = l !== 'treino' ? pesoTxt(w) : '', sub = [t ? treinosTxt(c) : '', peso].filter(Boolean);
-    const fala = [t ? 'fez ' + treinosTxt(c) + ' em 7 dias' : '', k ? c.comida.n ? c.comida.dentro + ' de ' + quantos(c.comida.n, 'dia anotado', 'dias anotados') + ' na meta de calorias' : 'nenhum dia de comida anotado' : '', peso ? 'peso ' + peso : ''].filter(Boolean).join('; ');
+    const {a, w, s, c} = x, t = l !== 'dieta' && s.treino, k = l !== 'treino' && s.comida, peso = l !== 'treino' ? pesoTxt(w) : '', pausa = PR.emPausa(w, s.dias[6]), sub = [pausa ? 'Em pausa até ' + fmtData(addDias(pausa.volta, -1)) : t ? treinosTxt(c) : '', peso].filter(Boolean);
+    const fala = [pausa ? 'em pausa' : '', t ? 'fez ' + treinosTxt(c) + ' em 7 dias' : '', k ? c.comida.n ? c.comida.dentro + ' de ' + quantos(c.comida.n, 'dia anotado', 'dias anotados') + ' na meta de calorias' : 'nenhum dia de comida anotado' : '', peso ? 'peso ' + peso : ''].filter(Boolean).join('; ');
     return `<li><button type="button" class="pn-r" data-a="pf-abre" data-id="${esc(a.aluno_id)}" aria-label="${esc(a.nome + ': ' + fala)}"><span class="pn-n"><b title="${esc(a.nome)}">${esc(curto(a.nome))}</b>${sub.map(y => `<span class="nota">${y}</span>`).join('')}</span><span class="pn-ds">${s.dias.map((dia, i) => `<span class="pn-c${i === 6 ? ' hj' : ''}" title="${cap(U.DIAS3[diaSemana(dia)])}, ${fmtData(dia)}: ${[t ? FEZ[t[i]] : '', k ? comida(k[i]) : ''].filter(Boolean).join('; ')}">${t ? `<i class="pn-t ${t[i]}"></i>` : ''}${k ? `<i class="pn-k ${k[i].st.replace(' ', '-')}"${k[i].st === 'acima' || k[i].st === 'abaixo' ? ` style="--a:${barra(k[i])}px"` : ''}></i>` : ''}</span>`).join('')}</span></button></li>`;
   }
   const marca = (cls, txt, a) => `<li><i class="${cls}"${a ? ` style="--a:${a}px"` : ''} aria-hidden="true"></i>${txt}</li>`;
@@ -101,7 +101,7 @@
     if (!ys.length) return `<section class="card"><h2>A semana de cada um</h2><p class="nota">Nenhum aluno liberou ${l === 'treino' ? 'os treinos feitos' : l === 'dieta' ? 'o que comeu' : 'os treinos feitos nem o que comeu'} para você ainda.</p></section>`;
     return `<section class="card pn-sem"><h2>A semana de cada um</h2><div><div class="pn-r pn-cab" aria-hidden="true"><span></span><span class="pn-ds">${ys[0].s.dias.map((x, i) => `<span${i === 6 ? ' class="hj"' : ''}>${i === 6 ? 'hoje' : U.DIAS3[diaSemana(x)]}</span>`).join('')}</span></div><ul class="pf-l">${ys.slice(0, n).map(x => linhaSemana(x, l)).join('')}</ul></div>
       ${ys.length > n ? `<div class="acoes">${b('todos', 'Ver os ' + ys.length + ' alunos')}</div>` : ''}
-      <ul class="pn-leg">${nt ? marca('pn-t feito', 'treinou') + marca('pn-t faltou', 'faltou') + marca('pn-t hoje', 'é hoje') + marca('pn-t livre', 'sem treino marcado') : ''}${nk ? marca('pn-k dentro', 'comeu na meta') + marca('pn-k acima', 'acima', 9) + marca('pn-k abaixo', 'abaixo', 9) + marca('pn-k hoje', 'hoje, até agora') + marca('pn-k nada', 'não anotou') : ''}</ul>${nk ? `<p class="nota">Na meta é até ${LIM.dentro * 100}% para mais ou para menos.${ys.some(x => pesoTxt(x.w)) ? ' O peso é a média de 7 dias e, entre parênteses, a mudança em três semanas ou mais.' : ''}</p>` : ''}${fora ? `<p class="nota">${quantos(fora, 'aluno não liberou', 'alunos não liberaram')} esses dados.</p>` : ''}</section>`;
+      <ul class="pn-leg">${nt ? marca('pn-t feito', 'treinou') + marca('pn-t faltou', 'faltou') + marca('pn-t hoje', 'é hoje') + marca('pn-t livre', 'sem treino marcado') + (ys.some(x => x.s.treino && x.s.treino.includes('pausa')) ? marca('pn-t pausa', 'em pausa') : '') : ''}${nk ? marca('pn-k dentro', 'comeu na meta') + marca('pn-k acima', 'acima', 9) + marca('pn-k abaixo', 'abaixo', 9) + marca('pn-k hoje', 'hoje, até agora') + marca('pn-k nada', 'não anotou') : ''}</ul>${nk ? `<p class="nota">Na meta é até ${LIM.dentro * 100}% para mais ou para menos.${ys.some(x => pesoTxt(x.w)) ? ' O peso é a média de 7 dias e, entre parênteses, a mudança em três semanas ou mais.' : ''}</p>` : ''}${fora ? `<p class="nota">${quantos(fora, 'aluno não liberou', 'alunos não liberaram')} esses dados.</p>` : ''}</section>`;
   }
 
   // ---------- a tela ----------

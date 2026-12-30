@@ -3,5 +3,6 @@
 drop function public.fn_prof_painel, public.fn_prof_decidir, public.fn_prescricao_ajustar;
 drop trigger tg_esquece_decisoes on privado.tb_vinculo;
 drop function privado.fn_esquece_decisoes();
+drop function privado.fn_pausas(uuid, date);
 drop table privado.tb_decisao;
 notify pgrst, 'reload schema';

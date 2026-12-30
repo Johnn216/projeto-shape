@@ -78,7 +78,7 @@
   // ---------- o que sai da lista e do resumo, sem ler os dados do aluno ----------
   // w: linha de fn_prof_painel. O texto é um começo: a pessoa muda antes de enviar.
   function contato(a, w, h) {
-    if (!pode(a, 'equipe.conversar') || !w) return null; const ini = PR.diaDe(a.desde), d = diasEntre(ini, h), m = LIM.marcos.filter(x => x <= d).pop(); if (!m || d - m >= LIM.folgaContato) return null;
+    if (!pode(a, 'equipe.conversar') || !w || PR.emPausa(a, h)) return null; const ini = PR.diaDe(a.desde), d = diasEntre(ini, h), m = LIM.marcos.filter(x => x <= d).pop(); if (!m || d - m >= LIM.folgaContato) return null;
     if (w.ultimo_recado && PR.diaDe(w.ultimo_recado) > addDias(ini, m - 4)) return null;      // já conversaram perto da data
     const n = primeiro(a.nome), s = w.treinos ? w.treinos.filter(x => x > addDias(h, -7)).length : null, p = (w.dias_plano || []).length, feito = s ? (p ? s + ' de ' + quantos(p, 'treino', 'treinos') : quantos(s, 'treino', 'treinos')) : '', q = pode(a, 'dieta.prescrever') ? pode(a, 'treino.prescrever') ? 'Algum exercício ou refeição' : 'Alguma refeição' : 'Algum exercício';
     const texto = m === 7 ? `Oi, ${n}! Primeira semana fechada${feito ? ', com ' + feito : ''}. Como foi? ${q} não encaixou na sua rotina?` : m === 14 ? `Oi, ${n}! Já são duas semanas${feito ? ', e na última você fez ' + feito : ''}. O que está mais difícil de manter? Dá para ajustar.` : `Oi, ${n}! Quatro semanas de acompanhamento. O que melhorou para você, e o que quer mudar daqui para a frente?`;
@@ -88,11 +88,12 @@
   const renovacao = v => ({chave: 'renova:' + v.tipo, tipo: v.tipo, peso: v.n < 0 ? 60 : 40, titulo: 'Renovar ' + (v.tipo === 'dieta' ? 'a dieta' : 'o treino') + ' até ' + fmtData(v.renova), porque: (v.n < 0 ? 'Venceu em ' + fmtData(v.valida_ate) : v.n === 0 ? 'Vence hoje' : v.n === 1 ? 'Vence amanhã' : 'Vence em ' + v.n + ' dias') + '. Continua igual, e a pessoa não precisa aplicar de novo.', muda: [], nota: '', pronta: true, ate: v.renova});
   const calada = (chave, decisoes, agora) => (decisoes || []).some(d => d.chave === chave && (agora - new Date(d.em)) / 864e5 < (LIM.quieto[chave.split(':')[0]] || 7));
 
+  // Em pausa, peso e carga saem do normal: calorias e exercício parado esperam a volta. Dor e prazo continuam.
   // Junta tudo de todos: [{aluno_id, nome, ...decisão}], a mais urgente primeiro.
   // o: {alunos, painel: {aluno_id: linha}, dos: {aluno_id: [decisões de calcula]}, vencem: PM.vencimentos, renova: o banco sabe renovar, h, agora}
   function fila(o) {
     const xs = []; o.alunos.forEach(a => {
-      const w = o.painel[a.aluno_id] || {}, fala = m => !calada(m.chave, w.decisoes, o.agora || Date.now()), meus = (o.dos[a.aluno_id] || []).filter(fala), ct = contato(a, w, o.h); if (ct && fala(ct)) meus.push(ct);
+      const w = o.painel[a.aluno_id] || {}, pausa = PR.emPausa(a, o.h), fala = m => !calada(m.chave, w.decisoes, o.agora || Date.now()) && !(pausa && /^(kcal|plato)/.test(m.chave)), meus = (o.dos[a.aluno_id] || []).filter(fala), ct = contato(a, w, o.h); if (ct && fala(ct)) meus.push(ct);
       if (o.renova) o.vencem.filter(v => v.aluno_id === a.aluno_id && v.renova && v.n <= LIM.renova && !v.dor && !meus.some(m => m.tipo === v.tipo && m.pronta)).map(renovacao).filter(fala).forEach(m => meus.push(m));      // quem vai receber versão nova não precisa renovar a de agora
       meus.forEach(m => xs.push(Object.assign({aluno_id: a.aluno_id, nome: a.nome}, m))); });
     return xs.sort((x, y) => y.peso - x.peso || x.nome.localeCompare(y.nome, 'pt-BR'));
