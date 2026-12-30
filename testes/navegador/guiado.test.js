@@ -129,6 +129,12 @@ test('cronômetro de rounds: modelo pronto, vira treino livre no histórico; par
   assert.deepEqual(await pag.evaluate(() => window.N.linhas('tb_sessao').map(s => [s.treino_id, !!s.concluida_em, window.T.feitasDaSessao(s.sessao_id).map(x => x.tempo_segundos)])), [[null, true, [180, 180]]]); assert.deepEqual(erros, []); await ctx.close();
 });
 
+test('treino livre vazio: o cronômetro de rounds fica à vista, sem abrir "Trocar"', async () => {
+  const {ctx, pag, erros} = await abre(); await pag.click('[data-a="tr-escolha"]'); await pag.click('[data-a="tr-livre"]'); await pag.waitForSelector('[data-a="tr-extra"]'); assert.equal(await pag.locator('.trn-esc').count(), 0);
+  assert.equal(await pag.locator('[data-gu=rounds]').count(), 1); assert.ok(await pag.locator('[data-gu=rounds]').isVisible()); assert.ok(await semTransbordo(pag));
+  await pag.click('[data-gu=rounds]'); assert.match(await pag.locator('#guiado h1, #guiado h2').first().textContent(), /Rounds/); assert.deepEqual(erros, []); await ctx.close();
+});
+
 test('sem voz em português fica só o sino; musculação só mostra o botão na vez do exercício por tempo', async () => {
   const {ctx, pag, erros} = await abre({programa: 'emagrece4', treino: 0, semVoz: true}); assert.equal(await pag.locator('.gu-ent').count(), 0);
   await pag.evaluate(() => { const N = window.N, T = window.T, e = window.TR.materializa(window.N.U.hoje(), T.treinos()[0].treino_id); e.itens.slice(0, -1).forEach(it => it.series.forEach(x => N.grava('tb_serie', Object.assign({}, x, {carga_kg: 20, repeticoes: 10, concluida_em: N.U.agora()})))); window.__app.render(true); });
