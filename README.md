@@ -100,7 +100,7 @@ npm run test:navegador            # o app inteiro no navegador, em tela de celul
 
 Os testes de navegador rodam no modo demonstração e barram qualquer pedido para fora da máquina, então nunca gravam nada no banco. As seções de Hoje, Plano e Ajustes nascem fechadas; o servidor de teste entrega todas abertas, e `secoes.test.js` testa o app como vai ao ar.
 
-Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo pull request. Tela nova? Acrescente um passo em `testes/navegador/app.test.js`.
+Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo pull request. Tela nova? Acrescente um passo em `testes/navegador/app.test.js` e outro em `testes/navegador/tamanhos.test.js`, que confere cada tela nos tamanhos de celular, tablet e computador.
 
 ## Regras da casa
 

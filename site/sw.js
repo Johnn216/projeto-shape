@@ -27,6 +27,7 @@ const CASCA = [
   'registros.css',
   'desafios.css',
   'jeito.css',
+  'responsivo.css',
   'manifest.webmanifest',
   'vendor/supabase.js',
   'js/tema.js',
