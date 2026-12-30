@@ -153,7 +153,7 @@ roda "$1" -c "insert into privado.tb_convite (email) values ('teste.018@exemplo.
   -c "insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at) values ('00000000-0000-0000-0000-0000000000a8', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'teste.018@exemplo.invalid', 'x', now(), now())" \
   -c "insert into public.tb_pausa (usuario_id, motivo, data_inicio, data_volta) values ('00000000-0000-0000-0000-0000000000a8', 'viagem', '2027-01-04', '2027-01-11')"
 if psql "$1" -v ON_ERROR_STOP=1 -q -f desfazer/018_semana_unica_e_pausa.sql > "$tmp/s18" 2>&1; then echo "FALHA desfez a 018 sem avisar"; exit 1; fi
-grep -q "Pausas: 1" "$tmp/s18" && echo "ok     desfazer a 018 para enquanto houver pausa anotada"
+n=0; grep -q "Pausas: 1" "$tmp/s18" || n=1; diz $n "desfazer a 018 para enquanto houver pausa anotada"
 roda "$1" -c "set shape.perder_dados = 'sim'" -f desfazer/018_semana_unica_e_pausa.sql
 roda "$1" -c "delete from auth.users where id = '00000000-0000-0000-0000-0000000000a8'"
 n=0; retrato18 "$1" | diff "$tmp/antes18" - || n=1; diz $n "desfazer a 018 volta ao mesmo ponto"
@@ -193,7 +193,7 @@ echo "ok     a 020 entra de novo depois de desfeita"
 psql "$1" -At -f testes/impressao.sql > "$tmp/antes21"
 epoca=$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")
 roda "$1" -1 -f migracoes/021_registros_do_dia.sql
-[ "$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")" != "$epoca" ] && echo "ok     com a 012, a 021 manda cada aparelho baixar as listas de novo"
+[ "$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")" != "$epoca" ] || exit 1; diz 0 "com a 012, a 021 manda cada aparelho baixar as listas de novo"
 saida=$(psql "$1" -q -f testes/testes_registros_do_dia.sql -f testes/testes_avisos.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 [ "$(echo "$saida" | grep -c "RESULTADO:")" = "2" ]
