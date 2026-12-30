@@ -1,7 +1,7 @@
 // Peças visuais usadas por todas as telas: ícones, disco com ícone e mostradores. Só desenho, sem dado e sem regra.
 // PECAS.icone('agua')            o traço, na cor do texto
 // PECAS.disco('agua')            o traço dentro de um disco, para abrir uma linha
-// PECAS.medidor({valor, meta, estado, rotulo, dentro})  mostrador pequeno, para caber num quadro. estado: '', 'good', 'warn'
+// PECAS.medidor({valor, meta, estado, rotulo, dentro})  mostrador pequeno, para caber num quadro. estado: '', 'good', 'warn', 'bad'
 // PECAS.mostrador({valor, meta, centro, sub, nome, cor, riscos, href, rotulo})  mostrador de painel, com riscos e ponteiro. cor: 'comida', 'agua' ou nada (a do app)
 // PECAS.luzes(feitas, total)  uma luz por série ou por dia: acesa é feita, apagada é a que falta
 // PECAS.cabe('102,5')         style com a largura do número: a letra encolhe até ele caber no campo (.stp e .tile, pecas.css)
@@ -86,5 +86,5 @@
     document.addEventListener('input', ev => mede(ev.target));
     document.addEventListener('change', ev => { const el = ev.target; requestAnimationFrame(() => mede(el)); });      // quem corrige o valor digitado faz isso no mesmo aviso
   }
-  window.PECAS = {icone, disco, daSecao, medidor, mostrador, luzes, cabe, ICONES, SECAO};
+  window.PECAS = {icone, disco, daSecao, medidor, mostrador, luzes, cabe, larg, ICONES, SECAO};
 })();

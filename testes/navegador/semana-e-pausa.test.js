@@ -104,3 +104,14 @@ test('Histórico: a semana de luta conta, a pausa não quebra a sequência e o m
   await poe(pag, 'tb_cardio', luta('2026-12-22', 60, 7)); await vai('historico'); assert.equal((await pag.textContent('.ht-seq .big')).trim(), '3');
   await pag.click('[data-a=ht-aba][data-v=mes]'); assert.match(await pag.textContent('.ht-leg'), /Pausa/); assert.match(await pag.textContent('#ht-ativ'), /60 min/); await cabe(); await fim();
 });
+
+test('o mostrador Treino cobra o mesmo que o cartão Semana: meta mudada em Ajustes, dias de pausa e durante a pausa', async () => {
+  const {pag, fim} = await abre({dia: '2026-12-31'});
+  const poeMeta = v => pag.evaluate(v => { const {N, T} = window; N.grava('tb_meta', Object.assign({}, T.metaLinha('treinos_semana', N.U.hoje()), {valor: v})); window.__app.render(true); }, v);
+  const ve = () => pag.evaluate(() => { const m = document.querySelectorAll('.painel .mst')[1], t = window.T.fecharSemana(window.N.U.hoje()).treinos; return {centro: m.querySelector('b').textContent, rotulo: m.getAttribute('aria-label'), igual: m.querySelector('b').textContent === t.feitos + ' de ' + t.meta, meta: t.meta}; });
+  let r = await ve(); assert.ok(r.igual, r.centro); assert.equal(r.meta, 6); await poeMeta(3); r = await ve(); assert.equal(r.centro, '0 de 3'); await poeMeta(6);
+  // de 29/12 a 01/01 parado, volta no sábado: sobram 3 dos 7 dias
+  await poe(pag, 'tb_pausa', {pausa_id: crypto.randomUUID(), motivo: 'viagem', data_inicio: '2026-12-29', data_volta: '2027-01-02', criado_em: '2026-12-29T10:00:00Z'});
+  r = await ve(); assert.equal(r.centro, '0', 'na pausa nada é cobrado'); assert.match(r.rotulo, /em pausa/);
+  await pag.clock.setFixedTime(new Date('2027-01-02T10:00:00-03:00')); await pag.evaluate(() => window.__app.render(true)); r = await ve(); assert.ok(r.igual, r.centro); assert.equal(r.meta, 3); await fim();
+});
