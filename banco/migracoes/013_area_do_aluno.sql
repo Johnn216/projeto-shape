@@ -29,7 +29,8 @@ create index ix_cardapio_guardado on privado.tb_cardapio_guardado (usuario_id, g
 -- A dieta de profissional que o aluno está usando. Sem linha, o cardápio é dele: nunca aplicou uma ou voltou ao de antes.
 create table privado.tb_dieta_em_uso (
   aluno_id uuid primary key references auth.users (id) on delete cascade,
-  prescricao_id uuid not null references privado.tb_prescricao (prescricao_id) on delete cascade
+  prescricao_id uuid not null references privado.tb_prescricao (prescricao_id) on delete cascade,
+  desde timestamptz not null default now()
 );
 create index ix_dieta_em_uso on privado.tb_dieta_em_uso (prescricao_id);
 do $$ declare t text; begin
@@ -111,12 +112,14 @@ declare v_uid uuid := privado.fn_eu();
 begin
   if p_id is null then delete from privado.tb_dieta_em_uso where aluno_id = v_uid; return; end if;
   if not exists (select 1 from privado.tb_prescricao p where p.prescricao_id = p_id and p.aluno_id = v_uid and p.tipo = 'dieta' and p.situacao <> 'rascunho') then raise exception 'Você não tem acesso a isto.' using errcode = '42501'; end if;
-  insert into privado.tb_dieta_em_uso (aluno_id, prescricao_id) values (v_uid, p_id) on conflict (aluno_id) do update set prescricao_id = excluded.prescricao_id;
+  insert into privado.tb_dieta_em_uso (aluno_id, prescricao_id) values (v_uid, p_id) on conflict (aluno_id) do update set prescricao_id = excluded.prescricao_id, desde = excluded.desde
+    where tb_dieta_em_uso.prescricao_id <> excluded.prescricao_id;
 end $$;
 -- Responder "aplicada" já põe a dieta em uso. Só na resposta do aluno: renovar uma dieta não a devolve a quem voltou ao cardápio próprio.
 create function privado.fn_dieta_aplicada() returns trigger language plpgsql security definer set search_path to '' as $$
 begin
-  insert into privado.tb_dieta_em_uso (aluno_id, prescricao_id) values (new.aluno_id, new.prescricao_id) on conflict (aluno_id) do update set prescricao_id = excluded.prescricao_id;
+  insert into privado.tb_dieta_em_uso (aluno_id, prescricao_id) values (new.aluno_id, new.prescricao_id) on conflict (aluno_id) do update set prescricao_id = excluded.prescricao_id, desde = excluded.desde
+    where tb_dieta_em_uso.prescricao_id <> excluded.prescricao_id;
   return null;
 end $$;
 revoke all on function privado.fn_dieta_aplicada() from public, anon, authenticated;

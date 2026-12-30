@@ -41,12 +41,13 @@ end $$;
 
 -- Uma linha por aluno que liberou a conversa.
 -- colegas: [{nome, papel, apresentacao, monta: ['treino', 'dieta']}], só quem também conversa na equipe.
--- mudancas: por tipo, a última que o aluno aplicou, se é de um colega: [{tipo, autor_nome, aplicada_em, nova, agora, antes}]. agora e antes = fn_numeros; antes é a aplicada anterior.
+-- mudancas: por tipo, a que o aluno está usando, se é de um colega: [{tipo, autor_nome, aplicada_em, nova, agora, antes}]. agora e antes = fn_numeros; antes é a aplicada anterior, só se for do tempo de quem pergunta.
+-- Na dieta, o aluno diz qual está em uso (tb_dieta_em_uso). No treino, é a última aplicada, enquanto o plano em uso tiver o nome dela.
 -- A que o aluno recusou ou ainda não aplicou não aparece: nada mudou para ele.
 -- nova: aplicada depois do começo do vínculo e da última vez que a pessoa viu. Renovar sem mudar nada não é novidade.
 create function public.fn_prof_equipe() returns table (aluno_id uuid, colegas jsonb, mudancas jsonb) language plpgsql security definer set search_path to '' as $$
 #variable_conflict use_column
-declare v_uid uuid := privado.fn_eu(); v record; c jsonb; m jsonb; p record; a jsonb; v_ver uuid;
+declare v_uid uuid := privado.fn_eu(); v record; c jsonb; m jsonb; p record; a jsonb; v_quando timestamptz; v_ver uuid;
 begin
   for v in select x.aluno_id, x.iniciado_em, l.visto_em from privado.tb_vinculo x left join privado.tb_equipe_visto l on l.usuario_id = v_uid and l.aluno_id = x.aluno_id
       where x.profissional_id = v_uid and x.encerrado_em is null and privado.fn_vinculo_com(v_uid, x.aluno_id, 'equipe.conversar') = x.vinculo_id loop
@@ -54,14 +55,17 @@ begin
         'monta', (select coalesce(jsonb_agg(t.tipo order by t.tipo desc), '[]') from (values ('treino'), ('dieta')) t(tipo) where privado.fn_vinculo_com(o.profissional_id, o.aluno_id, t.tipo || '.prescrever') = o.vinculo_id)) order by o.iniciado_em), '[]') into c
       from privado.tb_vinculo o where o.aluno_id = v.aluno_id and o.profissional_id <> v_uid and o.encerrado_em is null and privado.fn_vinculo_com(o.profissional_id, o.aluno_id, 'equipe.conversar') = o.vinculo_id;
     m := '[]';
-    for p in select r.* from (select distinct on (y.tipo) y.tipo, y.autor_id, y.autor_nome, y.publicada_em, y.respondida_em, y.conteudo from privado.tb_prescricao y where y.aluno_id = v.aluno_id and y.resposta = 'aplicada' order by y.tipo, y.publicada_em desc) r
-        where r.autor_id <> v_uid and privado.fn_vinculo_com(r.autor_id, v.aluno_id, 'equipe.conversar') is not null order by r.respondida_em desc loop
-      a := (select r.conteudo from privado.tb_prescricao r where r.aluno_id = v.aluno_id and r.tipo = p.tipo and r.resposta = 'aplicada' and r.publicada_em < p.publicada_em order by r.publicada_em desc limit 1);
+    for p in select r.* from (select y.prescricao_id, y.tipo, y.autor_id, y.autor_nome, y.conteudo, u.desde as aplicada_em from privado.tb_dieta_em_uso u join privado.tb_prescricao y on y.prescricao_id = u.prescricao_id where u.aluno_id = v.aluno_id
+        union all (select y.prescricao_id, y.tipo, y.autor_id, y.autor_nome, y.conteudo, y.respondida_em from privado.tb_prescricao y where y.aluno_id = v.aluno_id and y.tipo = 'treino' and y.resposta = 'aplicada' order by y.publicada_em desc limit 1)) r
+        where r.autor_id <> v_uid and privado.fn_vinculo_com(r.autor_id, v.aluno_id, 'equipe.conversar') is not null
+          and not (r.tipo = 'treino' and exists (select 1 from public.tb_plano l where l.usuario_id = v.aluno_id and l.vigente_ate is null and btrim(l.nome) <> btrim(r.conteudo->>'nome'))) order by r.aplicada_em desc loop
+      a := null; v_quando := null;
+      select r.conteudo, r.respondida_em into a, v_quando from privado.tb_prescricao r where r.aluno_id = v.aluno_id and r.tipo = p.tipo and r.resposta = 'aplicada' and r.prescricao_id <> p.prescricao_id and r.respondida_em < p.aplicada_em order by r.respondida_em desc, r.publicada_em desc limit 1;
       v_ver := privado.fn_vinculo_com(v_uid, v.aluno_id, p.tipo || '.ver');
       if v_ver is not null then perform privado.fn_anota_acesso(v_ver, p.tipo || '.ver'); end if;
-      m := m || jsonb_build_object('tipo', p.tipo, 'autor_nome', p.autor_nome, 'aplicada_em', p.respondida_em,
-        'nova', p.respondida_em > greatest(v.iniciado_em, v.visto_em) and p.conteudo is distinct from a,
-        'agora', case when v_ver is not null then privado.fn_numeros(p.tipo, p.conteudo) end, 'antes', case when v_ver is not null then privado.fn_numeros(p.tipo, a) end);
+      m := m || jsonb_build_object('tipo', p.tipo, 'autor_nome', p.autor_nome, 'aplicada_em', p.aplicada_em,
+        'nova', p.aplicada_em > greatest(v.iniciado_em, v.visto_em) and p.conteudo is distinct from a,
+        'agora', case when v_ver is not null then privado.fn_numeros(p.tipo, p.conteudo) end, 'antes', case when v_ver is not null and v_quando >= v.iniciado_em then privado.fn_numeros(p.tipo, a) end);
     end loop;
     if c <> '[]' or m <> '[]' then aluno_id := v.aluno_id; colegas := c; mudancas := m; return next; end if;
   end loop;

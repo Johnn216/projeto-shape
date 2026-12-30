@@ -44,6 +44,15 @@
     return Promise.all([pede('fn_prof_alunos'), pede('fn_prof_convites'), pede('fn_prof_recados_novos').catch(() => []), pede('fn_prof_equipe').catch(() => []), pede('fn_prof_painel').catch(() => null)]).then(([a, c, r, q, w]) => { u.alunos = PR.junta(a); g.PN.recebe(w); (r || []).forEach(x => { const y = u.alunos.find(z => z.aluno_id === x.aluno_id); if (y) y.recados = +x.novos; }); (q || []).forEach(x => { const y = u.alunos.find(z => z.aluno_id === x.aluno_id); if (y) { y.colegas = x.colegas || []; y.mudancas = x.mudancas || []; } }); u.convites = c || []; u.erro = null; u.lidoEm = Date.now(); u.lendo = false; if (u.tela === 'aluno') viu();
       if (u.id && !aluno()) { limpa(); esquece(); u.tela = 'lista'; toast('Este aluno não está mais com você.'); return pinta(true); } pinta(); }, e => { u.lendo = false; u.erro = e.message; pinta(); });
   }
+  // Voltou ao app com a lista ou a página de um aluno aberta: lê de novo, para o que ele desligou sair da tela. Com um rascunho aberto, não mexe.
+  function relembra() {
+    const u = g.__app && app().E.tab === 'alunos' && ativo() && app().E.ui.pf; if (!u || !['lista', 'aluno'].includes(u.tela) || u.lendo || Date.now() - (u.tentei || 0) < 15000) return;
+    const id = u.id; carrega(true).then(() => { if (ui() !== u || u.erro || u.tela !== 'aluno' || u.id !== id || !aluno()) return; largaNegado(); pinta(); busca(); });
+  }
+  // O que veio de uma permissão que o aluno desligou sai da memória.
+  function largaNegado() {
+    const u = ui(); Object.keys(u.dados || {}).forEach(p => { if (!pode(p)) { delete u.dados[p]; if (p === 'execucao.ver') u.feitos = null; } }); if (!pode('equipe.conversar')) u.rec = null; if (!FICHA.some(pode)) u.ficha = null;
+  }
   // Fechou a página do aluno, ou ele encerrou: o que veio dele sai da memória.
   const esquece = () => { const u = ui(); u.id = u.novas = u.dados = u.presc = u.feitos = u.prErro = u.enviado = u.ficha = u.rec = u.recTxt = null; u.sair = u.maisFeitos = u.maisRec = false; };
   const aluno = () => (ui().alunos || []).find(a => a.aluno_id === ui().id) || null;
@@ -75,7 +84,7 @@
   }
   function mudanca(m) {
     const f = m.tipo === 'dieta', x = PR.efeito(m), outro = f ? 'treino' : 'dieta', n = esc(primeiro((aluno() || {}).nome)), nova = (ui().novas || []).includes(m.aplicada_em);
-    return `<div class="pf-mud"><div class="cab"><h3>${f ? 'Dieta' : 'Treino'} de ${esc(primeiro(m.autor_nome))}</h3>${nova ? '<span class="pill warn">novo</span>' : ''}</div><p class="nota">Em uso desde ${fmtData(PR.diaDe(m.aplicada_em))}.</p>${x.fatos.length ? `<p>${x.fatos.map(esc).join(' ')}</p>` : pode(m.tipo + '.ver') ? '' : `<p class="nota">Os números aparecem aqui se ${n} ligar “${f ? 'Ver o cardápio' : 'Ver o plano de treino'}” para você.</p>`}${x.dica && pode(outro + '.prescrever') ? `<p class="av">${esc(x.dica)}</p>` : ''}</div>`;
+    return `<div class="pf-mud"><div class="cab"><h3>${f ? 'Dieta' : 'Treino'} de ${esc(primeiro(m.autor_nome))}</h3>${nova ? '<span class="pill warn">novo</span>' : ''}</div><p class="nota">${f ? 'Em uso desde' : 'Aplicado em'} ${fmtData(PR.diaDe(m.aplicada_em))}.</p>${x.fatos.length ? `<p>${x.fatos.map(esc).join(' ')}</p>` : pode(m.tipo + '.ver') ? '' : `<p class="nota">Os números aparecem aqui se ${n} ligar “${f ? 'Ver o cardápio' : 'Ver o plano de treino'}” para você.</p>`}${x.dica && pode(outro + '.prescrever') ? `<p class="av">${esc(x.dica)}</p>` : ''}</div>`;
   }
   function daEquipe() {
     const a = aluno(), xs = colegas(); if (!pode('equipe.conversar')) return {a, xs: [], chama: ''}; const n = esc(primeiro(a.nome)), t = ['treino', 'dieta'].find(x => !pode(x + '.prescrever') && !xs.some(c => c.monta.includes(x)));
@@ -345,6 +354,7 @@
   const cartaoTreinar = () => `<section class="card"><h2>Seu próprio treino</h2><p class="nota">Você está usando o app só para atender. Se também quiser registrar o seu treino, a sua dieta e o seu peso aqui, comece pelo cadastro.</p><div class="acoes">${b('treinar', 'Usar para o meu treino')}</div></section>`;
   const voltaAtender = () => `<div class="acoes">${b('nao-treinar', 'Voltar para os alunos', {sm: 1})}</div>`;
   if (d) g.addEventListener('beforeunload', ev => { const x = g.__app && g.__app.E.ui.pf && g.__app.E.ui.pf.doc; if (x && (x.sujo || x.voos)) { ev.preventDefault(); ev.returnValue = ''; } });
+  if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'visible') relembra(); });
   if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden' && g.__app && g.__app.E.ui.pf && doc() && doc().sujo && !doc().publicando) salva().catch(() => {}); });      // trocar de app no celular já guarda o rascunho
   g.PF = {ativo, papeis, esperando, descobre, tela, editando, inicio, acao, campo, enviar, mudou, cartaoDona, cartaoTreinar, voltaAtender, aluno, area,
     ui, topo, pinta, pede, carrega, leitura, abre, esquece, abreDoc, parteDe, rascunhoDe, publicadaDe, resumoTreino, resumoDieta, linha, VAI};      // a última linha é para profissional-modelos.js (PM) e painel.js (PN)

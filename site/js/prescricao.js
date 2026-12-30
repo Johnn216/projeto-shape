@@ -39,7 +39,7 @@
     const xs = [], pode = p => (a.permissoes || []).includes(p);
     if (a.dor && a.dor.intensidade >= LIM.dorForte) xs.push({k: 'dor', g: 4, t: 'Dor ' + a.dor.intensidade + ' de 10: ' + String(a.dor.regiao || '').toLowerCase()});
     if (a.recados > 0) xs.push({k: 'recados', g: 3, t: a.recados === 1 ? '1 recado novo' : a.recados + ' recados novos'});
-    (a.mudancas || []).filter(m => m.nova).forEach(m => xs.push({k: 'mudanca', g: 2, t: (m.tipo === 'dieta' ? 'Dieta nova de ' : 'Treino novo de ') + m.autor_nome.trim().split(/\s+/)[0] + ' em uso'}));
+    (a.mudancas || []).filter(m => m.nova).forEach(m => xs.push({k: 'mudanca', g: 2, t: m.tipo === 'dieta' ? 'Dieta nova de ' + m.autor_nome.trim().split(/\s+/)[0] + ' em uso' : 'Treino novo de ' + m.autor_nome.trim().split(/\s+/)[0] + ' aplicado'}));
     if (pode('execucao.ver') && !emPausa(a, h)) { const n = diasEntre([a.ultimo_treino || diaDe(a.desde) || h].concat((a.pausas || []).map(p => p.volta)).sort().pop(), h);      // a contagem recomeça no dia da volta
       if (n >= LIM.parado) xs.push({k: 'parado', g: 3, t: a.ultimo_treino ? 'Sem treinar há ' + dias(n) : 'Nenhum treino registrado ainda'}); }
     Object.keys(TIPOS).forEach(tipo => {
