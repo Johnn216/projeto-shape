@@ -1,4 +1,4 @@
-# Aluno e profissional no mesmo app (migrações 010, 011 e 013)
+# Aluno e profissional no mesmo app (migrações 010, 011, 013 e 014)
 
 ## Por que tudo passa por função
 
@@ -54,6 +54,9 @@ mostra a `apresentacao` que a própria pessoa declarou.
 | Profissional | `fn_prof_recados_novos()` | Recados não lidos por aluno (013) |
 | Aluno e profissional | `fn_equipe_lido(p_ate, p_aluno)` | Marca como lido até a hora do último recado que apareceu na tela (013) |
 | Aluno | `fn_cardapio_guardar(p_id, p_conteudo)`, `fn_cardapios_guardados()` | O cardápio que saiu quando uma dieta entrou. Ficam os cinco últimos (013) |
+| Profissional | `fn_prof_equipe()` | Por aluno: quem mais cuida dele (`colegas`) e o que cada um publicou (`mudancas`). Os números só para quem tem `treino.ver` ou `dieta.ver` (014) |
+| Profissional | `fn_equipe_vista(p_ate, p_aluno)` | Marca as mudanças como vistas até a publicação mais nova que apareceu na tela (014) |
+| Aluno | `fn_convite_aceitar_passando(p_codigo, p_permissoes, p_termo, p_maior_de_idade)` | Aceita e, no mesmo passo, tira de quem já montava o treino ou a dieta a permissão que passa para a pessoa nova. Recusou, nada muda (014) |
 
 `conteudo` do treino: o mesmo formato de `tb_plano_guardado.conteudo`. Da dieta: `{"itens": [linhas de tb_cardapio_item sem usuario_id], "metas": {"kcal", "proteina_g"}}`.
 
@@ -68,6 +71,15 @@ mostra a `apresentacao` que a própria pessoa declarou.
 - Com a dieta de um profissional em uso (`AL.dietaDe()`), nenhum toque automático muda calorias ou porções: o aviso do treinador aparece sem o botão de aplicar, e o cartão do cardápio fica sem "Ajustar porções" e "Montar outro". O aluno ainda edita à mão. Vale até o vínculo ou a permissão `dieta.prescrever` acabar. Botão novo desse tipo entra em `AL.barra`.
 - Sem internet, a resposta ao profissional, a ficha e o cardápio guardado esperam em `ps2:equipe:saida:<conta>`. Mudar permissão e encerrar exigem internet: só valem quando o banco confirma.
 - O termo está em `AL.TERMO`, com versão. É um RASCUNHO, sem revisão de advogado. Mudou o texto, muda a versão: ela é gravada em cada aceite.
+
+## Quando duas pessoas cuidam do mesmo aluno
+
+- Só uma monta o treino e só uma monta a dieta. O convite da segunda diz de quem sai antes de o aluno aceitar.
+- Uma só sabe da outra se o aluno ligou `equipe.conversar` para as duas. É essa permissão que explica isso a ele.
+- O aviso de mudança sai da prescrição publicada, sem ninguém escrever nada. Renovar o mesmo conteúdo não avisa.
+- As contas são `privado.fn_numeros` e `PR.numeros`: mudou uma, mude a outra. As frases e as dicas estão em `PR.efeito` (dica a partir de 10% nas calorias e 20% nas séries).
+- `EQ.falta` diz o que o aluno ainda pode ligar para uma ver o que a outra monta. O app oferece num cartão e nada liga sozinho.
+- Os recados são um só fio, e o aluno lê todos.
 
 ## Quando o vínculo acaba
 

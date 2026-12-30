@@ -59,7 +59,8 @@
   // ---------- conversa ----------
   const hora = iso => { const x = new Date(iso), d = U.iso(x); return (d === hoje() ? '' : fmtData(d) + ', ') + x.toLocaleTimeString('pt-BR', {hour: '2-digit', minute: '2-digit'}); };
   // xs: linhas de fn_equipe_recados, do mais novo para o mais antigo. Na tela, o mais novo fica embaixo. aluno: como chamar o aluno, que no banco pode não ter nome.
-  const conversa = (xs, aluno) => `<ol class="eq-conversa">${xs.slice().reverse().map(r => `<li class="${r.meu ? 'meu' : ''}"><p class="eq-de">${r.meu ? 'Você' : esc(!r.papel && aluno || r.autor_nome)}<span>${esc(hora(r.criado_em))}</span></p><p class="eq-txt">${esc(r.texto)}</p></li>`).join('')}</ol>`;
+  const CUIDA = {treino: 'treino', dieta: 'dieta', consultoria: 'treino e dieta'};
+  const conversa = (xs, aluno) => `<ol class="eq-conversa">${xs.slice().reverse().map(r => `<li class="${r.meu ? 'meu' : ''}"><p class="eq-de">${r.meu ? 'Você' : esc(!r.papel && aluno || r.autor_nome) + (CUIDA[r.papel] ? ', ' + CUIDA[r.papel] : '')}<span>${esc(hora(r.criado_em))}</span></p><p class="eq-txt">${esc(r.texto)}</p></li>`).join('')}</ol>`;
 
   // ---------- o que muda de um treino para o outro ----------
   // atual e novo: conteúdos no formato do plano guardado. Devolve {treinos: [{nome, foco, dias, ex: [{nome, alvo, carga, obs, muda: 'novo' | 'alvo' | null, antes}]}], sai: [nomes], n: {novo, alvo, sai}}.
@@ -73,5 +74,13 @@
     const fica = new Set(novo.treinos.reduce((xs, t) => xs.concat(t.ex.map(chave)), [])), sai = []; antes.forEach((vs, k) => { if (!fica.has(k)) sai.push(vs[0].e.nome); }); n.sai = sai.length;
     return {treinos, sai, n};
   }
-  g.EQ = {ficha, partes, limpa, vazia, alerta, marca, escreve, campos, mostra, conversa, hora, compara, chave};
+  // ---------- duas pessoas cuidando do mesmo aluno ----------
+  // ps: profissionais ativos do aluno, como em fn_meus_profissionais. Devolve o que falta ligar para um ver o que o outro monta e os dois conversarem: [{p, falta: [permissões]}].
+  const VER = {'treino.prescrever': 'treino.ver', 'dieta.prescrever': 'dieta.ver'};
+  function falta(ps) {
+    const tem = (p, x) => p.permissoes.some(y => y.id === x && y.ligada); if (ps.length < 2) return [];
+    return ps.map(p => ({p, falta: p.permissoes.filter(x => !x.ligada && (x.id === 'equipe.conversar' || Object.keys(VER).some(m => VER[m] === x.id && ps.some(q => q !== p && tem(q, m)))))})).filter(x => x.falta.length);
+  }
+  const lista = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
+  g.EQ = {falta, lista, ficha, partes, limpa, vazia, alerta, marca, escreve, campos, mostra, conversa, hora, compara, chave};
 })(typeof window !== 'undefined' ? window : globalThis);
