@@ -200,5 +200,5 @@
     if (f.dataset.form === 'cp-medidas') { salvaMedidas(f); return true; }
     return false;
   }
-  g.CP = {manter, avisoBaixa, tela, acao, campo, enviar};
+  g.CP = {manter, avisoBaixa, curva, tela, acao, campo, enviar};
 })(typeof window !== 'undefined' ? window : globalThis);

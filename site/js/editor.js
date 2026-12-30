@@ -2,22 +2,31 @@
 (function (g) {
   'use strict';
   const N = g.N, T = g.T, PL = g.PL, U = N.U, {esc, num} = U;
-  const app = () => g.__app, st = () => app().E.ui.ed, $ = s => document.querySelector(s);
+  const app = () => g.__app, $ = s => document.querySelector(s);
+  // Dois rascunhos podem estar abertos: o do próprio plano e, na área do profissional, o do aluno. Cada um tem o seu lugar.
+  const vaga = () => app().E.tab === 'alunos' ? 'edAluno' : 'ed', st = () => app().E.ui[vaga()];
+  // Os exercícios que entraram na conta por este rascunho saem com ele, menos os que o outro rascunho também usa: esses passam a ser dele.
+  function solta(e) {
+    if (!e || !e.doCat) return; const u = app().E.ui, o = [u.ed, u.edAluno].find(x => x && x !== e), usa = new Set(o ? [].concat.apply([], o.d.treinos.map(t => t.ex.map(x => x.exercicio_id))) : []);
+    if (o) o.doCat = (o.doCat || []).concat(e.doCat.filter(id => usa.has(id))); g.CAT.devolver(e.doCat.filter(id => !usa.has(id))); e.doCat = null;
+  }
+  function fecha(onde) { const u = app().E.ui, k = onde || vaga(); solta(u[k]); u[k] = null; }
   const DESC = [30, 45, 60, 75, 90, 120, 150, 180, 240, 300], SEM = [1, 2, 3, 4, 5, 6, 0], LETRAS = 'ABCDEFG';
   const fmtDesc = s => s < 60 ? s + ' s' : Math.floor(s / 60) + ':' + U.pad(s % 60);
   const nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'Exercício';
   const rotulo = id => { const f = g.CAT.ficha(id); return f ? g.CAT.rotulo(f) : ''; };
   const vazio = () => ({nome: 'Meu plano', treinos: [{ref: null, nome: 'Treino A', foco: '', dias: [], ex: []}]});
-  // modo: 'uso' mexe no plano em uso; 'guardado' mexe num plano guardado (gid); 'novo' ainda não está em lugar nenhum (programa, arquivo, em branco ou montado pelo treinador).
+  // modo: 'uso' mexe no plano em uso; 'guardado' mexe num plano guardado (gid); 'novo' ainda não está em lugar nenhum (programa, arquivo, em branco ou montado pelo treinador);
+  // 'aluno' é o treino que o profissional monta para outra pessoa: nada dele vai para o plano da conta. Quem abre manda em de: {nome, regioes, topo(), rodape(av), ultimo(exercicio_id), mudou()}.
   // doCat: exercícios que entraram na conta por este rascunho, para saírem se a pessoa não ficar com eles. aberto: exercício com as opções à mostra.
-  function poeRascunho(d, o) { const e = st(); if (e) g.CAT.devolver(e.doCat); app().E.ui.ed = Object.assign({d, pick: null, modo: 'novo', aberto: null}, o); }
+  function poeRascunho(d, o) { solta(st()); app().E.ui[vaga()] = Object.assign({d, pick: null, modo: 'novo', aberto: null}, o); }
   const abrir = () => { const d = PL.rascunho(); poeRascunho(d.treinos.length ? d : vazio(), {modo: 'uso'}); };
-  function vai(ti) { const A = app(); A.E.ui.pt = null; if (A.E.tab !== 'plano') location.hash = 'plano'; else { A.main.scrollTop = 0; A.render(true); } if (ti != null) foca(ti); }
+  function vai(ti) { const A = app(); if (A.E.tab !== 'alunos') A.E.ui.pt = null; if (A.E.tab !== 'plano' && A.E.tab !== 'alunos') location.hash = 'plano'; else { A.main.scrollTop = 0; A.render(true); } if (ti != null) foca(ti); }
   const foca = ti => setTimeout(() => { const el = $('#ed-t-' + ti); if (el) el.scrollIntoView({block: 'start'}); }, 80);
   // Abre um plano pronto no editor antes de valer: quem chama é a tela de programas, o arquivo recebido e o treinador que monta o programa.
   // x: {nome, treinos: [{nome, foco, dias, ex: [...]}]}, com exercicio_id ou catalogo_id em cada exercício. o: {aviso: frase no alto do editor, gid: plano guardado que está sendo mudado}
-  function abreRascunho(x, o) { o = o || {}; const e = st(); if (e) { g.CAT.devolver(e.doCat); app().E.ui.ed = null; }      // antes de abrir: os dois rascunhos podem ter o mesmo exercício
-    const r = PL.abre(x); poeRascunho(r.d, {modo: o.gid ? 'guardado' : 'novo', gid: o.gid || null, aviso: o.aviso || '', doCat: r.novos}); vai(); }
+  function abreRascunho(x, o) { o = o || {}; if (st()) fecha();      // antes de abrir: os dois rascunhos podem ter o mesmo exercício
+    const r = PL.abre(x); poeRascunho(r.d, {modo: o.de ? 'aluno' : o.gid ? 'guardado' : 'novo', de: o.de || null, gid: o.gid || null, aviso: o.aviso || '', doCat: r.novos}); vai(); }
   // Soma um treino ao rascunho aberto ou, sem rascunho, ao plano em uso. Com o plano cheio, abre um plano novo só com ele.
   function comTreino(t, novos, aviso) {
     if (!st()) abrir(); let e = st(); if (e.modo === 'uso' && e.d.treinos.length === 1 && !e.d.treinos[0].ex.length) e.d.treinos = [];
@@ -33,7 +42,7 @@
   }
   // Exercício próprio recém-criado entra no treino que está com a lista aberta.
   function poe(id) {
-    const e = st(), t = e && e.d.treinos[e.pick]; if (!t) return;
+    const e = st(), t = e && e.d.treinos[e.pick]; if (!t) return; if (e.de) e.de.mudou();
     if (t.ex.length < PL.LIM.exercicios && !t.ex.some(x => x.exercicio_id === id)) t.ex.push(PL.exNovo(id)); if (t.ex.length >= PL.LIM.exercicios) e.pick = null;
     g.EX.zera('ed'); app().render(true); app().toast('Exercício criado e adicionado ao treino.');
   }
@@ -48,16 +57,16 @@
       if (c[0] === 'carga_kg') return `<input ${at} type="text" inputmode="decimal" autocomplete="off" maxlength="7" value="${v == null ? '' : esc(g.CALC.txt(v, u))}">`;
       return `<input ${at} type="text" inputmode="${c[0] === 'distancia_m' ? 'decimal' : 'numeric'}" autocomplete="off" maxlength="6" value="${v == null ? '' : esc(String(v).replace('.', ','))}">`; };
     return `<div class="ed-ls" style="--cols:${cols.map(c => c[2]).join(' ')}"><div class="ed-l ed-lt" aria-hidden="true">${cols.map(c => `<span>${esc(c[1])}</span>`).join('')}<span></span></div>${x.series.map((l, k) => `<div class="ed-l${PL.conta(l) ? '' : ' aq'}">${cols.map(c => cel(l, k, c)).join('')}<button type="button" class="xb" data-a="ed-l-rm" data-ti="${i}" data-xi="${j}" data-si="${k}" aria-label="Tirar a série ${k + 1}"${x.series.length > 1 ? '' : ' disabled'}>×</button></div>`).join('')}</div>
-      <div class="acoes"><button type="button" class="btn sm" data-a="ed-l-add" data-ti="${i}" data-xi="${j}"${x.series.filter(PL.conta).length >= PL.LIM.series || x.series.length >= PL.LIM.linhas ? ' disabled' : ''}>Mais uma série</button>${m.r ? `<button type="button" class="btn sm" data-a="ed-l-unico" data-ti="${i}" data-xi="${j}">Voltar ao alvo único</button>` : ''}</div>${m.c ? '<p class="nota">Carga em branco: o treinador escolhe pelo seu histórico.</p>' : ''}`;
+      <div class="acoes"><button type="button" class="btn sm" data-a="ed-l-add" data-ti="${i}" data-xi="${j}"${x.series.filter(PL.conta).length >= PL.LIM.series || x.series.length >= PL.LIM.linhas ? ' disabled' : ''}>Mais uma série</button>${m.r ? `<button type="button" class="btn sm" data-a="ed-l-unico" data-ti="${i}" data-xi="${j}">Voltar ao alvo único</button>` : ''}</div>${m.c ? `<p class="nota">Carga em branco: o app escolhe pelo ${st().de ? 'histórico do aluno' : 'seu histórico'}.</p>` : ''}`;
   }
   function exercicio(x, i, j, t) {
-    const e = st(), n = esc(nomeEx(x.exercicio_id)), at = `data-ti="${i}" data-xi="${j}"`, gr = x.grupo_superserie, novos = PL.temAlvos(), aberto = e.aberto === x, ant = t.ex[j - 1], prox = t.ex[j + 1], junto = prox && gr != null && prox.grupo_superserie === gr;
+    const e = st(), n = esc(nomeEx(x.exercicio_id)), at = `data-ti="${i}" data-xi="${j}"`, gr = x.grupo_superserie, novos = PL.temAlvos(), aberto = e.aberto === x, ant = t.ex[j - 1], prox = t.ex[j + 1], junto = prox && gr != null && prox.grupo_superserie === gr, ult = e.de && e.de.ultimo(x.exercicio_id);
     const pausa = `<label class="mini" for="ed-d-${i}-${j}"><span>Pausa</span><select id="ed-d-${i}-${j}" data-ed="descanso_segundos" ${at}>${opts(DESC.includes(+x.descanso_segundos) ? DESC : DESC.concat(+x.descanso_segundos).sort((p, q) => p - q), x.descanso_segundos, fmtDesc)}</select></label>`;
     const alvo = x.series ? series(x, i, j) + `<div class="edx-g ed-so">${pausa}</div>` : `<div class="edx-g"><label class="mini" for="ed-s-${i}-${j}"><span>Séries</span><select id="ed-s-${i}-${j}" data-ed="series_alvo" ${at}>${opts([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], x.series_alvo)}</select></label>
           <label class="mini" for="ed-a-${i}-${j}"><span>Reps de</span><input id="ed-a-${i}-${j}" type="number" inputmode="numeric" min="1" max="50" data-ed="repeticoes_min" ${at} value="${esc(x.repeticoes_min)}"></label>
           <label class="mini" for="ed-b-${i}-${j}"><span>até</span><input id="ed-b-${i}-${j}" type="number" inputmode="numeric" min="1" max="50" data-ed="repeticoes_max" ${at} value="${esc(x.repeticoes_max)}"></label>
           ${pausa}<label class="mini" for="ed-r-${i}-${j}"><span>Sobra</span><select id="ed-r-${i}-${j}" data-ed="rir_alvo" ${at}>${opts([0, 1, 2, 3, 4, 5], x.rir_alvo)}</select></label></div>`;
-    return `<div class="edx${gr != null ? ' ss' : ''}${junto ? ' ss-j' : ''}"><div class="edx-t">${gr != null && !(ant && ant.grupo_superserie === gr) ? `<span class="pill">Supersérie ${letra(gr)}</span>` : ''}<b>${j + 1}. ${g.EX.link(x.exercicio_id)}</b><span class="nota">${esc(rotulo(x.exercicio_id))}</span></div>
+    return `<div class="edx${gr != null ? ' ss' : ''}${junto ? ' ss-j' : ''}"><div class="edx-t">${gr != null && !(ant && ant.grupo_superserie === gr) ? `<span class="pill">Supersérie ${letra(gr)}</span>` : ''}<b>${j + 1}. ${g.EX.link(x.exercicio_id)}</b><span class="nota">${esc(rotulo(x.exercicio_id))}</span>${ult ? `<span class="nota ed-ult">${esc(ult)}</span>` : ''}</div>
           ${alvo}
           ${novos && (aberto || x.observacao) ? `<label class="campo" for="ed-o-${i}-${j}"><span>Nota</span><input id="ed-o-${i}-${j}" type="text" maxlength="${PL.LIM.nota}" autocomplete="off" data-ed="observacao" ${at} value="${esc(x.observacao || '')}" placeholder="Aparece no treino. Ex.: descer em 3 segundos"></label>` : ''}
           <div class="acoes"><button type="button" class="btn sm" data-a="ed-x-sobe" ${at} aria-label="Subir ${n}"${j ? '' : ' disabled'}>Subir</button><button type="button" class="btn sm" data-a="ed-x-desce" ${at} aria-label="Descer ${n}"${prox ? '' : ' disabled'}>Descer</button><button type="button" class="btn sm perigo" data-a="ed-x-rm" ${at} aria-label="Remover ${n}">Remover</button>${novos ? `<button type="button" class="btn sm" data-a="ed-x-mais" ${at} aria-expanded="${aberto}" aria-label="Mais opções de ${n}">${aberto ? 'Menos' : 'Mais'}</button>` : ''}</div>
@@ -77,9 +86,9 @@
   }
   // Mudança num campo só refaz a avaliação, sem redesenhar os campos: o próximo toque não se perde.
   function reavalia() {
-    const e = st(), av = PL.avalia(e.d), el = $('#ed-av'); if (el) el.innerHTML = treinador(av);
+    const e = st(), av = PL.avalia(e.d, e.de), el = $('#ed-av'); if (el) el.innerHTML = treinador(av);
     e.d.treinos.forEach((t, i) => { const p = $('#ed-re-' + i); if (p) p.textContent = resumoT(t, av.treinos[i]); });
-    document.querySelectorAll('[data-a="ed-salvar"]').forEach(b => { b.disabled = !av.valido; });
+    document.querySelectorAll('[data-a="ed-salvar"],[data-a="pf-publicar"]').forEach(b => { b.disabled = !av.valido; });
   }
   function rodape(e, av, usado) {
     const b = (a, txt, pri, off) => `<button type="button" class="btn${pri ? ' pri' : ''}" data-a="${a}"${off ? ' disabled' : ''}>${txt}</button>`, cancela = b('ed-cancelar', 'Cancelar'), guarda = PL.temGuardados();
@@ -89,7 +98,7 @@
     return ['Nada muda até você escolher. ' + troca, b('ed-salvar', 'Usar este plano', 1, !av.valido) + (guarda ? b('ed-guarda', 'Guardar para depois') : '') + cancela];
   }
   function tela() {
-    const e = st(), d = e.d, av = PL.avalia(d), dono = {}, usado = T.treinos().some(t => N.de('tb_sessao', 'treino_id', t.treino_id).length), cheio = d.treinos.length >= PL.LIM.treinos, pe = rodape(e, av, usado);
+    const e = st(), d = e.d, al = e.de, av = PL.avalia(d, al), dono = {}, usado = !al && T.treinos().some(t => N.de('tb_sessao', 'treino_id', t.treino_id).length), cheio = d.treinos.length >= PL.LIM.treinos, pe = al ? null : rodape(e, av, usado), meus = al ? 0 : feitos().length;
     d.treinos.forEach((t, i) => t.dias.forEach(x => { dono[x] = i; }));
     const cards = d.treinos.map((t, i) => `<section class="card edt" id="ed-t-${i}"><div class="linha"><label class="campo" for="ed-n-${i}"><span>Treino ${i + 1}</span><input id="ed-n-${i}" type="text" maxlength="40" data-ed="nome" data-ti="${i}" value="${esc(t.nome)}"></label>
         <label class="campo" for="ed-f-${i}"><span>Foco</span><input id="ed-f-${i}" type="text" maxlength="120" data-ed="foco" data-ti="${i}" value="${esc(t.foco)}" placeholder="Ex.: peito e tríceps"></label></div>
@@ -98,13 +107,14 @@
         ${t.ex.map((x, j) => exercicio(x, i, j, t)).join('')}
         ${e.pick === i ? picker(i) : `<div class="acoes"><button type="button" class="btn pri sm" data-a="ed-add" data-ti="${i}"${t.ex.length >= PL.LIM.exercicios ? ' disabled' : ''}>Adicionar exercício</button></div>`}
         <div class="acoes fim"><button type="button" class="btn sm" data-a="ed-t-sobe" data-ti="${i}"${i ? '' : ' disabled'}>Treino para cima</button><button type="button" class="btn sm" data-a="ed-t-desce" data-ti="${i}"${i < d.treinos.length - 1 ? '' : ' disabled'}>Para baixo</button><button type="button" class="btn sm" data-a="ed-t-dup" data-ti="${i}"${cheio ? ' disabled' : ''}>Duplicar treino</button><button type="button" class="btn sm perigo" data-a="ed-t-rm" data-ti="${i}">Excluir treino</button></div></section>`).join('');
-    return `<section class="hero t-pull"><div class="in"><p class="eyebrow">${{uso: 'Editor de plano', guardado: 'Plano guardado', novo: 'Plano novo'}[e.modo]}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/5.9))">Seu treino</h1><p class="foco">Monte do seu jeito. O treinador confere volume, descanso e agenda a cada mudança.</p></div><div class="anilha"></div></section>
-    <div class="col">${e.aviso ? `<p class="av ok" role="status">${esc(e.aviso)}</p>` : ''}<section class="card"><label class="campo" for="ed-nome"><span>Nome do plano</span><input id="ed-nome" type="text" maxlength="80" data-ed="plano-nome" value="${esc(d.nome)}"></label>
-      <div class="acoes"><button type="button" class="btn sm" data-pt="programas">Escolher programa pronto</button><button type="button" class="btn sm" data-a="ed-vazio">Começar em branco</button></div></section>
+    const alto = al ? '' : `<section class="hero t-pull"><div class="in"><p class="eyebrow">${{uso: 'Editor de plano', guardado: 'Plano guardado', novo: 'Plano novo'}[e.modo]}</p><h1 class="titulo" style="font-size:min(132px,calc((min(100vw,620px) - 32px)/5.9))">Seu treino</h1><p class="foco">Monte do seu jeito. O treinador confere volume, descanso e agenda a cada mudança.</p></div><div class="anilha"></div></section>`;
+    return `${alto}
+    <div class="col">${al ? al.topo() : ''}${e.aviso ? `<p class="av ok" role="status">${esc(e.aviso)}</p>` : ''}<section class="card"><label class="campo" for="ed-nome"><span>Nome do ${al ? 'treino' : 'plano'}</span><input id="ed-nome" type="text" maxlength="80" data-ed="plano-nome" value="${esc(d.nome)}"></label>
+      ${al ? '' : '<div class="acoes"><button type="button" class="btn sm" data-pt="programas">Escolher programa pronto</button><button type="button" class="btn sm" data-a="ed-vazio">Começar em branco</button></div>'}</section>
       <section class="card" id="ed-av">${treinador(av)}</section>
       ${cards}
-      ${e.feitos ? listaFeitos() : `<div class="acoes"><button type="button" class="btn" data-a="ed-t-add"${cheio ? ' disabled' : ''}>Adicionar treino</button>${feitos().length ? `<button type="button" class="btn" data-a="ed-feitos"${cheio ? ' disabled' : ''}>Usar um treino feito</button>` : ''}</div>`}
-      <section class="card"><p class="nota">${pe[0]}</p><div class="acoes">${pe[1]}</div></section></div>`;
+      ${e.feitos ? listaFeitos() : `<div class="acoes"><button type="button" class="btn" data-a="ed-t-add"${cheio ? ' disabled' : ''}>Adicionar treino</button>${meus ? `<button type="button" class="btn" data-a="ed-feitos"${cheio ? ' disabled' : ''}>Usar um treino feito</button>` : ''}</div>`}
+      ${al ? al.rodape(av) : `<section class="card"><p class="nota">${pe[0]}</p><div class="acoes">${pe[1]}</div></section>`}</div>`;
   }
 
   function acao(a, b) {
@@ -112,12 +122,12 @@
     const e = st(); if (!e) return a.indexOf('ed-') === 0;
     const d = e.d, ti = +b.dataset.ti, xi = +b.dataset.xi, t = d.treinos[ti], troca = (xs, i, j) => { const x = xs[i]; xs[i] = xs[j]; xs[j] = x; }, A = app();
     switch (a) {
-      case 'ed-cancelar': g.CAT.devolver(e.doCat); A.E.ui.ed = null; A.main.scrollTop = 0; break;
+      case 'ed-cancelar': fecha(); A.main.scrollTop = 0; break;
       case 'ed-salvar': try {
           if (e.modo === 'guardado') PL.guardar(d, {id: e.gid});
-          const r = e.modo === 'uso' ? PL.salvar(d) : PL.trocar(d, e.gid); g.CAT.devolver(e.doCat); A.E.ui.ed = null; A.E.virt = {}; A.E.ui.treinoSel = null; A.main.scrollTop = 0;
+          const r = e.modo === 'uso' ? PL.salvar(d) : PL.trocar(d, e.gid); fecha(); A.E.virt = {}; A.E.ui.treinoSel = null; A.main.scrollTop = 0;
           A.toast(r.anterior ? 'Plano novo valendo. O anterior está em Planos guardados.' : r.versaoNova ? 'Plano novo valendo a partir de hoje.' : 'Plano atualizado.'); } catch (err) { A.toast(err.message); return true; } break;
-      case 'ed-guarda': try { PL.guardar(d, e.gid ? {id: e.gid} : {}); g.CAT.devolver(e.doCat); A.E.ui.ed = null; A.main.scrollTop = 0; A.toast(d.nome.trim() + (e.gid ? ' salvo.' : ' está em Planos guardados.')); } catch (err) { A.toast(err.message); return true; } break;
+      case 'ed-guarda': try { PL.guardar(d, e.gid ? {id: e.gid} : {}); fecha(); A.main.scrollTop = 0; A.toast(d.nome.trim() + (e.gid ? ' salvo.' : ' está em Planos guardados.')); } catch (err) { A.toast(err.message); return true; } break;
       case 'ed-vazio': poeRascunho(vazio(), {modo: e.modo, gid: e.gid}); A.toast('Rascunho em branco. Cancelar desfaz.'); break;
       case 'ed-t-add': if (d.treinos.length < PL.LIM.treinos) d.treinos.push({ref: null, nome: 'Treino ' + (LETRAS[d.treinos.length] || d.treinos.length + 1), foco: '', dias: [], ex: []}); break;
       case 'ed-t-dup': { const n = PL.duplicaTreino(d, ti); e.pick = null; A.toast('Treino duplicado. Escolha os dias dele.'); foca(n); break; }
@@ -144,12 +154,12 @@
       case 'ed-l-rm': t.ex[xi].series.splice(+b.dataset.si, 1); conta(t.ex[xi]); break;
       default: return a.indexOf('ed-') === 0;
     }
-    app().render(true); return true;
+    if (e.de) e.de.mudou(); app().render(true); return true;
   }
   const conta = x => { x.series_alvo = x.series.filter(PL.conta).length; };      // aquecimento não entra na conta de séries
   // campos do editor: digitar atualiza o rascunho; sair do campo redesenha a avaliação
   function campo(ev) {
-    const el = ev.target, k = el.dataset.ed, e = st(); if (!k || !e) return false;
+    const el = ev.target, k = el.dataset.ed, e = st(); if (!k || !e) return false; if (e.de) e.de.mudou();
     const d = e.d, t = d.treinos[+el.dataset.ti], x = t && t.ex[+el.dataset.xi], fim = ev.type === 'change';
     if (k === 'plano-nome') d.nome = el.value;
     else if (k === 'nome' || k === 'foco') t[k] = el.value;
@@ -163,5 +173,5 @@
     if (fim) reavalia();
     return true;
   }
-  g.ED = {abrir, abreRascunho, comTreino, tela, acao, campo};
+  g.ED = {abrir, abreRascunho, comTreino, fecha, tela, acao, campo};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -3,6 +3,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 
 let srv, nav;
 test.before(async () => { srv = await iniciar(p => p === '/js/config.js' ? 'window.CONFIG = {};' : null); nav = await chromium.launch(); });
@@ -11,8 +12,7 @@ test.after(async () => { await nav.close(); await srv.fechar(); });
 async function abre() {
   const ctx = await nav.newContext({viewport: {width: 360, height: 780}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce'}), pag = await ctx.newPage(), erros = [];
   pag.setDefaultTimeout(9000); pag.on('pageerror', e => erros.push(e.message)); await pag.clock.install({time: new Date('2026-12-28T10:00:00-03:00')});
-  await pag.goto(srv.url); await pag.waitForSelector('form[data-form="inicio"]'); await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click(); await pag.waitForSelector('#tabs:not([hidden])');
+  await pag.goto(srv.url); await pag.waitForSelector(PRIMEIRO); await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'}); await pag.waitForSelector('#tabs:not([hidden])');
   // Primeiro treino de segunda: pirâmide 12, 10 e 8 com nota no primeiro exercício, em supersérie com o segundo.
   await pag.evaluate(() => { const d = PL.rascunho(), t = d.treinos.find(x => x.dias.includes(1)), [a, b] = t.ex; a.observacao = 'Descer em <b>3</b> segundos'; a.grupo_superserie = b.grupo_superserie = 1;
     a.series = [12, 10, 8].map(r => PL.linhaSerie({repeticoes_min: r, repeticoes_max: r, rir_alvo: 1, carga_kg: 40})); a.series_alvo = 3; b.series_alvo = 3; b.series = null; PL.salvar(d); location.hash = 'treino'; });

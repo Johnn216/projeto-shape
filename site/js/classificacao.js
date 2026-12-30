@@ -227,6 +227,7 @@
   }
   const classe = (exId, data) => { const d = data || U.hoje(); return guarda('c:' + exId + ':' + d, () => {
     const tipo = tipoDe(exId), c = classifica(pontosDe(exId), d, folgaDe(tipo), quedasEm(d)[exId]);
+    if (c.classe === 'parado' && T.semForca(exId)) { c.classe = 'estavel'; c.motivo = 'oscilacao'; }      // manter o tempo de fôlego que o programa pede não é platô
     return Object.assign({id: exId, nome: (N.por('tb_exercicio', exId) || {}).nome || 'Exercício', tipo}, c, {rotulo: CLASSES[c.classe].nome, tom: CLASSES[c.classe].tom, texto: motivoTxt(c)}); }); };
   // Sem a conta de queda: é a T.quedas que pergunta quem está voltando de uma pausa, para não contar como queda o que a pausa explica.
   const semQueda = (exId, d) => guarda('b:' + exId + ':' + d, () => classifica(pontosDe(exId), d, folgaDe(tipoDe(exId)))), voltando = (exId, d) => { const c = semQueda(exId, d); return c.classe === 'voltando' ? c.pausa.dias : 0; };      // dias da pausa, ou 0
