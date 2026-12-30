@@ -138,7 +138,7 @@ begin
   perform pg_temp.como(ana, format('select public.fn_desafio_criar(%L, %L)', d3, pg_temp.dados('{"conta":"minutos","alvo":150,"eu":{"nome":"Ana"}}'))); update privado.tb_desafio set inicio = seg - 7, fim = seg - 1 where desafio_id = d3; update privado.tb_desafio_participante set entrou_dia = seg - 7 where desafio_id = d3;
   perform pg_temp.treina(ana, seg - 7, 20, 200); x := pg_temp.linha(d3, ana); perform pg_temp.treina(ana, seg - 6, 1, 30, 1800); insert into public.tb_cardio (usuario_id, data_cardio, tipo_cardio_id, duracao_min) select ana, seg - 6, tipo_cardio_id, 30 from public.tb_tipo_cardio limit 1; y := pg_temp.linha(d3, ana); perform pg_temp.treina(ana, seg - 4, 9, 60); perform pg_temp.treina(ana, seg - 3, 9, 60); z := pg_temp.linha(d3, ana);
   res := res || (case when x = '60/150#1' and y = '90/150#1' and z = '150/150#1' then 'ok    ' else 'FALHA ' end || '34 minutos: 60 por dia no máximo, a mesma corrida em dois lugares conta uma vez, e a semana para no alvo (' || x || ' ' || y || ' ' || z || ')');
-  -- 42 a 57: treino de fôlego e atividade anotada no mesmo dia. Atividades diferentes somam; a mesma, nos dois lugares, conta uma vez.
+  -- 42 a 62: treino de fôlego e atividade anotada no mesmo dia. Atividades diferentes somam; a mesma, nos dois lugares, conta uma vez. Segurar posição não é fôlego.
   insert into public.tb_tipo_cardio (tipo_cardio_id, nome, baixo_impacto) values ('luta_em_pe', 'Luta em pé', false), ('luta_de_chao', 'Luta de chão', false) on conflict do nothing;
   n := 41;
   for caso in select * from (values
@@ -157,7 +157,12 @@ begin
     ('remo não tem par entre as atividades: soma',          0, 'remo-na-maquina', 1, 1200, 20, '{"corrida":20}', 40),
     ('prancha não é cardio: soma com a corrida',            0, 'prancha', 3, 240, 12, '{"corrida":30}', 42),
     ('exercício próprio, sem par conhecido: na dúvida, conta uma vez', 0, null, 1, 1800, 30, '{"corrida":30}', 30),
-    ('o dia para em 60 minutos',                           0, 'corrida-leve', 1, 2400, 40, '{"luta_em_pe":60}', 60)
+    ('o dia para em 60 minutos',                           0, 'corrida-leve', 1, 2400, 40, '{"luta_em_pe":60}', 60),
+    ('20 minutos de prancha não são cardio e não fazem o dia', 0, 'prancha', 4, 300, 25, '{}', null),
+    ('prancha não completa os 20 minutos de cardio',        0, 'prancha', 4, 300, 25, '{"corrida":12}', null),
+    ('caminhada do fazendeiro não é a caminhada anotada',   30, 'caminhada-do-fazendeiro-com-halteres', 3, 60, 3, '{"caminhada":15}', 48),
+    ('caminhada na esteira é a caminhada anotada',          0, 'caminhada-na-esteira', 1, 1800, 30, '{"caminhada":30}', 30),
+    ('pular corda é cardio e faz o dia',                    0, 'pular-corda', 1, 1200, 20, '{}', 20)
   ) v (nome, pesos, cat, series, tempo, dur, mao, quer) loop
     n := n + 1; delete from public.tb_sessao where usuario_id = ana; delete from public.tb_cardio where usuario_id = ana;
     if caso.pesos > 0 then perform pg_temp.treina(ana, seg - 5, 6, caso.pesos); end if;
@@ -166,7 +171,9 @@ begin
     res := res || (case when i is not distinct from caso.quer then 'ok    ' else 'FALHA ' end || n || ' ' || caso.nome || ' (' || coalesce(i::text, 'não conta') || ')');
   end loop;
   perform pg_temp.treina(ana, seg - 4, 1, 30, 1800, cat => 'corrida-leve'); insert into public.tb_cardio (usuario_id, data_cardio, tipo_cardio_id, duracao_min) values (ana, seg - 4, 'luta_em_pe', 30); select f.tipos::text into x from privado.fn_desafio_dias(array[ana], seg - 4, seg - 4) f;
-  res := res || (case when x = '{Fôlego,"Luta em pé"}' then 'ok    ' else 'FALHA ' end || '58 o dia mostra as duas atividades quando são duas (' || x || ')');
+  res := res || (case when x = '{Fôlego,"Luta em pé"}' then 'ok    ' else 'FALHA ' end || '63 o dia mostra as duas atividades quando são duas (' || x || ')');
+  perform pg_temp.treina(ana, seg - 3, 5, 10, 60, cat => 'prancha'); select f.tipos::text into x from privado.fn_desafio_dias(array[ana], seg - 3, seg - 3) f;
+  res := res || (case when x = '{Musculação}' then 'ok    ' else 'FALHA ' end || '64 treino só de prancha aparece como musculação, não como fôlego (' || coalesce(x, 'não conta') || ')');
   delete from public.tb_cardio where usuario_id = ana; delete from public.tb_sessao where usuario_id = ana;
 
   perform pg_temp.como(ana, format('select public.fn_desafio_criar(%L, %L)', d4, pg_temp.dados('{"formato":"equipes","equipes":["Azul","Verde"],"eu":{"nome":"Ana","equipe":1}}'))); select codigo into cod from privado.tb_desafio where desafio_id = d4; x := pg_temp.como(bia, format('select public.fn_desafio_entrar(%L, %L)', cod, '{"nome":"Bia","equipe":3}')); y := pg_temp.como(bia, format('select public.fn_desafio_entrar(%L, %L)', cod, '{"nome":"Bia","equipe":2}')); z := pg_temp.como(caio, format($q$select public.fn_desafio_ver(%L)->'equipes'->1->>'pessoas'$q$, cod));

@@ -19,8 +19,12 @@ test('a atividade do treino é a mesma no banco e no app: corrida com corrida, l
   for (const i of folego) for (const tipo of tipos) {
     const g = contaNova(), se = N.U.uuid(), s = N.U.uuid(), quando = new Date().toISOString(); void g; const e = CAT.usar(i.id);
     N.grava('tb_sessao', {sessao_id: s, nome: 'x', data_sessao: d, iniciada_em: quando, concluida_em: quando}); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: s, exercicio_id: e, ordem: 1}); N.grava('tb_serie', {serie_id: N.U.uuid(), sessao_exercicio_id: se, ordem: 1, tipo_serie_id: 'trabalho', tempo_segundos: 1800, concluida_em: quando}); N.grava('tb_cardio', {cardio_id: N.U.uuid(), data_cardio: d, tipo_cardio_id: tipo, duracao_min: 30, registrado_em: quando});
-    const c = casos.find(x => x[0].test(i.id)), grupo = c ? c[1] : 'nenhum', casa = grupo === 'qualquer' || (VALE[grupo] || [grupo]).includes(tipo); assert.equal(T.cardioMin(d, d), casa ? 30 : 60, i.id + ' e ' + tipo + ': o banco diz ' + grupo);
+    const c = casos.find(x => x[0].test(i.id)), grupo = c && c[1]; assert.ok(grupo, 'o banco não vê ' + i.id + ' como fôlego'); const casa = grupo === 'qualquer' || (VALE[grupo] || [grupo]).includes(tipo); assert.equal(T.cardioMin(d, d), casa ? 30 : 60, i.id + ' e ' + tipo + ': o banco diz ' + grupo);
   }
+});
+test('o banco só chama de fôlego o que o app chama: prancha, isometria e caminhada com carga ficam de fora', () => {
+  const regra = sql.slice(sql.indexOf('create function privado.fn_desafio_folego(')), corpo = regra.slice(0, regra.indexOf('$$;')), casos = [...corpo.matchAll(/when p_chave ~ '([^']+)'/g)].map(m => new RegExp(m[1])); assert.match(corpo, /else null end/);
+  contaNova(); const fora = CAT.ITENS.filter(i => !CAT.folego(CAT.idConta(i.id))); assert.ok(fora.some(i => i.id === 'prancha')); assert.deepEqual(fora.filter(i => casos.some(r => r.test(i.id))).map(i => i.id), []);
 });
 test('do exercício, a migração só lê qual item da biblioteca ele é', () => {
   const codigo = sql.replace(/--.*$/gm, ''); assert.equal((codigo.match(/\btb_exercicio\b/g) || []).length, 1); assert.match(codigo, /join public\.tb_exercicio ex on/); assert.deepEqual([...new Set([...codigo.matchAll(/\bex\.(\w+)/g)].map(m => m[1]))].sort(), ['catalogo_id', 'exercicio_id']);
