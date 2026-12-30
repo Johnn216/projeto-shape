@@ -48,6 +48,7 @@ body.so-atende #tabs a.so-atende-aba,body.so-atende #tabs a.so-lado{display:flex
 .pf-at ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px;font-weight:600}
 .pf-at:has(.forte){border-left-color:var(--bad)}
 .pf-nome{overflow-wrap:anywhere}
+.pf-mud{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:4px;overflow-wrap:anywhere}.pf-mud h3{font-size:16px}
 .pf .stat small{font-size:.62em;color:var(--muted)}
 .pf-ft{border-top:1px solid var(--line)}.pf-ft:first-child{border-top:0}
 .pf-ft summary{list-style:none;cursor:pointer;min-height:56px;display:flex;align-items:center;gap:8px;padding:8px 0}

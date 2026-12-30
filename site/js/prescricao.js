@@ -4,7 +4,7 @@
 (function (g) {
   'use strict';
   const N = g.N, T = g.T, PL = g.PL, CAT = g.CAT, D = g.DIETA, U = N.U, {addDias, diasEntre, fmtData} = U;
-  const LIM = {kcal: [800, 8000], proteina: [20, 500], recado: 1000, titulo: 80, vale: [15, 30, 45, 60, 90], valePadrao: 30, parado: 7, vence: 5, semResposta: 3, dorForte: 5, kcalBaixa: 1200};
+  const LIM = {kcal: [800, 8000], proteina: [20, 500], recado: 1000, titulo: 80, vale: [15, 30, 45, 60, 90], valePadrao: 30, parado: 7, vence: 5, semResposta: 3, dorForte: 5, kcalBaixa: 1200, muda: 0.1, mudaTreino: 0.2};
   const TIPOS = {treino: 'treino', dieta: 'dieta'};
   // O que cada papel pede no convite. A regra que vale é a do banco (migração 010); aqui é só para explicar.
   const PAPEL = {treino: {nome: 'Treino'}, dieta: {nome: 'Dieta'}, consultoria: {nome: 'Consultoria'}};
@@ -37,6 +37,7 @@
     const xs = [], pode = p => (a.permissoes || []).includes(p);
     if (a.dor && a.dor.intensidade >= LIM.dorForte) xs.push({g: 4, t: 'Dor ' + a.dor.intensidade + ' de 10: ' + String(a.dor.regiao || '').toLowerCase()});
     if (a.recados > 0) xs.push({g: 3, t: a.recados === 1 ? '1 recado novo' : a.recados + ' recados novos'});
+    (a.mudancas || []).filter(m => m.nova).forEach(m => xs.push({g: 2, t: m.autor_nome.trim().split(/\s+/)[0] + ' publicou ' + (m.tipo === 'dieta' ? 'uma dieta nova' : 'um treino novo')}));
     if (pode('execucao.ver')) { const n = diasEntre(a.ultimo_treino || diaDe(a.desde) || h, h); if (n >= LIM.parado) xs.push({g: 3, t: a.ultimo_treino ? 'Sem treinar há ' + dias(n) : 'Nenhum treino registrado ainda'}); }
     Object.keys(TIPOS).forEach(tipo => {
       if (!pode(tipo + '.prescrever')) return; const r = a[tipo], o = tipo === 'treino' ? 'O treino' : 'A dieta', f = tipo === 'dieta';
@@ -53,6 +54,30 @@
       Object.keys(l).forEach(k => { if (a[k] == null) a[k] = l[k]; }); a.vinculos.push(l.vinculo_id); a.permissoes = Array.from(new Set(a.permissoes.concat(l.permissoes || []))); if (l.desde < a.desde) a.desde = l.desde; });
     return Array.from(por.values());
   }
+
+  // ---------- quando a mudança de um afeta o outro ----------
+  // Os números de uma prescrição, por semana no treino e por dia na dieta. A mesma conta está no banco (privado.fn_numeros), que é quem responde ao colega.
+  function numeros(tipo, c) {
+    if (tipo === 'dieta') return {kcal: c.metas.kcal, proteina_g: c.metas.proteina_g};
+    const ts = c.treinos.map(t => ({d: (t.dias || []).length, s: U.soma(t.ex.map(e => e.series && e.series.length ? e.series.filter(PL.conta).length : e.series_alvo))})), dias = U.soma(ts.map(t => t.d)); return {dias, series: U.soma(ts.map(t => t.s * (dias ? t.d : 1)))};
+  }
+  // m: uma mudança de fn_prof_equipe. Devolve {fatos: [frases], dica}: o que mudou e, quando a diferença é grande, o que conferir do outro lado. Sem os números (o aluno não liberou), vazio.
+  function efeito(m) {
+    const a = m.agora, v = m.antes, n = x => U.num(x, 0), fatos = []; let dica = ''; if (!a) return {fatos, dica};
+    const de = (nome, x, y, un) => fatos.push(nome + ': de ' + n(x) + ' para ' + n(y) + (un || '') + '.');
+    if (m.tipo === 'dieta') {
+      if (!v) fatos.push(n(a.kcal) + ' kcal e ' + n(a.proteina_g) + ' g de proteína por dia.');
+      else { if (v.kcal !== a.kcal) de('Calorias por dia', v.kcal, a.kcal); if (v.proteina_g !== a.proteina_g) de('Proteína por dia', v.proteina_g, a.proteina_g, ' g'); if (!fatos.length) fatos.push('Calorias e proteína continuam iguais. Mudaram os alimentos.');
+        if (a.kcal <= v.kcal * (1 - LIM.muda)) dica = 'Com menos energia, a força pode cair. Olhe as cargas antes de aumentar o treino.'; else if (a.kcal >= v.kcal * (1 + LIM.muda)) dica = 'Com mais energia, pode ser hora de avançar no treino.'; }
+      return {fatos, dica};
+    }
+    if (!v) { fatos.push((a.dias ? a.dias + (a.dias === 1 ? ' dia' : ' dias') + ' e ' : '') + n(a.series) + ' séries por semana.'); return {fatos, dica}; }
+    if (v.dias !== a.dias && v.dias && a.dias) de('Dias por semana', v.dias, a.dias); if (v.series !== a.series) de('Séries por semana', v.series, a.series); if (!fatos.length) fatos.push('Dias e séries continuam iguais. Mudaram os exercícios ou as cargas.');
+    if (a.series >= v.series * (1 + LIM.mudaTreino)) dica = 'O gasto sobe. Veja se as calorias ainda bastam.'; else if (a.series <= v.series * (1 - LIM.mudaTreino)) dica = 'O gasto cai. Veja se as calorias continuam certas.';
+    return {fatos, dica};
+  }
+  // Mensagem para chamar quem cuidaria da outra parte. Não leva nome nem dado do aluno: quem convida é a outra pessoa, e quem aceita é o aluno.
+  const chamaColega = (tipo, url) => 'Oi! Atendo pelo app Shape e queria dividir um aluno com você: ' + (tipo === 'dieta' ? 'eu cuido do treino, e você, da dieta' : 'eu cuido da dieta, e você, do treino') + '. Em ' + url + ', abra Alunos, toque em Convidar aluno e me mande o código, que eu passo para a pessoa. É ela quem aceita e escolhe o que você vê. Se ainda não atende pelo Shape, me avise.';
 
   // ---------- o que o aluno fez (linhas de fn_aluno_dados, que nunca entram na conta do profissional) ----------
   const itemDe = e => CAT.por(e.catalogo_id) || CAT.porNome(e.nome || ''), chaveDe = e => { const i = itemDe(e); return i ? i.id : CAT.sem(e.nome || ''); };
@@ -107,5 +132,5 @@
   // ---------- convite ----------
   const codigo = c => String(c || '').slice(0, 5) + '-' + String(c || '').slice(5);
   const convite = (c, nome, url) => 'Oi' + (nome ? ', ' + nome.trim().split(/\s+/)[0] : '') + '! Vou te acompanhar pelo app Shape. Abra ' + url + '#convite-' + c + ', entre ou crie a sua conta e use o código ' + codigo(c) + '. Ele vale por 7 dias, e você escolhe o que eu posso ver.';
-  g.PR = {LIM, PAPEL, treino, dieta, confere, motivos, junta, treinosFeitos, seriesTxt, ultimas, chaveDe, planoEmUso, pesos, faseDe, comeu, metasDe, metasPeloCorpo, codigo, convite, diaDe};
+  g.PR = {LIM, PAPEL, treino, dieta, confere, motivos, junta, numeros, efeito, chamaColega, treinosFeitos, seriesTxt, ultimas, chaveDe, planoEmUso, pesos, faseDe, comeu, metasDe, metasPeloCorpo, codigo, convite, diaDe};
 })(typeof window !== 'undefined' ? window : globalThis);
