@@ -117,3 +117,33 @@ for (const cargas of [[50, 50, 50], [40, 50, 60], [60, 50, 40], [40, 40, 60]]) f
 test('queda de verdade continua aparecendo quando o treino foi inteiro', () => {
   const te = historia([40, 50, 60], 0, 1, 9); N.linhas('tb_sessao').filter(s => s.data_sessao >= dias(-13)).forEach(s => T.seriesDaSessao(s.sessao_id).forEach(x => N.grava('tb_serie', Object.assign({}, x, {repeticoes: 4, rir: 0})))); assert.ok(T.quedas(H)[te.exercicio_id] < -8);
 });
+
+// ---------- auditoria, rodada 12 ----------
+// treinos = [{ha: dias atrás, cargas: [kg ou null = por fazer], reps}], do mais antigo para o mais novo.
+function conta12(treinos) {
+  contaNova(); const te0 = T.prescricao(T.treinos()[0].treino_id).find(x => RT.linhaEx(x.exercicio_id).tipo_equipamento_id === 'barra'), te = N.grava('tb_treino_exercicio', Object.assign({}, te0, alvo, {series_alvo: 3})); if (!N.por('tb_exercicio', te.exercicio_id)) N.grava('tb_exercicio', Object.assign({}, RT.linhaEx(te.exercicio_id)));
+  treinos.forEach(t => { const d = dias(-t.ha), sid = U.uuid(), seid = U.uuid(); N.grava('tb_sessao', {sessao_id: sid, treino_id: te.treino_id, data_sessao: d, iniciada_em: d + 'T10:00:00Z', concluida_em: d + 'T10:30:00Z'}); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: 1});
+    t.cargas.forEach((c, k) => { const x = {serie_id: U.uuid(), sessao_exercicio_id: seid, ordem: k + 1, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null}; if (c == null) N.grava('tb_serie', x); else faz(x, {carga_kg: c, repeticoes: t.reps || 10, rir: t.rir == null ? null : t.rir}, d); }); });
+  return te;
+}
+test('volta de uma pausa com treino curto: a série que faltou não pula para a carga de antes', () => {
+  const antes = [60, 56, 52].map(ha => ({ha, cargas: [100, 110, 120]})), te = conta12(antes.concat({ha: 3, cargas: [70, 77.5, null]})), p = proximas(te);
+  assert.ok(p[2] >= 80 && p[2] <= 95, 'pediu ' + p.join('/'));
+  const u = RT.dica({te, te0: te, se: {exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id}, series: []}, H, te.treino_id).ultima; assert.deepEqual(u.series.map(x => +(x.feita_kg == null ? x.carga_kg : x.feita_kg)), [70, 77.5, 120], '"Última vez" mostra o que foi levantado, não a conta');
+});
+test('um treino curto depois de outro mais comprido, também curto, não tira a série mais pesada da conta', () => {
+  for (const c of [[40, 50, 60], [40, 40, 60]]) { const te = conta12([16, 12].map(ha => ({ha, cargas: c, reps: 9})).concat({ha: 8, cargas: [c[0], c[1], null], reps: 9}, {ha: 4, cargas: [c[0], null, null], reps: 9})); assert.deepEqual(proximas(te), c); assert.deepEqual(T.capacidades(te.exercicio_id, H).map(x => x.leve), [false, false, true, true]); }
+});
+test('volta de uma pausa: depois do treino curto a carga é a mesma de quem fez tudo, com qualquer pausa, sobra e unidade', () => {
+  for (const base of [[40, 50, 60], [100, 110, 120], [60, 80, 100], [120, 110, 100]]) for (const pausa of [24, 45, 90, 200]) for (const rir of [null, 1, 3]) for (const reps of [8, 10]) for (const unidade of ['kg', 'lb']) for (const n of [1, 2]) {
+    const pct = pausa >= 180 ? 0.6 : pausa >= 84 ? 0.7 : pausa >= 42 ? 0.8 : 0.9, leve = base.map(c => Math.round(c * pct / 2.5) * 2.5), monta = v => { const te = conta12([12, 8, 4].map(x => ({ha: x + pausa, cargas: base, reps, rir})).concat({ha: 4, cargas: v, reps, rir})); if (unidade === 'lb') N.grava('tb_preferencia_treino', Object.assign({}, N.pref('tb_preferencia_treino'), {usuario_id: N.uid, unidade})); g.AJ = {treino: {ler: () => g.CALC.normaliza({unidade})}}; try { return proximas(te); } finally { delete g.AJ; } };
+    const cheio = monta(leve), curto = monta(leve.map((c, k) => k < n ? c : null)), rot = [base.join('/'), pausa, rir, reps, unidade, n, curto.join('/') + ' contra ' + cheio.join('/')].join(' ');
+    curto.forEach((c, k) => { assert.ok(c <= cheio[k] + 5.01, 'carga alta demais: ' + rot); assert.ok(c >= cheio[k] * 0.85 - 5.01, 'carga baixa demais: ' + rot); });
+  }
+});
+test('quem passa a deixar sempre a série mais pesada por fazer volta a ter a força medida', () => {
+  const curtos = []; for (let ha = 52; ha >= 2; ha -= 4) curtos.push({ha, cargas: [40, 50, null], reps: 9, rir: 1});
+  let te = conta12([{ha: 56, cargas: [40, 50, 60], reps: 9, rir: 1}].concat(curtos)); assert.notEqual(CL.classe(te.exercicio_id, H).classe, 'sem_dados'); assert.deepEqual(T.quedas(H), {}, 'mudar o jeito de treinar não é queda');
+  te = conta12([{ha: 56, cargas: [40, 50, 60], reps: 9, rir: 1}].concat(curtos.map((t, i) => i < 9 ? t : Object.assign({}, t, {reps: 5, rir: 0})))); assert.ok(T.quedas(H)[te.exercicio_id] < -8, 'e queda de verdade nesses treinos aparece');
+  te = conta12([{ha: 60, cargas: [40, 50, 60], reps: 9, rir: 1}].concat(curtos.map((t, i) => i < 5 ? t : Object.assign({}, t, {cargas: [40, null, null]})))); assert.notEqual(CL.classe(te.exercicio_id, H).classe, 'sem_dados', 'nem quando encurta duas vezes');
+});
