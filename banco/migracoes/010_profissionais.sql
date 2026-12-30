@@ -309,10 +309,14 @@ language sql stable security definer set search_path to '' as $$
   from privado.tb_profissional p join privado.tb_profissional_papel pp on pp.usuario_id = p.usuario_id where p.usuario_id = (select auth.uid()) order by pp.papel_id
 $$;
 
--- Convite vencido perde também a liberação de cadastro que abriu, se ninguém criou a conta.
+-- Convite vencido ou cancelado perde também a liberação de cadastro que abriu, se ninguém criou a conta.
+-- Com outro convite aberto para o mesmo e-mail, a liberação passa para ele: só o último a sair fecha o cadastro.
 create function privado.fn_limpa_convites() returns void language sql security definer set search_path to '' as $$
+  update privado.tb_convite_vinculo o set abriu_cadastro = true where o.usado_em is null and o.expira_em >= now() and not o.abriu_cadastro
+    and exists (select 1 from privado.tb_convite_vinculo f where f.email = o.email and f.abriu_cadastro and f.usado_em is null and f.expira_em < now());
   with fora as (delete from privado.tb_convite_vinculo c where c.usado_em is null and c.expira_em < now() returning c.email, c.abriu_cadastro)
   delete from privado.tb_convite t using fora f where f.abriu_cadastro and t.email = f.email and not exists (select 1 from auth.users u where lower(u.email) = t.email)
+    and not exists (select 1 from privado.tb_convite_vinculo o where o.email = t.email and o.usado_em is null and o.expira_em >= now())
 $$;
 
 -- Devolve o código. Com e-mail, libera também o cadastro de quem ainda não tem conta. A resposta é igual tendo conta ou não.

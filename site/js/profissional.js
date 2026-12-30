@@ -30,7 +30,7 @@
     const uid = N.uid; papel.uid = uid; papel.xs = lembra(uid); papel.sabe = papel.xs.length > 0;
     const pronto = xs => { if (papel.uid !== uid || N.uid !== uid) return; const antes = papel.xs.join(), sabia = papel.sabe; papel.sabe = true; if (xs) { papel.xs = xs; guarda(uid, xs); } if (antes !== papel.xs.join() || !sabia) app().mudouPapel(); };
     const prazo = setTimeout(() => { if (!papel.sabe) pronto(null); }, 4000);
-    return N.rpc('fn_meus_papeis').then(r => pronto(Array.isArray(r) ? r.filter(x => x && !x.suspenso && PR.PAPEL[x.papel]).map(x => x.papel) : []), e => pronto(REDE.test(e && e.message) ? null : [])).then(() => clearTimeout(prazo));
+    return N.rpc('fn_meus_papeis').then(r => pronto(Array.isArray(r) ? r.filter(x => x && !x.suspenso && PR.PAPEL[x.papel]).map(x => x.papel) : []), e => pronto(e && e.firme ? [] : null)).then(() => clearTimeout(prazo));
   }
 
   // ---------- conversa com o banco ----------
@@ -236,18 +236,20 @@
       <div class="acoes">${b('publicar', x.publicando ? 'Publicando' : 'Publicar para ' + n, {pri: 1, off: !valido || x.publicando})}${b('sai', 'Deixar em rascunho')}${g.PM.podeGuardar(x.tipo) ? b('modelo', 'Guardar nos meus modelos') : ''}</div></section>`;
   }
   function mudou() { const x = doc(); if (!x) return; x.sujo = true; x.estado = 'Mudanças ainda não salvas'; pintaSalvo(x.estado); clearTimeout(relogio); relogio = setTimeout(() => { salva().catch(() => {}); }, 3000); }
-  // Uma gravação por vez, na ordem. Devolve o id do rascunho.
+  // Uma gravação por vez, na ordem. Devolve o id do rascunho. x.voos: gravações ainda sem resposta; quem sai espera a última.
+  // A fila usa N.rpc, e não pede: um pedido de uma conta que já saiu não pode prender a fila, nem gravar na conta seguinte.
   function salva() {
-    clearTimeout(relogio); const u = ui(), x = u.doc, id = u.id; if (!x) return fila; if (!x.sujo && x.id) return fila.then(() => x.id);
-    const c = conteudo(), t = titulo(c); x.sujo = false; x.salvando = true; x.estado = 'Salvando o rascunho'; pintaSalvo(x.estado);
-    fila = fila.catch(() => {}).then(() => pede('fn_prescricao_salvar', {p_aluno: id, p_tipo: x.tipo, p_titulo: t, p_conteudo: c})).then(r => { x.id = r; x.salvando = false; if (!x.sujo) x.estado = 'Rascunho salvo'; if (u.doc === x) pintaSalvo(x.estado); return r; }, e => { x.sujo = true; x.salvando = false; x.estado = 'Rascunho não salvo. ' + e.message; if (u.doc === x) pintaSalvo(x.estado); throw e; });
-    return fila;
+    clearTimeout(relogio); const u = ui(), x = u.doc, id = u.id, vivo = () => app().E.ui.pf === u; if (!x) return Promise.resolve(); if (!x.sujo && x.voos) return x.ultima; if (!x.sujo && x.id) return Promise.resolve(x.id);
+    const c = conteudo(), t = titulo(c); x.sujo = false; x.voos = (x.voos || 0) + 1; x.estado = 'Salvando o rascunho'; pintaSalvo(x.estado);
+    const r = fila.then(() => { if (!vivo()) throw new Error('A conta mudou neste aparelho.'); return N.rpc('fn_prescricao_salvar', {p_aluno: id, p_tipo: x.tipo, p_titulo: t, p_conteudo: c}); }); fila = r.catch(() => {});
+    const fim = f => y => { if (!vivo()) return new Promise(() => {}); x.voos--; return f(y); }, diz = () => { if (u.doc === x) pintaSalvo(x.estado); };
+    return x.ultima = r.then(fim(y => { x.id = y; if (!x.sujo && !x.voos) x.estado = 'Rascunho salvo'; diz(); return y; }), fim(e => { if (!x.voos) x.sujo = true; x.estado = 'Rascunho não salvo. ' + e.message; diz(); throw e; }));
   }
   function limpa() { clearTimeout(relogio); const u = ui(); g.ED.fecha('edAluno'); g.PD.fecha(); u.doc = null; u.perde = false; }
   function volta(tela) { const u = ui(); limpa(); u.tela = tela || 'aluno'; pinta(true); leitura().catch(() => {}); carrega(true); }
   async function sai() {
-    const u = ui(), x = doc(); if (!x) return volta(); if (x.publicando) return; if (!x.sujo && !x.salvando) return volta();
-    try { await salva(); if (u.doc === x) { toast('Rascunho salvo. ' + primeiro(aluno() && aluno().nome) + ' ainda não vê.'); volta(); } } catch (e) { if (u.doc === x) { u.perde = e.message; pinta(true); const c = $('[data-a="pf-perde-nao"]'); if (c) c.focus(); } }
+    const u = ui(), x = doc(); if (!x) return volta(); if (x.publicando) return; if (!x.sujo && !x.voos) return volta();
+    try { do await salva(); while (x.sujo && u.doc === x); if (u.doc === x) { toast('Rascunho salvo. ' + primeiro(aluno() && aluno().nome) + ' ainda não vê.'); volta(); } } catch (e) { if (u.doc === x) { u.perde = e.message; pinta(true); const c = $('[data-a="pf-perde-nao"]'); if (c) c.focus(); } }
   }
   const perde = () => `<div class="col pf"><section class="card"><div class="sair-q" role="alertdialog" aria-labelledby="pf-per-t"><h2 id="pf-per-t">O rascunho não foi salvo</h2><p>${esc(ui().perde)} Se sair agora, as últimas mudanças se perdem.</p><div class="acoes">${b('perde-nao', 'Voltar ao editor', {pri: 1})}${b('perde-sim', 'Sair sem salvar', {perigo: 1})}</div></div></section></div>`;
   async function publica() {
@@ -342,7 +344,7 @@
   // Quem só atende não tem perfil de treino: em Ajustes, no lugar do perfil, fica o convite para usar o app também para si.
   const cartaoTreinar = () => `<section class="card"><h2>Seu próprio treino</h2><p class="nota">Você está usando o app só para atender. Se também quiser registrar o seu treino, a sua dieta e o seu peso aqui, comece pelo cadastro.</p><div class="acoes">${b('treinar', 'Usar para o meu treino')}</div></section>`;
   const voltaAtender = () => `<div class="acoes">${b('nao-treinar', 'Voltar para os alunos', {sm: 1})}</div>`;
-  if (d) g.addEventListener('beforeunload', ev => { const x = g.__app && g.__app.E.ui.pf && g.__app.E.ui.pf.doc; if (x && x.sujo) { ev.preventDefault(); ev.returnValue = ''; } });
+  if (d) g.addEventListener('beforeunload', ev => { const x = g.__app && g.__app.E.ui.pf && g.__app.E.ui.pf.doc; if (x && (x.sujo || x.voos)) { ev.preventDefault(); ev.returnValue = ''; } });
   if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'hidden' && g.__app && g.__app.E.ui.pf && doc() && doc().sujo && !doc().publicando) salva().catch(() => {}); });      // trocar de app no celular já guarda o rascunho
   g.PF = {ativo, papeis, esperando, descobre, tela, editando, inicio, acao, campo, enviar, mudou, cartaoDona, cartaoTreinar, voltaAtender, aluno, area,
     ui, topo, pinta, pede, carrega, leitura, abre, esquece, abreDoc, parteDe, rascunhoDe, publicadaDe, resumoTreino, resumoDieta, linha, VAI};      // a última linha é para profissional-modelos.js (PM) e painel.js (PN)

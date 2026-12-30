@@ -80,6 +80,11 @@ begin
   cod := pg_temp.como(tre, $q$select public.fn_prof_convidar('treino', null, 'novo@exemplo.invalid')$q$); update privado.tb_convite_vinculo set expira_em = now() - interval '1 second' where codigo = cod;
   ok := exists (select 1 from privado.tb_convite where email = 'novo@exemplo.invalid'); x := pg_temp.como(bia, format('select public.fn_convite_ver(%L)', cod)); perform privado.fn_limpa_convites();
   res := res || (case when ok and x is null and not exists (select 1 from privado.tb_convite where email = 'novo@exemplo.invalid') then 'ok    ' else 'FALHA ' end || '13 convite vencido não abre, e a liberação de cadastro que ele criou some');
+  -- 47: dois convites com o mesmo e-mail, um de cada pessoa
+  cod := pg_temp.como(con, $q$select public.fn_prof_convidar('consultoria', null, 'par@exemplo.invalid')$q$); x := pg_temp.como(tre, $q$select public.fn_prof_convidar('treino', null, 'Par@exemplo.invalid')$q$);
+  perform pg_temp.como(con, format('select public.fn_prof_cancelar_convite(%L)', (select convite_vinculo_id from privado.tb_convite_vinculo where codigo = cod))); ok := exists (select 1 from privado.tb_convite where email = 'par@exemplo.invalid');
+  perform pg_temp.como(tre, format('select public.fn_prof_cancelar_convite(%L)', (select convite_vinculo_id from privado.tb_convite_vinculo where codigo = x)));
+  res := res || (case when ok and not exists (select 1 from privado.tb_convite where email = 'par@exemplo.invalid') then 'ok    ' else 'FALHA ' end || '47 cancelar um convite não fecha o cadastro de quem tem outro aberto; sem nenhum, fecha');
   delete from privado.tb_codigo_errado;
   for n in 1..10 loop x := pg_temp.como(bia, $q$select public.fn_convite_ver('AAAAAAAAAA')$q$); end loop;
   y := pg_temp.como(bia, $q$select public.fn_convite_ver('AAAAAAAAAA')$q$);

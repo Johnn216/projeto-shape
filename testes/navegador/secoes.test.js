@@ -27,8 +27,8 @@ const treinou = (pag, n) => pag.evaluate(n => {
 
 test('Hoje, Plano e Ajustes abrem curtos, com tudo fechado, e nada vaza em 320 px', async () => {
   const {pag, vai, fim} = await abre({w: 320, h: 640});
-  // Hoje: o cartão "Seu dia" troca uma linha fechada por anotar num toque, e a frase e "Arrumar o Hoje" somam 120 px na tela mais estreita
-  for (const [t, max] of [['hoje', 1800], ['plano', 1700], ['ajustes', 1200]]) {
+  // Hoje: o cartão "Seu dia" troca uma linha fechada por anotar num toque, e a frase e "Arrumar o Hoje" somam 120 px na tela mais estreita. Ajustes: uma linha fechada a mais, a dos lugares de treino
+  for (const [t, max] of [['hoje', 1800], ['plano', 1700], ['ajustes', 1300]]) {
     await vai(t); assert.equal(await pag.locator('details.sec[open]').count(), 0, t);
     const m = await pag.evaluate(() => { const x = document.querySelector('main'); return {alto: x.scrollHeight, lado: x.scrollWidth - x.clientWidth, baixas: Array.from(document.querySelectorAll('.sec > summary')).filter(s => s.getBoundingClientRect().height < 44).length}; });
     assert.ok(m.alto <= max, `${t}: ${m.alto} px`); assert.ok(m.lado <= 0, t); assert.equal(m.baixas, 0, t);

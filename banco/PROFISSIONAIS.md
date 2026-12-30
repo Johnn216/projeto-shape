@@ -50,7 +50,8 @@ mostra a `apresentacao` que a própria pessoa declarou.
 | Todos | `fn_excluir_minha_conta(p_senha)` | Apaga a conta (migração 011) |
 | Aluno | `fn_ficha()`, `fn_ficha_salvar(p_respostas)` | Ficha inicial, em partes: `geral`, `treino`, `saude`, `comida`. Vazio apaga. Só guarda para quem tem profissional (013) |
 | Profissional | `fn_ficha_aluno(p_aluno)` | Só as partes liberadas: `treino` com `treino.ver`, `saude` com `saude.ver`, `comida` com `dieta.ver`; `geral` com qualquer uma (013) |
-| Aluno | `fn_aluno_novidades()` | Resposta curta para perguntar ao abrir: recados novos, o que espera resposta, o que vence em 5 dias e de quem é a dieta em uso (013) |
+| Aluno | `fn_aluno_novidades()` | Resposta curta para perguntar ao abrir: recados novos, o que espera resposta, o que vence em 5 dias, qual é a dieta em uso e de quem ela é (013) |
+| Aluno | `fn_dieta_usar(p_id)` | Diz qual dieta recebida está em uso; vazio = voltou a um cardápio próprio. Responder `aplicada` já marca (013) |
 | Profissional | `fn_prof_recados_novos()` | Recados não lidos por aluno (013) |
 | Aluno e profissional | `fn_equipe_lido(p_ate, p_aluno)` | Marca como lido até a hora do último recado que apareceu na tela (013) |
 | Aluno | `fn_cardapio_guardar(p_id, p_conteudo)`, `fn_cardapios_guardados()` | O cardápio que saiu quando uma dieta entrou. Ficam os cinco últimos (013) |
@@ -69,11 +70,14 @@ mostra a `apresentacao` que a própria pessoa declarou.
 
 - A área existe se `fn_meus_papeis()` devolver um papel sem suspensão. Sem a migração no banco, a chamada falha e nada muda para ninguém.
 - No aparelho do profissional ficam só os papéis dele (`ps2:papeis:<conta>`). Dado de aluno vive na memória e sai ao fechar a página dele.
+- Ficam também, em `ps2:emprestados:<conta>`, os ids dos exercícios que entraram na biblioteca só para montar o treino de um aluno: se o app for fechado à força no editor, eles saem na próxima vez.
+- Erro de `N.rpc` traz `firme`: verdadeiro quando o banco respondeu que não. Só com `firme` o app apaga o que o aparelho lembra (papel, equipe, fila de saída).
+- Mudança de permissão passa por `naFila` (`aluno.js`): sem isso, uma leitura antiga pode religar a chave na tela.
 - O mesmo `PR.confere(tipo, conteudo)` (`site/js/prescricao.js`) roda antes de publicar e tem de rodar antes de o aluno aplicar.
 - A mensagem do convite leva `#convite-CODIGO` no endereço. O app guarda o código por até 7 dias, até a pessoa entrar, e abre o aceite.
 - Lado do aluno: `site/js/aluno.js` (`AL`). Existe se `fn_meus_profissionais()` e `fn_aluno_novidades()` responderem. O que os dois lados usam igual (ficha, conversa, comparação de treinos) está em `site/js/equipe.js` (`EQ`).
 - Quem aplica é o app do aluno: treino por `PL.usaConteudo` (guarda o plano de antes e não troca com treino pela metade); dieta troca o cardápio e as metas e guarda o de antes.
-- Com a dieta de um profissional em uso (`AL.dietaDe()`), nenhum toque automático muda calorias ou porções: o aviso do treinador aparece sem o botão de aplicar, e o cartão do cardápio fica sem "Ajustar porções" e "Montar outro". O aluno ainda edita à mão. Vale até o vínculo ou a permissão `dieta.prescrever` acabar. Botão novo desse tipo entra em `AL.barra`.
+- Com a dieta de um profissional em uso (`AL.dietaDe()`), nenhum toque automático muda calorias ou porções: o aviso do treinador aparece sem o botão de aplicar, e o cartão do cardápio fica sem "Ajustar porções" e "Montar outro". O aluno ainda edita à mão. Vale até o vínculo ou a permissão `dieta.prescrever` acabar, ou até o aluno voltar a um cardápio próprio. Botão novo desse tipo entra em `AL.barra`.
 - Sem internet, a resposta ao profissional, a ficha e o cardápio guardado esperam em `ps2:equipe:saida:<conta>`. Mudar permissão e encerrar exigem internet: só valem quando o banco confirma.
 - O termo está em `AL.TERMO`, com versão. É um RASCUNHO, sem revisão de advogado. Mudou o texto, muda a versão: ela é gravada em cada aceite.
 - Modelos e vencimentos: `site/js/profissional-modelos.js` (`PM`). Modelo de treino mora em `tb_plano_guardado`, sem cargas; o de dieta, no banco, só pelas funções da 015. Nenhum guarda o nome do aluno.

@@ -127,7 +127,7 @@ echo "ok     a 016 não muda nenhuma tabela, política ou permissão que já exi
 saida=$(psql "$1" -q -f testes/testes_desafios.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 echo "$saida" | grep -q "RESULTADO:" || { echo "FALHA  os testes da 016 não chegaram ao fim"; exit 1; }
-if echo "$saida" | grep -q "^FALHA"; then exit 1; fi
+semfalha
 roda "$1" -f desfazer/016_desafios.sql
 sobra=$(psql "$1" -At -c "select (select count(*) from pg_class where relname like 'tb_desafio%') + (select count(*) from pg_proc where proname like 'fn_desafio%')")
 [ "$sobra" = 0 ] || { echo "FALHA  desfazer a 016 deixou $sobra peças"; exit 1; }
@@ -148,7 +148,7 @@ for t in semana_e_pausa avisos mudancas treino; do saida="$saida
 $(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)"; done
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 [ "$(echo "$saida" | grep -c "RESULTADO:")" = "4" ]
-! echo "$saida" | grep -q "^FALHA"
+semfalha
 roda "$1" -c "insert into privado.tb_convite (email) values ('teste.018@exemplo.invalid')" \
   -c "insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at) values ('00000000-0000-0000-0000-0000000000a8', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'teste.018@exemplo.invalid', 'x', now(), now())" \
   -c "insert into public.tb_pausa (usuario_id, motivo, data_inicio, data_volta) values ('00000000-0000-0000-0000-0000000000a8', 'viagem', '2027-01-04', '2027-01-11')"
@@ -156,7 +156,7 @@ if psql "$1" -v ON_ERROR_STOP=1 -q -f desfazer/018_semana_unica_e_pausa.sql > "$
 grep -q "Pausas: 1" "$tmp/s18" && echo "ok     desfazer a 018 para enquanto houver pausa anotada"
 roda "$1" -c "set shape.perder_dados = 'sim'" -f desfazer/018_semana_unica_e_pausa.sql
 roda "$1" -c "delete from auth.users where id = '00000000-0000-0000-0000-0000000000a8'"
-retrato18 "$1" | diff "$tmp/antes18" - && echo "ok     desfazer a 018 volta ao mesmo ponto"
+n=0; retrato18 "$1" | diff "$tmp/antes18" - || n=1; diz $n "desfazer a 018 volta ao mesmo ponto"
 roda "$1" -1 -f migracoes/018_semana_unica_e_pausa.sql
 echo "ok     a 018 entra de novo depois de desfeita"
 
@@ -166,9 +166,9 @@ roda "$1" -1 -f migracoes/019_preferencia_tela.sql
 saida=$(psql "$1" -q -f testes/testes_preferencia_tela.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 echo "$saida" | grep -q "RESULTADO:"
-! echo "$saida" | grep -q "^FALHA"
+semfalha
 roda "$1" -f desfazer/019_preferencia_tela.sql
-psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes19" - && echo "ok     desfazer a 019 volta ao mesmo ponto"
+n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes19" - || n=1; diz $n "desfazer a 019 volta ao mesmo ponto"
 roda "$1" -1 -f migracoes/019_preferencia_tela.sql
 echo "ok     a 019 entra de novo"
 
@@ -180,12 +180,12 @@ for t in lugares dieta treino profissionais area_do_aluno; do
   saida=$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)
   [ "$t" = lugares ] && { echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true; }
   echo "$saida" | grep -q "RESULTADO:"
-  ! echo "$saida" | grep -q "^FALHA"
+  semfalha
 done
 echo "ok     os testes de dieta, treino, 010, 011 e 013 passam com a 020 no banco"
 roda "$1" -f desfazer/020_lugares_e_cardapio_da_semana.sql
 psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes20" -
-psql "$1" -At -c "select md5(prosrc) from pg_proc where pronamespace in ('public'::regnamespace, 'privado'::regnamespace) order by 1" | diff "$tmp/funcoes20" - && echo "ok     desfazer a 020 volta ao mesmo ponto"
+n=0; psql "$1" -At -c "select md5(prosrc) from pg_proc where pronamespace in ('public'::regnamespace, 'privado'::regnamespace) order by 1" | diff "$tmp/funcoes20" - || n=1; diz $n "desfazer a 020 volta ao mesmo ponto"
 roda "$1" -1 -f migracoes/020_lugares_e_cardapio_da_semana.sql
 echo "ok     a 020 entra de novo depois de desfeita"
 
@@ -197,8 +197,8 @@ roda "$1" -1 -f migracoes/021_registros_do_dia.sql
 saida=$(psql "$1" -q -f testes/testes_registros_do_dia.sql -f testes/testes_avisos.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 [ "$(echo "$saida" | grep -c "RESULTADO:")" = "2" ]
-! echo "$saida" | grep -q "^FALHA"
+semfalha
 roda "$1" -f desfazer/021_registros_do_dia.sql
-psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes21" - && echo "ok     desfazer a 021 volta ao mesmo ponto"
+n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes21" - || n=1; diz $n "desfazer a 021 volta ao mesmo ponto"
 roda "$1" -1 -f migracoes/021_registros_do_dia.sql
 echo "ok     a 021 entra de novo"

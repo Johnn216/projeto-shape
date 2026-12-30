@@ -932,7 +932,8 @@
   async function novaSenha(senha) { const {error} = await comConta(c => c.auth.updateUser({password: senha})); if (error) throw new Error(msgAuth(error)); }
   async function rpc(nome, args) {
     const {data, error} = await comConta(c => c.rpc(nome, args || {}));
-    if (error) throw new Error(ehRede(error) ? 'Sem conexão. Tente de novo.' : error.message || 'Não foi possível concluir.');
+    // firme: o banco respondeu que não, e repetir dá no mesmo. Sem isso (sem rede, banco fora do ar por um instante) ninguém deve apagar o que o aparelho lembra.
+    if (error) throw Object.assign(new Error(ehRede(error) ? 'Sem conexão. Tente de novo.' : error.message || 'Não foi possível concluir.'), {firme: !!error.code && !passageiro(error)});
     return data;
   }
   // A conta dona cria a conta de outra pessoa sem sair da própria: libera o e-mail e cadastra por um
