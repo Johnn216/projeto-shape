@@ -1,5 +1,5 @@
 // Casca offline do app. A versão muda a cada publicação; o banco nunca passa por aqui.
-const VERSAO = 'shape-202612300430';
+const VERSAO = 'shape-202612300630';
 // Um arquivo por linha: duas frentes que acrescentam arquivos ao mesmo tempo não brigam pela mesma linha.
 const CASCA = [
   './',
@@ -91,30 +91,39 @@ const CASCA = [
 // Em prévia de pull request (deploy-preview-12--...) e no computador de quem desenvolve a VERSAO não muda a cada envio: ali a rede vem primeiro.
 const REDE_PRIMEIRO = /--|^localhost$|^127\.0\.0\.1$/.test(self.location.hostname);
 const ANTIGAS = './abas-antigas.json';      // as abas que já estavam abertas quando esta versão assumiu
+// Quem reabre o app no instante em que esta versão assume recebe a página da anterior e pede o resto a esta, às vezes antes mesmo do 'activate'. Misturadas, as duas paravam em "Abrindo seu diário".
+// Por isso a página que não saiu daqui recebe os arquivos da cópia anterior, aberta já na carga deste arquivo: ela continua legível depois de apagada. Fora de uma troca não há cópia anterior e nada disto age.
+const anterior = REDE_PRIMEIRO ? Promise.resolve(null) : caches.keys().then(ks => { const k = ks.filter(x => x.startsWith('shape-') && x < VERSAO).sort().pop(); return k ? caches.open(k) : null; }).catch(() => null);
+const daqui = new Set(); let separa = true;      // páginas entregues por esta versão
+const daAnterior = async id => separa && id && !daqui.has(id) ? anterior : null;
 
 // Instala só se a casca inteira baixar (cache: 'reload' ignora cópia velha do navegador); se um arquivo falhar, a versão anterior continua no ar.
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(CASCA.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil((async () => {
   const velhas = (await caches.keys()).filter(k => k.startsWith('shape-') && k !== VERSAO), abertas = velhas.length ? await self.clients.matchAll({type: 'window', includeUncontrolled: true}) : [];
   try { await (await caches.open(VERSAO)).put(ANTIGAS, new Response(JSON.stringify(abertas.map(c => c.id)))); } catch (erro) { /* aparelho sem espaço: a versão nova assume mesmo assim */ }
-  await Promise.all(velhas.map(k => caches.delete(k))); await self.clients.claim();
+  await anterior; await Promise.all(velhas.map(k => caches.delete(k))); await self.clients.claim();      // abrir uma cópia depois de apagada criaria outra, vazia
 })()); });
 // Duas versões do app abertas juntas gravam por cima uma da outra no mesmo guardado, e registro feito sem internet se perdia. Uma aba antiga continua como está enquanto for a única;
 // quando o app abre na versão nova, as que já estavam abertas antes dela recarregam. O que foi anotado nelas já está guardado.
 let emCurso = null; const recarregaAntigas = () => emCurso || (emCurso = recarrega().finally(() => { emCurso = null; }));      // duas janelas novas abrindo juntas esperam a mesma recarga
+const naNova = j => { const u = new URL(j.url); u.searchParams.set('versao', VERSAO); return j.navigate(u.href).catch(() => {}); };      // com o mesmo endereço e um # a página não recarregaria
 async function recarrega() {
   const c = await caches.open(VERSAO), r = await c.match(ANTIGAS), ids = r ? await r.json() : []; if (!ids.length) return;
   await c.put(ANTIGAS, new Response('[]')); const abertas = await self.clients.matchAll({type: 'window'});
-  await Promise.all(abertas.filter(j => ids.includes(j.id)).map(j => { const u = new URL(j.url); u.searchParams.set('versao', VERSAO); return j.navigate(u.href).catch(() => {}); }));      // com o mesmo endereço e um # a página não recarregaria
+  await Promise.all(abertas.filter(j => ids.includes(j.id)).map(naNova));
 }
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
+  const navega = e.request.mode === 'navigate';
+  if (navega) { if (e.resultingClientId) daqui.add(e.resultingClientId); else separa = false; }      // navegador que não diz qual página vai nascer (iPhone antes do iOS 16): não dá para separar
   e.respondWith((async () => {
+    const a = navega ? null : await daAnterior(e.clientId), velho = a && await a.match(e.request, {ignoreSearch: true}).catch(() => null); if (velho) return velho;
     const c = await caches.open(VERSAO);
     // toda navegação (inclusive pelos atalhos do ícone) recebe a página do app
-    const chave = e.request.mode === 'navigate' ? './' : e.request, guardado = await c.match(chave, {ignoreSearch: true});
+    const chave = navega ? './' : e.request, guardado = await c.match(chave, {ignoreSearch: true});
     if (guardado && !REDE_PRIMEIRO) return guardado;
     try {
       const r = await fetch(e.request);
@@ -124,10 +133,15 @@ self.addEventListener('fetch', e => {
   })());
 });
 
+// Página da versão anterior que acabou de abrir com esta já no comando vai direto para a nova, antes de ler o guardado. O endereço já marcado não vai de novo.
+async function abriu(j) {
+  if (j && j.url && await daAnterior(j.id) && new URL(j.url).searchParams.get('versao') !== VERSAO) return naNova(j);
+  return recarregaAntigas();
+}
 // A página pergunta a versão (Ajustes > Aplicativo) por um canal de mensagem.
 self.addEventListener('message', e => {
   if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO});
-  if (e.data && e.data.tipo === 'abri') e.waitUntil(recarregaAntigas().catch(() => {}).then(() => { if (e.ports && e.ports[0]) e.ports[0].postMessage({pronto: true}); }));      // quem abriu espera esta resposta antes de ler o guardado
+  if (e.data && e.data.tipo === 'abri') e.waitUntil(abriu(e.source).catch(() => {}).then(() => { if (e.ports && e.ports[0]) e.ports[0].postMessage({pronto: true}); }));      // quem abriu espera esta resposta antes de ler o guardado
 });
 
 // O que a pessoa anota pelos botões do aviso espera aqui, com a conta que recebe os avisos neste aparelho; o app (js/registros.js) recolhe quando abre. Mesmo formato nos dois arquivos.
