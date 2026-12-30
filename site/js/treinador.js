@@ -116,6 +116,9 @@
       const a = todas.slice(0, i).filter(x => !x.deload).pop() || todas[i - 1], c = mediana(a.series.map(x => +x.carga_kg || 0)); return c > ref ? c : null; }
     return null;
   }
+  // Treino que acabou antes, com carga diferente em cada série (40, 50 e 60 kg): a série que não deu tempo vale a da última vez em que foi feita.
+  // Sem isso a última carga feita, menor, tomava o lugar da mais pesada. Devolve só as que faltaram; com a mesma carga em todas não há o que completar.
+  function faltaram(antes, feitas) { const p = antes.filter(x => !x.deload && x.series.length > feitas.length).pop(), cs = p ? p.series.map(x => +x.carga_kg || 0) : []; return cs.some(c => c !== cs[0]) ? p.series.slice(feitas.length) : []; }
   // Dupla progressão com autorregulação: o que fazer hoje neste exercício. "dia" é o modo do treino (T.modo): semana leve, carga segurada e sobra da semana.
   function proxima(te, data, exId, dia) {
     exId = exId || te.exercicio_id; dia = dia || {};
@@ -127,8 +130,9 @@
     const lastro = registroDe(ex) === 'corpo_lastro' || (ehCorpo(ex) && h.length > 0 && h[h.length - 1].series.some(x => +x.carga_kg > 0)), inc = +eq.incremento_kg || (lastro ? R.passoLastro : 0), mn = te.repeticoes_min, mx = te.repeticoes_max, base = {faixa: [mn, mx], porLado: !!eq.carga_por_lado, ultima: h[h.length - 1] || null, sessoes: todas.length, sobra};
     if (!h.length) return Object.assign(base, ex.progressao_desligada ? {tipo: 'manual', carga: null, titulo: 'Sem sugestão', texto: 'A progressão automática está desligada neste exercício: a carga é sua.'}
       : {tipo: 'primeira', carga: null, titulo: 'Primeira vez', texto: 'Ache a carga que permite ' + (as.length ? alvo(0).mx : mx) + ' repetições com ' + sobra + ' de sobra. A partir da próxima sessão a carga vem calculada.'});
-    const u = base.ultima, cargas = u.series.map(x => +x.carga_kg || 0), ref = mediana(cargas), reps = u.series.map(x => x.repeticoes), nAlvo = as.length || te.series_alvo;
-    const topo = u.series.length >= nAlvo && reps.every((r, k) => r >= alvo(k).mx), abaixo = baixa(u), rir = media(u.series.filter(x => x.rir != null).map(x => x.rir));
+    const real = base.ultima, nAlvo = as.length || te.series_alvo, resto = real.series.length < nAlvo ? faltaram(h.slice(0, -1), real.series).slice(0, nAlvo - real.series.length) : [];
+    const u = base.ultima = resto.length ? Object.assign({}, real, {series: real.series.concat(resto)}) : real, cargas = u.series.map(x => +x.carga_kg || 0), ref = mediana(cargas), reps = u.series.map(x => x.repeticoes);
+    const topo = u.series.length >= nAlvo && reps.every((r, k) => r >= alvo(k).mx), abaixo = baixa(real), rir = media(real.series.filter(x => x.rir != null).map(x => x.rir));
     // O degrau é o da unidade da pessoa: em libras, somar em quilos e converter depois pulava um peso.
     const pr = g.CALC ? g.CALC.normaliza(N.pref('tb_preferencia_treino')) : null, maisUm = c => inc > 0 && g.CALC && g.CALC.degrau ? g.CALC.degrau(c, {incremento_kg: inc}, pr) : arred(c + Math.max(inc, arred(c * 0.025, inc)), inc);
     const pedida = sobraDe(te, modo(u.data, N.por('tb_sessao', u.sessao_id)));      // a sobra que aquele treino pedia: numa semana de 3 de sobra, 3 é o combinado
@@ -212,9 +216,11 @@
   function capacidades(exId, data, desde) {
     const ex = N.por('tb_exercicio', exId) || {exercicio_id: exId}, tipo = g.CL ? g.CL.tipoDe(exId) : ehCorpo(ex) ? 'corpo' : contaAjuda(ex) ? 'assistido' : 'carga', limite = data ? addDias(data, 1) : null;
     const ref = tipo === 'corpo' || tipo === 'assistido' ? pesoRef() : 0, h = tipo === 'tempo' || tipo === 'distancia' ? historico(exId, limite) : comReps(exId, limite);
-    return h.filter(x => !desde || x.data > desde).map(x => { const c = tipo === 'tempo' || tipo === 'distancia' ? semReps(x, tipo) : capacidade(x, ex, tipo === 'assistido' ? k => Math.max(1, ref - k) : k => ref + k); return c && c.c > 0 ? Object.assign({data: x.data, sessao_id: x.sessao_id, leve: x.deload}, c) : null; })
+    return h.filter(x => !desde || x.data > desde).map(x => { const c = tipo === 'tempo' || tipo === 'distancia' ? semReps(x, tipo) : capacidade(x, ex, tipo === 'assistido' ? k => Math.max(1, ref - k) : k => ref + k); return c && c.c > 0 ? Object.assign({data: x.data, sessao_id: x.sessao_id, leve: x.deload || (tipo === 'carga' || tipo === 'corpo') && semAPesada(h, x, exId)}, c) : null; })
       .filter((x, i, xs) => x && !xs.some((y, j) => y && y.sessao_id === x.sessao_id && (y.c > x.c || (y.c === x.c && j < i))));      // o exercício duas vezes no mesmo treino vale um ponto só
   }
+  // Ficou série por fazer e a que faltou era a mais pesada: o melhor do dia não mede a força. Conta como semana leve: não prova queda.
+  function semAPesada(h, x, exId) { if (x.deload || !N.de('tb_sessao_exercicio', 'sessao_id', x.sessao_id).some(se => se.exercicio_id === exId && seriesDe(se.sessao_exercicio_id).some(y => deTrabalho(y) && y.tipo_serie_id !== 'drop' && !feita(y)))) return false; const topo = xs => Math.max.apply(null, xs.map(y => +y.carga_kg || 0)); const f = faltaram(h.slice(0, h.indexOf(x)), x.series); return f.length > 0 && topo(f) > topo(x.series) + 0.01; }
   // Tempo e distância não têm sobra: vale o que foi feito.
   function semReps(h, tipo) {
     const ss = h.series.map(x => { const carga = +x.carga_kg || 0, feito = tipo === 'tempo' ? +x.tempo_segundos || x.repeticoes || 0 : (+x.distancia_m || 0) * (carga || 1); return {serie: x, carga: tipo === 'tempo' ? carga : 0, total: feito, reps: feito, anotada: true, naFaixa: true, aberta: false, c: feito, feito}; });
@@ -466,6 +472,11 @@
   const kcalManter = (gt, atual) => { const t = gastoFirme(gt); return t ? Math.max(arred(t, 50), atual ? atual - R.passoKcal : 0) : null; };
   // Para mexer na dieta, janela curta pesa menos: com 14 dias a fórmula ainda vale mais da metade; com 28, um quarto; com 56, quase nada.
   function gastoAjuste(gt) { const w = gt.janela * gt.janela / (gt.janela * gt.janela + R.pesoFormula); return gt.formula ? arred(gt.tdee * w + gt.formula * (1 - w), 10) : gt.tdee; }
+  // O mínimo de calorias que o cardápio do dia pode somar. Emagrecendo: o basal ou 20% abaixo do gasto, o que for maior. Com a dieta segurada na manutenção (meta batida, meta ou peso abaixo do saudável), a própria meta: ali não há déficit nenhum a aceitar.
+  function pisoKcal(data) {
+    const m = meta('kcal', data), p = peso(data), b = p && basal(p.atual, data); if (semDeficit() || (semPerder(data) || {}).kcal || (p && pesoMinimo() && p.atual < pesoMinimo())) return Math.max(m || 0, b || 0);
+    const gt = gasto(data), t = rumo(fase()) < 0 && (gt.base === 'adaptativo' ? gastoAjuste(gt) : gt.tdee); return Math.max(b || 0, t ? t * (1 - R.deficitMaxPct / 100) : 0);
+  }
   const meioRitmo = f => (+f.ritmo_min_pct_semana + +f.ritmo_max_pct_semana) / 200;
   function ajusteCalorias(data) {
     const f = fase(), p = peso(data), ml = metaLinha('kcal', data); if (!f || !p || !ml) return null;
@@ -808,4 +819,5 @@
   }
   g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
     refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana};
+  g.T.pisoKcal = pisoKcal;
 })(typeof window !== 'undefined' ? window : globalThis);

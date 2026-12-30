@@ -266,3 +266,11 @@ span.sr-ck{cursor:auto}
 .dd-ex b{overflow-wrap:anywhere}
 .dd-ex select{grid-column:1/-1;width:100%;min-width:0;height:46px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);color:var(--ink);font-size:16px}
 .dd-av{padding:10px 12px;border-radius:var(--radius,8px);background:var(--surface2);border-left:4px solid var(--warn);font-size:14px}
+/* "Tenho 30 minutos" (js/diacurto.js) */
+.trn-sub .dc-t{display:inline-flex;align-items:center;gap:2px;padding:0;font-variant-numeric:tabular-nums}
+.dc-t svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.dc-t[aria-expanded=true] svg{transform:rotate(180deg)}
+.dc-p{display:grid;gap:10px}.dc-p .seg{--pc:var(--accent)}.dc-p .seg button{flex:1;min-width:0;padding:0 4px}
+.dc-r .dc-b{display:flex;flex-wrap:wrap;gap:0 18px}
+.dc-l{margin:0;padding:0 0 4px 18px;font-size:14px;color:var(--muted);display:grid;gap:4px}
+.dc-l b{color:var(--ink)}
