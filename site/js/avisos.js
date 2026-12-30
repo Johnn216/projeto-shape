@@ -4,7 +4,7 @@
 (function (g) {
   'use strict';
   const d = g.document, nav = g.navigator, N = g.N, U = N.U, {esc} = U, TAB = 'tb_aviso', K = 'ps2:avisos', chave = (g.CONFIG || {}).avisos || '';
-  const PADRAO = {treino_do_dia: '07:00', pesar: '07:00', fechar_semana: '19:00'}, NOTA = {treino_do_dia: 'Nos dias de treino do seu plano, se ainda não treinou.', pesar: 'Todo dia, se ainda não registrou o peso.', fechar_semana: 'No domingo, se a semana ainda não foi fechada.'};
+  const PADRAO = {treino_do_dia: '07:00', pesar: '07:00', fechar_semana: '19:00', agua_manha: '10:30', agua_tarde: '15:30', dormir: '22:30'}, NOTA = {treino_do_dia: 'Nos dias de treino do seu plano, se ainda não treinou.', pesar: 'Todo dia, se ainda não registrou o peso.', fechar_semana: 'No domingo, se a semana ainda não foi fechada.', agua_manha: 'Só quando você está atrás do ritmo do dia.', agua_tarde: 'Só quando você está atrás do ritmo do dia.', dormir: 'Toda noite, na hora que você escolher.'};
   const toast = t => { if (g.__app) g.__app.toast(t); }, fuso = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo'; } catch (e) { return 'America/Sao_Paulo'; } };
   const guarda = {get: () => { try { return JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) { return null; } }, set: v => { try { if (v) localStorage.setItem(K, JSON.stringify(v)); else localStorage.removeItem(K); } catch (e) { /* segue */ } }};
   const iOS = () => /^ios/.test((g.PWA || {}).onde || ''), tem = () => 'serviceWorker' in nav && 'PushManager' in g && 'Notification' in g;
@@ -22,7 +22,7 @@
     if (!s) s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: bytes(chave)});
     fica(uid); await N.rpc('fn_registrar_aparelho', {p_endereco: s.endpoint, p_p256dh: texto(s.getKey('p256dh')), p_auth: texto(s.getKey('auth')), p_nome: nomeAparelho()});
     if (N.uid !== uid) { if (!guarda.get()) await s.unsubscribe(); fica(uid); }      // saiu durante o registro: o endereço morre, e esta conta não recebe avisos no aparelho de outra
-    guarda.set({uid, endereco: s.endpoint, em: Date.now()});
+    guarda.set({uid, endereco: s.endpoint, em: Date.now()}); if (g.RD) await g.RD.dono(uid);
   }
   const linha = id => N.por(TAB, N.uid, id), hora = id => ((linha(id) || {}).horario || PADRAO[id] || '07:00').slice(0, 5);
   const grava = (id, o) => N.grava(TAB, Object.assign({usuario_id: N.uid, tipo_aviso_id: id, ativo: false, horario: hora(id), fuso: fuso()}, linha(id), {fuso: fuso()}, o));
@@ -38,7 +38,7 @@
   }
   // Cancelar no navegador já basta para parar: mesmo sem internet, o endereço morre e o servidor o apaga na próxima tentativa.
   async function desliga() {
-    const r = guarda.get(); guarda.set(null); if (!r) return;
+    const r = guarda.get(); guarda.set(null); if (!r) return; if (g.RD) await g.RD.dono(null);
     try { const reg = await nav.serviceWorker.getRegistration(), s = reg && await reg.pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch (e) { /* segue */ }
     if (N.uid === r.uid) await N.rpc('fn_remover_aparelho', {p_endereco: r.endereco}).catch(() => {});
   }
@@ -46,7 +46,7 @@
   // A marca só sai depois de cancelar: se falhar, tenta de novo no próximo 'dados'. No banco, a linha some na primeira tentativa de envio.
   function deOutra() {
     const r = guarda.get(); if (!r || !N.uid || N.modo !== 'nuvem' || r.uid === N.uid || ocupado || limpeza || !tem()) return;
-    limpeza = (async () => { try { const reg = await nav.serviceWorker.getRegistration(), s = reg && await reg.pushManager.getSubscription(); if (s) await s.unsubscribe(); const a = guarda.get(); if (a && a.uid === r.uid) guarda.set(null); } catch (e) { /* fica para a próxima */ } finally { limpeza = null; } })();
+    limpeza = (async () => { try { const reg = await nav.serviceWorker.getRegistration(), s = reg && await reg.pushManager.getSubscription(); if (s) await s.unsubscribe(); const a = guarda.get(); if (a && a.uid === r.uid) { guarda.set(null); if (g.RD) await g.RD.dono(null); } } catch (e) { /* fica para a próxima */ } finally { limpeza = null; } })();
   }
 
   // ---------- cartão de Ajustes ----------
@@ -57,7 +57,7 @@
     return `<h2>Avisos</h2>${pz ? `<p class="nota">Em pausa até ${U.fmtData(U.addDias(pz.data_volta, -1))}: os lembretes voltam sozinhos em ${U.fmtData(pz.data_volta)}.</p>` : ''}${semApp ? `<p class="nota">${iOS() ? 'No iPhone, os avisos só funcionam com o app instalado na Tela de Início. Os passos estão em Aplicativo.' : 'Este navegador não recebe avisos. Use o Chrome, o Edge ou o Firefox.'}</p>`
       : AJ.interruptor({id: 'av-aqui', rotulo: 'Avisos neste aparelho', nota: bloq ? 'Bloqueados. Libere as notificações do Shape nas configurações do aparelho.' : 'Cada aparelho é ligado à parte.', ligado: on, attrs: 'data-av="aqui"' + (bloq ? ' disabled' : '')})}
       ${tipos.map(t => { const id = t.tipo_aviso_id, l = linha(id), at = !!(l && l.ativo); return `<div class="av-l">${AJ.interruptor({id: 'av-' + id, rotulo: t.nome, nota: NOTA[id] || '', ligado: at, attrs: `data-av="tipo" data-v="${esc(id)}"`})}${at ? `<label class="campo av-h"><span>Horário</span><input type="time" required data-av-h="${esc(id)}" value="${esc(hora(id))}" aria-label="Horário: ${esc(t.nome)}"></label>` : ''}</div>`; }).join('')}
-      <p class="nota">As escolhas valem para todos os seus aparelhos. O aviso chega até 15 minutos depois do horário.</p>${on ? '<div class="acoes"><button type="button" class="btn sm" data-av="teste">Ver como fica</button></div>' : ''}`;
+      <p class="nota">As escolhas valem para todos os seus aparelhos. O aviso chega até 15 minutos depois do horário.${!iOS() && tipos.some(t => /^agua/.test(t.tipo_aviso_id)) ? ' Nos de água e de dormir, os botões do próprio aviso anotam sem abrir o app.' : ''}</p>${on ? '<div class="acoes"><button type="button" class="btn sm" data-av="teste">Ver como fica</button></div>' : ''}`;
   }
   const cartao = () => vale() ? `<section class="card aj" id="av-cartao">${miolo()}</section>` : '';
   function pinta() { const el = d.getElementById('av-cartao'); if (!el) return; const f = d.activeElement, a = el.contains(f) && f.id || (el.contains(f) && f.dataset.av ? `[data-av="${f.dataset.av}"]${f.dataset.v ? `[data-v="${f.dataset.v}"]` : ''}` : ''); el.innerHTML = miolo(); if (a && a[0] === '[') { const b = el.querySelector(a); if (b) b.focus(); } }

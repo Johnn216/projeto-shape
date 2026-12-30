@@ -144,3 +144,17 @@ roda "$1" -c "delete from auth.users where id = '00000000-0000-0000-0000-0000000
 retrato18 "$1" | diff "$tmp/antes18" - && echo "ok     desfazer a 018 volta ao mesmo ponto"
 roda "$1" -1 -f migracoes/018_semana_unica_e_pausa.sql
 echo "ok     a 018 entra de novo depois de desfeita"
+
+# Registros do dia (021), por cima de tudo: os testes dela e os dos lembretes de antes passam, e o desfazer para se for perder horário de sono, e volta ao mesmo ponto.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes21"
+epoca=$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")
+roda "$1" -1 -f migracoes/021_registros_do_dia.sql
+[ "$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")" != "$epoca" ] && echo "ok     com a 012, a 021 manda cada aparelho baixar as listas de novo"
+saida=$(psql "$1" -q -f testes/testes_registros_do_dia.sql -f testes/testes_avisos.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+[ "$(echo "$saida" | grep -c "RESULTADO:")" = "2" ]
+! echo "$saida" | grep -q "^FALHA"
+roda "$1" -f desfazer/021_registros_do_dia.sql
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes21" - && echo "ok     desfazer a 021 volta ao mesmo ponto"
+roda "$1" -1 -f migracoes/021_registros_do_dia.sql
+echo "ok     a 021 entra de novo"

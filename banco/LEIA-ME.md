@@ -27,6 +27,7 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `015_modelos_e_renovacao.sql` | Modelos de dieta do profissional e renovação sem mudar nada. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `017_paineis.sql` | Painéis do profissional: a semana de cada aluno numa ida só e a resposta às decisões prontas. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `018_semana_unica_e_pausa.sql` | Luta e esporte na lista de cardio, esforço de 1 a 10, perna poupada no treino do dia e pausa por doença, lesão, viagem ou férias (os lembretes param nela). Depende da 008 e da 012; desfazer antes da 012 | **não aplicada**, espera o sim do Johnn |
+| `021_registros_do_dia.sql` | Horários de deitar e de acordar, lembretes de água e de dormir. Depende da 008 e da 009; desfazer antes delas | **não aplicada**, espera o sim do Johnn |
 
 Os campos da 007 e da 008 estão explicados em `CONTRATO.md`, junto com os da 018; as funções da 010, da 011, da 013, da 014, da 015 e da 017, em `PROFISSIONAIS.md`.
 
@@ -83,6 +84,8 @@ BANCO="postgresql://usuario@host:porta/banco" node --test testes/navegador/aluno
 ```
 
 ## Desfazer
+
+A 021 se desfaz com `desfazer/021_registros_do_dia.sql`, que para se houver horário de sono anotado (as horas de sono ficam). Sem ela, o app anota as horas de sono e a água do mesmo jeito; só não guarda a que horas a pessoa deitou nem mostra os três lembretes. A função de borda `enviar-avisos` precisa ser publicada de novo junto: a antiga não conhece os lembretes novos e não os envia.
 
 A 012 se desfaz com `desfazer/012.sql`, sem perder registro: o app volta a baixar a conta inteira.
 

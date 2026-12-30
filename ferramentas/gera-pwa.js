@@ -13,8 +13,10 @@ const FUNDO = '#131518', TRACO = '#F5B91A';
     // ---- ícones dos atalhos: o mesmo desenho das abas, no amarelo de anilha sobre o fundo do ícone do app
     const html = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
     const pi = await (await nav.newContext({viewport: {width: 192, height: 192}})).newPage();
-    for (const aba of ['treino', 'corpo', 'dieta', 'evolucao']) {
-      const m = new RegExp('<a href="#' + aba + '">(<svg[\\s\\S]*?</svg>)').exec(html);
+    // água e anotar não são abas: abrem o cartão "Seu dia" do Hoje (js/registros.js)
+    const PROPRIOS = {agua: '<svg viewBox="0 0 24 24"><path d="M12 3.2c3.6 4 6 7 6 10.2a6 6 0 0 1-12 0c0-3.2 2.4-6.2 6-10.2z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg>', anotar: '<svg viewBox="0 0 24 24"><path d="M4.5 19.5l1-4.2L16 4.8a1.7 1.7 0 0 1 2.4 0l.8.8a1.7 1.7 0 0 1 0 2.4L8.7 18.5z"/><path d="M14 6.8l3.2 3.2"/></svg>'};
+    for (const aba of ['treino', 'dieta', 'agua', 'anotar']) {
+      const m = PROPRIOS[aba] ? [null, PROPRIOS[aba]] : new RegExp('<a href="#' + aba + '">(<svg[\\s\\S]*?</svg>)').exec(html);
       if (!m) throw new Error('aba sem desenho no index.html: ' + aba);
       await pi.setContent(`<body style="margin:0;width:192px;height:192px;background:${FUNDO};display:grid;place-items:center">${m[1].replace('<svg ', `<svg width="96" height="96" fill="none" stroke="${TRACO}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" color="${TRACO}" `)}</body>`);
       await pi.screenshot({path: path.join(SITE, 'icons', 'atalho-' + aba + '.png'), clip: {x: 0, y: 0, width: 192, height: 192}});

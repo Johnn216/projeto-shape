@@ -178,7 +178,7 @@ test('compartilhar: o relatório sai pelo menu do aparelho; onde não há menu, 
 test('atalhos do ícone: cada endereço do manifesto abre direto na aba certa', async () => {
   const t = await abre(); await cadastra(t.pag);
   for (const a of JSON.parse(ler('manifest.webmanifest')).shortcuts) {
-    const pag = await t.ctx.newPage(); await pag.goto(new URL(a.url, t.url).href); const aba = a.url.split('#')[1];
+    const pag = await t.ctx.newPage(); await pag.goto(new URL(a.url, t.url).href); const aba = {agua: 'hoje', anotar: 'hoje'}[a.url.split('#')[1]] || a.url.split('#')[1];
     await pag.waitForFunction(x => window.__app && window.__app.E.tab === x && document.querySelector('#app .hero, #app .col'), aba);
     await pag.close();
   }

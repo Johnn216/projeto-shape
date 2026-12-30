@@ -284,6 +284,8 @@ Nomes e formatos de `../aparelho/contrato-banco.md`, sem mudança. O que ficou d
 - **Fotos (51):** saíram da versão por decisão do Johnn em 28/12/2026. O pacote não tem tabela de foto nem usa o armazenamento de arquivos do Supabase.
 - **Batimentos:** como no contrato.
 - **`tb_aviso`:** `usuario_id, tipo_aviso_id, ativo, horario, fuso`. Fuso desconhecido é recusado. `fechar_semana` sai no domingo, se o check-in daquela semana ainda não foi feito.
+- **Lembretes da 021:** `agua_manha` e `agua_tarde` (só para quem está atrás da meta espalhada das 7h às 21h) e `dormir`. O texto não diz quanto a pessoa bebeu ou dormiu. Os botões do aviso anotam sem abrir o app: o service worker guarda em IndexedDB (`shape-registros`) e `js/registros.js` recolhe quando o app abre.
+- **Horários do sono (021):** indicadores `deitou_min` e `acordou_min` em `tb_medicao`, em minutos contados do meio-dia da véspera (23:00 = 660, 6:30 = 1110). Só valem quando `RD.temHoras()` é verdadeiro. `sono_h` continua sendo a duração.
 - **`tb_aparelho_push`:** só pelas funções `fn_registrar_aparelho(p_endereco, p_p256dh, p_auth, p_nome)` e `fn_remover_aparelho(p_endereco)`. A conta só lê as próprias linhas. Até 10 aparelhos por conta; o mais antigo sai.
 - **Envio:** o agendador roda a cada 15 minutos e só chama a função de borda `enviar-avisos` quando há aviso vencido. Ela recebe o segredo no cabeçalho `x-avisos-segredo` e chama, com a chave de serviço:
   - `fn_avisos_a_enviar()` → `{tipo_aviso_id, treino_nome, endereco, chave_p256dh, chave_auth}`, uma linha por aparelho, já marcadas como enviadas no dia;
