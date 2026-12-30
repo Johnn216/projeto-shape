@@ -1,7 +1,7 @@
 // Desafios entre amigos sem navegador: contrato com a migração 016, conta das equipes e o que nunca pode sair do banco.
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
-const {ler, carregar} = require('./apoio'), sql = fs.readFileSync(path.join(__dirname, '../banco/migracoes/016_desafios.sql'), 'utf8'), js = ler('js/desafios.js');
+const {ler, carregar, contaNova} = require('./apoio'), sql = fs.readFileSync(path.join(__dirname, '../banco/migracoes/016_desafios.sql'), 'utf8'), js = ler('js/desafios.js');
 carregar(); vm.runInThisContext(js, {filename: 'site/js/desafios.js'}); const DS = globalThis.DS;
 
 test('contrato: toda função que a tela chama existe na 016, com os mesmos parâmetros, e nenhuma função pública sobra', () => {
@@ -12,8 +12,21 @@ test('contrato: toda função que a tela chama existe na 016, com os mesmos par�
 test('emblemas e cores da tela são os que o banco aceita', () => {
   const lista = c => sql.match(new RegExp(c + " text not null check \\(" + c + " in \\(([^)]*)\\)"))[1].match(/\w+/g).sort(); assert.deepEqual(Object.keys(DS.EMB).sort(), lista('emblema')); assert.deepEqual(Object.keys(DS.COR).sort(), lista('cor'));
 });
+test('a atividade do treino é a mesma no banco e no app: corrida com corrida, luta com luta, e o resto soma', () => {
+  const regra = sql.slice(sql.indexOf('create function privado.fn_desafio_folego(')), casos = [...regra.slice(0, regra.indexOf('$$;')).matchAll(/when p_chave ~ '([^']+)' then '(\w+)'/g)].map(m => [new RegExp(m[1]), m[2]]); assert.ok(casos.length > 5);
+  const VALE = {corrida_caminhada: ['corrida', 'caminhada'], luta: ['luta_em_pe', 'luta_de_chao'], qualquer: null}, tipos = ['bike', 'caminhada', 'eliptico', 'natacao', 'escada', 'corrida', 'luta_em_pe', 'luta_de_chao', 'futebol', 'quadra', 'outra'], d = N.U.hoje();
+  const folego = CAT.ITENS.filter(i => CAT.folego(CAT.idConta(i.id))); assert.ok(folego.length > 15);
+  for (const i of folego) for (const tipo of tipos) {
+    const g = contaNova(), se = N.U.uuid(), s = N.U.uuid(), quando = new Date().toISOString(); void g; const e = CAT.usar(i.id);
+    N.grava('tb_sessao', {sessao_id: s, nome: 'x', data_sessao: d, iniciada_em: quando, concluida_em: quando}); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: se, sessao_id: s, exercicio_id: e, ordem: 1}); N.grava('tb_serie', {serie_id: N.U.uuid(), sessao_exercicio_id: se, ordem: 1, tipo_serie_id: 'trabalho', tempo_segundos: 1800, concluida_em: quando}); N.grava('tb_cardio', {cardio_id: N.U.uuid(), data_cardio: d, tipo_cardio_id: tipo, duracao_min: 30, registrado_em: quando});
+    const c = casos.find(x => x[0].test(i.id)), grupo = c ? c[1] : 'nenhum', casa = grupo === 'qualquer' || (VALE[grupo] || [grupo]).includes(tipo); assert.equal(T.cardioMin(d, d), casa ? 30 : 60, i.id + ' e ' + tipo + ': o banco diz ' + grupo);
+  }
+});
+test('do exercício, a migração só lê qual item da biblioteca ele é', () => {
+  const codigo = sql.replace(/--.*$/gm, ''); assert.equal((codigo.match(/\btb_exercicio\b/g) || []).length, 1); assert.match(codigo, /join public\.tb_exercicio ex on/); assert.deepEqual([...new Set([...codigo.matchAll(/\bex\.(\w+)/g)].map(m => m[1]))].sort(), ['catalogo_id', 'exercicio_id']);
+});
 test('a migração não lê carga, peso, medida, dor, dieta, nota nem nome de treino ou de exercício', () => {
-  const codigo = sql.replace(/--.*$/gm, ''); for (const p of ['carga_kg', 'tb_medicao', 'tb_registro_dor', 'tb_refeicao', 'tb_cardapio', 'tb_meta', 'tb_perfil', 'tb_fase', 'tb_exercicio', 'tb_treino', 'observacao', 'esforco_percebido', 'email']) assert.ok(!new RegExp('\\b' + p).test(codigo), 'a 016 usa ' + p);
+  const codigo = sql.replace(/--.*$/gm, ''); for (const p of ['carga_kg', 'tb_medicao', 'tb_registro_dor', 'tb_refeicao', 'tb_cardapio', 'tb_meta', 'tb_perfil', 'tb_fase', 'tb_treino', 'observacao', 'esforco_percebido', 'email']) assert.ok(!new RegExp('\\b' + p).test(codigo), 'a 016 usa ' + p);
   assert.ok(!/create policy|alter table public\./i.test(codigo), 'a 016 mexe em tabela ou política da conta');
 });
 test('equipes: vale a parte cumprida, time menor não perde por ser menor, empate divide o lugar', () => {

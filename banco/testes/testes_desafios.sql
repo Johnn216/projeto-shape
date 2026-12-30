@@ -8,12 +8,12 @@ begin
   begin execute q into r; exception when others then get stacked diagnostics st = returned_sqlstate; r := 'erro:' || st; end;
   reset role; return r;
 end $$;
--- Treino concluído no dia, com n séries e m minutos. tempo: segundos por série (fôlego), no lugar das repetições.
-create or replace function pg_temp.treina(p uuid, p_dia date, n int, m int default 50, tempo int default null, aberto boolean default false, tipo text default 'trabalho', imp uuid default null) returns uuid language plpgsql as $$
+-- Treino concluído no dia, com n séries e m minutos. tempo: segundos por série (fôlego), no lugar das repetições. cat: a chave do exercício na biblioteca do app.
+create or replace function pg_temp.treina(p uuid, p_dia date, n int, m int default 50, tempo int default null, aberto boolean default false, tipo text default 'trabalho', imp uuid default null, cat text default null) returns uuid language plpgsql as $$
 declare e uuid; s uuid := gen_random_uuid(); x uuid := gen_random_uuid(); t timestamptz := p_dia + time '12:00';
 begin
-  select exercicio_id into e from public.tb_exercicio where usuario_id = p limit 1;
-  if e is null then insert into public.tb_exercicio (usuario_id, nome, tipo_equipamento_id, eh_composto, ativo) values (p, 'Agachamento secreto', 'barra', true, true) returning exercicio_id into e; end if;
+  select exercicio_id into e from public.tb_exercicio where usuario_id = p and catalogo_id is not distinct from cat limit 1;
+  if e is null then insert into public.tb_exercicio (usuario_id, nome, tipo_equipamento_id, eh_composto, ativo, catalogo_id) values (p, coalesce('Secreto ' || cat, 'Agachamento secreto'), 'barra', true, true, cat) returning exercicio_id into e; end if;
   insert into public.tb_sessao (sessao_id, usuario_id, nome, data_sessao, iniciada_em, concluida_em, observacao, importacao_id) values (s, p, 'Treino secreto', p_dia, t, case when not aberto then t + m * interval '1 minute' end, 'Nota secreta', imp);
   insert into public.tb_sessao_exercicio (sessao_exercicio_id, usuario_id, sessao_id, exercicio_id, ordem) values (x, p, s, e, 1);
   insert into public.tb_serie (usuario_id, sessao_exercicio_id, ordem, tipo_serie_id, carga_kg, repeticoes, tempo_segundos, concluida_em) select p, x, i, tipo, 77, case when tempo is null then 10 end, tempo, t from generate_series(1, n) i;
@@ -26,7 +26,7 @@ declare
   dona uuid; ana uuid := gen_random_uuid(); bia uuid := gen_random_uuid(); caio uuid := gen_random_uuid(); fora uuid := gen_random_uuid(); gente uuid[]; u uuid;
   d1 uuid := gen_random_uuid(); d2 uuid := gen_random_uuid(); d3 uuid := gen_random_uuid(); d4 uuid := gen_random_uuid(); d5 uuid := gen_random_uuid(); d6 uuid := gen_random_uuid(); rec uuid := gen_random_uuid(); imp uuid;
   res text[] := '{}'; x text; y text; z text; w text; cod text; cod2 text; pa uuid; pb uuid; pc uuid; n int; ok boolean; q text; i int; h date := privado.fn_desafio_hoje(); seg date := date_trunc('week', privado.fn_desafio_hoje()::timestamp)::date; antes text;
-  nada constant text := 'erro:42501';
+  caso record; nada constant text := 'erro:42501';
 begin
   select a.id into dona from auth.users a order by a.created_at, a.id limit 1; gente := array[ana, bia, caio, fora];
   insert into privado.tb_convite select 'd' || g || '@exemplo.invalid' from generate_series(1, 4) g;
@@ -137,6 +137,37 @@ begin
   perform pg_temp.como(ana, format('select public.fn_desafio_criar(%L, %L)', d3, pg_temp.dados('{"conta":"minutos","alvo":150,"eu":{"nome":"Ana"}}'))); update privado.tb_desafio set inicio = seg - 7, fim = seg - 1 where desafio_id = d3; update privado.tb_desafio_participante set entrou_dia = seg - 7 where desafio_id = d3;
   perform pg_temp.treina(ana, seg - 7, 20, 200); x := pg_temp.linha(d3, ana); perform pg_temp.treina(ana, seg - 6, 1, 30, 1800); insert into public.tb_cardio (usuario_id, data_cardio, tipo_cardio_id, duracao_min) select ana, seg - 6, tipo_cardio_id, 30 from public.tb_tipo_cardio limit 1; y := pg_temp.linha(d3, ana); perform pg_temp.treina(ana, seg - 4, 9, 60); perform pg_temp.treina(ana, seg - 3, 9, 60); z := pg_temp.linha(d3, ana);
   res := res || (case when x = '60/150#1' and y = '90/150#1' and z = '150/150#1' then 'ok    ' else 'FALHA ' end || '34 minutos: 60 por dia no máximo, a mesma corrida em dois lugares conta uma vez, e a semana para no alvo (' || x || ' ' || y || ' ' || z || ')');
+  -- 42 a 57: treino de fôlego e atividade anotada no mesmo dia. Atividades diferentes somam; a mesma, nos dois lugares, conta uma vez.
+  insert into public.tb_tipo_cardio (tipo_cardio_id, nome, baixo_impacto) values ('luta_em_pe', 'Luta em pé', false), ('luta_de_chao', 'Luta de chão', false) on conflict do nothing;
+  n := 41;
+  for caso in select * from (values
+    ('corrida do plano e luta somam',                      0, 'corrida-leve', 1, 1800, 30, '{"luta_em_pe":30}'::jsonb, 60),
+    ('a mesma corrida nos dois lugares conta uma vez',      0, 'corrida-leve', 1, 1800, 30, '{"corrida":30}', 30),
+    ('corrida anotada maior que a do plano: vale a maior',  0, 'corrida-leve', 1, 1800, 30, '{"corrida":45}', 45),
+    ('musculação, esteira e mais corrida: só a esteira repete', 40, 'corrida-na-esteira', 1, 600, 10, '{"corrida":20}', 60),
+    ('corrida de 12 minutos nos dois lugares não faz o dia', 0, 'corrida-leve', 1, 720, 12, '{"corrida":12}', null),
+    ('corrida de 12 e bicicleta de 12 fazem o dia',         0, 'corrida-leve', 1, 720, 12, '{"bike":12}', 24),
+    ('tiros: o descanso entre eles está na corrida anotada', 0, 'tiros-de-corrida', 6, 60, 25, '{"corrida":25}', 25),
+    ('corrida com pausas é a corrida e a caminhada anotadas', 0, 'corrida-com-pausas-andando', 8, 60, 28, '{"corrida":15,"caminhada":10}', 28),
+    ('rounds de luta são a luta de chão anotada',           0, 'rounds-de-luta', 6, 300, 30, '{"luta_de_chao":30}', 30),
+    ('rounds de luta e corrida somam',                     0, 'rounds-de-luta', 5, 300, 25, '{"corrida":30}', 55),
+    ('boxe sombra não é luta de chão',                     0, 'boxe-sombra', 5, 300, 25, '{"luta_de_chao":30}', 55),
+    ('cardio leve serve com qualquer atividade',            0, 'cardio-leve', 1, 1800, 30, '{"bike":20,"corrida":10}', 30),
+    ('remo não tem par entre as atividades: soma',          0, 'remo-na-maquina', 1, 1200, 20, '{"corrida":20}', 40),
+    ('prancha não é cardio: soma com a corrida',            0, 'prancha', 3, 240, 12, '{"corrida":30}', 42),
+    ('exercício próprio, sem par conhecido: na dúvida, conta uma vez', 0, null, 1, 1800, 30, '{"corrida":30}', 30),
+    ('o dia para em 60 minutos',                           0, 'corrida-leve', 1, 2400, 40, '{"luta_em_pe":60}', 60)
+  ) v (nome, pesos, cat, series, tempo, dur, mao, quer) loop
+    n := n + 1; delete from public.tb_sessao where usuario_id = ana; delete from public.tb_cardio where usuario_id = ana;
+    if caso.pesos > 0 then perform pg_temp.treina(ana, seg - 5, 6, caso.pesos); end if;
+    perform pg_temp.treina(ana, seg - 5, caso.series, caso.dur, caso.tempo, cat => caso.cat); insert into public.tb_cardio (usuario_id, data_cardio, tipo_cardio_id, duracao_min) select ana, seg - 5, k, v::integer from jsonb_each_text(caso.mao) as m (k, v);
+    select f.minutos into i from privado.fn_desafio_dias(array[ana], seg - 5, seg - 5) f; if not found then i := null; end if;
+    res := res || (case when i is not distinct from caso.quer then 'ok    ' else 'FALHA ' end || n || ' ' || caso.nome || ' (' || coalesce(i::text, 'não conta') || ')');
+  end loop;
+  perform pg_temp.treina(ana, seg - 4, 1, 30, 1800, cat => 'corrida-leve'); insert into public.tb_cardio (usuario_id, data_cardio, tipo_cardio_id, duracao_min) values (ana, seg - 4, 'luta_em_pe', 30); select f.tipos::text into x from privado.fn_desafio_dias(array[ana], seg - 4, seg - 4) f;
+  res := res || (case when x = '{Fôlego,"Luta em pé"}' then 'ok    ' else 'FALHA ' end || '58 o dia mostra as duas atividades quando são duas (' || x || ')');
+  delete from public.tb_cardio where usuario_id = ana; delete from public.tb_sessao where usuario_id = ana;
+
   perform pg_temp.como(ana, format('select public.fn_desafio_criar(%L, %L)', d4, pg_temp.dados('{"formato":"equipes","equipes":["Azul","Verde"],"eu":{"nome":"Ana","equipe":1}}'))); select codigo into cod from privado.tb_desafio where desafio_id = d4; x := pg_temp.como(bia, format('select public.fn_desafio_entrar(%L, %L)', cod, '{"nome":"Bia","equipe":3}')); y := pg_temp.como(bia, format('select public.fn_desafio_entrar(%L, %L)', cod, '{"nome":"Bia","equipe":2}')); z := pg_temp.como(caio, format($q$select public.fn_desafio_ver(%L)->'equipes'->1->>'pessoas'$q$, cod));
   res := res || (case when x = 'erro:22023' and y = d4::text and z = '1' then 'ok    ' else 'FALHA ' end || '35 equipe tem de existir, e a prévia diz quantos há em cada uma');
   perform pg_temp.como(ana, format('select public.fn_desafio_criar(%L, %L)', d5, pg_temp.dados('{"formato":"juntos","eu":{"nome":"Ana"}}'))); x := pg_temp.linha(d5, ana);
