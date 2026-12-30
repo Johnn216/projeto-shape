@@ -54,6 +54,14 @@ test('sem conexão: o resumo guardado aparece, abrir avisa e o que se escreveu n
   const g = await a.evaluate(() => localStorage.getItem('ps2:desafios:' + N.uid)); assert.ok(g && !/pessoas":\[|recados/.test(g), 'só o resumo desta pessoa fica no aparelho'); b.nuvem.volta(A.ctx); await a.click('form[data-form="ds-recado"] button'); await a.waitForSelector('.eq-conversa .meu'); assert.equal(await a.locator('.eq-conversa li').count(), 1);
 });
 
+test('banco que falha por um instante não esconde os desafios; banco sem a função esconde', so, async () => {
+  const instante = {data: null, error: {code: '53300', message: 'sorry, too many clients already'}}, b = novo(), {p} = await pronta(b), rpc = b.nuvem.o.rpc, certa = rpc.fn_desafios; let n = 0; const falha = r => { rpc.fn_desafios = () => { n++; return r; }; };
+  const reabre = async () => { const m = n; await p.reload(); await p.waitForSelector('#tabs:not([hidden])'); for (let i = 0; i < 80 && n === m; i++) await p.waitForTimeout(50); assert.ok(n > m, 'perguntou ao banco'); await p.waitForTimeout(200); }, guardado = () => p.evaluate(() => localStorage.getItem('ps2:desafios:' + N.uid)), ve = () => p.locator('.topo .des').isVisible();
+  await cria(p, 'Fica na tela', 'Ana'); await p.click('[data-a="ds-cria"]'); await p.waitForSelector('#ds-recados'); await p.evaluate(() => DS.descobre()); assert.match(await guardado(), /Fica na tela/); falha(instante); await reabre(); assert.equal(await ve(), true); assert.match(await guardado(), /Fica na tela/);
+  // aparelho que ainda não sabia de nada: volta a perguntar logo, sem esperar o minuto
+  await p.evaluate(() => localStorage.removeItem('ps2:desafios:' + N.uid)); await reabre(); assert.equal(await ve(), false); rpc.fn_desafios = certa; await p.evaluate(() => { DS.conta().em = Date.now() - 6000; document.dispatchEvent(new Event('visibilitychange')); }); await p.waitForSelector('.topo .des', {state: 'visible', timeout: 3000});
+  falha({data: null, error: {code: 'PGRST202', message: 'Could not find the function public.fn_desafios in the schema cache'}}); await reabre(); assert.equal(await ve(), false); assert.equal(await guardado(), null);
+});
 test('semana completa e corpo cansado: a tela manda descansar, nunca treinar mais', so, async () => {
   const b = novo(), A = await pronta(b), a = A.p; await cria(a, 'Com calma', 'Ana'); await a.click('[data-a="ds-cria"]'); await a.waitForSelector('#ds-placar'); const D = b.B.desafios[0], {mais, segunda, hoje} = comDesafios; D.inicio = segunda(hoje()); D.fim = mais(D.inicio, 27); b.B.participantes[0].dia = D.inicio;
   const abre = async () => { await a.click('.ds .pt-v'); await a.click('[data-a="ds-abre"]'); await a.waitForSelector('.ds-sem'); return txt(a, '.ds-sem'); };
