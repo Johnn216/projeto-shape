@@ -21,6 +21,7 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `009_agendador_de_avisos.sql` | Agendador que chama a função de borda `enviar-avisos` | aplicada em 29/12/2026 |
 | `010_profissionais.sql` | Personal, nutricionista ou consultoria acompanham o aluno com a permissão dele: papéis, convite, vínculo, consentimento, registro de acesso, prescrição e recados | **não aplicada**, espera o sim do Johnn |
 | `011_excluir_conta.sql` | `fn_excluir_minha_conta`: a pessoa apaga a própria conta e tudo que é dela | **não aplicada**, espera o sim do Johnn |
+| `012_mudancas.sql` | `fn_mudancas`: o app baixa só o que mudou desde a última vez | **não aplicada** |
 
 Os campos da 007 e da 008 estão explicados em `CONTRATO.md`; as funções da 010 e da 011, em `PROFISSIONAIS.md`.
 
@@ -45,6 +46,12 @@ da função, o `avisos_segredo` do cofre e a chave pública em `site/js/config.j
 Limite conhecido, anterior ao pacote: apagar direto uma conta que já tem plano é recusado pelo banco, por causa do vínculo entre exercício e treino.
 Apague antes os treinos feitos e os planos da conta.
 
+## 012: só o que mudou
+
+Só acrescenta: gatilhos que anotam quais linhas mudaram (`privado.tb_mudanca`, só as chaves), a função `fn_mudancas` e uma limpeza diária das anotações com mais de 45 dias.
+O app funciona com e sem ela, e a versão anterior do app funciona com ela aplicada, então a ordem entre banco e app não importa. Não depende da 010 nem da 011.
+O que uma migração futura precisa fazer para o app ver tabela, coluna ou lista nova está em `CONTRATO.md`, "Baixar só o que mudou".
+
 ## Testes
 
 Os testes de banco rodam num bloco que termina com um erro de propósito: o erro desfaz tudo e a mensagem traz
@@ -56,12 +63,16 @@ Num Postgres vazio e descartável (precisa do `pgcrypto`):
 banco/testes/rodar_local.sh "postgresql://usuario@host:porta/banco_vazio"
 ```
 
+O `testes_mudancas_replica.sql` abre duas conexões e grava de verdade: só na réplica, nunca no banco real.
+
 O GitHub roda isso sozinho em todo pull request que mexe em `banco/` (`.github/workflows/banco.yml`).
 
 As telas de convite e de conta são testadas em `testes/navegador/convites.test.js`, com um Supabase de mentira
 (`supabase-falso.js`), junto com o `npm run test:navegador`.
 
 ## Desfazer
+
+A 012 se desfaz com `desfazer/012.sql`, sem perder registro: o app volta a baixar a conta inteira.
 
 O pacote 007 a 009 se desfaz com `desfazer/007_a_009.sql`. Ele para sem mexer em nada se houver treino, série ou medida que o banco antigo não aceita,
 e pede confirmação antes de perder qualquer dado que só exista nas tabelas novas. Quase sempre basta voltar o app para a versão anterior.
