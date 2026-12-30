@@ -79,7 +79,7 @@ function semDiario(p, n, o) {
   for (let i = 0; i < n; i++) {
     const d = dia(i), aj = T.ajusteCalorias(d); ws.push(w); if (aj) { ajustes.push({i, de: aj.atual, para: aj.sugerida, pct: i >= 28 ? (w - ws[i - 28]) / w * 25 : 0, motivo: aj.motivo}); kcalEm(d, aj.sugerida); }
     const real = T.meta('kcal', d) * (o.come || 1); if (o.anota && i % 10 < o.anota * 10) N.grava('tb_refeicao', come(d, real)); w += (real - basal(p, w) * o.ativ) / kcalPorKg;
-    if (i % (o.cada || 1) === 0) N.grava('tb_medicao', pesa(d, w + 0.4 * z() + (o.ciclo ? 0.9 * Math.sin((i + (o.seed || 7)) / 28 * 2 * Math.PI) : 0)));
+    if (i % (o.cada || 1) === 0) N.grava('tb_medicao', pesa(d, w + 0.4 * z() + (o.ciclo ? 0.9 * Math.sin((i + (o.seed || 7)) / 28 * 2 * Math.PI) : 0) + (o.agua ? o.agua(i) : 0)));
   }
   return {w, ajustes, ws, gasto: basal(p, w) * o.ativ, pede: T.meta('kcal', dia(n - 1))};
 }
@@ -99,4 +99,32 @@ test('8M1: a balança sozinha não baixa a dieta de quem não anota, nem sobe co
     if (!ciclo && come === 1) assert.equal(semDiario(PESSOAS.mantem, 112, {ativ: 1.5, cada, seed}).ajustes.length, 0, 'parado ' + onde);
   }
   conta(MANTEM_ELA); for (let i = 0; i < 60; i += 14) N.grava('tb_medicao', pesa(dia(i), 52 - i * 0.04)); assert.equal(T.gasto(dia(60)).base, 'formula', 'cinco pesagens em dois meses não bastam');
+});
+// 9M1: a balança mexe sem o corpo mudar. Quem gasta o que a fórmula diz e come o pedido não precisa de ajuste nenhum.
+const ELA58 = Object.assign({}, MANTEM_ELA, {peso_kg: 58, peso_meta_kg: 58}), ELE75 = {peso_kg: 75, peso_meta_kg: 75, altura_cm: 177, data_nascimento: '1994-05-10', sexo_biologico_id: 'masculino'};
+const AGUA = {ciclo: f => i => 1.5 * Math.sin((i + f) / 28 * 2 * Math.PI), gripe: () => i => i >= 60 && i < 70 ? -2.5 * Math.sin((i - 60) / 10 * Math.PI) : 0, creatina: () => i => i < 60 ? 1.5 : Math.max(0, 1.5 - (i - 60) * 0.1), balancaNova: () => i => i < 70 ? 1.2 : 0};
+test('9M1: água do ciclo, gripe, creatina e balança nova não viram "coma mais"', () => {
+  for (const p of [ELA58, ELE75]) for (const nome in AGUA) for (const cada of [1, 7]) for (const seed of [7, 16]) {
+    const r = semDiario(p, 130, {ativ: 1.5, cada, seed, agua: AGUA[nome](seed)}); assert.equal(r.ajustes.length, 0, [p.peso_kg, nome, 'pesa a cada ' + cada, seed].join(', ') + ': ' + r.ajustes.map(txt).join('; ')); assert.equal(T.gasto(dia(129)).base, 'formula');
+  }
+});
+test('9M1: a subida pedida pela balança é desfeita quando o peso volta, e para na fórmula', () => {
+  const historia = (peso, sobe, cada) => { conta(ELA58); const k = +T.metaLinha('kcal', INI).valor; kcalEm(dia(60), k + sobe); for (let i = 0; i < 110; i += cada) N.grava('tb_medicao', pesa(dia(i), peso(i))); return {k, a: T.ajusteCalorias(dia(110))}; };
+  for (const cada of [1, 7]) {
+    let {k, a} = historia(i => i < 60 ? 58 - i * 0.03 : 56.2 + (i - 60) * 0.07, 150, cada); assert.ok(a && a.sugerida < a.atual && a.sugerida >= k, 'voltou e passou, a cada ' + cada + ' ' + JSON.stringify(a)); assert.match(a.motivo, /O peso voltou e passou dos 58 kg/);
+    ({k, a} = historia(i => i < 60 ? 58 - i * 0.03 : 56.2 + (i - 60) * 0.03, 150, cada)); assert.equal(a, null, 'ainda voltando ' + JSON.stringify(a));
+    ({k, a} = historia(i => 58 + i * 0.03, 0, cada)); assert.equal(a, null, 'sem subida para desfazer, não baixa da fórmula');
+  }
+  const r = semDiario(Object.assign({}, ELA58), 1, {ativ: 1.5}), k = r.pede; conta(ELA58); kcalEm(dia(1), k + 200); let w = 58.6, z = sorteio(7), ultimo;
+  for (let i = 0; i < 200; i++) { const d = dia(i), a = i > 1 && T.ajusteCalorias(d); if (a) { assert.ok(a.sugerida < a.atual); kcalEm(d, a.sugerida); } ultimo = T.meta('kcal', d); w += (ultimo - basal(ELA58, w) * 1.5) / kcalPorKg; N.grava('tb_medicao', pesa(d, w + 0.4 * z())); }
+  assert.ok(ultimo <= k + 50 && w < 60.5, ultimo + ' kcal, ' + w.toFixed(1) + ' kg');
+});
+test('9M1: parado abaixo do peso saudável, quem não anota recebe mais comida', () => {
+  conta(MANTEM_ELA); const k = +T.metaLinha('kcal', INI).valor; kcalEm(dia(80), k + 350); for (let i = 0; i < 170; i++) N.grava('tb_medicao', pesa(dia(i), 52 - Math.min(i, 80) * 0.04)); const a = T.ajusteCalorias(dia(170)); assert.ok(a && a.sugerida > a.atual && a.sugerida - a.atual <= 200, JSON.stringify(a));
+});
+test('9M1: quem se pesa uma vez por semana também é avisado de que saiu do peso', () => {
+  const aviso = (cada, peso) => { conta(ELA58); for (let i = 0; i < 71; i += cada) N.grava('tb_medicao', pesa(dia(i), peso(i))); return T.alertas(dia(70)).find(a => /do que você quer manter/.test(a.titulo)); };
+  let a = aviso(7, i => 58 + i * 0.05); assert.match(a.titulo, /acima do que/); assert.match(a.texto, /média das últimas pesagens está em 61,2 kg/); assert.match(aviso(1, i => 58 + i * 0.05).texto, /média dos últimos 7 dias/);
+  assert.equal(aviso(7, i => i === 70 ? 61 : 58), undefined, 'uma pesagem alta sozinha não avisa'); assert.match(aviso(7, i => 58 - i * 0.05).titulo, /abaixo do que/);
+  N.linhas('tb_fase').slice().forEach(l => N.apaga('tb_fase', l)); assert.equal(T.peso(dia(70)).fase || null, null); assert.ok(Array.isArray(T.alertas(dia(70))), 'conta com pesagens e sem meta de peso'); assert.doesNotThrow(() => [T.gasto(dia(70)), T.ajusteCalorias(dia(70))]);
 });

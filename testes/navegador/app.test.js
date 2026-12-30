@@ -4,6 +4,7 @@
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
 const {iniciar} = require('./servidor');
+const {PRIMEIRO, monta} = require('./conta');
 
 const ABAS = ['hoje', 'treino', 'corpo', 'dieta', 'evolucao', 'plano'];
 let srv, nav;
@@ -28,10 +29,9 @@ const semTransbordo = pag => pag.evaluate(() => document.documentElement.scrollW
 
 test('primeiro acesso: cadastro, todas as abas, registro de peso e dados guardados', async () => {
   const {ctx, pag, erros, fora} = await abre(true);
-  await pag.waitForSelector('form[data-form="inicio"]');
+  await pag.waitForSelector(PRIMEIRO);
   assert.equal(await pag.locator('#tabs').isHidden(), true, 'sem cadastro não há abas');
-  await pag.fill('#i-peso', '82.5'); await pag.fill('#i-meta', '76'); await pag.fill('#i-altura', '178'); await pag.fill('#i-nasc', '1995-06-15');
-  await pag.locator('form[data-form="inicio"] button').first().click();
+  await monta(pag, {peso_kg: 82.5, peso_meta_kg: 76, altura_cm: 178, data_nascimento: '1995-06-15'});
   await pag.waitForSelector('#tabs:not([hidden])');
 
   for (const aba of ABAS) {
@@ -49,7 +49,7 @@ test('primeiro acesso: cadastro, todas as abas, registro de peso e dados guardad
   await pag.waitForTimeout(1200);                              // o cache local grava com um pequeno atraso
   await pag.reload();
   await pag.waitForSelector('#tabs:not([hidden])');
-  assert.equal(await pag.locator('form[data-form="inicio"]').count(), 0, 'depois de recarregar o cadastro não volta');
+  assert.equal(await pag.locator(PRIMEIRO).count(), 0, 'depois de recarregar o cadastro não volta');
   assert.deepEqual(erros, [], 'erros no console');
   assert.deepEqual(fora, [], 'pedidos para fora no modo demonstração');
   await ctx.close();
@@ -67,9 +67,8 @@ test('sem login: a tela de entrada aparece e nada quebra com o banco fora do ar'
 
 test('tela grande (1920 x 1080): o app abre e as abas respondem', async () => {
   const {ctx, pag, erros} = await abre(true, {width: 1920, height: 1080});
-  await pag.waitForSelector('form[data-form="inicio"]');
-  await pag.fill('#i-peso', '70'); await pag.fill('#i-meta', '70'); await pag.fill('#i-altura', '170'); await pag.fill('#i-nasc', '1990-01-01');
-  await pag.locator('form[data-form="inicio"] button').first().click();
+  await pag.waitForSelector(PRIMEIRO);
+  await monta(pag, {peso_kg: 70, peso_meta_kg: 70, altura_cm: 170, data_nascimento: '1990-01-01'});
   await pag.waitForSelector('#tabs:not([hidden])');
   for (const aba of ABAS) { await pag.click('#tabs a[href="#' + aba + '"]'); await pag.waitForFunction(a => location.hash === '#' + a, aba); assert.ok(await semTransbordo(pag), aba); }
   assert.deepEqual(erros, []);

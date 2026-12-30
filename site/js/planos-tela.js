@@ -28,16 +28,34 @@
   const treinos = () => T.treinos().map((t, i) => `<section class="card pl t-${app().corDe(t)}"><h3><i></i>${esc(t.nome)}</h3><p class="nota">${esc(t.foco || '')}</p><div class="rolagem"><table class="tab"><tbody>${linhasEx(T.prescricao(t.treino_id))}</tbody></table></div><div class="acoes">${b('dup-treino', 'Duplicar', {sm: 1, at: `data-ti="${i}" aria-label="Duplicar ${esc(t.nome)}"`, off: T.treinos().length >= PL.LIM.treinos})}${b('enviar', 'Enviar', {sm: 1, at: `data-ti="${i}" aria-label="Enviar ${esc(t.nome)}"`})}</div></section>`).join('');
 
   // ---------- programas prontos ----------
-  const ORDEM = Object.keys(NIVEL);
-  const filtra = f => PL.programas().filter(p => (!f.nivel || p.nivel === f.nivel) && (!f.dias || p.dias === +f.dias) && (!f.equip || p.equip === f.equip)).sort((x, y) => ORDEM.indexOf(x.nivel) - ORDEM.indexOf(y.nivel) || x.dias - y.dias);
+  // Primeiro o objetivo, depois os programas dele. f.obj: vazio = escolher o objetivo, 'todos' = lista inteira.
+  const ORDEM = Object.keys(NIVEL), CAPA = {hipertrofia: 'supino-reto-com-barra', emagrecimento: 'agachamento-goblet-com-halter', forca: 'levantamento-terra-com-barra', saude: 'caminhada-ao-ar-livre', luta: 'boxe-sombra', corrida: 'corrida-leve', condicionamento: 'polichinelo', esporte: 'salto-em-distancia', longevidade: 'sentar-e-levantar-da-cadeira'};
+  const alvo = f => f.obj && f.obj !== 'todos' ? f.obj : '', serve = (p, o) => !o || p.objetivo === o || p.tambem.includes(o);
+  const filtra = f => PL.programas().filter(p => serve(p, alvo(f)) && (!f.nivel || p.nivel === f.nivel) && (!f.dias || p.dias === +f.dias) && (!f.equip || p.equip === f.equip)).sort((x, y) => ORDEM.indexOf(x.nivel) - ORDEM.indexOf(y.nivel) || x.dias - y.dias);
+  const capa = o => { const it = g.CAT.por(CAPA[o]); return it && g.DES.existe(it.desenho) ? g.DES.svg(it.desenho, {equip: it.equip, fase: 1, rotulo: ''}) : ''; };
+  const linhaProg = (p, porque) => `<div class="pt-l"><button type="button" class="pt-a" data-pt="programa" data-id="${esc(p.id)}"><b>${esc(p.nome)}</b><span>${esc(p.para)}</span><span class="nota">${[NIVEL[p.nivel], quantos(p.dias, 'dia', 'dias'), 'até ' + p.minutos + ' min', EQUIP[p.equip], p.modalidade].filter(Boolean).map(esc).join(' · ')}</span>${porque ? `<span class="nota pt-pq">${esc(porque)}</span>` : ''}</button></div>`;
   function listaProgs(f) {
-    const xs = filtra(f); if (!xs.length) return `<p class="nota" role="status">Nenhum programa com esses três filtros. Tire um deles.</p><div class="acoes">${b('limpa', 'Limpar filtros', {sm: 1})}</div>`;
-    return `<p class="nota" role="status">${quantos(xs.length, 'programa', 'programas')}</p><div>${xs.map(p => `<div class="pt-l"><button type="button" class="pt-a" data-pt="programa" data-id="${esc(p.id)}"><b>${esc(p.nome)}</b><span class="nota">${quantos(p.dias, 'dia', 'dias')} · até ${p.minutos} min · ${NIVEL[p.nivel]} · ${EQUIP[p.equip]}</span></button></div>`).join('')}</div>`;
+    const xs = filtra(f), o = alvo(f); if (!xs.length) return `<p class="nota" role="status">Nenhum programa com esses filtros. Tire um deles.</p><div class="acoes">${b('limpa', 'Limpar filtros', {sm: 1})}</div>`;
+    const feitos = o ? xs.filter(p => p.objetivo === o) : xs, outros = o ? xs.filter(p => p.objetivo !== o) : [];
+    return `<p class="nota" role="status">${quantos(xs.length, 'programa', 'programas')}${f.nivel || f.dias || f.equip ? ' ' + b('limpa', 'Limpar filtros', {sm: 1}) : ''}</p><div>${feitos.map(p => linhaProg(p)).join('')}</div>${outros.length ? `<h3 class="rot pt-pasta">Também servem</h3><div>${outros.map(p => linhaProg(p)).join('')}</div>` : ''}`;
   }
+  // Só aparece para quem já respondeu nível ou dias em Montar por objetivo.
+  function combina(o) {
+    const r = N.tem('tb_preferencia_programa') && N.pref('tb_preferencia_programa'); if (!o || !r || !(r.nivel || r.dias_semana)) return '';
+    const x = g.PRG.recomenda({objetivo: o, nivel: r.nivel, dias_semana: r.dias_semana, minutos_treino: r.minutos_treino, equipamentos: r.equipamentos}, 1)[0]; if (!x || !serve(x.programa, o)) return '';
+    return `<section class="card" id="pt-combina"><h2>O que mais combina com você</h2>${linhaProg(x.programa, x.combina.concat(x.difere).join('. ') + '.')}</section>`;
+  }
+  const objetivos = () => `<div class="col pt">${topo('Programas prontos', 'fecha')}<section class="card"><h2>Qual é o seu objetivo?</h2><div>${g.PRG.OBJETIVOS.map(o => `<div class="pt-l"><button type="button" class="pt-a pt-o" data-pt="objetivo" data-id="${o.id}"><span class="ex-mini" aria-hidden="true">${capa(o.id)}</span><span class="pt-ot"><b>${esc(o.nome)}</b><span class="nota">${esc(o.frase)}</span></span></button></div>`).join('')}</div><div class="acoes">${b('objetivo', `Ver todos os ${PL.programas().length} programas`, {at: 'data-id="todos"'})}</div></section></div>`;
   function programas(p) {
-    const f = p.f, dias = Array.from(new Set(PL.programas().map(x => x.dias))).sort(), sel = (c, rot, xs) => `<label class="campo" for="pt-f-${c}"><span>${rot}</span><select id="pt-f-${c}" data-ptf="${c}">${opts([['', 'Todos']].concat(xs), f[c] || '')}</select></label>`;
-    return `<div class="col pt">${topo('Programas prontos', 'fecha')}<section class="card"><div class="pt-fs">${sel('nivel', 'Nível', Object.entries(NIVEL))}${sel('dias', 'Dias', dias.map(x => [x, quantos(x, 'dia', 'dias')]))}${sel('equip', 'Onde', Object.entries(EQUIP))}</div><div id="pt-lista">${listaProgs(f)}</div></section></div>`;
+    const f = p.f, o = g.PRG.objetivo(alvo(f)); if (!f.obj) return objetivos();
+    const daqui = PL.programas().filter(x => serve(x, alvo(f))), dias = Array.from(new Set(daqui.map(x => x.dias))).sort(), so = (c, xs) => xs.filter(x => daqui.some(y => y[c] === x[0])), sel = (c, rot, xs) => `<label class="campo" for="pt-f-${c}"><span>${rot}</span><select id="pt-f-${c}" data-ptf="${c}">${opts([['', 'Todos']].concat(xs), f[c] || '')}</select></label>`;
+    return `<div class="col pt">${topo(o ? o.nome : 'Todos os programas', 'objetivos')}${o ? `<p>${esc(o.frase)}</p>` : ''}${combina(alvo(f))}<section class="card"><div class="pt-fs">${sel('nivel', 'Nível', so('nivel', Object.entries(NIVEL)))}${sel('dias', 'Dias', dias.map(x => [x, quantos(x, 'dia', 'dias')]))}${sel('equip', 'Onde', so('equip', Object.entries(EQUIP)))}</div><div id="pt-lista">${listaProgs(f)}</div></section></div>`;
   }
+  // O que a pessoa precisa saber para seguir o programa sozinha: semana, material, como avançar, cardio, cuidado e de onde veio.
+  const semana = c => { const ds = new Set([].concat.apply([], c.treinos.map(t => t.dias || []))); return `<ol class="pt-sem" aria-label="Dias de treino na semana">${[1, 2, 3, 4, 5, 6, 0].map(x => `<li${ds.has(x) ? ' class="tem"' : ''} aria-label="${U.DIAS[x]}: ${ds.has(x) ? 'treino' : 'descanso'}">${U.DIAS3[x]}</li>`).join('')}</ol>`; };
+  const material = p => { const xs = p.equipamentos.map(e => (N.por('tb_tipo_equipamento', e) || {}).nome).filter(Boolean); return p.equip === 'academia' ? '' : `<p class="nota">Material: ${xs.length ? esc(xs.join(', ').toLowerCase()) : p.precisa ? esc(p.precisa) : 'nenhum equipamento'}.</p>`; };
+  const seguir = p => `<section class="card" id="pt-seguir"><h2>Como seguir</h2><dl class="pt-seg"><dt>Para avançar</dt><dd>${esc(p.progressao)}</dd>${g.PRG.avancos(p.conteudo).map(a => `<dt>${esc(a.nome)}</dt><dd>${esc(a.passos.join(', '))}. Sobe a cada ${a.vezes === 1 ? 'treino completo' : a.vezes + ' treinos completos'}.</dd>`).join('')}<dt>Cardio</dt><dd>${esc(p.cardio)}</dd></dl>
+      <details class="dica"><summary>De onde veio este programa</summary><p>Montado a partir das referências abaixo. Não foi revisado por um profissional de educação física: na dúvida, mostre a um antes de começar.</p><ul class="pt-fontes">${p.fontes.map(x => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.nome)}</a></li>`).join('')}</ul></details></section>`;
 
   // ---------- prévia: a mesma para programa, plano guardado e arquivo ----------
   function previa(p) {
@@ -46,10 +64,10 @@
       ? (uso ? '<span class="pill good">em uso</span>' : b('usar', 'Usar este plano', {pri: 1, at: `data-id="${esc(p.gid)}"`})) + b('ajustar', 'Editar') + b('duplicar', 'Duplicar') + b('enviar-este', 'Enviar') + b('excluir', p.certeza ? 'Toque de novo para excluir' : 'Excluir', {perigo: 1})
       : (um ? b('somar', 'Somar ao meu plano', {pri: 1}) : '') + b('usar-este', 'Usar este plano', {pri: !um}) + b('ajustar', 'Ajustar antes') + (guarda ? b('guardar-este', 'Guardar para depois') : '');
     const pastas = Array.from(new Set(PL.guardados().map(x => x.pasta).filter(Boolean)));
-    return `<div class="col pt">${topo(c.nome, p.volta || 'fecha')}<section class="card">${p.origem === 'arquivo' ? '<p class="eyebrow">Arquivo recebido</p>' : ''}${prog ? `<p>${esc(prog.descricao)}</p><p class="nota">${NIVEL[prog.nivel]} · ${EQUIP[prog.equip]}</p>` : ''}<p class="nota">${resumo(c)}</p>
+    return `<div class="col pt">${topo(c.nome, p.volta || 'fecha')}<section class="card">${p.origem === 'arquivo' ? '<p class="eyebrow">Arquivo recebido</p>' : ''}${prog ? `<p><b>${esc(prog.para)}</b></p><p>${esc(prog.descricao)}</p><p class="nota">${[NIVEL[prog.nivel], EQUIP[prog.equip], prog.modalidade].filter(Boolean).map(esc).join(' · ')}</p>` : ''}<p class="nota">${resumo(c)}</p>${prog ? semana(c) + material(prog) + (prog.cuidado ? `<p class="av">${esc(prog.cuidado)}</p>` : '') : ''}
       ${p.proprios && p.proprios.length ? `<p class="av">${p.proprios.length === 1 ? 'Um exercício foi criado por quem enviou e entra' : p.proprios.length + ' exercícios foram criados por quem enviou e entram'} na sua lista se você ficar com o treino: ${esc(p.proprios.join(', '))}.</p>` : ''}
       <div class="acoes">${acoes}</div>${p.origem === 'guardado' && uso ? '<p class="nota">Excluir tira o plano desta lista. Ele continua em uso.</p>' : p.origem === 'guardado' ? '' : `<p class="nota">${guarda ? 'Ao usar, o plano de agora vai para Planos guardados, e o histórico e as cargas continuam.' : 'Ao usar, este plano toma o lugar do atual. O histórico e as cargas continuam.'}</p>`}
-      ${r ? `<label class="campo" for="pt-pasta"><span>Pasta</span><input id="pt-pasta" type="text" maxlength="40" autocomplete="off" list="pt-pastas" data-ptf="pasta" value="${esc(r.pasta || '')}" placeholder="Ex.: Férias, Casa, Força"></label><datalist id="pt-pastas">${pastas.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}</section>
+      ${r ? `<label class="campo" for="pt-pasta"><span>Pasta</span><input id="pt-pasta" type="text" maxlength="40" autocomplete="off" list="pt-pastas" data-ptf="pasta" value="${esc(r.pasta || '')}" placeholder="Ex.: Férias, Casa, Força"></label><datalist id="pt-pastas">${pastas.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}</section>${prog ? seguir(prog) : ''}
       ${c.treinos.map(t => `<section class="card pl"><h3>${esc(t.nome)}</h3><p class="nota">${[t.foco, (t.dias || []).map(x => U.DIAS3[x]).join(', ')].filter(Boolean).map(esc).join(' · ')}</p><div class="rolagem"><table class="tab"><tbody>${linhasEx(t.ex)}</tbody></table></div></section>`).join('')}</div>`;
   }
   const tela = () => { const p = ui().pt; if (p.gid) { const r = N.por('tb_plano_guardado', p.gid); if (r) p.conteudo = r.conteudo; } return p.tela === 'programas' ? programas(p) : previa(p); };
@@ -79,9 +97,11 @@
     const a = el.dataset.pt, u = ui(), p = u.pt, id = el.dataset.id; if (a !== 'arquivo') u.ptErro = null; if (p && a !== 'excluir') p.certeza = false;
     switch (a) {
       case 'fecha': u.pt = null; return pinta(true);
-      case 'programas': u.pt = {tela: 'programas', f: u.ptF = u.ptF || {}}; return pinta(true);
-      case 'limpa': p.f = u.ptF = {}; return pinta();
-      case 'programa': { const x = PL.programa(id); u.pt = {tela: 'previa', origem: 'programa', id, conteudo: x.conteudo, volta: 'programas'}; return pinta(true); }
+      case 'programas': { const y = p && u.ptY; u.pt = {tela: 'programas', f: u.ptF = p && u.ptF || {}}; pinta(true); if (y) app().main.scrollTop = y; return; }      // da prévia volta para a mesma lista, no mesmo ponto; do plano começa pelo objetivo
+      case 'objetivo': p.f = u.ptF = {obj: id}; return pinta(true);
+      case 'objetivos': p.f = u.ptF = {}; return pinta(true);
+      case 'limpa': p.f = u.ptF = {obj: p.f.obj}; return pinta();
+      case 'programa': { u.ptY = app().main.scrollTop; const x = PL.programa(id); u.pt = {tela: 'previa', origem: 'programa', id, conteudo: x.conteudo, volta: 'programas'}; return pinta(true); }
       case 'ver': u.pt = {tela: 'previa', origem: 'guardado', gid: id}; return pinta(true);
       case 'usar': return trocou(PL.usar(id));
       case 'usar-este': return trocou(PL.usaConteudo(p.conteudo));
@@ -107,5 +127,7 @@
     d.addEventListener('click', ev => { const el = ev.target.closest('[data-pt]'); if (el && !el.disabled) try { acao(el); } catch (e) { toast(e.message); } });
     d.addEventListener('change', campo);
   }
-  g.PT = {cartao, treinos, tela, botaoSessao, envia, recebe};
+  // Abre a prévia de um programa de qualquer tela. volta: 'programas' ou 'fecha' (padrão).
+  function abre(id, volta) { const x = PL.programa(id), A = app(); if (!x) return; ui().pt = {tela: 'previa', origem: 'programa', id, conteudo: x.conteudo, volta: volta || 'fecha', f: ui().ptF || {}}; if (A.E.tab !== 'plano') location.hash = 'plano'; else pinta(true); }
+  g.PT = {cartao, treinos, tela, botaoSessao, envia, recebe, abre};
 })(typeof window !== 'undefined' ? window : globalThis);
