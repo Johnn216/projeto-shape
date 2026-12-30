@@ -161,3 +161,10 @@ test('veredito: força subindo e peso no ritmo contam na frase', () => {
   Array.from({length: 8}, (_, i) => sessao(g, U.addDias(fim, -7 * i - 1), te, n(3, [60 - 2 * i, 8, 2]))); Array.from({length: 14}, (_, i) => N.grava('tb_medicao', {medicao_id: U.uuid(), indicador_id: 'peso_kg', data_medicao: U.addDias(fim, -i), valor: 85 + i * 0.09}));
   const v = T.veredito(U.addDias(SEG, -7), H); assert.deepEqual([v.forca, v.peso], [1, 1]); assert.match(v.texto, /força subindo em 1 de 1 exercícios e peso no ritmo da fase/);
 });
+test('quem ficou mais de uma semana sem treinar é chamado de volta, sem conta do que faltou', () => {
+  const {te} = nova({}); assert.equal(T.parado(H), null); assert.equal(T.sumiu(H), false);
+  sessao(g, dias(-7), te, [[40, 8, 2]]); assert.equal(T.parado(H), 7); assert.equal(T.sumiu(H), false);
+  const {te: t2} = nova({}); sessao(g, dias(-12), t2, [[40, 8, 2]]); assert.equal(T.parado(H), 12); assert.equal(T.sumiu(H), true);
+  assert.match(T.fecharSemana(H).frases[0], /Comece por um treino curto/); assert.ok(!T.alertas(H).some(a => ['aderencia_treino', 'cardio_baixo', 'volume_baixo', 'pesagens_insuficientes'].includes(a.regra)));
+  sessao(g, H, t2, [[40, 8, 2]]); assert.equal(T.sumiu(H), false); assert.doesNotMatch(T.fecharSemana(H).frases[0], /treino curto/);
+});
