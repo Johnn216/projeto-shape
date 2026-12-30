@@ -41,6 +41,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `guiado.js`: treino guiado sem as mãos e cronômetro de rounds, com sino e voz do aparelho
 - `corpo.js`: tela Corpo
 - `dados.js`: planilhas e importação do Strong e do Hevy
+- `semana.js`: cardio, luta e esporte com esforço, perna poupada depois de um dia forte e pausa (`SM`)
 - `historico.js`: lista de treinos, calendário e relatórios
 - `evolucao.js`: resposta "você está avançando?" e, em seções, mapa do corpo, treinos por semana, gráfico de cada exercício, força e check-in
 - `pwa.js`: instalação, versão nova e uso sem internet

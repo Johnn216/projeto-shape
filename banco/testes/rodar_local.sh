@@ -122,3 +122,25 @@ for t in profissionais area_do_aluno trabalho_em_conjunto modelos; do saida=$(ps
 # A 012 fica no fim, para a bancada já ter o banco completo.
 roda "$1" -1 -f migracoes/012_mudancas.sql
 echo "ok     a 012 entra de novo"
+
+# Semana única e pausa (018), em cima da 012: os testes passam, os dos lembretes e os da 012 continuam passando, e o desfazer avisa antes de perder dado e volta ao mesmo ponto.
+# Os gatilhos da 012 têm o mesmo nome em todas as tabelas: aqui eles entram em ordem de texto, senão a impressão digital muda sozinha.
+retrato18() { psql "$1" -At -f testes/impressao.sql | grep -v "^gatilhos"; psql "$1" -At -c "select pg_get_triggerdef(oid) from pg_trigger where not tgisinternal order by 1" -c "select pg_get_functiondef('privado.fn_avisos_devidos(timestamptz)'::regprocedure)" -c "select tabela from privado.tb_mudanca_tabela order by 1"; }
+retrato18 "$1" > "$tmp/antes18"
+roda "$1" -1 -f migracoes/018_semana_unica_e_pausa.sql
+saida=""
+for t in semana_e_pausa avisos mudancas treino; do saida="$saida
+$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)"; done
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+[ "$(echo "$saida" | grep -c "RESULTADO:")" = "4" ]
+! echo "$saida" | grep -q "^FALHA"
+roda "$1" -c "insert into privado.tb_convite (email) values ('teste.018@exemplo.invalid')" \
+  -c "insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at) values ('00000000-0000-0000-0000-0000000000a8', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'teste.018@exemplo.invalid', 'x', now(), now())" \
+  -c "insert into public.tb_pausa (usuario_id, motivo, data_inicio, data_volta) values ('00000000-0000-0000-0000-0000000000a8', 'viagem', '2027-01-04', '2027-01-11')"
+if psql "$1" -v ON_ERROR_STOP=1 -q -f desfazer/018_semana_unica_e_pausa.sql > "$tmp/s18" 2>&1; then echo "FALHA desfez a 018 sem avisar"; exit 1; fi
+grep -q "Pausas: 1" "$tmp/s18" && echo "ok     desfazer a 018 para enquanto houver pausa anotada"
+roda "$1" -c "set shape.perder_dados = 'sim'" -f desfazer/018_semana_unica_e_pausa.sql
+roda "$1" -c "delete from auth.users where id = '00000000-0000-0000-0000-0000000000a8'"
+retrato18 "$1" | diff "$tmp/antes18" - && echo "ok     desfazer a 018 volta ao mesmo ponto"
+roda "$1" -1 -f migracoes/018_semana_unica_e_pausa.sql
+echo "ok     a 018 entra de novo depois de desfeita"

@@ -237,6 +237,7 @@
   }
   function cartaoAderencia(h) {
     const ad = T.aderencia(h), barra = x => `<div class="barra ${x.pct >= 1 ? 'good' : ''}"><i style="width:${Math.max(0, Math.min(100, x.pct * 100)).toFixed(0)}%"></i></div>`;
+    if (ad.nota == null) return '<section class="card"><div class="cab"><h2>Aderência</h2><span class="nota">últimos 7 dias</span></div><p class="nota">Você esteve em pausa nestes 7 dias: sem nota e sem cobrança.</p></section>';
     return `<section class="card"><div class="cab"><h2>Aderência</h2><span class="nota">últimos 7 dias</span></div><div class="val"><span class="big">${ad.nota}</span><span class="un">de 100</span></div>${ad.partes.map(x => `<div class="mus"><div class="cab"><span>${esc(x.nome)}</span><span class="num">${num(x.valor, 0)} de ${num(x.alvo, 0)} <span class="nota">· vale ${x.peso}</span></span></div>${barra(x)}</div>`).join('')}</section>`;
   }
   // Aviso que pede uma decisão fica à vista, embaixo da resposta. Os outros ficam na seção.
@@ -257,17 +258,20 @@
   // ---------- a resposta: você está avançando? ----------
   // Quem julga é o veredito do Treinador, aqui contado nos 7 dias que terminam hoje: força, treinos e peso saem das mesmas contas dos avisos, das classes e do Corpo.
   function resposta(h) {
-    h = h || hoje(); const v = T.veredito(addDias(h, -6)), p = T.peso(h), cs = CL.classes(h), maiusc = t => t.charAt(0).toUpperCase() + t.slice(1), kgSem = p && p.ritmoKg != null ? Math.round(p.ritmoKg * 10) / 10 || 0 : null;
+    h = h || hoje(); const v = T.veredito(addDias(h, -6)), p = T.peso(h), cs = CL.classes(h), maiusc = t => t.charAt(0).toUpperCase() + t.slice(1), pz = T.pausa(h), parou = T.diasDePausa(addDias(h, -6), h) > 0, kgSem = p && p.ritmoKg != null ? Math.round(p.ritmoKg * 10) / 10 || 0 : null;
     const numeros = [
-      {id: 'treinos', valor: v ? v.feitos + (v.meta ? ' de ' + num(v.meta, 0) : '') : '0', rotulo: v && v.feitos === 1 && !v.meta ? 'treino em 7 dias' : 'treinos em 7 dias'},
+      {id: 'treinos', valor: v ? v.feitos + (v.meta && !parou ? ' de ' + num(v.meta, 0) : '') : '0', rotulo: v && v.feitos === 1 && !v.meta ? 'treino em 7 dias' : 'treinos em 7 dias'},
       {id: 'classes', valor: v && v.exercicios ? v.subindo + ' de ' + v.exercicios : '–', rotulo: 'exercícios subindo'},
       {id: 'peso', valor: kgSem != null ? (kgSem > 0 ? '+' : kgSem < 0 ? '−' : '') + num(Math.abs(kgSem), 1) + ' kg' : p ? num(p.atual, 1) + ' kg' : '–', rotulo: kgSem != null ? 'peso por semana' : p ? 'peso médio' : 'sem pesagem'}];
+    // Em pausa, ou nos dias logo depois dela sem treino, não há o que julgar nem cobrar.
+    if (pz) return {tom: '', titulo: 'Em pausa', texto: 'A comparação espera você voltar, em ' + U.fmtData(pz.data_volta) + '.', numeros};
+    if (parou && v && v.nivel === 'sem_treino') return {tom: '', titulo: 'De volta da pausa', texto: 'Depois dos próximos treinos, a resposta volta a aparecer aqui.', numeros};
     if (!v) return {tom: '', titulo: 'Ainda não dá para saber', texto: 'Com ' + CL.R.minTendencia + ' treinos do mesmo exercício, em 2 semanas ou mais, a resposta aparece aqui.', numeros};
     const f = v.forca, w = v.peso, parados = cs.filter(c => c.classe === 'parado').length, faltam = v.meta - v.feitos;
     const [tom, titulo] = v.nivel === 'sem_treino' ? ['warn', 'Nenhum treino em 7 dias'] : f > 0 ? (w < 0 ? ['warn', 'Na força, sim. No peso, não'] : ['good', 'Sim, você está avançando'])
       : f < 0 ? ['bad', w > 0 ? 'No peso, sim. Na força, não' : 'Não, a força está caindo'] : f === 0 ? (w > 0 ? ['good', 'No peso, sim. A força está estável'] : w < 0 ? ['warn', 'Ainda não'] : ['', 'Está estável por enquanto'])
       : w > 0 ? ['good', 'No peso, sim'] : w < 0 ? ['warn', 'No peso, ainda não'] : ['', 'Cedo para dizer'];
-    const texto = [v.nivel === 'sem_treino' ? 'O próximo treino do plano é o passo para voltar a avançar.' : v.treinos < 0 ? (faltam === 1 ? 'Faltou 1 treino' : 'Faltaram ' + num(faltam, 0) + ' treinos') + ' para a meta da semana.' : '',
+    const texto = [v.nivel === 'sem_treino' ? 'O próximo treino do plano é o passo para voltar a avançar.' : v.treinos < 0 && !parou ? (faltam === 1 ? 'Faltou 1 treino' : 'Faltaram ' + num(faltam, 0) + ' treinos') + ' para a meta da semana.' : '',
       f === 0 && v.subindo > v.caindo && v.subindo * 3 >= v.exercicios ? 'Há exercícios subindo, mas o conjunto ainda não passou das semanas anteriores.' : '', f < 0 ? 'Caiu em ' + v.caindo + ' de ' + v.exercicios + ' exercícios.' : '',
       parados ? (parados === 1 ? '1 exercício parou' : parados + ' exercícios pararam') + ' de subir.' : '', v.pesoTexto ? maiusc(v.pesoTexto) + '.' : '', v.falta.length ? 'Ainda não sei ' + v.falta.join(' nem ') + '.' : ''].filter(Boolean).join(' ');
     return {tom, titulo, texto, numeros};
@@ -292,7 +296,7 @@
     const h = hoje(), al = T.alertas(h), decidir = al.filter(a => a.acao), outros = al.filter(a => !a.acao), cs = CL.classes(h), niv = CL.niveis(h).filter(n => n.resultado), ck = N.linhas('tb_checkin_semanal').some(c => c.data_inicio_semana === segundaDe(h));
     return `${A().faixa()}<div class="col grade"><div class="coluna">${cartaoResposta(h)}${decidir.map(A().cartaoAlerta).join('')}
       ${grupo([outros.length && secao('avisos', 'Avisos do treinador', outros[0].titulo + (outros.length > 1 ? ' e mais ' + (outros.length - 1) : ''), () => avisosHtml(outros))])}
-      ${grupo([secao('musculos', 'Músculos treinados', resumoMusculos(h), () => cartaoMusculos(h)), secao('treinos', 'Treinos por semana', resumoTreinos(h), () => cartaoTreinos(h)), secao('aderencia', 'Aderência', T.aderencia(h).nota + ' de 100 nos últimos 7 dias', () => cartaoAderencia(h))])}</div>
+      ${grupo([secao('musculos', 'Músculos treinados', resumoMusculos(h), () => cartaoMusculos(h)), secao('treinos', 'Treinos por semana', resumoTreinos(h), () => cartaoTreinos(h)), secao('aderencia', 'Aderência', (nota => nota == null ? 'Sem nota: 7 dias em pausa' : nota + ' de 100 nos últimos 7 dias')(T.aderencia(h).nota), () => cartaoAderencia(h))])}</div>
       <div class="coluna">${grupo([secao('exercicio', 'Progressão por exercício', 'Gráfico de força, carga e repetições', () => cartaoExercicio(h)), cs.length && secao('classes', 'Quem avança e quem parou', resumoClasses(cs), () => CL.cartaoClasses(h)),
         secao('niveis', 'Nível de força', niv.length ? niv.map(n => n.nome + ': ' + n.resultado.nome.toLowerCase()).join(' · ') : 'Agachamento, supino e terra', () => CL.cartaoNiveis(h)), exercicios().length && secao('recordes', 'Recordes', 'A melhor marca de cada exercício', () => CL.cartaoRecordes(h))])}
       ${grupo([secao('checkin', 'Check-in da semana', ck ? 'Feito nesta semana' : 'Falta o desta semana', () => cartaoCheckin(h)), secao('relatorio', 'Relatório', 'Texto dos últimos 14 dias, para copiar', cartaoRelatorio)])}</div></div>`;

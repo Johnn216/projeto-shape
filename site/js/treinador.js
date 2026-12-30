@@ -12,6 +12,8 @@
     retorno: [[180, 40], [84, 30], [42, 20], [21, 10]], diasSumiu: 7, sobraDeload: 3, adiaMax: 4, sobraCiclo: 1, sobraCicloMax: 4, sobraAberta: 4,
     // depois da pausa: até tantos % por treino, sem passar da metade do que falta, por no máximo tantos dias
     retomada: {pct: 10, dias: 56}, passoLastro: 2.5, saltoGrande: 10, repsTeto: 30, imcMinimo: 18.5,
+    // Atividade fora da musculação. forte = esforço 7 ou mais por 30 min, ou minutos x esforço de 360 para cima (60 min no 6); só as que cansam a perna mexem no treino de perna. sequencia: minutos para a semana contar.
+    ativ: {perna: ['corrida', 'luta_em_pe', 'luta_de_chao', 'futebol', 'quadra', 'escada', 'bike', 'eliptico'], esforco: 7, min: 30, pontos: 360, sequencia: 20, semanas: 4, minSemanas: 3, acima: 1.3, abaixo: 0.7}, musculosPerna: ['quadriceps', 'posterior', 'gluteos', 'panturrilhas'],
     causa: {dias: 28, treinoPct: 75, sonoH: 7, minSono: 8, pesoPct: 0.25}, proximaFolga: 1,
     aquecimento: [[0.5, 8], [0.7, 4], [0.85, 2]], pesosAderencia: {treinos: 35, proteina: 20, calorias: 20, cardio: 15, pesagens: 10},
     afeta: {tendao_aquiles_esquerdo: {pular: ['panturrilhas'], reduzir: ['quadriceps']}, tendao_aquiles_direito: {pular: ['panturrilhas'], reduzir: ['quadriceps']},
@@ -68,7 +70,7 @@
   const nutricao = data => { const r = refeicoes(data); return {n: r.length, kcal: soma(r.map(x => +x.kcal || 0)), prot: soma(r.map(x => +x.proteina_g || 0)), carb: soma(r.map(x => +x.carboidrato_g || 0)), gord: soma(r.map(x => +x.gordura_g || 0))}; };
   // Minutos de fôlego dentro dos treinos de um dia: [{tipos, min}]. Vale o tempo das séries feitas; na corrida com pausas andando, a caminhada entre os trotes também é exercício.
   // tipos = os de tb_cardio que podem ser a mesma atividade anotada à mão; null = qualquer um ("use o que tiver").
-  const TIPOS_CARDIO = [[/^corrida-com-pausas/, ['corrida', 'caminhada']], [/^(corrida|tiros-de-corrida|tiros-na-subida)/, ['corrida']], [/^caminhada/, ['caminhada']], [/^bicicleta/, ['bike']], [/^eliptico/, ['eliptico']], [/^escada/, ['escada']], [/^(cardio-leve|tiros-no-cardio)$/, null]];
+  const TIPOS_CARDIO = [[/^corrida-com-pausas/, ['corrida', 'caminhada']], [/^(corrida|tiros-de-corrida|tiros-na-subida)/, ['corrida']], [/^caminhada/, ['caminhada']], [/^bicicleta/, ['bike']], [/^eliptico/, ['eliptico']], [/^escada/, ['escada']], [/^(boxe-sombra|saco-de-pancada)/, ['luta_em_pe']], [/^rounds-de-luta/, ['luta_em_pe', 'luta_de_chao']], [/^(cardio-leve|tiros-no-cardio)$/, null]];
   function cardioDoTreino(data) {
     if (!g.CAT) return []; const out = [];
     sessoesDoDia(data).forEach(s => exDaSessao(s.sessao_id).forEach(se => { if (!g.CAT.folego(se.exercicio_id)) return; const xs = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && x.tempo_segundos > 0); if (!xs.length) return;
@@ -78,11 +80,47 @@
   }
   // Minutos de cardio: o anotado à mão mais o feito nos treinos. A mesma atividade nos dois lugares, no mesmo dia, conta uma vez: vale a maior.
   function cardioMin(de, ate) {
-    const dias = {}, dia = d => dias[d] = dias[d] || []; N.linhas('tb_cardio').forEach(c => { if (c.data_cardio >= de && c.data_cardio <= ate) dia(c.data_cardio).push({tipo: c.tipo_cardio_id, min: c.duracao_min, sobra: c.duracao_min}); });
+    const dias = {}, dia = d => dias[d] = dias[d] || []; atividades(de, ate).forEach(c => dia(c.data_cardio).push({tipo: c.tipo_cardio_id, min: c.duracao_min, sobra: c.duracao_min}));
     N.linhas('tb_sessao').forEach(s => { if (s.data_sessao >= de && s.data_sessao <= ate) dia(s.data_sessao); });
-    return soma(Object.keys(dias).map(d => { const mao = dias[d], doTreino = cardioDoTreino(d); if (!doTreino.length) return soma(mao.map(c => c.min));
-      return soma(mao.map(c => c.min)) + Math.round(soma(doTreino.map(b => { let m = b.min; mao.forEach(c => { if (b.tipos && !b.tipos.includes(c.tipo)) return; const x = Math.min(m, c.sobra); m -= x; c.sobra -= x; }); return m; }))); }));
+    return soma(Object.keys(dias).map(d => { const mao = dias[d], doTreino = cardioDoTreino(d); return soma(mao.map(c => c.min)) + (doTreino.length ? Math.round(soma(casa(mao, doTreino))) : 0); }));
   }
+  // Junta o anotado à mão (cada um com quanto ainda "sobra") com o feito no treino: devolve o que sobrou de cada parte do treino.
+  const casa = (mao, doTreino) => doTreino.map(b => { let m = b.min; mao.forEach(c => { if (b.tipos && !b.tipos.includes(c.tipo)) return; const x = Math.min(m, c.sobra); m -= x; c.sobra -= x; }); return m; });
+  // ---------- semana única: musculação, luta, corrida e esporte na mesma conta ----------
+  // Cada atividade vale minutos x esforço de 1 a 10 (sRPE). É uma medida simples: boa em luta e corrida, fraca na musculação. Por isso ela só compara a pessoa com ela mesma e nunca muda carga sozinha.
+  const atividades = (de, ate) => N.linhas('tb_cardio').filter(c => c.data_cardio >= de && c.data_cardio <= ate).sort((a, b) => cmp('data_cardio')(a, b) || cmp('registrado_em')(a, b));
+  // O banco já conhece luta, esporte e esforço? (migração 018)
+  const temAtividades = () => !!N.por('tb_tipo_cardio', 'luta_em_pe'), nomeAtividade = id => (N.por('tb_tipo_cardio', id) || {}).nome || 'Atividade';
+  // Dias com 20 minutos ou mais de alguma atividade: contam para a sequência de semanas e para saber se a pessoa sumiu.
+  const diasAtivos = (de, ate) => { const m = {}; atividades(de, ate).forEach(c => { m[c.data_cardio] = (m[c.data_cardio] || 0) + c.duracao_min; }); return new Set(Object.keys(m).filter(d => m[d] >= R.ativ.sequencia)); };
+  const minutosDaSessao = s => { const m = s.iniciada_em && s.concluida_em ? Math.round(((new Date(s.concluida_em) - new Date(s.iniciada_em)) / 1000 - (s.pausa_segundos || 0)) / 60) : null; return m != null && m > 0 && m < 300 ? m : null; };
+  // Tudo o que foi feito num dia: [{tipo: 'treino' ou 'atividade', nome, min, esforco, pontos}]. pontos null = falta o tempo ou o esforço. Esteira anotada à mão e feita no treino conta uma vez.
+  function feitoNoDia(d) {
+    const ts = sessoesDoDia(d).filter(s => feitasDaSessao(s.sessao_id).length).map(s => { const min = minutosDaSessao(s), e = s.esforco_percebido || null; return {tipo: 'treino', nome: (N.por('tb_treino', s.treino_id) || {}).nome || s.nome || 'Treino livre', min, esforco: e, pontos: min && e ? min * e : null}; });
+    const xs = atividades(d, d), mao = xs.map(c => ({tipo: c.tipo_cardio_id, sobra: c.duracao_min})); if (xs.length && ts.length && ts.every(t => t.pontos != null)) casa(mao, cardioDoTreino(d));
+    return ts.concat(xs.map((c, i) => ({tipo: 'atividade', id: c.tipo_cardio_id, linha: c, nome: nomeAtividade(c.tipo_cardio_id), min: c.duracao_min, esforco: c.esforco || null, pontos: c.esforco ? Math.round(mao[i].sobra * c.esforco) : null})));
+  }
+  const pontosDe = (de, ate) => { let t = 0; for (let d = de; d <= ate; d = addDias(d, 1)) t += soma(feitoNoDia(d).map(x => x.pontos || 0)); return t; };
+  // A semana até o dia: os sete dias, a soma e como ela está perto do normal da pessoa, no mesmo trecho das 4 semanas anteriores. normal null = ainda sem base (menos de 3 semanas anotadas, ou começo da semana).
+  function semanaUnica(data) {
+    const A = R.ativ, seg = segundaDe(data), dias = Array.from({length: 7}, (_, i) => { const d = addDias(seg, i); return {data: d, itens: d <= data ? feitoNoDia(d) : []}; }), itens = [].concat.apply([], dias.map(x => x.itens)), pontos = soma(itens.map(x => x.pontos || 0));
+    const antes = diasEntre(seg, data) < 3 ? [] : Array.from({length: A.semanas}, (_, i) => -7 * (i + 1)).filter(k => !diasDePausa(addDias(seg, k), addDias(data, k))).map(k => pontosDe(addDias(seg, k), addDias(data, k))).filter(x => x > 0);
+    const normal = antes.length >= A.minSemanas ? media(antes) : null, r = normal ? pontos / normal : null;
+    return {seg, dias, pontos, semEsforco: itens.filter(x => x.pontos == null).length, normal, nivel: r == null ? null : r > A.acima ? 'acima' : r < A.abaixo ? 'abaixo' : 'normal'};
+  }
+  const ehPerna = exId => musculos(exId).some(m => +m.fator_volume === 1 && R.musculosPerna.includes(m.grupo_muscular_id));
+  // O dia forte que ainda pesa nas pernas, de hoje ou de ontem: {data, nome, min, esforco}. null = nenhum. Corrida feita pelo plano também vale, com o esforço dado no fim do treino.
+  function diaForte(data) {
+    const A = R.ativ, forte = (min, e) => (e >= A.esforco && min >= A.min) || (e >= 5 && min * e >= A.pontos), xs = [];
+    [data, addDias(data, -1)].forEach(d => {
+      atividades(d, d).forEach(c => { if (A.perna.includes(c.tipo_cardio_id) && forte(c.duracao_min, c.esforco || 0)) xs.push({data: d, id: c.tipo_cardio_id, nome: nomeAtividade(c.tipo_cardio_id), min: c.duracao_min, esforco: c.esforco}); });
+      const min = Math.round(soma(cardioDoTreino(d).filter(b => b.tipos && b.tipos.some(t => A.perna.includes(t))).map(b => b.min))), s = min >= A.min && sessoesDoDia(d).find(x => x.concluida_em && x.esforco_percebido && exDaSessao(x.sessao_id).some(se => g.CAT.folego(se.exercicio_id)));
+      if (s && forte(min, s.esforco_percebido)) xs.push({data: d, nome: (N.por('tb_treino', s.treino_id) || {}).nome || s.nome || 'Corrida', min, esforco: s.esforco_percebido}); });
+    return xs.sort((a, b) => b.min * b.esforco - a.min * a.esforco)[0] || null;
+  }
+  // ---------- pausa: doença, lesão, viagem ou férias ----------
+  const pausas = () => N.linhas('tb_pausa'), pausa = data => pausas().filter(p => p.data_inicio <= data && data < p.data_volta).sort(cmp('data_volta')).pop() || null;
+  const diasDePausa = (de, ate) => { if (!pausas().length) return 0; let n = 0; for (let d = de; d <= ate; d = addDias(d, 1)) if (pausa(d)) n++; return n; };
   const diasTreinados = (de, ate) => { const s = new Set(); N.linhas('tb_sessao').forEach(x => { if (x.data_sessao >= de && x.data_sessao <= ate && feitasDaSessao(x.sessao_id).length) s.add(x.data_sessao); }); return s; };
   const regioes = () => N.linhas('tb_regiao_monitorada').filter(r => r.ativo).map(r => Object.assign({nome: (N.por('tb_regiao_corporal', r.regiao_corporal_id) || {}).nome || r.regiao_corporal_id}, r));
   const musculos = exId => N.de('tb_exercicio_musculo', 'exercicio_id', exId);
@@ -92,7 +130,7 @@
     return N.de('tb_sessao_exercicio', 'exercicio_id', exId).map(se => {
       const s = N.por('tb_sessao', se.sessao_id); if (!s || (antes && s.data_sessao >= antes)) return null;
       const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x));
-      return f.length ? {data: s.data_sessao, sessao_id: s.sessao_id, te: se.treino_exercicio_id || null, deload: !!s.eh_deload, segura: !!s.prontidao_aplicada, series: f} : null;
+      return f.length ? {data: s.data_sessao, sessao_id: s.sessao_id, te: se.treino_exercicio_id || null, deload: !!s.eh_deload, segura: !!s.prontidao_aplicada || (!!s.perna_poupada && ehPerna(exId)), series: f} : null;
     }).filter(Boolean).sort(cmp('data'));
   }
   // Só as séries contadas em repetições (as de tempo e distância não têm força estimada). Sem os drops, que saem com menos carga de propósito.
@@ -121,7 +159,7 @@
   function faltaram(antes, feitas) { const p = antes.filter(x => !x.deload && x.series.length > feitas.length).pop(), cs = p ? p.series.map(x => +x.carga_kg || 0) : []; return cs.some(c => c !== cs[0]) ? p.series.slice(feitas.length) : []; }
   // Dupla progressão com autorregulação: o que fazer hoje neste exercício. "dia" é o modo do treino (T.modo): semana leve, carga segurada e sobra da semana.
   function proxima(te, data, exId, dia) {
-    exId = exId || te.exercicio_id; dia = dia || {};
+    exId = exId || te.exercicio_id; dia = doExercicio(dia || {}, exId);
     const ex = (g.CAT ? g.CAT.linha(exId) : N.por('tb_exercicio', exId)) || {}, eq = N.por('tb_tipo_equipamento', ex.tipo_equipamento_id) || {incremento_kg: 2.5}, as = alvosDaRotina(te), sobra = sobraDe(te, dia);
     const alvo = k => { const a = as.length && as[Math.min(k, as.length - 1)]; return a ? {mn: a.repeticoes_min == null ? a.repeticoes_max : a.repeticoes_min, mx: a.repeticoes_max} : {mn: te.repeticoes_min, mx: te.repeticoes_max}; };
     const baixa = x => x.series.some((s, k) => s.repeticoes < alvo(k).mn), todas = comReps(exId, data, true), pesadas = todas.filter(x => !x.deload);
@@ -185,12 +223,16 @@
   // O ciclo que vale num dia: {linha, semana, total, leve (número da semana de deload), deload, acabou, rir}. null = nenhum.
   function ciclo(data) {
     const c = ciclos().filter(x => x.data_inicio <= data && (!x.data_fim || x.data_fim >= data)).pop(); if (!c) return null;
-    const semana = Math.floor(diasEntre(c.data_inicio, data) / 7) + 1, total = c.semanas + (c.semanas_adiadas || 0), leve = c.deload_pulado ? null : total, deload = semana === leve, acabou = semana > total;
+    const semana = Math.floor(diasEntre(c.data_inicio, data) / 7) + 1 - semanasParadas(c.data_inicio, data), total = c.semanas + (c.semanas_adiadas || 0), leve = c.deload_pulado ? null : total, deload = semana === leve, acabou = semana > total;
     return {linha: c, semana, total, leve, deload, acabou, rir: acabou ? null : deload ? R.sobraDeload : sobraDaSemana(c, semana), n: ciclos().indexOf(c)};
   }
+  // Semana já passada com 4 dias ou mais de pausa não conta no ciclo: ele espera a pessoa voltar.
+  function semanasParadas(ini, data) { if (!pausas().length) return 0; let n = 0; for (let s = ini; addDias(s, 7) <= data; s = addDias(s, 7)) if (diasDePausa(s, addDias(s, 6)) >= 4) n++; return n; }
   // Como o treino daquele dia é feito. Treino gravado guarda o próprio modo; sem ele, vale a semana do ciclo.
-  function modo(data, s) { const c = ciclo(data), deload = s ? !!s.eh_deload : !!(c && c.deload); return {deload, segura: !!(s && s.prontidao_aplicada), rir: deload ? R.sobraDeload : c && !c.acabou ? c.deload ? c.linha.rir_final : c.rir : null, ciclo: c && !c.acabou ? c : null}; }
-  const sobraDe = (te, m) => Math.min(5, (m.rir != null ? m.rir : te.rir_alvo) + (m.segura && !m.deload ? 1 : 0));
+  function modo(data, s) { const c = ciclo(data), deload = s ? !!s.eh_deload : !!(c && c.deload); return {deload, segura: !!(s && s.prontidao_aplicada), perna: !!(s && s.perna_poupada), rir: deload ? R.sobraDeload : c && !c.acabou ? c.deload ? c.linha.rir_final : c.rir : null, ciclo: c && !c.acabou ? c : null}; }
+  // Pernas poupadas por causa de um dia forte: nos exercícios de perna, o dia vale como carga segurada.
+  const doExercicio = (m, exId) => m.perna && !m.segura && ehPerna(exId) ? Object.assign({}, m, {segura: true}) : m;
+  const sobraDe = (te, m) => Math.min(5, (m.rir != null ? m.rir : te.rir_alvo) + (doExercicio(m, te.exercicio_id).segura && !m.deload ? 1 : 0));
   const fecha = (c, ate, extra) => { if (c.data_inicio > ate) N.apaga('tb_ciclo', c); else N.grava('tb_ciclo', Object.assign({}, c, {data_fim: ate}, extra)); };
   // De segunda a quarta o ciclo começa nesta semana; depois disso, na próxima segunda.
   const inicioCiclo = data => { const seg = segundaDe(data); return diasEntre(seg, data) <= 2 ? seg : addDias(seg, 7); };
@@ -522,13 +564,14 @@
   }
   // ---------- aderência (últimos 7 dias) e prontidão do dia ----------
   function aderencia(fim) {
-    const ini = addDias(fim, -6), w = R.pesosAderencia, mk = meta('kcal', fim), mp = meta('proteina_g', fim), dias = Array.from({length: 7}, (_, i) => nutricao(addDias(ini, i)));
+    const ini = addDias(fim, -6), vale = 7 - diasDePausa(ini, fim), parte = v => vale === 7 ? v : Math.max(1, Math.round(v * vale / 7)); if (!vale) return {nota: null, partes: []};      // dia de pausa não é cobrado
+    const w = R.pesosAderencia, mk = meta('kcal', fim), mp = meta('proteina_g', fim), dias = Array.from({length: 7}, (_, i) => addDias(ini, i)).filter(d => vale === 7 || !pausa(d)).map(nutricao);
     const partes = [
-      {id: 'treinos', nome: 'Treinos', valor: diasTreinados(ini, fim).size, alvo: meta('treinos_semana', fim) || 6},
-      {id: 'proteina', nome: 'Dias com proteína na meta', valor: mp ? dias.filter(d => d.n && d.prot >= mp * 0.9).length : 0, alvo: 7},
-      {id: 'calorias', nome: 'Dias com calorias na meta', valor: mk ? dias.filter(d => d.n && Math.abs(d.kcal - mk) <= mk * 0.1).length : 0, alvo: 7},
-      {id: 'cardio', nome: 'Minutos de cardio', valor: cardioMin(ini, fim), alvo: meta('cardio_min_semana', fim) || 150},
-      {id: 'pesagens', nome: 'Pesagens', valor: medicoes('peso_kg').filter(m => m.data_medicao >= ini && m.data_medicao <= fim).length, alvo: 5}
+      {id: 'treinos', nome: 'Treinos', valor: diasTreinados(ini, fim).size, alvo: parte(meta('treinos_semana', fim) || 6)},
+      {id: 'proteina', nome: 'Dias com proteína na meta', valor: mp ? dias.filter(d => d.n && d.prot >= mp * 0.9).length : 0, alvo: vale},
+      {id: 'calorias', nome: 'Dias com calorias na meta', valor: mk ? dias.filter(d => d.n && Math.abs(d.kcal - mk) <= mk * 0.1).length : 0, alvo: vale},
+      {id: 'cardio', nome: 'Minutos de cardio', valor: cardioMin(ini, fim), alvo: parte(meta('cardio_min_semana', fim) || 150)},
+      {id: 'pesagens', nome: 'Pesagens', valor: medicoes('peso_kg').filter(m => m.data_medicao >= ini && m.data_medicao <= fim).length, alvo: parte(5)}
     ];
     partes.forEach(p => { p.pct = Math.min(1, p.alvo ? p.valor / p.alvo : 0); p.peso = w[p.id]; });
     return {nota: Math.round(soma(partes.map(p => p.pct * p.peso))), partes};
@@ -652,20 +695,22 @@
   }
   // Dias desde o último treino, sem contar o de hoje. null para quem nunca treinou. Depois de uma semana inteira sem treino, o app chama de volta em vez de cobrar.
   function parado(data) { const u = Array.from(diasTreinados(addDias(data, -400), addDias(data, -1))).sort().pop(); return u ? diasEntre(u, data) : null; }
-  const sumiu = data => parado(data) > R.diasSumiu && !diasTreinados(data, data).size;
+  // Quem está em pausa, ou lutou, correu ou jogou na semana, não sumiu.
+  const sumiu = data => parado(data) > R.diasSumiu && !diasTreinados(data, data).size && !pausa(data) && !diasAtivos(addDias(data, -R.diasSumiu), data).size;
   // ---------- fechar a semana: o que falta de treino e cardio, e o que priorizar quando não cabe ----------
   function fecharSemana(data) {
-    const seg = segundaDe(data), restam = diasEntre(data, addDias(seg, 6)) + 1, mt = meta('treinos_semana', data) || 6, feitos = diasTreinados(seg, data), livres = restam - (feitos.has(data) ? 1 : 0);
+    const seg = segundaDe(data), dom = addDias(seg, 6), fora = diasDePausa(seg, dom), parte = (v, passo) => fora ? Math.max(passo, Math.round(v * (7 - fora) / 7 / passo) * passo) : v, restam = diasEntre(data, dom) + 1 - diasDePausa(data, dom), mt = parte(meta('treinos_semana', data) || 6, 1), feitos = diasTreinados(seg, data), livres = Math.max(0, restam - (feitos.has(data) ? 1 : 0)), parou = pausa(data);
     const faltam = Math.max(0, mt - feitos.size), p = plano(), feitoPor = {}, pend = [];
     N.linhas('tb_sessao').filter(s => s.data_sessao >= seg && s.data_sessao <= data && feitasDaSessao(s.sessao_id).length).forEach(s => { feitoPor[s.treino_id] = (feitoPor[s.treino_id] || 0) + 1; });
     if (p) treinos().forEach(t => { const plan = N.de('tb_plano_dia', 'plano_id', p.plano_id).filter(d => d.treino_id === t.treino_id).length, f = feitoPor[t.treino_id] || 0; if (plan > f) pend.push({id: t.treino_id, nome: t.nome, feitos: f, pendentes: plan - f, ordem: t.ordem}); });
     pend.sort((a, b) => a.feitos - b.feitos || a.ordem - b.ordem);
     const cabem = faltam <= livres, prioridade = cabem ? [] : pend.slice(0, Math.max(0, livres)).map(x => x.nome);
-    const mc = meta('cardio_min_semana', data) || 150, cm = cardioMin(seg, data), fezHoje = cardioMin(data, data) > 0, faltaC = Math.max(0, mc - cm), diasC = Math.max(1, restam - (fezHoje ? 1 : 0));
-    const cardioHoje = faltaC && !fezHoje ? Math.min(60, Math.ceil(faltaC / diasC / 5) * 5) : 0, frases = [];
-    frases.push(faltam && !feitos.size && sumiu(data) ? 'Comece por um treino curto. O resto da semana vem depois.' : !faltam ? 'Treinos da semana fechados: ' + feitos.size + ' de ' + mt + '.' : cabem ? 'Faltam ' + faltam + (faltam === 1 ? ' treino' : ' treinos') + ' em ' + livres + (livres === 1 ? ' dia' : ' dias') + '.'
+    const mc = parte(meta('cardio_min_semana', data) || 150, 5), cm = cardioMin(seg, data), fezHoje = cardioMin(data, data) > 0, faltaC = Math.max(0, mc - cm), diasC = Math.max(1, restam - (fezHoje ? 1 : 0));
+    const cardioHoje = faltaC && !fezHoje && !parou ? Math.min(60, Math.ceil(faltaC / diasC / 5) * 5) : 0, frases = [];
+    if (parou) frases.push('Em pausa: nada a cumprir até ' + fmtData(addDias(parou.data_volta, -1)) + '.', cm ? 'Atividades da semana: ' + cm + ' min.' : 'Sem meta de cardio durante a pausa.');
+    else frases.push(faltam && !feitos.size && sumiu(data) ? 'Comece por um treino curto. O resto da semana vem depois.' : !faltam ? 'Treinos da semana fechados: ' + feitos.size + ' de ' + mt + '.' : cabem ? 'Faltam ' + faltam + (faltam === 1 ? ' treino' : ' treinos') + ' em ' + livres + (livres === 1 ? ' dia' : ' dias') + '.'
       : livres > 0 ? 'Não cabem mais os ' + faltam + ' treinos que faltam em ' + livres + (livres === 1 ? ' dia' : ' dias') + '. Priorize ' + (prioridade.length > 1 ? prioridade.slice(0, -1).join(', ') + ' e ' + prioridade[prioridade.length - 1] : prioridade[0]) + ', que ' + (prioridade.length === 1 ? 'está mais atrasado' : 'estão mais atrasados') + ' na semana.' : 'A semana fechou com ' + feitos.size + ' de ' + mt + ' treinos.');
-    frases.push(!faltaC ? 'Cardio da semana fechado: ' + cm + ' de ' + mc + ' min.' : cardioHoje ? 'Cardio: faltam ' + faltaC + ' min. ' + cardioHoje + ' min hoje ' + (cardioHoje >= faltaC ? 'fecham a meta.' : 'mantêm o ritmo para fechar no domingo.') : 'Cardio: faltam ' + faltaC + ' min' + (restam > 1 ? ' em ' + (restam - 1) + (restam - 1 === 1 ? ' dia.' : ' dias.') : '.'));
+    if (!parou) frases.push(!faltaC ? 'Cardio da semana fechado: ' + cm + ' de ' + mc + ' min.' : cardioHoje ? 'Cardio: faltam ' + faltaC + ' min. ' + cardioHoje + ' min hoje ' + (cardioHoje >= faltaC ? 'fecham a meta.' : 'mantêm o ritmo para fechar no domingo.') : 'Cardio: faltam ' + faltaC + ' min' + (restam > 1 ? ' em ' + (restam - 1) + (restam - 1 === 1 ? ' dia.' : ' dias.') : '.'));
     return {restam, livres, treinos: {feitos: feitos.size, meta: mt, faltam, cabem, prioridade, pendentes: pend}, cardio: {feito: cm, meta: mc, falta: faltaC, hoje: cardioHoje}, frases};
   }
 
@@ -673,7 +718,7 @@
   function causaPlato(exId, data) {
     const C = R.causa, de = addDias(data, 1 - C.dias), F = [], semDado = [], p = plano();
     const naSemana = p ? soma(N.de('tb_plano_dia', 'plano_id', p.plano_id).map(d => prescricao(d.treino_id).filter(te => te.exercicio_id === exId).length)) : 0;
-    const feitos = historico(exId, addDias(data, 1)).filter(h => h.data >= de).length, vezes = naSemana * C.dias / 7, tDias = diasTreinados(de, data).size, tMeta = (meta('treinos_semana', data) || 0) * C.dias / 7;
+    const feitos = historico(exId, addDias(data, 1)).filter(h => h.data >= de).length, vale = C.dias - diasDePausa(de, data), vezes = naSemana * vale / 7, tDias = diasTreinados(de, data).size, tMeta = (meta('treinos_semana', data) || 0) * vale / 7;
     const fez = vezes ? feitos : tDias, devia = vezes || tMeta;
     if (devia && fez / devia * 100 < C.treinoPct) F.push({fator: 'treino', grau: 1 - fez / devia, texto: 'treino faltando, ' + fez + ' de ' + Math.round(devia) + (vezes ? ' vezes deste exercício' : ' treinos')});
     const so = medicoes('sono_h').filter(m => m.data_medicao >= de && m.data_medicao <= data).map(m => +m.valor);
@@ -710,9 +755,12 @@
   }
 
   // ---------- alertas: a fila do treinador ----------
+  const DA_SEMANA = ['veredito_semana', 'volume_baixo', 'volume_alto', 'aderencia_treino', 'cardio_baixo'], COBRANCA = DA_SEMANA.concat(['ajuste_calorias', 'ritmo_lento', 'queda_forca', 'ciclo_treino', 'deload', 'retorno_treino', 'plato', 'proteina_baixa', 'pesagens_insuficientes', 'sono_baixo', 'fadiga_dieta', 'pausa_dieta', 'medidas_atrasadas']);
   function alertas(data) {
     const A = [], seg = segundaDe(data), ant = addDias(seg, -7), f = fase(), p = peso(data), sinal = rumo(f), dispensado = (r, c) => !!N.por('tb_alerta_dispensado', N.uid, r, c);
-    const add = (regra, chave, grav, titulo, texto, acao) => { if (!dispensado(regra, chave)) A.push({regra, chave, grav, titulo, texto, acao: acao || null}); };
+    // Em pausa, nada cobra treino, dieta ou registro. A semana passada com algum dia de pausa também não é cobrada depois. Dor, peso fora do saudável e meta batida continuam avisando.
+    const parou = pausa(data), calado = regra => (parou && COBRANCA.includes(regra)) || (DA_SEMANA.includes(regra) && diasDePausa(ant, addDias(ant, 6)) > 0) || (regra === 'pesagens_insuficientes' && diasDePausa(addDias(data, -6), data) > 0);
+    const add = (regra, chave, grav, titulo, texto, acao) => { if (!calado(regra) && !dispensado(regra, chave)) A.push({regra, chave, grav, titulo, texto, acao: acao || null}); };
     const semanaCheia = f && f.data_inicio <= ant;
     dor(data).forEach(d => { if (d.pico7 != null && d.pico7 >= R.dorAlta) add('dor_alta', d.id + ':' + seg, 'atencao', d.nome + ': dor ' + d.pico7 + ' de 10', (d.agora >= R.dorForte ? 'Não faça os exercícios que carregam essa região: no treino eles vêm com uma troca pronta ou marcados para pular. Dor assim pede avaliação de um médico ou fisioterapeuta.' : d.agora >= R.dorAlta ? 'No treino, os exercícios que carregam essa região vêm marcados, com uma troca quando existe, até a dor baixar de 5.' : 'A última nota baixou para ' + d.agora + ', e o treino voltou ao original.') + (d.altas14 >= 2 && !(d.agora >= R.dorForte) ? ' É a segunda nota alta em 14 dias: vale marcar o fisioterapeuta.' : '')); });
     const aj = ajusteCalorias(data);
@@ -731,7 +779,7 @@
     if (ci && ci.acabou && !ci.linha.data_fim) add('ciclo_treino', 'fim:' + ci.linha.ciclo_id, 'info', 'Ciclo de ' + ci.total + ' semanas fechado', 'Outro igual começa com mais sobra e aperta a cada semana.', {tipo: 'ciclo', semanas: ci.linha.semanas});
     const ve = veredito(ant, data); if (ve && !(ve.nivel === 'sem_treino' && sumiu(data))) add('veredito_semana', ant, 'info', ve.titulo, ve.texto);
     const fora = parado(data) || 0, voltando = sumiu(data);
-    if (fora >= R.retorno[R.retorno.length - 1][0] && voltando) add('retorno_treino', addDias(data, -fora), 'info', 'De volta depois de ' + fora + ' dias', 'As cargas do próximo treino já vêm ' + R.retorno.find(x => fora >= x[0])[1] + '% menores. Em poucos treinos você recupera o que tinha.');
+    if (fora >= R.retorno[R.retorno.length - 1][0] && !diasTreinados(data, data).size) add('retorno_treino', addDias(data, -fora), 'info', 'De volta depois de ' + fora + ' dias', 'As cargas do próximo treino já vêm ' + R.retorno.find(x => fora >= x[0])[1] + '% menores. Em poucos treinos você recupera o que tinha.');
     if (g.CL) g.CL.platos(data).filter(x => !(N.por('tb_exercicio', x.id) || {}).progressao_desligada).slice(0, 2).forEach(x => add('plato', x.id + ':' + seg, 'info', 'Platô: ' + x.nome, x.texto + ' ' + causaPlato(x.id, data).texto));
     fo.filter(x => x.recorde).slice(0, 3).forEach(x => add('recorde', x.id + ':' + x.ultimaData, 'vitoria', 'Recorde: ' + x.nome, cargaUn(x.melhorSerie.carga_kg) + ' × ' + x.melhorSerie.repeticoes + ' em ' + fmtData(x.ultimaData) + ', sua melhor força estimada até aqui.'));
     if (semanaCheia && !voltando) {      // para quem está voltando, a semana vazia já passou
@@ -796,20 +844,21 @@
     const alvo = soma(pres.map(t => g.RT ? g.RT.quantas(t, s.data_sessao, s.eh_deload) : s.eh_deload ? Math.ceil(t.series_alvo / 2) : t.series_alvo)), naFaixa = soma(exs.map(se => { const te = se.treino_exercicio_id && N.por('tb_treino_exercicio', se.treino_exercicio_id); return contaSeries(seriesDe(se.sessao_exercicio_id).filter(x => !te || !(x.repeticoes > 0) || x.repeticoes >= te.repeticoes_min)); }));
     const recordes = exs.map(se => { const f = seriesDe(se.sessao_exercicio_id).filter(x => feita(x) && deTrabalho(x) && x.carga_kg > 0 && x.repeticoes > 0); if (!f.length) return null; const b = melhor(f), ant = [].concat.apply([], historico(se.exercicio_id, s.data_sessao).map(h => h.series)).filter(x => x.carga_kg > 0);
       return ant.length && e1rm(b) > Math.max.apply(null, ant.map(e1rm)) + 0.01 ? {nome: (N.por('tb_exercicio', se.exercicio_id) || {}).nome, serie: b} : null; }).filter(Boolean);
-    const min = s.iniciada_em && s.concluida_em ? Math.round(((new Date(s.concluida_em) - new Date(s.iniciada_em)) / 1000 - (s.pausa_segundos || 0)) / 60) : null;
-    return {series: contaSeries(seriesDaSessao(s.sessao_id)), alvo, volume: vol, variacaoVolumePct: volAnt ? (vol - volAnt) / volAnt * 100 : null, cumprimento: alvo ? Math.min(100, Math.round(naFaixa / alvo * 100)) : null, minutos: min != null && min > 0 && min < 300 ? min : null, recordes};
+    return {series: contaSeries(seriesDaSessao(s.sessao_id)), alvo, volume: vol, variacaoVolumePct: volAnt ? (vol - volAnt) / volAnt * 100 : null, cumprimento: alvo ? Math.min(100, Math.round(naFaixa / alvo * 100)) : null, minutos: minutosDaSessao(s), recordes};
   }
+  const MOTIVOS = {doenca: 'Doença', lesao: 'Lesão', viagem: 'Viagem', ferias: 'Férias', outro: 'Outro motivo'};
   function relatorio(dias) {
     const h = U.hoje(), de = addDias(h, -(dias - 1)), un = unidade(), cg = c => g.CALC ? g.CALC.txt(+c || 0, un) : kg(c), L = [], p = peso(h), gt = gasto(h), ad = aderencia(h);
     L.push('PROJETO SHAPE · ' + fmtData(de) + ' a ' + fmtData(h));
     L.push('Metas: ' + meta('kcal', h) + ' kcal · ' + meta('proteina_g', h) + ' g de proteína');
     if (p) L.push('Peso: média 7 dias ' + num(p.atual) + ' kg' + (p.ritmoKg != null ? ' · ' + (p.ritmoKg < 0 ? 'subindo ' : 'caindo ') + num(Math.abs(p.ritmoKg), 2) + ' kg/semana (' + num(Math.abs(p.ritmoPct), 2) + '%)' : '') + (p.fase ? ' · meta ' + num(p.fase.peso_meta_kg) + ' kg' : ''));
     if (gt.tdee) L.push('Gasto estimado: ' + gt.tdee + ' kcal (' + gt.base + ', confiança ' + gt.confianca + ')');
-    L.push('Aderência 7 dias: ' + ad.nota + '/100 · ' + ad.partes.map(x => x.nome.toLowerCase() + ' ' + x.valor + '/' + x.alvo).join(' · '));
+    pausas().filter(x => x.data_volta > de && x.data_inicio <= h).sort(cmp('data_inicio')).forEach(x => L.push('Pausa (' + (MOTIVOS[x.motivo] || MOTIVOS.outro).toLowerCase() + '): ' + fmtData(x.data_inicio) + ' a ' + fmtData(addDias(x.data_volta, -1))));
+    if (ad.nota != null) L.push('Aderência 7 dias: ' + ad.nota + '/100 · ' + ad.partes.map(x => x.nome.toLowerCase() + ' ' + x.valor + '/' + x.alvo).join(' · '));
     const al = alertas(h); if (al.length) { L.push('', 'ALERTAS'); al.forEach(a => L.push('- ' + a.titulo + ': ' + a.texto)); }
     L.push('', 'DIAS');
     for (let i = 0; i < dias; i++) { const d = addDias(de, i), n = nutricao(d), x = [], pe = medicao('peso_kg', d), so = medicao('sono_h', d), pa = medicao('passos', d), cm = cardioMin(d, d);
-      if (pe) x.push('peso ' + pe.valor); if (n.n) x.push(Math.round(n.kcal) + ' kcal, ' + Math.round(n.prot) + ' g prot'); if (cm) x.push('cardio ' + cm + ' min'); if (pa) x.push(pa.valor + ' passos'); if (so) x.push('sono ' + so.valor + ' h');
+      if (pe) x.push('peso ' + pe.valor); if (n.n) x.push(Math.round(n.kcal) + ' kcal, ' + Math.round(n.prot) + ' g prot'); if (cm) x.push('cardio ' + cm + ' min'); atividades(d, d).filter(c => c.esforco).forEach(c => x.push(nomeAtividade(c.tipo_cardio_id).toLowerCase() + ' ' + c.duracao_min + ' min, esforço ' + c.esforco + '/10')); if (pa) x.push(pa.valor + ' passos'); if (so) x.push('sono ' + so.valor + ' h');
       if (x.length) L.push(fmtData(d) + ' (' + U.DIAS3[U.diaSemana(d)] + '): ' + x.join(' · ')); }
     L.push('', 'TREINOS' + (un === 'lb' ? ' (cargas em lb)' : ''));
     N.linhas('tb_sessao').filter(s => s.data_sessao >= de).sort(cmp('data_sessao')).forEach(s => { const r = resumoSessao(s), t = N.por('tb_treino', s.treino_id) || {};
@@ -821,6 +870,7 @@
     return L.join('\n');
   }
   g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
-    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana, parado, sumiu};
+    refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana, parado, sumiu,
+    atividades, temAtividades, nomeAtividade, diasAtivos, feitoNoDia, semanaUnica, ehPerna, diaForte, doExercicio, pausas, pausa, diasDePausa, MOTIVOS};
   g.T.pisoKcal = pisoKcal;
 })(typeof window !== 'undefined' ? window : globalThis);

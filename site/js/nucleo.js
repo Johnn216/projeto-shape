@@ -8,7 +8,7 @@
     tb_exercicio: ['exercicio_id'], tb_exercicio_musculo: ['exercicio_id', 'grupo_muscular_id'], tb_exercicio_substituto: ['exercicio_id', 'substituto_exercicio_id'],
     tb_plano_guardado: ['plano_guardado_id'], tb_plano: ['plano_id'], tb_plano_orientacao: ['plano_orientacao_id'], tb_treino: ['treino_id'], tb_plano_dia: ['plano_id', 'dia_semana'], tb_treino_exercicio: ['treino_exercicio_id'],
     tb_treino_serie: ['treino_serie_id'], tb_ciclo: ['ciclo_id'], tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'], tb_batimento_sessao: ['sessao_id'],
-    tb_refeicao: ['refeicao_id'], tb_cardapio_item: ['cardapio_item_id'], tb_preferencia_dieta: ['usuario_id'], tb_cardio: ['cardio_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
+    tb_refeicao: ['refeicao_id'], tb_cardapio_item: ['cardapio_item_id'], tb_preferencia_dieta: ['usuario_id'], tb_cardio: ['cardio_id'], tb_pausa: ['pausa_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
     tb_regiao_monitorada: ['usuario_id', 'regiao_corporal_id'], tb_registro_dor: ['registro_dor_id'], tb_recado: ['recado_id'], tb_alerta_dispensado: ['usuario_id', 'regra_treinador_id', 'chave_contexto'], tb_aviso: ['usuario_id', 'tipo_aviso_id']
   };
   // O que o banco faz sozinho ao apagar uma linha. LEVA: apaga junto. SOLTA: esvazia o vínculo. PRESA: recusa enquanto houver uso.
@@ -43,7 +43,7 @@
     tb_serie: [[['concluida_em', 'repeticoes', 'tempo_segundos', 'distancia_m'], r => r.concluida_em != null && !algum(r, ['repeticoes', 'tempo_segundos', 'distancia_m'])]],
     tb_treino_exercicio: [[['repeticoes_min', 'repeticoes_max'], r => depois(r.repeticoes_min, r.repeticoes_max)]], tb_treino_serie: [[['repeticoes_min', 'repeticoes_max'], r => depois(r.repeticoes_min, r.repeticoes_max)]],
     tb_plano: [[['vigente_desde', 'vigente_ate'], r => depois(r.vigente_desde, r.vigente_ate)]], tb_fase: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)], [['ritmo_min_pct_semana', 'ritmo_max_pct_semana'], r => depois(r.ritmo_min_pct_semana, r.ritmo_max_pct_semana)]],
-    tb_ciclo: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)]], tb_refeicao: [[['alimento_id', 'medida_id', 'quantidade', 'gramas'], r => { const v = ['alimento_id', 'medida_id', 'quantidade', 'gramas'].filter(c => r[c] != null).length; return v > 0 && v < 4; }]]
+    tb_ciclo: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)]], tb_pausa: [[['data_inicio', 'data_volta'], r => !depois(r.data_volta, r.data_inicio)]], tb_refeicao: [[['alimento_id', 'medida_id', 'quantidade', 'gramas'], r => { const v = ['alimento_id', 'medida_id', 'quantidade', 'gramas'].filter(c => r[c] != null).length; return v > 0 && v < 4; }]]
   };
   // Casas decimais que o banco guarda: o app já grava arredondado, para a tela, a fila e o banco terem o mesmo número.
   const CASAS = {tb_perfil: {altura_cm: 1}, tb_fase: {peso_inicial_kg: 2, peso_meta_kg: 2, ritmo_min_pct_semana: 2, ritmo_max_pct_semana: 2}, tb_meta: {valor: 2}, tb_medicao: {valor: 2}, tb_exercicio_musculo: {fator_volume: 1}, tb_preferencia_treino: {barra_kg: 2, smith_kg: 2, maquina_anilha_kg: 2},

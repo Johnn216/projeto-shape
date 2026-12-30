@@ -1,6 +1,6 @@
 # Contrato de campos do banco (funções novas do treino)
 
-Versão 10, 29/12/2026 (o app baixa só o que mudou; na versão 9, rodada 9 da auditoria: fila longa e cache coberto pela outra aba; na versão 8, rodada 8 da auditoria: a fila de uma aba não cobre a da outra; na versão 7, rodada 7 da auditoria: aba na versão anterior aberta junto com a nova; na versão 6, rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
+Versão 11, 30/12/2026 (migração 018: semana única e pausa; na versão 10: o app baixa só o que mudou; na versão 9, rodada 9 da auditoria: fila longa e cache coberto pela outra aba; na versão 8, rodada 8 da auditoria: a fila de uma aba não cobre a da outra; na versão 7, rodada 7 da auditoria: aba na versão anterior aberta junto com a nova; na versão 6, rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
 Se um campo não servir, avise a frente Banco: não crie campo por conta própria, porque o pacote é um só.
 
 ## Regras gerais
@@ -91,6 +91,7 @@ Entre aparelhos e abas:
 | `eh_deload` | booleano | **A marca de deload vale por treino feito.** true = não conta como queda de força |
 | `prontidao_aplicada` | booleano | true = a pessoa aceitou o ajuste do dia (função 59); desfazer = false |
 | `importacao_id` | uuid ou null | De qual importação veio |
+| `perna_poupada` | booleano ou null | Da 018. true = a pessoa aceitou poupar a perna depois de um dia forte de luta, corrida ou esporte: só os exercícios de perna valem como carga segurada (`T.doExercicio`) |
 
 - Agora cabe mais de um treino por dia, inclusive da mesma rotina. `T.sessaoDe(treino, data)` devolve só o primeiro.
 - A nota do treino continua em `observacao` (até 600).
@@ -260,6 +261,21 @@ Semana do ciclo = dias desde `data_inicio` ÷ 7 + 1. Deload na semana `semanas +
 - Não duplicar: use `U.uuidDe('imp:' + origem + ':' + horário + ':' + título)` como `sessao_id` e pule o que `N.por('tb_sessao', id)` já achar.
 - Ordem de gravação: importação, exercícios, treinos, exercícios do treino, séries.
 - **Espaço no aparelho:** o navegador guarda cerca de 5 milhões de caracteres por site. Quando o histórico não cabe por extenso (`ps2:c`), o núcleo guarda em formato compacto (`ps2:z`): 27 mil séries ocupam uns 2 milhões. Não leia essas chaves direto; use `N.linhas`.
+
+### tb_cardio e tb_pausa (migração 018): semana única e pausa
+
+`tb_cardio` guarda também luta e esporte. A linha é a de sempre, com um campo a mais; quem só soma minutos não muda nada.
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `tb_cardio.esforco` | inteiro, 1 a 10, ou ausente | Quanto cansou. Só vai ao banco quando a pessoa diz |
+| `tb_cardio.tipo_cardio_id` | novos: `luta_em_pe`, `luta_de_chao`, `futebol`, `quadra`, `outra` | Leia o nome em `tb_tipo_cardio`. `T.temAtividades()` diz se o banco já os conhece |
+
+`tb_pausa`: `pausa_id`, `motivo` (`doenca`, `lesao`, `viagem`, `ferias`, `outro`), `data_inicio`, `data_volta` (o dia em que volta: já não é pausa), `criado_em`.
+
+- `T.pausa(data)` devolve a pausa daquele dia ou null; `T.diasDePausa(de, ate)` conta os dias. Tela ou aviso novo que cobra treino, dieta ou registro consulta uma das duas.
+- Esforço da semana = minutos × esforço, somando treino e atividade (`T.semanaUnica`). Compara a pessoa com ela mesma; não vender como medida exata, e na musculação é fraca.
+- Dor alta, peso fora do saudável e meta batida avisam mesmo em pausa. Dia de pausa sai da aderência, da meta da semana e do ciclo; semana com pausa não quebra a sequência.
 
 ### Aparelho: funções 56, 58
 

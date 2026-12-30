@@ -220,7 +220,7 @@
   function cartaoCiclo() {
     if (!T.temCiclo()) return ''; const h = hoje(), c = T.ciclo(h), ab = T.cicloAberto(), futuro = ab && ab.data_inicio > h ? ab : null, on = c && !c.acabou, ult = ab || {}, n = ui().geSem || ult.semanas || 5;
     const comeca = `<div class="linha"><label class="campo" for="ge-sem"><span>Tamanho</span><select id="ge-sem" data-ge="semanas">${uniq(SEMANAS.concat(+n)).sort((a, b) => a - b).map(x => `<option value="${x}"${x === +n ? ' selected' : ''}>${semanasTxt(x)}</option>`).join('')}</select></label><button type="button" class="btn pri" data-a="ge-comeca">Começar</button></div>`;
-    const dl = on && c.leve ? addDias(c.linha.data_inicio, (c.leve - 1) * 7) : null;
+    const dl = on && c.leve ? addDias(U.segundaDe(h), (c.leve - c.semana) * 7) : null;
     return `<section class="card" id="ge-ciclo"><div class="cab"><h2>Ciclo de semanas</h2>${on ? `<span class="nota">semana ${c.semana} de ${c.total}</span>` : ''}</div>
       ${on ? `${faixaCiclo(c)}<p>${c.deload ? 'Semana leve: metade das séries, mesma carga e ' + c.rir + ' de sobra.' : 'Nesta semana, pare cada série com ' + c.rir + (c.rir === 1 ? ' repetição' : ' repetições') + ' de sobra. A semana leve começa em ' + fmtData(dl) + '.'}</p>
         <div class="acoes">${c.linha.semanas_adiadas < T.R.adiaMax ? '<button type="button" class="btn sm" data-a="ge-adia">Adiar a semana leve</button>' : ''}${c.deload ? '<button type="button" class="btn sm" data-a="ge-pula">Pular a semana leve</button>' : ''}<button type="button" class="btn sm" data-a="ge-encerra">Encerrar o ciclo</button></div>`

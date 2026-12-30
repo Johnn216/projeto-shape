@@ -160,6 +160,8 @@
     else if (c && !comecou) linha('Semana ' + c.semana + ' de ' + c.total, '', 'Pare cada série com ' + m.rir + ' de sobra.');
     if (s.prontidao_aplicada) linha('Carga segurada', ' warn', 'Só neste treino: mesma carga e 1 repetição a mais de sobra.', bt('tr-segura', 'Desfazer'));
     else if (pr.nivel !== 'boa' && !comecou) linha('Prontidão ' + pr.nivel, ' warn', pr.conselho, pr.nivel === 'baixa' && cx.tid && RT.pronto() && !m.deload ? bt('tr-segura', 'Aplicar a este treino') : '');
+    const pn = !cx.livre && g.SM.perna(cx.tid, cx.d); if (pn && pn.aplicada) linha('Perna poupada', ' warn', 'Só neste treino: mesma carga e 1 repetição a mais de sobra nos exercícios de perna.', bt('tr-perna', 'Desfazer'));
+    else if (pn && !comecou) linha('Dia forte', '', 'Você anotou ' + g.SM.motivo(pn.forte, cx.d) + '. Os exercícios de perna podem ficar mais leves hoje.', bt('tr-perna', 'Poupar a perna'));
     const trocas = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).troca && !it.series.some(feita));
     const parar = e.itens.filter(it => it.se.exercicio_id === it.te.exercicio_id && (aj[it.te.treino_exercicio_id] || {}).tipo === 'parar').length, todas = trocas.length > 1 ? bt('tr-trocas-dor', 'Trocar todos por outros que poupam') : '';
     if (parar) linha('Dor forte', ' warn', (parar === 1 ? '1 exercício de hoje carrega' : parar + ' exercícios de hoje carregam') + ' a região: não faça. Procure um médico ou fisioterapeuta.', todas);
@@ -351,6 +353,7 @@
       case 'tr-trocas-dor': { const e = materializa(cx), aj = T.ajustesDor(cx.tid, cx.d); e.itens.forEach(it => { const x = aj[it.te.treino_exercicio_id]; if (x && x.troca && it.se.exercicio_id === it.te.exercicio_id && !it.series.some(feita)) RT.troca(it.se.sessao_exercicio_id, g.CAT.usar(x.troca.catalogo_id)); }); u.trAberto = null; fica(); a.toast('Trocas feitas só neste treino. A rotina continua igual.'); return true; }
       case 'tr-original': { const it = estrutura(cx).itens.find(y => y.se.sessao_exercicio_id === seid); if (it) trocaPor(seid, it.te.exercicio_id); return true; }
       // Dia ruim: segura a carga e pede 1 de sobra a mais só neste treino. O mesmo toque desfaz.
+      case 'tr-perna': { const s = materializa(b.dataset.t ? doTreino(hoje(), b.dataset.t) : cx).sessao, on = !s.perna_poupada; N.grava('tb_sessao', Object.assign({}, s, {perna_poupada: on})); a.render(true); a.toast(on ? 'Perna poupada só neste treino.' : 'Treino de volta ao normal.'); return true; }
       case 'tr-segura': { const s = materializa(b.dataset.t ? doTreino(hoje(), b.dataset.t) : cx).sessao, on = !s.prontidao_aplicada; N.grava('tb_sessao', Object.assign({}, s, {prontidao_aplicada: on})); a.render(true); a.toast(on ? 'Carga segurada só neste treino.' : 'Treino de volta ao normal.'); return true; }
       case 'tr-prog': { const x = RT.poeNaConta(b.dataset.ex); if (x) N.grava('tb_exercicio', Object.assign({}, x, {progressao_desligada: !x.progressao_desligada})); u.trMais = seid; a.render(true); return true; }
       case 'tr-extra-rm': { materializa(cx); const v = RT.tiraExercicio(seid); if (v) u.trDesfaz = {v, nome: nomeEx(v.se.exercicio_id)}; u.trAberto = null; return fica(); }

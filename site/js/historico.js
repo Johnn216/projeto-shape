@@ -55,22 +55,26 @@
   const coleta = () => { const lista = feitos(); return {lista, recs: recordes(lista)}; };
 
   // ---------- contas ----------
+  // Semana com algum dia de pausa, sem treino, não soma nem quebra a sequência.
+  const parada = s => T.diasDePausa(s, addDias(s, 6)) > 0;
+  // Para a sequência, vale o dia de treino e o dia com 20 minutos ou mais de luta, corrida ou esporte.
+  const comAtividade = (datas, de, ate) => datas.concat(Array.from(T.diasAtivos(de || '0000', ate || '9999')));
   function maiorSequencia(datas) {
     const segs = Array.from(new Set(datas.map(segundaDe))).sort(); let maior = 0, n = 0;
-    segs.forEach((s, i) => { n = i && addDias(segs[i - 1], 7) === s ? n + 1 : 1; maior = Math.max(maior, n); });
+    segs.forEach((s, i) => { let a = i && addDias(segs[i - 1], 7); while (a && a < s && parada(a)) a = addDias(a, 7); n = a === s ? n + 1 : 1; maior = Math.max(maior, n); });
     return maior;
   }
   // Conta a semana (segunda a domingo) com pelo menos um treino. A semana atual ainda pode ser treinada: vazia, ela não quebra a conta.
   function sequencia(datas, h) {
     const segs = new Set(datas.map(segundaDe)), esta = segundaDe(h || hoje()), treinouEsta = segs.has(esta);
-    let atual = 0, s = treinouEsta ? esta : addDias(esta, -7); while (segs.has(s)) { atual++; s = addDias(s, -7); }
+    let atual = 0, s = treinouEsta ? esta : addDias(esta, -7); while (segs.has(s) || parada(s)) { if (segs.has(s)) atual++; s = addDias(s, -7); }
     return {atual, treinouEsta, maior: maiorSequencia(datas)};
   }
   function resumo(c, de, ate) {
     const ts = c.lista.filter(t => t.data >= de && t.data <= ate), mus = {};
     ts.forEach(t => t.exs.forEach(e => T.musculos(e.se.exercicio_id).forEach(m => { mus[m.grupo_muscular_id] = (mus[m.grupo_muscular_id] || 0) + T.contaSeries(e.series) * m.fator_volume; })));
     return {treinos: ts.length, dias: new Set(ts.map(t => t.data)).size, series: soma(ts.map(t => t.series)), volume: soma(ts.map(t => t.volume)), minutos: soma(ts.map(t => t.minutos || 0)),
-      recordes: c.recs.filter(r => r.data >= de && r.data <= ate), musculos: mus, maiorSequencia: maiorSequencia(ts.map(t => t.data))};
+      recordes: c.recs.filter(r => r.data >= de && r.data <= ate), musculos: mus, maiorSequencia: maiorSequencia(comAtividade(ts.map(t => t.data), de, ate))};
   }
   const compara = (c, chave, h) => { const p = periodo(chave, h); return {p, atual: resumo(c, p.de, p.ate), antes: resumo(c, p.antes.de, p.antes.ate)}; };
   const mes = (ym, h) => compara(coleta(), ym, h);
@@ -168,12 +172,12 @@
 
   // ---------- as três vistas ----------
   function cartaoSequencia(c) {
-    const h = hoje(), datas = c.lista.map(t => t.data), q = sequencia(datas, h), esta = segundaDe(h), dias = {}; new Set(datas).forEach(d => { const s = segundaDe(d); dias[s] = (dias[s] || 0) + 1; });
+    const h = hoje(), datas = comAtividade(c.lista.map(t => t.data)), q = sequencia(datas, h), esta = segundaDe(h), dias = {}; new Set(datas).forEach(d => { const s = segundaDe(d); dias[s] = (dias[s] || 0) + 1; });
     const sems = Array.from({length: SEMANAS}, (_, i) => { const s = addDias(esta, -7 * (SEMANAS - 1 - i)); return {s, n: dias[s] || 0}; });
-    const frase = q.treinouEsta ? 'Esta semana já conta.' : q.atual ? 'Treine até domingo para chegar a ' + (q.atual + 1) + '.' : 'Um treino nesta semana começa uma sequência nova.';
+    const ativo = datas.length > c.lista.length, frase = T.pausa(h) ? 'Você está em pausa: a sequência espera a sua volta.' : q.treinouEsta ? 'Esta semana já conta.' : q.atual ? 'Treine até domingo para chegar a ' + (q.atual + 1) + '.' : 'Um treino nesta semana começa uma sequência nova.';
     return `<section class="card ht-seq"><div class="cab"><div class="val"><span class="big">${q.atual}</span><span class="un">${q.atual === 1 ? 'semana seguida' : 'semanas seguidas'}</span></div><span class="nota">maior: ${pl(q.maior, 'semana', 'semanas')}</span></div>
-      <div class="ht-sems" role="img" aria-label="Dias treinados nas últimas ${SEMANAS} semanas: ${sems.map(x => x.n).join(', ')}">${sems.map(x => `<span class="${x.n ? 'ok' : ''}${x.s === esta ? ' at' : ''}">${x.n || ''}</span>`).join('')}</div>
-      <p class="nota">${frase} Os números são os dias treinados em cada uma das últimas ${SEMANAS} semanas.</p></section>`;
+      <div class="ht-sems" role="img" aria-label="${ativo ? 'Dias ativos' : 'Dias treinados'} nas últimas ${SEMANAS} semanas: ${sems.map(x => x.n).join(', ')}">${sems.map(x => `<span class="${x.n ? 'ok' : ''}${x.s === esta ? ' at' : ''}">${x.n || ''}</span>`).join('')}</div>
+      <p class="nota">${frase} Os números são os dias ${ativo ? 'com treino, luta, corrida ou esporte' : 'treinados'} em cada uma das últimas ${SEMANAS} semanas.</p></section>`;
   }
   function vTreinos(c) {
     const u = est(), de = recsDe(c), todos = c.lista.slice().reverse(), vis = todos.slice(0, u.lim), grupos = []; let g0 = null;
@@ -194,19 +198,27 @@
     const vis = Array.from(por.values()).reverse(), corte = est().recs ? vis.length : 6;
     return `<section class="card"><div class="cab"><h2>Recordes</h2><span class="nota">${recs.length}</span></div><div class="lista">${vis.slice(0, corte).map(({r, n}) => `<div class="item"><span class="g">${esc(nomeEx(r.exercicio_id))}<br><span class="nota">${fmtData(r.data)}${n > 1 ? ' · ' + n + ' vezes no período' : ''}</span></span><span class="num">${esc(r.texto)}</span></div>`).join('')}</div>${vis.length > corte ? `<div class="acoes"><button type="button" class="btn sm" data-a="ht-recs">Ver os ${vis.length} exercícios</button></div>` : ''}</section>`;
   }
+  const ponto = d => T.atividades(d, d).length ? '<i class="sm-at" title="Cardio, luta ou esporte"></i>' : '';
+  // O que foi anotado fora da musculação no mês, somado por tipo.
+  function cartaoAtividades(xs) {
+    if (!xs.length) return ''; const por = {}; xs.forEach(x => { const p = por[x.tipo_cardio_id] = por[x.tipo_cardio_id] || {n: 0, min: 0}; p.n++; p.min += x.duracao_min; });
+    return `<section class="card" id="ht-ativ"><div class="cab"><h2>Cardio, luta e esporte</h2><span class="nota">${num(soma(xs.map(x => x.duracao_min)), 0)} min</span></div><div class="lista">${Object.keys(por).sort((a, b) => por[b].min - por[a].min).map(k => `<div class="item"><span class="g">${esc(T.nomeAtividade(k))}<br><span class="nota">${pl(por[k].n, 'vez', 'vezes')}</span></span><span class="num">${num(por[k].min, 0)} min</span></div>`).join('')}</div></section>`;
+  }
   const intervalo = p => fmtData(p.de) + ' a ' + fmtData(p.ate);
   function vMes(c) {
     const u = est(), h = hoje(), ym = u.mes, porDia = agrupaDia(c.lista), o = compara(c, ym, h), p = o.p, r = o.atual, b = o.antes, tem = b.treinos > 0, de = recsDe(c), na = nomeMes(p.antes.chave);
     const nomes = {}; c.lista.filter(t => t.data.slice(0, 7) === ym).forEach(t => { const k = nomeTreino(t.s); (nomes[k] = nomes[k] || {c: cor(t.s), n: 0}).n++; });
-    const cal = grade(ym, porDia, (d, ts) => ts.length ? `<button type="button" class="ht-dia ${cor(ts[ts.length - 1].s)}${d === h ? ' hoje' : ''}" data-a="ht-dia" data-d="${d}" aria-pressed="${u.dia === d}" aria-label="${esc(rotuloDia(d, ts))}"><span>${+d.slice(8)}</span>${ts.length > 1 ? `<em>${ts.length}</em>` : ''}</button>` : `<span class="ht-dia${d === h ? ' hoje' : ''}${d > h ? ' fut' : ''}"><span>${+d.slice(8)}</span></span>`);
+    const cal = grade(ym, porDia, (d, ts) => ts.length ? `<button type="button" class="ht-dia ${cor(ts[ts.length - 1].s)}${d === h ? ' hoje' : ''}" data-a="ht-dia" data-d="${d}" aria-pressed="${u.dia === d}" aria-label="${esc(rotuloDia(d, ts))}"><span>${+d.slice(8)}</span>${ts.length > 1 ? `<em>${ts.length}</em>` : ''}${ponto(d)}</button>` : `<span class="ht-dia${d === h ? ' hoje' : ''}${d > h ? ' fut' : ''}${T.pausa(d) ? ' pausa' : ''}"><span>${+d.slice(8)}</span>${ponto(d)}</span>`);
+    const ats = T.atividades(ym + '-01', ultimoDia(ym)), diasPz = T.diasDePausa(ym + '-01', ultimoDia(ym));
     const doDia = u.dia && u.dia.slice(0, 7) === ym ? porDia.get(u.dia) || [] : [];
     const rot = p.parcial ? intervalo(p.antes) : na;
     return `<div class="col grade ht"><div class="coluna">${topo(u)}<section class="card">${navega('mes', maiusc(nomeMes(ym)) + ' ' + ym.slice(0, 4), ym > c.lista[0].data.slice(0, 7), ym < h.slice(0, 7))}
       <div class="ht-cal"><div class="ht-ds" aria-hidden="true">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map(x => `<span>${x}</span>`).join('')}</div><div class="ht-g">${cal}</div></div>
-      ${Object.keys(nomes).length ? `<p class="ht-leg">${Object.keys(nomes).map(k => `<span class="${nomes[k].c}"><i class="ht-an"></i>${esc(k)} ${nomes[k].n}</span>`).join('')}</p>` : ''}</section>
+      ${Object.keys(nomes).length || ats.length || diasPz ? `<p class="ht-leg">${Object.keys(nomes).map(k => `<span class="${nomes[k].c}"><i class="ht-an"></i>${esc(k)} ${nomes[k].n}</span>`).join('')}${ats.length ? `<span><i class="sm-at"></i>Cardio, luta ou esporte ${ats.length}</span>` : ''}${diasPz ? `<span><i class="sm-pz"></i>Pausa, ${pl(diasPz, 'dia', 'dias')}</span>` : ''}</p>` : ''}</section>
       ${doDia.map(t => `<section class="card ht-aberto" data-sessao="${esc(t.id)}"><div class="ht-cab"><i class="ht-an ${cor(t.s)}"></i><span class="g"><b>${esc(nomeTreino(t.s))}</b><small>${linhaResumo(t)}</small></span>${selos(t, de(t.id))}</div>${detalhe(t, de(t.id))}</section>`).join('')}</div>
       <div class="coluna"><section class="card ht-rel"><div class="cab"><h2>Relatório de ${nomeMes(ym)}</h2>${r.treinos && tem ? `<span class="nota">contra ${rot}</span>` : ''}</div>
-      ${!r.treinos ? `<p class="nota">Nenhum treino em ${nomeMes(ym)}${p.parcial ? ' até agora' : ''}.${tem ? ' Em ' + rot + ': ' + pl(b.treinos, 'treino', 'treinos') + '.' : ''}</p>` : `<div class="stats">${stat(r.treinos, r.treinos === 1 ? 'treino' : 'treinos', tem && dif(r.treinos, b.treinos))}${stat(r.dias, r.dias === 1 ? 'dia ativo' : 'dias ativos', tem && dif(r.dias, b.dias))}${stat(r.recordes.length, r.recordes.length === 1 ? 'recorde' : 'recordes', tem && dif(r.recordes.length, b.recordes.length))}${stat(num(r.series, 0), r.series === 1 ? 'série' : 'séries', tem && dif(r.series, b.series))}${stat(volTxt(r.volume), 'de volume', tem && dif(r.volume, b.volume, true))}${r.minutos ? stat(durTxt(r.minutos), 'de treino') : ''}</div>${tem ? '' : `<p class="nota">Sem treinos em ${rot} para comparar.</p>`}`}</section>
+      ${!r.treinos ? `<p class="nota">Nenhum treino em ${nomeMes(ym)}${p.parcial ? ' até agora' : ''}.${tem ? ' Em ' + rot + ': ' + pl(b.treinos, 'treino', 'treinos') + '.' : ''}</p>` : `<div class="stats">${stat(r.treinos, r.treinos === 1 ? 'treino' : 'treinos', tem && dif(r.treinos, b.treinos))}${stat(r.dias, r.dias === 1 ? 'dia treinado' : 'dias treinados', tem && dif(r.dias, b.dias))}${stat(r.recordes.length, r.recordes.length === 1 ? 'recorde' : 'recordes', tem && dif(r.recordes.length, b.recordes.length))}${stat(num(r.series, 0), r.series === 1 ? 'série' : 'séries', tem && dif(r.series, b.series))}${stat(volTxt(r.volume), 'de volume', tem && dif(r.volume, b.volume, true))}${r.minutos ? stat(durTxt(r.minutos), 'de treino') : ''}</div>${tem ? '' : `<p class="nota">Sem treinos em ${rot} para comparar.</p>`}`}</section>
+      ${cartaoAtividades(ats)}
       ${r.treinos ? cartaoMusculos(o, rot, itensDe(c.lista.filter(t => t.data >= p.de && t.data <= p.ate))) + cartaoRecordes(r.recordes) : ''}</div></div>`;
   }
   function vAno(c) {
@@ -229,7 +241,7 @@
   }
   // Linha que leva ao histórico, para as telas Hoje e Evolução.
   function atalho() {
-    const n = sequencia(feitos().map(t => t.data)).atual;
+    const n = sequencia(comAtividade(feitos().map(t => t.data))).atual;
     return `<a class="ht-at" href="#historico"><span><b>${n > 1 ? n + ' semanas seguidas' : 'Histórico'}</b> <span class="nota">${n > 1 ? 'Histórico e calendário' : 'Treinos feitos e calendário'}</span></span>${SETA}</a>`;
   }
 

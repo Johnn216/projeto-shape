@@ -111,7 +111,7 @@
       if (!med.c || (med.id === 'corpo_lastro' && !(px.carga > 0))) { px.carga = 0; px.texto = px.tipo === 'primeira' ? 'Faça até ' + te.repeticoes_max + ' repetições, com ' + px.sobra + ' de sobra.' : px.texto.replace(/Mantenha 0 kg e (.)/, (_, l) => l.toUpperCase()); px.titulo = px.titulo.replace('Mesma carga, mais', 'Mais').replace('Mesma carga', 'Feche a faixa'); }
       px.aquecimento = g.CALC && med.id === 'carga_reps' && px.carga > 0 ? g.CALC.aquecimento(px.carga, eq, p) : [];
       px.mostraAq = !!(ex.eh_composto && te.ordem === 1);
-    } else if (f) { base.alvos = alvosDoPasso(f, dia.deload); px = peloPasso(f, dia); }
+    } else if (f) { base.alvos = alvosDoPasso(f, dia.deload); px = peloPasso(f, dia, ex.exercicio_id); }
     else px = comoHoje(ex, d, dia, med, med.r ? ajuda(it.te, d, exId, base) : med.t && !med.m ? porTempo(d, exId, med, base) : porDistancia(d, exId, med, base));
     // "Última vez" segue o ajuste da pessoa: em qualquer treino ou só nesta rotina.
     if (g.CALC && p.ultima_vez === 'rotina' && tid) { const u = g.CALC.ultimaVez(exId, tid, d, 'rotina'); if (u) { const s = u.series.filter(x => !drop(x) && (med.r ? x.repeticoes > 0 : true)); if (s.length) px.ultima = {data: u.data, series: s}; } }
@@ -146,7 +146,8 @@
   // Semana leve: metade das séries ou, na corrida contínua, dois terços do tempo.
   const doDia = (p, leve) => !leve ? p : p.n > 1 ? {n: metade(p.n), s: p.s, d: p.d} : {n: 1, s: p.s >= 300 ? arred(p.s * 2 / 3, 60) : p.s, d: p.d};
   const alvosDoPasso = (f, leve) => { const p = doDia(f.p, leve); return Array.from({length: p.n}, () => ({tipo_serie_id: 'trabalho', tempo_segundos: p.s})); };
-  function peloPasso(f, dia) {
+  function peloPasso(f, dia, exId) {
+    dia = T.doExercicio(dia, exId);
     const txt = g.PRG.passoTxt, p = doDia(f.p, dia.deload), n = f.passos.length, falta = f.vezes - f.c, hoje = 'Hoje: ' + txt(p) + '. ', px = {tipo: 'manter', exato: true, carga: null, tempo: p.s, ultima: f.ultima};
     const segue = f.prox ? (falta === 1 ? 'Completando, o próximo treino passa para ' : 'Faltam ' + falta + ' treinos completos para passar para ') + txt(f.prox) + '.' : '';
     const diz = f.aq ? ['Aquecimento', txt(p) + ' em ritmo leve. Este tempo não aumenta.'] : dia.deload ? ['Semana leve', hoje + 'Sem buscar mais do que isso.'] : f.volta ? ['De volta', f.volta + ' dias sem este treino. ' + hoje + 'Se estiver pesado, pare antes.'] : dia.segura ? ['Segure hoje', hoje + 'Vá mais devagar e pare se precisar.']
@@ -160,6 +161,7 @@
   const segSerie = (it, d) => { const f = it.te0 && it.te0.exercicio_id === it.se.exercicio_id && passo(it.te0, d); return f ? doDia(f.p, (it.dia || {}).deload).s : 40; };
   // Ajuda, tempo e distância: semana leve, dia ruim, volta de pausa e progressão desligada repetem os números da última vez.
   function comoHoje(ex, d, dia, med, px) {
+    dia = T.doExercicio(dia, ex.exercicio_id);
     const u = px.ultima; if (!u) return ex.progressao_desligada ? Object.assign(px, {tipo: 'manual', titulo: 'Sem sugestão', texto: 'A progressão automática está desligada neste exercício: os números são seus.'}) : px;
     const pausa = T.retorno(ex.exercicio_id, d), off = ex.progressao_desligada; if (!off && !pausa && !dia.deload && (!dia.segura || px.tipo === 'reduzir')) return px;
     const corte = !off && pausa ? 1 - pausa.pct / 100 : 1, menor = f => Math.min.apply(null, u.series.map(f)), o = {tipo: off ? 'manual' : 'manter', menos: false, folga: off ? 0 : 1, carga: med.c ? mediana(u.series.map(x => +x.carga_kg || 0)) : null};

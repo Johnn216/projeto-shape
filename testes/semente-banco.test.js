@@ -3,9 +3,9 @@
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const {carregar} = require('./apoio');
 const S = carregar().SEMENTE, dir = path.join(__dirname, '..', 'banco', 'migracoes');
-const sql = ['007', '008'].map(n => fs.readFileSync(path.join(dir, fs.readdirSync(dir).find(f => f.startsWith(n))), 'utf8')).join('\n');
+const sql = ['007', '008', '018'].map(n => fs.readFileSync(path.join(dir, fs.readdirSync(dir).find(f => f.startsWith(n))), 'utf8')).join('\n');
 
-test('semente e migrações 007 e 008 trazem as mesmas listas', () => {
+test('semente e migrações 007, 008 e 018 trazem as mesmas listas', () => {
   const inserts = [...sql.matchAll(/insert into public\.(tb_\w+)\s*\(([^)]*)\)\s*values([\s\S]*?)(?:on conflict[^;]*)?;/g)].filter(m => S.DOMINIOS[m[1]]);
   assert.ok(inserts.length >= 6, 'achou só ' + inserts.length);
   for (const [, t, cols, vals] of inserts) {

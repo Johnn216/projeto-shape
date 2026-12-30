@@ -17,7 +17,8 @@
       ['tempo', 'Tempo', 0, 0, 1, 0], ['tempo_carga', 'Tempo com carga', 1, 0, 1, 0], ['distancia_tempo', 'Distância e tempo', 0, 0, 1, 1], ['distancia_carga', 'Distância com carga', 1, 0, 0, 1]
     ].map((r, i) => ({tipo_registro_id: r[0], nome: r[1], usa_carga: !!r[2], usa_repeticoes: !!r[3], usa_tempo: !!r[4], usa_distancia: !!r[5], ordem: i + 1})),
     tb_tipo_aviso: [['treino_do_dia', 'Treino do dia'], ['pesar', 'Pesagem'], ['fechar_semana', 'Fechar a semana']].map((r, i) => ({tipo_aviso_id: r[0], nome: r[1], ordem: i + 1})),
-    tb_tipo_cardio: [['bike', 'Bike ergométrica', true], ['caminhada', 'Caminhada no plano', true], ['eliptico', 'Elíptico', true], ['natacao', 'Natação', true], ['escada', 'Escada', false], ['corrida', 'Corrida', false]]
+    tb_tipo_cardio: [['bike', 'Bike ergométrica', true], ['caminhada', 'Caminhada no plano', true], ['eliptico', 'Elíptico', true], ['natacao', 'Natação', true], ['escada', 'Escada', false], ['corrida', 'Corrida', false],
+      ['luta_em_pe', 'Boxe, muay thai ou outra luta em pé', false], ['luta_de_chao', 'Jiu-jítsu, judô ou outra luta de chão', false], ['futebol', 'Futebol', false], ['quadra', 'Vôlei, basquete ou tênis', false], ['outra', 'Outra atividade', true]]
       .map(r => ({tipo_cardio_id: r[0], nome: r[1], baixo_impacto: r[2]})),
     tb_indicador: [
       ['peso_kg', 'Peso', 'kg', 1, 30, 300, true, 1], ['passos', 'Passos', 'passos', 0, 0, 100000, true, 2], ['sono_h', 'Sono', 'h', 1, 0, 24, true, 3], ['agua_l', 'Água', 'L', 1, 0, 15, true, 4], ['cintura_cm', 'Cintura', 'cm', 1, 30, 250, true, 5], ['pescoco_cm', 'Pescoço', 'cm', 1, 20, 80, true, 6], ['peito_cm', 'Peito', 'cm', 1, 30, 250, true, 7], ['braco_cm', 'Braço', 'cm', 1, 10, 100, true, 8], ['coxa_cm', 'Coxa', 'cm', 1, 20, 150, true, 9], ['quadril_cm', 'Quadril', 'cm', 1, 30, 250, true, 10], ['kcal', 'Calorias', 'kcal', 0, 800, 8000, false, 11], ['proteina_g', 'Proteína', 'g', 0, 0, 500, false, 12], ['cardio_min_semana', 'Cardio por semana', 'min', 0, 0, 2000, false, 13], ['treinos_semana', 'Treinos por semana', 'treinos', 0, 0, 14, false, 14],
@@ -62,7 +63,9 @@
       ['veredito_semana', 'Veredito da semana', 'Junta força, peso e adesão numa frase só. Sem dado suficiente, diz que não sabe.'],
       ['ciclo_treino', 'Ciclo de semanas', 'A sobra diminui a cada semana e o ciclo fecha numa semana de deload.'],
       ['troca_por_dor', 'Troca por dor', 'Troca o exercício por outro que poupa a região e volta ao original quando a dor baixa.'],
-      ['variar_exercicio', 'Variar exercícios', 'Sugere trocar de exercício no ritmo que você escolheu, sem repetir os recusados.']
+      ['variar_exercicio', 'Variar exercícios', 'Sugere trocar de exercício no ritmo que você escolheu, sem repetir os recusados.'],
+      ['dia_forte', 'Dia forte de luta ou corrida', 'Luta, corrida ou esporte forte hoje ou ontem: com um toque, os exercícios de perna ficam na mesma carga, com mais sobra.'],
+      ['pausa', 'Pausa', 'Doença, lesão, viagem ou férias: sem cobrança e sem lembrete, e a sequência de semanas continua.']
     ].map(r => ({regra_treinador_id: r[0], nome: r[1], descricao: r[2]}))
   };
 
