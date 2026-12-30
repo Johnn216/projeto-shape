@@ -122,7 +122,7 @@
     const AJ = window.AJ;
     return `<section class="hero aj-hero larga"><div class="in"><p class="eyebrow">Do seu jeito</p><h1 class="titulo">Ajustes</h1></div></section>${faixa()}
     <div class="col grade"><div class="coluna">${AJ.aparencia()}${AJ.treino.cartao()}</div>
-    <div class="coluna">${AJ.treino.calculadora()}${cPerfil()}${cConvites()}${window.PWA.cartao()}${window.AV.cartao()}${window.DD.cartao()}${cRecusados()}${cConta()}${window.MC.credito()}</div></div>`;
+    <div class="coluna">${AJ.treino.calculadora()}${T.perfil() ? cPerfil() : window.PF.cartaoTreinar()}${cConvites()}${window.PF.cartaoDona()}${window.PWA.cartao()}${window.AV.cartao()}${window.DD.cartao()}${cRecusados()}${cConta()}${window.MC.credito()}</div></div>`;
   }
 
   // ---------- moldura ----------
@@ -157,7 +157,10 @@
     if (N.modo === 'local') { cls = ''; txt = 'Local'; } else if (!N.logado) { cls = ''; txt = 'Entrar'; } else if (st.sinc === 'offline') { cls = 'off'; txt = 'Offline'; } else if (n || !st.baixou) { cls = 'salvando'; txt = st.baixou ? 'Salvando' : 'Carregando'; }
     el.className = 'nuvem ' + cls; el.textContent = txt;
   }
-  const VIEWS = {hoje: vHoje, treino: () => window.TR.tela(), corpo: () => window.CP.tela(), dieta: vDieta, evolucao: () => window.EV.tela(), historico: () => window.HT.tela(), plano: vPlano, ajustes: vAjustes}, TABS = Object.keys(VIEWS);
+  const VIEWS = {hoje: vHoje, treino: () => window.TR.tela(), corpo: () => window.CP.tela(), dieta: vDieta, evolucao: () => window.EV.tela(), historico: () => window.HT.tela(), plano: vPlano, alunos: () => window.PF.tela(), ajustes: vAjustes}, TABS = Object.keys(VIEWS);
+  // A aba Alunos só existe para quem o banco diz que atende. Quem só atende não tem perfil de treino: para essa pessoa o app é Alunos e Ajustes.
+  const soAtende = () => N.logado && !T.perfil() && window.PF.ativo() && !E.ui.pfInicio;
+  const abaCerta = t => soAtende() ? (t === 'ajustes' ? t : 'alunos') : t === 'alunos' && !window.PF.ativo() ? 'hoje' : TABS.indexOf(t) >= 0 ? t : 'hoje';
   // Aparelho novo: entrou na conta, mas os dados ainda não chegaram. Se a busca falha ou demora demais, a tela diz isso e dá saída.
   const PRAZO_BUSCA = 25000, esperando = () => N.modo === 'nuvem' && N.logado && !E.ui.recuperando && !T.perfil() && !N.estado.baixou; let relogioBusca = null;
   const falhouBusca = () => !E.ui.buscando && (N.estado.sinc === 'offline' || !!E.ui.demorou);
@@ -183,18 +186,20 @@
     E.ui.saindo = true; render(true); const b = $('[data-a="sair-nao"]'); if (b) b.focus();
   }
   function sai() { E.ui.saindo = false; return Promise.resolve(N.sair()).catch(() => {}).then(() => { if (N.logado) { render(true); toast('Não deu para sair agora. Tente de novo.'); } }); }
-  function tela() { if (!N.logado) return vLogin; if (E.ui.recuperando) return vLogin; if (!T.perfil()) return N.estado.baixou ? window.IN.tela : vEspera; return VIEWS[E.tab] || vHoje; }
+  function tela() { if (!N.logado) return vLogin; if (E.ui.recuperando) return vLogin; if (soAtende()) return E.tab === 'ajustes' ? vAjustes : VIEWS.alunos; if (!T.perfil()) return N.estado.baixou && !window.PF.esperando() ? window.IN.tela : vEspera; return VIEWS[E.tab] || vHoje; }
   function render(forcar) {
     const a = document.activeElement;
     if (!forcar && a && main.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) { E.sujo = true; return; }
+    if (N.logado) E.tab = abaCerta(E.tab);      // o papel pode chegar, ou acabar, com o app aberto
     E.sujo = false; E.rej = N.estado.rejeitados; const lendo = !!a && a.id === 'rec-h', y = main.scrollTop, v = tela();
     try { main.innerHTML = v(); } catch (e) { console.error(e); main.innerHTML = `<div class="col"><section class="card"><h2>Algo deu errado nesta tela</h2><p class="nota">Seus registros continuam salvos. Erro: ${esc(e && e.message)}</p></section></div>`; }
-    const nav = !!(N.logado && T.perfil() && !E.ui.recuperando), eng = $('.topo .eng');
+    const so = soAtende(), nav = !!(N.logado && (T.perfil() || so) && !E.ui.recuperando), eng = $('.topo .eng'), atende = nav && window.PF.ativo();
+    document.body.classList.toggle('atende', atende); document.body.classList.toggle('so-atende', nav && so);
     if (lendo && $('#rec-h')) $('#rec-h').focus({preventScroll: true});      // a tela se refaz quando os convites chegam: o foco não se perde
     main.scrollTop = y; $('#tabs').hidden = !nav; if (eng) eng.hidden = !nav; document.body.classList.toggle('com-nav', nav); main.dataset.tela = nav ? E.tab : ''; main.classList.toggle('editando', E.tab === 'plano' && !!(E.ui.ed || E.ui.pt || E.ui.ini));
-    document.querySelectorAll('#tabs a, .topo .eng').forEach(x => { if (x.getAttribute('href') === '#' + (E.tab === 'historico' ? 'evolucao' : E.tab)) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); pintaNuvem();
+    document.querySelectorAll('#tabs a, .topo .eng, .topo .alu').forEach(x => { if (x.getAttribute('href') === '#' + (E.tab === 'historico' ? 'evolucao' : E.tab)) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); }); pintaNuvem();
   }
-  function ir(tab) { if (TABS.indexOf(tab) < 0) tab = 'hoje'; const mudou = tab !== E.tab; E.tab = tab; E.ui.confirma = null; if (mudou) { if (E.ui.ini && E.ui.ini.passo === 'pronto') E.ui.ini = null; E.ui.cvNova = null; E.ui.cvSenha = null; } try { if (location.hash.slice(1) !== tab) location.hash = tab; } catch (e) {} if (mudou) { render(true); main.scrollTop = 0; } }
+  function ir(tab) { tab = abaCerta(tab); const mudou = tab !== E.tab; if (!mudou && tab === 'alunos') return window.PF.inicio(); E.tab = tab; E.ui.confirma = null; if (mudou) { if (E.ui.ini && E.ui.ini.passo === 'pronto') E.ui.ini = null; E.ui.cvNova = null; E.ui.cvSenha = null; } try { if (location.hash.slice(1) !== tab) location.hash = tab; } catch (e) {} if (mudou) { render(true); main.scrollTop = 0; } }
   let toastT = null;
   function toast(txt) { const el = $('#toast'); el.textContent = txt; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2800); }
 
@@ -211,6 +216,7 @@
     if (nome.indexOf('cp-') === 0 && window.CP.acao(nome, b)) return;
     if (nome.indexOf('ht-') === 0 && window.HT.acao(nome, b)) return;
     if (nome.indexOf('ev-') === 0 && window.EV.acao(nome, b)) return;
+    if (nome.indexOf('pf-') === 0 && window.PF.acao(nome, b)) return;
     switch (nome) {
       case 't-som': prefs.som = !prefs.som; salvaPrefs(); window.TR.timer.som(); if (E.tab === 'ajustes') render(true); return;   // som do fim do descanso: vale para a barra do cronômetro e para a tela de Ajustes
       case 'dieta-dia': { const d = addDias(E.ui.dataDieta || hoje(), +b.dataset.n); E.ui.dataDieta = d >= hoje() ? null : d; return render(true); }
@@ -246,6 +252,7 @@
     if (ev.target.dataset.tr && window.TR.campo(ev)) return;
     if (ev.target.dataset.cp && window.CP.campo(ev)) return;
     if (ev.target.dataset.evC && window.EV.campo(ev)) return;
+    if (ev.target.dataset.pf && window.PF.campo(ev)) return;
     const el = ev.target;
     if (el.type === 'range') { const o = $('#' + el.id + '-o'); if (o) o.textContent = el.value; }
   });
@@ -255,6 +262,7 @@
     if (ev.target.dataset.tr && window.TR.campo(ev)) return;
     if (ev.target.dataset.cp && window.CP.campo(ev)) return;
     if (ev.target.dataset.evC && window.EV.campo(ev)) return;
+    if (ev.target.dataset.pf && window.PF.campo(ev)) return;
     const el = ev.target;
     if (el.dataset.h) { if (!registra(el.dataset.h, hoje(), toNum(el.value))) el.value = ''; setTimeout(render, 160); return; }
   });
@@ -265,6 +273,7 @@
     if (f && f.indexOf('tr-') === 0) return void window.TR.enviar(ev);
     if (f && f.indexOf('cp-') === 0) return void window.CP.enviar(ev);
     if (f && f.indexOf('ht-') === 0) return void window.HT.enviar(ev);
+    if (f && f.indexOf('pf-') === 0) return void window.PF.enviar(ev);
     if (f === 'convidar') { const em = ($('#cv-email').value || '').trim().toLowerCase(), se = ($('#cv-senha') || {}).value || ''; if (!em || E.ui.cvOcupado) return; if (se.length < 6) return toast('Digite uma senha provisória de 6 ou mais caracteres, ou toque em Só liberar o e-mail.'); E.ui.cvOcupado = true; return void N.criarContaPara(em, se).then(...seFicou(() => { E.ui.cvOcupado = false; E.ui.cvNova = {email: em, senha: se}; toast('Conta criada para ' + em + '.'); E.ui.conv = null; render(true); }, e => { E.ui.cvOcupado = false; toast(e.message); })); }
     if (f === 'cv-senha') { const em = ev.target.dataset.email, se = ($('#cv-nova') || {}).value || ''; if (se.length < 6) return toast('A senha precisa de 6 ou mais caracteres.'); return void N.rpc('fn_redefinir_senha', {p_email: em, p_senha: se}).then(...seFicou(() => { E.ui.cvSenha = null; E.ui.cvNova = {email: em, senha: se}; toast('Senha nova salva para ' + em + '.'); render(true); })); }
     if (f === 'trocar-senha') { const se = ($('#ct-senha') || {}).value || ''; if (se.length < 6) return toast('A senha precisa de 6 ou mais caracteres.'); return void N.novaSenha(se).then(...seFicou(() => { toast('Senha alterada.'); render(true); })); }
@@ -280,20 +289,24 @@
     else if (f === 'perfil') { N.grava('tb_perfil', Object.assign({}, T.perfil(), {altura_cm: v('p-altura'), data_nascimento: $('#p-nasc').value || null, sexo_biologico_id: $('#p-sexo').value || null})); render(true); toast('Perfil salvo.'); }
   });
   addEventListener('hashchange', () => { const t = location.hash.slice(1); if (TABS.indexOf(t) >= 0 && t !== E.tab) ir(t); });
+  // O banco respondeu quem esta conta é. Quem espera no "Carregando" segue em frente; quem já está numa tela só vê a aba aparecer ou sumir.
+  function mudouPapel() { if (!T.perfil() && !E.ui.pfInicio) return render(!N.estado.baixou || window.PF.ativo() || !$('[data-form="inicio"]')); render(); }
 
   // ---------- início ----------
   // Cada conta guarda o próprio tema neste aparelho (quem divide o computador não herda a cor do outro).
   const contaDoTema = () => { if (window.TEMA) window.TEMA.conta(N.modo === 'nuvem' && N.logado ? N.uid : null); };
-  N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { $('#toast').classList.remove('on'); $('#toast').textContent = ''; E.ui = {}; E.virt = {}; document.querySelectorAll('dialog[open]').forEach(x => x.close()); contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); else if (N.estado.rejeitados !== E.rej) render(); pintaNuvem(); } });
+  N.ouvir(tipo => { if (tipo === 'dados') { if (window.PL.limparVazios()) E.virt = {}; render(); } else if (tipo === 'auth') { $('#toast').classList.remove('on'); $('#toast').textContent = ''; E.ui = {}; E.virt = {}; window.PF.descobre(); document.querySelectorAll('dialog[open]').forEach(x => x.close()); contaDoTema(); render(true); if (N.logado) N.baixar(); } else if (tipo === 'recuperacao') { E.ui.recuperando = true; render(true); } else if (tipo === 'rejeitado') { toast('O banco recusou um registro.'); pintaNuvem(); } else { if (esperando() && falhouBusca() && !E.ui.saindo) render(true); else if (N.estado.rejeitados !== E.rej) render(); pintaNuvem(); } });
   (async function () {
     const t = location.hash.slice(1); E.tab = TABS.indexOf(t) >= 0 ? t : 'hoje';
     if (window.PWA) await window.PWA.antigas();
     try { await N.iniciar(window.CONFIG || {}); } catch (e) { console.error(e); }
     // Aba da versão anterior que o sw.js recarregou: o endereço não traz a tela em que a pessoa estava. Com treino em andamento, volta para ele.
     const q = new URLSearchParams(location.search); if (q.has('versao')) { q.delete('versao'); if (!t && T.sessoesDoDia(hoje()).some(s => s.iniciada_em && !s.concluida_em && T.feitasDaSessao(s.sessao_id).length)) E.tab = 'treino'; history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + (E.tab === 'hoje' ? location.hash : '#' + E.tab)); }
-    contaDoTema(); window.AJ.treino.espelha(); window.TR.timer.volta();
+    contaDoTema(); window.AJ.treino.espelha(); window.TR.timer.volta(); window.PF.descobre();
+    // Quem atende abre o app nos alunos, menos com um treino próprio em andamento.
+    if (!t && E.tab === 'hoje' && window.PF.ativo() && !T.sessoesDoDia(hoje()).some(s => s.iniciada_em && !s.concluida_em)) E.tab = 'alunos';
     render(true); if (N.modo === 'nuvem' && N.logado) N.baixar();
     setInterval(() => { if (E.tab === 'hoje' && E.dia !== hoje()) { E.dia = hoje(); render(); } }, 60000); E.dia = hoje();
   })();
-  window.__app = {E, render, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, faixa, descreve, cartaoAlerta, corDe, prefs, salvaPrefs, toast, main};
+  window.__app = {E, render, mudouPapel, estrutura: (d, tid) => window.TR.estrutura(d, tid), materializa: (d, tid) => window.TR.materializa(d, tid), registra, registraDor, faixa, descreve, cartaoAlerta, corDe, prefs, salvaPrefs, toast, main};
 })();

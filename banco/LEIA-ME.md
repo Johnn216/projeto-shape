@@ -19,8 +19,10 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `007_treino_completo.sql` | Treino sem rotina, pausa, superséries, tempo e distância, alvo por série, planos guardados, ciclo, preferências e importação desfazível | aplicada em 28/12/2026 |
 | `008_batimentos_e_avisos.sql` | Batimentos do treino e lembretes no aparelho | aplicada em 29/12/2026 |
 | `009_agendador_de_avisos.sql` | Agendador que chama a função de borda `enviar-avisos` | aplicada em 29/12/2026 |
+| `010_profissionais.sql` | Personal, nutricionista ou consultoria acompanham o aluno com a permissão dele: papéis, convite, vínculo, consentimento, registro de acesso, prescrição e recados | **não aplicada**, espera o sim do Johnn |
+| `011_excluir_conta.sql` | `fn_excluir_minha_conta`: a pessoa apaga a própria conta e tudo que é dela | **não aplicada**, espera o sim do Johnn |
 
-Os campos da 007 e da 008 estão explicados em `CONTRATO.md`.
+Os campos da 007 e da 008 estão explicados em `CONTRATO.md`; as funções da 010 e da 011, em `PROFISSIONAIS.md`.
 
 As funções de conta (004 e 005) são `security definer` com `search_path` vazio, só rodam para quem está logado e conferem
 dentro delas se quem chama é a conta dona.

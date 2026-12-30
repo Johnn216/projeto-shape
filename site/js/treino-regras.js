@@ -333,7 +333,7 @@
   const gVar = guardada('variacoes', () => []), variacoes = gVar.ler, anotaVariacao = id => gVar.poe(variacoes().filter(x => x !== id).concat(id).slice(-60));
   // Tira da conta os que ficaram sem treino e sem rotina. Quem tem anotação, substituto ou progressão desligada foi mexido pela pessoa e fica.
   function tiraVariacoes() {
-    const ed = JSON.stringify((g.__app && g.__app.E.ui.ed) || '');      // rotina aberta no editor, ainda sem salvar
+    const ed = JSON.stringify(g.__app ? [g.__app.E.ui.ed, g.__app.E.ui.edAluno] : '');      // rotina aberta no editor, a própria ou a de um aluno, ainda sem salvar
     variacoes().forEach(id => { const e = N.por('tb_exercicio', id); if (e && !e.progressao_desligada && !ed.includes(id) && !['exercicio_id', 'substituto_exercicio_id'].some(c => N.de('tb_exercicio_substituto', c, id).length)) g.CAT.devolver([id]); });
   }
   function gravaRascunho(e) { N.grava('tb_sessao', Object.assign({criado_em: U.agora()}, e.sessao)); e.itens.forEach(it => { if (it.te0 && it.se.exercicio_id !== it.te0.exercicio_id) { const id = it.se.exercicio_id, falta = !N.por('tb_exercicio', id); if (poeNaConta(id) && falta) anotaVariacao(id); } N.grava('tb_sessao_exercicio', it.se); it.series.forEach(x => N.grava('tb_serie', x)); }); return monta(N.por('tb_sessao', e.sessao.sessao_id)); }
