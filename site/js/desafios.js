@@ -205,7 +205,7 @@
     const corpo = x.formato === 'juntos' ? cJuntos(x) + `<ul class="ds-pl">${x.pessoas.slice().sort((a, c) => a.nome.localeCompare(c.nome, 'pt-BR')).map(p => linha(x, p, true)).join('')}</ul>`
       : x.formato === 'equipes' ? times(x).map(e => `<div class="ds-time"><div class="ds-th"><span class="ds-lug${e.lugar && e.lugar <= 3 ? ' p' + e.lugar : ''}">${e.lugar || '–'}</span><h3>${esc(e.nome)}</h3><span class="ds-pts"><b>${pct(e.a, e.t)}%</b><small>da meta</small></span></div>${fio(e.a, e.t, x.cor)}${e.ps.length ? `<ul class="ds-pl">${e.ps.map(p => linha(x, p, true)).join('')}</ul>` : '<p class="nota">Ninguém nesta equipe ainda.</p>'}</div>`).join('')
       : `<ol class="ds-pl">${x.pessoas.map(p => linha(x, p)).join('')}</ol>`;
-    return `<section class="card" id="ds-placar"><h2>${acabou(x) ? 'Resultado' : x.formato === 'juntos' ? 'O grupo' : 'Placar'}</h2>${corpo}${so ? '<p class="nota">Só você por enquanto. Chame os amigos.</p>' : ''}${sem && x.formato === 'individual' ? '<p class="nota">Sem posição por enquanto: teve menos da metade dos dias dos outros, por entrar depois ou por pausa.</p>' : ''}</section>`;
+    return `<section class="card" id="ds-placar"><h2>${acabou(x) ? 'Resultado' : x.formato === 'juntos' ? 'O grupo' : 'Placar'}</h2>${corpo}${so ? '<p class="nota">Só você por enquanto. Chame os amigos.</p>' : ''}${sem && x.formato === 'individual' ? `<p class="nota">Sem posição${acabou(x) ? '' : ' por enquanto'}: teve menos da metade dos dias dos outros, por entrar depois ou por pausa.</p>` : ''}</section>`;
   }
   const nomes = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
   function cFim(x) {

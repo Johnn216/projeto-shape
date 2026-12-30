@@ -91,4 +91,5 @@ form[data-form=ds-recado]{display:flex;flex-direction:column;align-items:flex-st
 .ds-f{display:flex;flex-direction:column;gap:12px;padding:4px 0 14px}
 .ds-ops .lista{margin:0;padding:0;list-style:none;gap:0}.ds-ops .lista .item{flex-direction:row;align-items:center}.ds-ops details[open]{padding-bottom:12px}.ds-ops .rot{margin-top:6px}
 .ds-sai{padding-top:4px;border-top:1px solid var(--line)}
-@media (min-width:1360px){.ds.grade>.pt-topo,.ds.grade>.av{grid-column:1/-1}}
+/* a classe .in (inicio.css) prende a tela numa coluna; o placar usa as duas de .grade */
+@media (min-width:1360px){#app .col.ds.grade{display:grid;max-width:1120px}.ds.grade>.pt-topo,.ds.grade>.av{grid-column:1/-1}}
