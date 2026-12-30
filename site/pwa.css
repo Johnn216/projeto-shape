@@ -15,3 +15,10 @@
 .bt-r h3{margin:0;font:700 17px/1.2 var(--body)}
 /* Avisos (js/avisos.js) */
 .av-l{display:flex;flex-direction:column;gap:6px}.av-h{max-width:160px}
+/* O que mudou, depois de atualizar */
+#pwa-nov{width:min(460px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;border:0;border-radius:var(--radius-lg);background:var(--surface);color:var(--ink);flex-direction:column;gap:12px;overflow:auto}
+#pwa-nov[open]{display:flex}
+#pwa-nov::backdrop{background:var(--bg);opacity:.75}
+#pwa-nov h2{font:700 20px/1.2 var(--body);letter-spacing:-.01em}
+#pwa-nov>*{flex:none}#pwa-nov h2:focus{outline:0}
+#pwa-nov ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}

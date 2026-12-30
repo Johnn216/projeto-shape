@@ -309,5 +309,5 @@
     }
   });
 
-  g.DD = {csv, le, previa, grava, desfaz, exporta, cartao};
+  g.DD = {csv, le, previa, grava, desfaz, exporta, cartao, recebe};
 })(typeof window !== 'undefined' ? window : globalThis);

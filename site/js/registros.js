@@ -258,13 +258,14 @@
 
   // ---------- anotar sem abrir o app ----------
   // Endereços: #anotar, #anotar=frase, #dia (só mostra o cartão), #agua, #agua=500, #deitar e #acordei. Água e sono gravam na hora, porque a pessoa mesma montou o atalho; a frase espera o toque em Anotar.
-  let pend = null; const base = () => location.origin + location.pathname;
+  let pend = null, tExec = null; const base = () => location.origin + location.pathname;
   function link(hash) {
     const m = /^#?(anotar|dia|agua|deitar|acordei)(?:=(.*))?$/.exec(hash || ''); if (!m) return false; let txt = ''; try { txt = decodeURIComponent((m[2] || '').replace(/\+/g, ' ')).slice(0, 200); } catch (e) { /* endereço torto: abre sem a frase */ }
     pend = {tipo: m[1], txt, em: Date.now()}; try { history.replaceState(null, '', location.pathname + location.search + '#hoje'); } catch (e) { /* segue */ } setTimeout(executa, 0); return true;
   }
   function executa() {
-    if (!pend || !A() || !N.logado || !T.perfil()) return; const p = pend, a = A(); if (Date.now() - p.em > 6e5) { pend = null; return; } if (p.tipo !== 'anotar' && p.tipo !== 'dia' && p.tipo !== 'agua' && semConta() && Date.now() - p.em < 6000) return void setTimeout(executa, 1000);
+    if (!pend) return; if (Date.now() - pend.em > 6e5) { pend = null; return; } if (!A() || !N.logado || !T.perfil()) { clearTimeout(tExec); tExec = setTimeout(executa, 500); return; }      // app abrindo: nem sempre vem um aviso do núcleo depois
+    const p = pend, a = A(); if (p.tipo !== 'anotar' && p.tipo !== 'dia' && p.tipo !== 'agua' && semConta() && Date.now() - p.em < 6000) return void setTimeout(executa, 1000);
     pend = null; const u = ui(); u.rdDia = null; if (a.E.tab !== 'hoje') a.ir('hoje'); u.rdPediu = true;      // quem tirou "Seu dia" do Hoje e veio por um atalho vê o cartão no alto
     if (p.tipo === 'agua') { const ml = Math.round(toNum(p.txt) || copos()[0]); if (ml < LIM_COPO[0] || ml > LIM_COPO[1]) return a.toast('O atalho de água vai de ' + LIM_COPO[0] + ' a ' + LIM_COPO[1] + ' ml.'); if (!bebe(hoje(), ml)) return; a.render(true); a.toast('+' + txtMl(ml) + '. Hoje: ' + txtL((valor('agua_l', hoje()) || 0) + naFila(hoje()) / 1000) + ' L.'); }
     else if (p.tipo === 'deitar') { deita(); a.render(true); a.toast('Boa noite. Ao acordar, toque em Acordei.'); }

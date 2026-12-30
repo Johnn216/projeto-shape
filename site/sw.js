@@ -65,6 +65,7 @@ const CASCA = [
   'js/semana.js',
   'js/historico.js',
   'js/evolucao.js',
+  'js/novidades.js',
   'js/pwa.js',
   'js/imagem.js',
   'js/batimentos.js',
@@ -97,8 +98,16 @@ const anterior = REDE_PRIMEIRO ? Promise.resolve(null) : caches.keys().then(ks =
 const daqui = new Set(); let separa = true;      // páginas entregues por esta versão
 const daAnterior = async id => separa && id && !daqui.has(id) ? anterior : null;
 
-// Instala só se a casca inteira baixar (cache: 'reload' ignora cópia velha do navegador); se um arquivo falhar, a versão anterior continua no ar.
-self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => c.addAll(CASCA.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
+// Instala só se a casca inteira baixar; se um arquivo falhar, a versão anterior continua no ar. 'no-cache' pergunta ao servidor por todo arquivo e só baixa de novo o que mudou; por isso tentar outra vez, depois de um tropeço da rede, continua de onde parou.
+async function instala() {
+  const c = await caches.open(VERSAO);
+  for (let i = 1; ; i++) { try { await c.addAll(CASCA.map(u => new Request(u, {cache: 'no-cache'}))); break; } catch (erro) { if (i === 3) throw erro; await new Promise(ok => setTimeout(ok, 1500 * i)); } }
+  // Saiu outra publicação durante a descida: os arquivos podem ser metade de cada uma. Esta não assume, e o navegador busca a outra.
+  let noAr = ''; try { noAr = await (await fetch('sw.js', {cache: 'no-store'})).text(); } catch (erro) { /* sem resposta: vale o que já desceu */ }
+  if (noAr.includes('const CASCA') && !noAr.includes("'" + VERSAO + "'")) { await caches.delete(VERSAO); throw new Error('saiu outra versão'); }
+  await self.skipWaiting();
+}
+self.addEventListener('install', e => { e.waitUntil(instala()); });
 self.addEventListener('activate', e => { e.waitUntil((async () => {
   const velhas = (await caches.keys()).filter(k => k.startsWith('shape-') && k !== VERSAO), abertas = velhas.length ? await self.clients.matchAll({type: 'window', includeUncontrolled: true}) : [];
   try { await (await caches.open(VERSAO)).put(ANTIGAS, new Response(JSON.stringify(abertas.map(c => c.id)))); } catch (erro) { /* aparelho sem espaço: a versão nova assume mesmo assim */ }
@@ -114,8 +123,20 @@ async function recarrega() {
   await Promise.all(abertas.filter(j => ids.includes(j.id)).map(naNova));
 }
 
+// Arquivo ou texto mandado para o Shape pelo menu Compartilhar do Android (share_target do manifesto). O arquivo espera numa gaveta própria até o app abrir (js/pwa.js) e sai dela na hora.
+async function recebido(pedido) {
+  let onde = './';
+  try {
+    const f = await pedido.formData(), a = f.get('arquivo'), texto = ['titulo', 'texto', 'endereco'].map(k => f.get(k)).filter(Boolean).join(' ').slice(0, 200);
+    if (a && a.size) { await (await caches.open('recebidos')).put('./arquivo', new Response(a, {headers: {'X-Nome': encodeURIComponent(a.name || '')}})); onde = './#recebido'; }
+    else if (texto) onde = './#anotar=' + encodeURIComponent(texto);
+  } catch (erro) { /* abre o app assim mesmo */ }
+  return new Response(null, {status: 303, headers: {Location: new URL(onde, self.location.href).href}});
+}
+
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
+  if (e.request.method === 'POST' && u.origin === self.location.origin && u.pathname.endsWith('/receber')) return e.respondWith(recebido(e.request));
   if (e.request.method !== 'GET' || u.origin !== self.location.origin) return;
   const navega = e.request.mode === 'navigate';
   if (navega) { if (e.resultingClientId) daqui.add(e.resultingClientId); else separa = false; }      // navegador que não diz qual página vai nascer (iPhone antes do iOS 16): não dá para separar
@@ -141,6 +162,7 @@ async function abriu(j) {
 // A página pergunta a versão (Ajustes > Aplicativo) por um canal de mensagem.
 self.addEventListener('message', e => {
   if (e.data && e.data.tipo === 'versao' && e.ports[0]) e.ports[0].postMessage({versao: VERSAO});
+  if (e.data && e.data.tipo === 'assume') e.waitUntil(self.skipWaiting());
   if (e.data && e.data.tipo === 'abri') e.waitUntil(abriu(e.source).catch(() => {}).then(() => { if (e.ports && e.ports[0]) e.ports[0].postMessage({pronto: true}); }));      // quem abriu espera esta resposta antes de ler o guardado
 });
 
@@ -165,9 +187,12 @@ async function anota(acao) {
 
 // Aviso vindo do servidor. O navegador exige mostrar algo sempre, então conteúdo ilegível vira um aviso genérico.
 const mostra = (titulo, corpo, tipo, tela, mais) => self.registration.showNotification(titulo, Object.assign({body: corpo, icon: 'icons/marca-192.png', badge: 'icons/aviso-96.png', tag: tipo, lang: 'pt-BR', data: {tela}}, mais));
+// Com o app fechado, todo lembrete que chega (também no iPhone) e a conferência periódica (Android e computador, app instalado) procuram versão nova: quem abre depois já abre nela.
+const procura = () => Promise.resolve(self.registration && self.registration.update && self.registration.update()).catch(() => {});
+self.addEventListener('periodicsync', e => { if (e.tag === 'versao') e.waitUntil(procura()); });
 self.addEventListener('push', e => {
   let a = {}; try { a = e.data.json() || {}; } catch (erro) { /* genérico */ }
-  const tipo = a.tipo || 'aviso'; e.waitUntil(botoes(tipo).then(actions => mostra(a.titulo || 'Projeto Shape', a.corpo || 'Abra o app para ver o seu dia.', tipo, a.tela || 'hoje', actions.length ? {actions} : {})));
+  const tipo = a.tipo || 'aviso'; e.waitUntil(Promise.all([botoes(tipo).then(actions => mostra(a.titulo || 'Projeto Shape', a.corpo || 'Abra o app para ver o seu dia.', tipo, a.tela || 'hoje', actions.length ? {actions} : {})), procura()]));
 });
 const abre = async tela => { const js = await self.clients.matchAll({type: 'window', includeUncontrolled: true}), j = js.find(c => c.visibilityState === 'visible') || js[0]; if (!j) return self.clients.openWindow('./#' + tela); await j.focus().catch(() => {}); j.postMessage({tipo: 'ir', tela}); };
 self.addEventListener('notificationclick', e => {
