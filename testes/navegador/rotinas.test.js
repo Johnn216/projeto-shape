@@ -91,21 +91,41 @@ test('alvo por série, nota e supersérie: escreve no editor, salva e reabre igu
   await pag.fill('#ed-l-0-0-1-repeticoes_max', '4'); await pag.press('#ed-l-0-0-1-repeticoes_max', 'Tab'); assert.match(await pag.textContent('#ed-av'), /série 2: repetições/); assert.ok(await pag.isDisabled('[data-a=ed-salvar]'));
   await pag.fill('#ed-l-0-0-1-repeticoes_max', '8'); await pag.press('#ed-l-0-0-1-repeticoes_max', 'Tab'); assert.ok(!await pag.isDisabled('[data-a=ed-salvar]'));
   await c('[data-a=ed-l-add]'); await pag.fill('#ed-o-0-0', 'Banco no 4'); await c('[data-a=ed-x-junta]'); assert.equal(await pag.locator('#ed-t-0 .edx.ss').count(), 2); await c('[data-a=ed-salvar]'); await pag.waitForSelector('#pt-plano');
-  assert.match(await pag.textContent('.card.pl .pt-ss'), /Banco no 4/); await c('[data-a=ed-abrir]');
+  assert.match(await pag.textContent('#pt-plano .pt-ss'), /Banco no 4/); await c('[data-a=ed-abrir]'); assert.match(await pag.textContent('#ed-rx-0-0'), /aquecimento.*com nota/); await c('[data-a=ed-x-mais]');
   assert.equal(await pag.inputValue('#ed-l-0-0-0-carga_kg'), '22,5'); assert.equal(await pag.inputValue('#ed-l-0-0-0-tipo_serie_id'), 'aquecimento'); assert.equal(await pag.inputValue('#ed-l-0-0-1-repeticoes_max'), '8'); assert.equal(await pag.inputValue('#ed-o-0-0'), 'Banco no 4');
   await c('[data-a=ed-l-unico]'); assert.ok(await pag.isVisible('#ed-s-0-0')); await c('[data-a=ed-cancelar]'); await fim();
+});
+
+const ordem = (pag, ti) => pag.evaluate(i => window.__app.E.ui.ed.d.treinos[i || 0].ex.map(x => window.N.por('tb_exercicio', x.exercicio_id).nome), ti);
+test('editor: cada exercício é uma linha, abre um por vez sem a tela pular, e a linha acompanha o que se digita', async () => {
+  const {pag, c, fim} = await abre(); await c('[data-a=ed-abrir]'); assert.equal(await pag.locator('.edx-c').count(), 0); assert.ok(await pag.locator('.edx').count() > 12); assert.ok(await pag.evaluate(() => document.querySelector('#app').scrollHeight) < 3300);
+  await c('[data-a=ed-x-mais]'); const alvo = pag.locator('#ed-t-0 [data-a=ed-x-mais]').nth(3); await alvo.scrollIntoViewIfNeeded(); const y = (await alvo.boundingBox()).y; await alvo.click();
+  assert.equal(await pag.locator('.edx-c').count(), 1, 'abrir um fecha o outro'); assert.ok(Math.abs((await alvo.boundingBox()).y - y) <= 2, 'a linha tocada fica no lugar'); assert.equal(await alvo.getAttribute('aria-expanded'), 'true');
+  await pag.fill('#ed-a-0-3', '5'); await pag.press('#ed-a-0-3', 'Tab'); assert.match(await pag.textContent('#ed-rx-0-3'), /× 5–/); assert.equal(await pag.evaluate(() => document.activeElement.id), 'ed-b-0-3');
+  await c('[data-a=ed-vol]'); assert.equal(await pag.locator('#ed-av .vol .item').count(), 10); await pag.fill('#ed-a-0-3', '6'); await pag.press('#ed-a-0-3', 'Tab'); assert.equal(await pag.locator('#ed-av .vol .item').count(), 10, 'digitar não fecha a lista'); await fim();
+});
+
+test('editor: muda a ordem arrastando, pelos botões e pelo teclado; Esc e soltar no lugar não mudam nada', async () => {
+  const {pag, c, fim} = await abre({tela: {width: 360, height: 740}}); await c('[data-a=ed-abrir]'); const antes = await ordem(pag), alca = i => pag.locator('#ed-t-0 .edx-h').nth(i);
+  await pag.evaluate(() => document.querySelector('#ed-t-0 .edx').scrollIntoView({block: 'center'}));
+  const leva = async (de, para, solta) => { const a = await alca(de).boundingBox(), b = await alca(para).boundingBox(), x = a.x + a.width / 2; await pag.mouse.move(x, a.y + a.height / 2); await pag.mouse.down(); await pag.mouse.move(x, a.y + a.height / 2 + 12 * Math.sign(para - de), {steps: 3}); await pag.mouse.move(x, b.y + b.height / 2 + 6 * Math.sign(para - de), {steps: 8}); await pag.clock.runFor(60); if (solta) await solta(); await pag.mouse.up(); };
+  await leva(0, 2); assert.deepEqual(await ordem(pag), [antes[1], antes[2], antes[0]].concat(antes.slice(3)), 'desceu duas'); await leva(2, 0); assert.deepEqual(await ordem(pag), antes, 'voltou');
+  await leva(0, 2, () => pag.keyboard.press('Escape')); assert.deepEqual(await ordem(pag), antes, 'Esc desiste'); assert.equal(await pag.locator('.edx.leva,.edx.pre,.edx.pos').count(), 0);
+  await alca(0).focus(); await pag.keyboard.press('ArrowDown'); await pag.keyboard.press('ArrowDown'); assert.deepEqual(await ordem(pag), [antes[1], antes[2], antes[0]].concat(antes.slice(3)), 'o foco segue o exercício'); await pag.keyboard.press('ArrowUp'); await pag.keyboard.press('ArrowUp'); assert.deepEqual(await ordem(pag), antes);
+  await alca(0).click(); assert.equal(await pag.locator('.edx-c').count(), 1, 'tocar na alça sem arrastar abre'); await c('[data-a=ed-x-desce]'); await c('[data-a=ed-x-desce]'); assert.deepEqual(await ordem(pag), [antes[1], antes[2], antes[0]].concat(antes.slice(3)));
+  await c('[data-a=ed-x-sobe]'); await c('[data-a=ed-x-sobe]'); await c('[data-a=ed-x-junta]'); await c('[data-a=ed-x-mais]'); await pag.evaluate(() => document.querySelector('#ed-t-0 .edx').scrollIntoView({block: 'center'})); await leva(0, 3); assert.deepEqual((await ordem(pag)).slice(0, 4), [antes[2], antes[3], antes[1], antes[0]], 'a supersérie anda junta'); assert.equal(await pag.locator('#ed-t-0 .edx.ss').count(), 2); await fim();
 });
 
 test('duplicar pelo plano e criar rotina pelo histórico e pelo editor', async () => {
   const {pag, c, fim} = await abre(); await treinoFeito(pag); const n = await pag.evaluate(() => window.T.treinos().length);
   await c('[data-pt=dup-treino]'); await pag.waitForSelector('#ed-t-' + n); await c(`#ed-t-${n} [data-a=ed-dia][data-dia="0"]`); await c('[data-a=ed-salvar]'); await pag.waitForSelector('#pt-plano'); assert.equal(await pag.evaluate(() => window.T.treinos().length), n + 1);
   await pag.evaluate(() => { location.hash = 'historico'; }); await pag.waitForSelector('.ht-l'); await c('.ht-l'); await c('[data-pt=da-sessao]'); await pag.waitForSelector('#ed-t-' + (n + 1)); assert.equal(await pag.evaluate(() => location.hash), '#plano');
-  assert.equal(await pag.inputValue(`#ed-l-${n + 1}-0-2-carga_kg`), '45', 'as cargas de cada série vieram do treino feito');
-  await c('[data-a=ed-feitos]'); await c('[data-a=ed-feito]'); await pag.waitForSelector('#ed-t-' + (n + 2)); await c('[data-a=ed-t-dup]'); await pag.waitForSelector('#ed-t-' + (n + 3)); await c('[data-a=ed-salvar]'); await pag.waitForSelector('#pt-plano'); assert.equal(await pag.evaluate(() => window.T.treinos().length), n + 4); await fim();
+  await c(`#ed-t-${n + 1} [data-a=ed-x-mais]`); assert.equal(await pag.inputValue(`#ed-l-${n + 1}-0-2-carga_kg`), '45', 'as cargas de cada série vieram do treino feito');
+  await c('[data-a=ed-feitos]'); await c('[data-a=ed-feito]'); await pag.waitForSelector('#ed-t-' + (n + 2)); await c('[data-a=ed-t-mais]'); await c('[data-a=ed-t-dup]'); await pag.waitForSelector('#ed-t-' + (n + 3)); await c('[data-a=ed-salvar]'); await pag.waitForSelector('#pt-plano'); assert.equal(await pag.evaluate(() => window.T.treinos().length), n + 4); await fim();
 });
 
 test('arquivo: um manda, o outro vê a prévia e usa; arquivo inválido é recusado com o motivo na tela', async () => {
-  const a = await abre(); const [baixa] = await Promise.all([a.pag.waitForEvent('download'), a.c('.card.pl [data-pt=enviar]')]), um = fs.readFileSync(await baixa.path(), 'utf8'), [todo] = await Promise.all([a.pag.waitForEvent('download'), a.c('#pt-plano [data-pt=enviar]')]), plano = fs.readFileSync(await todo.path(), 'utf8'); assert.match(baixa.suggestedFilename(), /^treino-.+\.json$/); await a.fim();
+  const a = await abre(); const [baixa] = await Promise.all([a.pag.waitForEvent('download'), a.c('#pt-plano .sec [data-pt=enviar]')]), um = fs.readFileSync(await baixa.path(), 'utf8'), [todo] = await Promise.all([a.pag.waitForEvent('download'), a.c('[data-sec=enviar-plano] [data-pt=enviar]')]), plano = fs.readFileSync(await todo.path(), 'utf8'); assert.match(baixa.suggestedFilename(), /^treino-.+\.json$/); await a.fim();
   const {pag, c, plano: emUso, fim} = await abre({tela: {width: 360, height: 740}}), antes = await emUso(), n = await pag.evaluate(() => window.T.treinos().length);
   const manda = async (nome, txt) => { const [f] = await Promise.all([pag.waitForEvent('filechooser'), c('[data-pt=arquivo]')]); await f.setFiles({name: nome, mimeType: 'application/octet-stream', buffer: Buffer.from(txt)}); };
   await manda('foto.jpg', '\u00ff\u00d8 nada a ver'); await pag.waitForSelector('#pt-plano [role=alert]'); assert.match(await pag.textContent('#pt-plano [role=alert]'), /não é um treino do Projeto Shape.*Nada mudou/); assert.equal(await emUso(), antes);
@@ -119,13 +139,13 @@ test('o treinador abre um programa montado no editor antes de valer', async () =
   await pag.evaluate(() => { location.hash = 'hoje'; }); await pag.waitForFunction(() => window.__app.E.tab === 'hoje');
   const monta = () => pag.evaluate(() => window.ED.abreRascunho({nome: 'Montado', treinos: [{nome: 'A', foco: '', dias: [1, 4], ex: [{catalogo_id: 'balanco-com-kettlebell', series_alvo: 3, repeticoes_min: 12, repeticoes_max: 15, descanso_segundos: 60, rir_alvo: 2}]}]}, {aviso: 'Montado para 2 dias.'}));
   await monta(); await pag.waitForSelector('#ed-t-0'); assert.match(await pag.textContent('#app'), /Montado para 2 dias/); assert.equal(await plano(), antes);
-  await monta(); await pag.waitForSelector('#ed-t-0 .ex-lk'); assert.match(await pag.textContent('#ed-t-0'), /kettlebell/i, 'abrir de novo não perde o exercício'); await c('[data-a=ed-cancelar]'); assert.equal(await conta(), n, 'cancelar tira da conta o que só o rascunho usava'); await fim();
+  await monta(); await pag.waitForSelector('#ed-t-0 .edx-t'); assert.match(await pag.textContent('#ed-t-0'), /kettlebell/i, 'abrir de novo não perde o exercício'); await c('[data-a=ed-cancelar]'); assert.equal(await conta(), n, 'cancelar tira da conta o que só o rascunho usava'); await fim();
 });
 
 test('telas de planos cabem em 360, 390 e 1920, no claro e no escuro, com alvo de toque grande', {timeout: 120000}, async () => {
   for (const [w, h, tema] of [[360, 740, 'light'], [390, 844, 'dark'], [1920, 1080, 'dark']]) {
     const {pag, c, fim} = await abre({tela: {width: w, height: h}, tema});
-    const cabe = async onde => { const v = await pag.evaluate(() => ({w: document.documentElement.scrollWidth - document.documentElement.clientWidth, fora: Array.from(document.querySelectorAll('#app .card *')).filter(e => { const r = e.getBoundingClientRect(), k = e.closest('.card').getBoundingClientRect(); return r.width && !e.closest('.rolagem') && r.right > k.right + 1; }).map(e => e.className || e.tagName).slice(0, 3), baixo: Array.from(document.querySelectorAll('#app [data-pt], #app .ed-l input, #app .ed-l select')).filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 38; }).map(e => e.textContent.slice(0, 20))})); assert.deepEqual(v, {w: 0, fora: [], baixo: []}, `${w}px ${tema}, ${onde}`); };
+    const cabe = async onde => { const v = await pag.evaluate(() => ({w: document.documentElement.scrollWidth - document.documentElement.clientWidth, fora: Array.from(document.querySelectorAll('#app .card *')).filter(e => { const r = e.getBoundingClientRect(), k = e.closest('.card').getBoundingClientRect(); return r.width && !e.closest('.rolagem') && r.right > k.right + 1; }).map(e => e.className || e.tagName).slice(0, 3), baixo: Array.from(document.querySelectorAll('#app [data-pt], #app .ed-l input, #app .ed-l select, #app .edx-h, #app .edx-t, #app .ed-ab')).filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height < 38; }).map(e => e.textContent.slice(0, 20))})); assert.deepEqual(v, {w: 0, fora: [], baixo: []}, `${w}px ${tema}, ${onde}`); };
     await c('[data-pt=guardar-uso]'); await cabe('plano'); await c('[data-pt=programas]'); await cabe('objetivos'); await c('[data-pt=objetivo][data-id=luta]'); await cabe('programas'); await c('[data-pt=programa]', 3); await cabe('prévia'); await c('[data-pt=ajustar]'); await c('[data-a=ed-x-mais]'); if (await pag.locator('[data-a=ed-l-abre]').count()) await c('[data-a=ed-l-abre]'); await c('[data-a=ed-x-junta]'); await cabe('editor'); await c('[data-a=ed-cancelar]'); await fim();
   }
 });

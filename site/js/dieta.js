@@ -185,16 +185,49 @@
     return {itens, total, ok, avisos};
   }
 
-  // Mantém os alimentos do cardápio e só mexe nas quantidades para fechar a meta (quando a meta muda, por exemplo).
-  function ajustar(itens, alvo0) {
-    const alvo = {kcal: +alvo0.kcal, proteina: +alvo0.proteina}, t0 = totais(itens), fat = {};
+  // ---------- ajuste do cardápio que já existe ----------
+  // Fecha a meta mexendo em até 3 alimentos: quem lê "menos 1 colher de arroz no almoço" sabe o que fazer; doze mudanças pequenas ninguém segue.
+  // Compara todas as combinações e fica com a que menos pesa: poucos alimentos, mudança pequena em cada um e a proteína no lugar. null = não dá com 3.
+  function poucas(itens, alvo, piso) {
+    const t0 = totais(itens), P = alvo.proteina, folga = Math.max(40, alvo.kcal * 0.015), jogs = [];
+    if (Math.abs(alvo.kcal - t0.kcal) > alvo.kcal * 0.3) return null;
+    itens.forEach((it, i) => {
+      const a = POR.get(it.alimento_id); if (!a || a.livre) return; const m = medida(a, it.medida_id), p = passo(a, it.medida_id), q = +it.quantidade, cv = a.m[0][3] / m[3], lim = a.lim || [a.s, Math.max(a.q * 3, a.s * 4)];
+      for (const s of [-1, 1]) for (let n = 1; n <= 4; n++) { const v = Math.round((q + s * n * p) * 100) / 100, r = Math.abs(v - q) / q; if (v < p - 1e-9 || (s < 0 ? v < lim[0] * cv - 1e-9 || r > 0.5 : v > lim[1] * cv + 1e-9 || r > 1)) break;
+        const g0 = (v - q) * m[3] / 100, dk = g0 * a.k, dp = g0 * a.p; jogs.push({i, v, dk, dp, c: 0.6 + 4 * r * r + Math.abs(dp) / 12 + (dk * (alvo.kcal - t0.kcal) < 0 ? 0.6 : 0)}); }
+    });
+    let melhor = null; const pMin = Math.min(P * TOL.protMin, t0.p), pMax = Math.max(P * TOL.protMax, t0.p);
+    const ve = (js, dk, dp, c) => { const k = t0.kcal + dk, p = t0.p + dp, e = Math.abs(k - alvo.kcal); if (e > folga || k < piso || p < pMin || p > pMax) return; const total = c + e / 40 + (p < P * TOL.protMin ? 3 : 0); if (!melhor || total < melhor.c) melhor = {c: total, js}; };
+    ve([], 0, 0, 0); const n = jogs.length;
+    for (let x = 0; x < n; x++) { const A = jogs[x]; ve([A], A.dk, A.dp, A.c);
+      for (let y = x + 1; y < n; y++) { const B = jogs[y]; if (B.i === A.i) continue; const k2 = A.dk + B.dk, p2 = A.dp + B.dp, c2 = A.c + B.c; if (melhor && c2 >= melhor.c) continue; ve([A, B], k2, p2, c2);
+        for (let z = y + 1; z < n; z++) { const C = jogs[z]; if (C.i === B.i || C.i === A.i || (melhor && c2 + C.c >= melhor.c)) continue; ve([A, B, C], k2 + C.dk, p2 + C.dp, c2 + C.c); } } }
+    if (!melhor) return null; const novo = itens.map(it => Object.assign({}, it)); melhor.js.forEach(j => { novo[j.i].quantidade = j.v; }); return novo;
+  }
+  function todas(itens, alvo) {
+    const t0 = totais(itens), fat = {};
     Object.keys(t0.por).forEach(t => { fat[t] = t0.kcal ? t0.por[t].kcal / t0.kcal : 0; });
     const fora = [], xs = [];
-    (itens || []).forEach(it => { const a = POR.get(it.alimento_id); if (!a || it.medida_id !== a.m[0][0]) return void fora.push(it);
+    itens.forEach(it => { const a = POR.get(it.alimento_id); if (!a || it.medida_id !== a.m[0][0]) return void fora.push(it);
       const x = peca(it.tipo_refeicao_id, a, {}); x.q0 = x.q = +it.quantidade; x.min = Math.min(x.min, x.q); x.max = Math.max(x.max, x.q); x.ref = it; xs.push(x); });
     const resto = totais(fora); resolver(xs, {kcal: Math.max(1, alvo.kcal - resto.kcal), proteina: Math.max(1, alvo.proteina - resto.p)}, fat);
-    const novo = (itens || []).map(it => { const x = xs.find(y => y.ref === it); return Object.assign({}, it, x ? {quantidade: x.q} : null); }), total = totais(novo);
-    return {itens: novo, total, ok: dentro(total, alvo), mudou: novo.some((it, i) => +it.quantidade !== +itens[i].quantidade)};
+    return itens.map(it => { const x = xs.find(y => y.ref === it); return Object.assign({}, it, x ? {quantidade: x.q} : null); });
+  }
+  // Mantém os alimentos do cardápio e só mexe nas quantidades para fechar a meta (quando a meta muda, por exemplo).
+  // piso: o mínimo de calorias da pessoa (T.pisoKcal). A folga de 5% da meta não vale abaixo dele; se a pessoa digitou uma meta menor, vale a meta dela.
+  function ajustar(itens, alvo0, piso) {
+    itens = itens || []; const alvo = {kcal: +alvo0.kcal, proteina: +alvo0.proteina}, chao = Math.min(+piso || 0, alvo.kcal);
+    let novo = poucas(itens, alvo, chao); if (novo && !dentro(totais(novo), alvo)) novo = null;
+    if (!novo) { novo = todas(itens, alvo); for (let i = 1; i <= 12 && totais(novo).kcal < chao; i++) { const x = todas(itens, {kcal: alvo.kcal * (1 + i * 0.01), proteina: alvo.proteina}); if (totais(x).kcal > totais(novo).kcal) novo = x; } }
+    // Nenhum caminho pode tirar comida de um cardápio e deixá-lo abaixo do mínimo.
+    if (totais(novo).kcal < chao && totais(novo).kcal < totais(itens).kcal) novo = itens.map(it => Object.assign({}, it));
+    const total = totais(novo); return {itens: novo, total, ok: dentro(total, alvo) && total.kcal >= chao, mudou: novo.some((it, i) => +it.quantidade !== +itens[i].quantidade)};
+  }
+  const NA = {cafe: 'no café da manhã', lanche_manha: 'no lanche da manhã', almoco: 'no almoço', lanche_tarde: 'no lanche da tarde', jantar: 'no jantar', ceia: 'na ceia'};
+  // O que mudou, dito em comida: "menos 1 colher de sopa de arroz branco cozido no almoço (de 6 para 5)".
+  function mudancas(antes, depois) {
+    return antes.map((it, i) => { const a = POR.get(it.alimento_id), de = +it.quantidade, para = +depois[i].quantidade; if (!a || de === para) return null; const d = arr1(Math.abs(para - de));
+      return {tipo: it.tipo_refeicao_id, alimento_id: a.id, de, para, texto: (para > de ? 'mais ' : 'menos ') + porcao(a, it.medida_id, d) + ' de ' + a.n.toLowerCase() + ' ' + NA[it.tipo_refeicao_id] + ' (de ' + fmtQ(de) + ' para ' + fmtQ(para) + ')'}; }).filter(Boolean);
   }
 
   // Trocas para um item do cardápio: mesmo papel na refeição, quantidade que entrega a mesma proteína (ou as mesmas calorias).
@@ -222,5 +255,5 @@
   }
 
   g.DIETA = {LISTA, TIPOS, GRUPOS, RESTRICOES, PADRAO, LIM, TOL, FATIAS, PAPEL, MODELO, alimento, medidas, medida, passo, usual, gramas, macros, fmtQ, unidade, porcao, converter, linha, norm, buscar, permitido,
-    tiposPara, papelDe, totais, dentro, gerar, ajustar, equivalentes, fecharProteina};
+    tiposPara, papelDe, totais, dentro, gerar, ajustar, mudancas, equivalentes, fecharProteina};
 })(typeof window !== 'undefined' ? window : globalThis);

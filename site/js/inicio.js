@@ -59,13 +59,16 @@
   function poeOrientacoes(plano) { Object.entries(S.PLANO.orientacoes).forEach(([cat, xs]) => xs.forEach((texto, i) => N.grava('tb_plano_orientacao', {plano_orientacao_id: U.uuid(), plano_id: plano, categoria_orientacao_id: cat, ordem: i + 1, texto}))); }
   // Conta nova. x: os números, ou null se ficaram para depois. c: o programa escolhido, ou null. Não nasce mais com um plano que ninguém escolheu
   // nem com exercícios soltos: só entra o que o programa usa. As contas que já existem não passam por aqui.
+  // O plano tem algum exercício com carga? Quem só corre, luta ou treina com o peso do corpo não ouve falar de quilos nem de barra.
+  const comCarga = () => { const ts = T.treinos(); return !ts.length || ts.some(t => T.prescricao(t.treino_id).some(te => PL.medida(te.exercicio_id).c)); };
   function cria(x, c, diasSemana) {
     const metas = Object.assign({}, S.PADRAO.metas, {treinos_semana: diasSemana || 3}); delete metas.kcal; delete metas.proteina_g; if (x) delete metas.agua_l;
     if (x) poeNumeros(x); else N.grava('tb_perfil', {usuario_id: N.uid, nome_exibicao: null, altura_cm: null, data_nascimento: null, sexo_biologico_id: null});
     Object.keys(metas).forEach(k => poeMeta(k, metas[k]));
     if (c) { PL.usaConteudo(c); poeOrientacoes(T.plano().plano_id); }
     else { const id = U.uuid(); N.grava('tb_plano', {plano_id: id, nome: 'Meu plano', vigente_desde: hoje(), vigente_ate: null, aquecimento: S.PLANO.aquecimento, orientacao_cardio: S.PLANO.orientacao_cardio}); poeOrientacoes(id); }
-    N.grava('tb_recado', {recado_id: U.uuid(), texto: 'Semana 1: o objetivo é descobrir suas cargas. Registre carga, repetições e quantas sobraram em cada série. A partir da segunda sessão eu passo a dizer a carga de cada exercício.', criado_em: U.agora(), lido_em: null});
+    N.grava('tb_recado', {recado_id: U.uuid(), texto: comCarga() ? 'Semana 1: o objetivo é descobrir suas cargas. Registre carga, repetições e quantas sobraram em cada série. A partir da segunda sessão eu passo a dizer a carga de cada exercício.'
+      : 'Semana 1: o objetivo é pegar o ritmo. Faça os treinos como estão no plano e marque cada parte ao terminar. É pelo que você completar que o app aumenta o treino.', criado_em: U.agora(), lido_em: null});
   }
   // As respostas ficam na conta: o gerador, as trocas e a próxima visita partem delas. O banco guarda só o objetivo-base.
   function guardaRespostas(r) {
@@ -94,7 +97,7 @@
       if (l) conta.push(quantos(l.sessoes, 'treino', 'treinos'), quantos(l.series, 'série', 'séries'), quantos(l.medicoes, 'medição', 'medições'));
       return moldura('O que você quer?', novo() ? 'Quatro toques e o app mostra o treino que mais combina com você.' : 'O app mostra os programas que mais combinam. O seu plano só muda se você escolher um.',
         (l ? `<section class="card pl"><h3>Dados deste aparelho</h3><p class="nota">Você já usou o app aqui sem conta: ${conta[0]}, ${conta[1]} e ${conta[2]}. Dá para levar tudo para a sua conta, com o plano e o histórico.</p><div class="acoes"><button type="button" class="btn pri" data-a="importar-local">Trazer meus dados</button></div></section>` : '')
-        + opcoes('objetivo', g.PRG.OBJETIVOS.map(o => [o.id, o.nome, o.frase, quantos(ps.filter(p => serve(p, o.id)).length, 'programa', 'programas')]), e.r.objetivo) + (novo() ? '<div class="acoes in-fim"><button type="button" class="btn" data-a="in-zero">Quero montar do zero</button></div>' : ''));
+        + opcoes('objetivo', g.PRG.OBJETIVOS.map(o => [o.id, o.nome, o.frase, quantos(ps.filter(p => serve(p, o.id)).length, 'programa', 'programas')]), e.r.objetivo) + (novo() ? '<div class="acoes in-fim"><button type="button" class="btn" data-a="in-zero">Quero montar do zero</button></div>' + (g.PF && g.PF.ativo() ? g.PF.voltaAtender() : '') : ''));
     },
     nivel: e => moldura('Há quanto treina?', 'Define o volume e a dificuldade dos exercícios.', opcoes('nivel', NIVEL, e.r.nivel)),
     dias: e => moldura('Em que dias dá?', 'Marque os dias que cabem na sua semana de verdade. Três já trazem resultado.', `<div class="in-dias" role="group" aria-label="Dias da semana">${SEM.map(w => `<button type="button" data-a="in-dia" data-dia="${w}" aria-pressed="${e.r.dias.includes(w)}" aria-label="${U.DIAS[w]}">${U.DIAS3[w]}</button>`).join('')}</div>
@@ -137,7 +140,7 @@
       const h = hoje(), pl = T.plano(), t = T.treinoDoDia(h), um = t || T.treinos()[0], ex = T.prescricao(um.treino_id), min = PL.resumo({treinos: PL.rascunho().treinos.filter(x => x.ref === um.treino_id)}).minutos;
       return moldura('Tudo pronto', esc(pl.nome), `<section class="card in-um t-${app().corDe(um)}"><p class="eyebrow">${t ? 'Hoje é dia de' : 'Seu primeiro treino'}</p><h2>${esc(um.nome)}</h2><p>${um.foco ? esc(um.foco) + ' · ' : ''}${quantos(ex.length, 'exercício', 'exercícios')} · até ${min} min</p><div class="acoes"><button type="button" class="btn pri" data-a="in-treinar" data-t="${esc(um.treino_id)}">Começar agora</button><button type="button" class="btn" data-a="in-hoje">Treinar depois</button></div></section>
         <section class="card"><h2>Sua semana</h2><ul class="in-sem">${SEM.map(w => { const x = N.por('tb_plano_dia', pl.plano_id, w), tt = x && N.por('tb_treino', x.treino_id); return tt ? `<li class="t-${app().corDe(tt)}"><i></i><b>${U.DIAS[w]}</b><span>${esc(tt.nome)}</span></li>` : ''; }).join('')}</ul><p class="nota">Trocar de dia, de exercício ou de programa: aba Plano.</p></section>
-        <section class="card"><h2>Na hora do treino</h2><ol class="in-como"><li>Escolha uma carga em que sobrem 2 ou 3 repetições no fim da série.</li><li>Toque em <b>Série feita</b>. O app conta o descanso para você.</li><li>Da próxima vez, ele já diz quanto pôr na barra.</li></ol></section>`);
+        <section class="card"><h2>Na hora do treino</h2><ol class="in-como">${comCarga() ? '<li>Escolha uma carga em que sobrem 2 ou 3 repetições no fim da série.</li><li>Toque em <b>Série feita</b>. O app conta o descanso para você.</li><li>Da próxima vez, ele já diz quanto pôr na barra.</li>' : '<li>Comece leve, num ritmo que você consiga manter até o fim.</li><li>Ao terminar cada parte, toque em <b>Série feita</b>. O app conta o descanso para você.</li><li>Da próxima vez, ele já mostra o que muda.</li>'}</ol></section>`);
     }
   };
   const porque = x => `${x.combina.length ? `<p class="in-pq">${esc(x.combina.slice(0, 2).join('. '))}.</p>` : ''}${x.difere.length ? `<p class="nota">${esc(x.difere.join('. '))}.</p>` : ''}`.replace(/\.\.</g, '.<');
@@ -163,9 +166,12 @@
   function vai(passo) { const e = st(); e.trilha.push(e.passo); e.passo = passo; pinta(); }
   function naAba(aba) { const A = app(); A.E.tab = aba; g.location.hash = aba; pinta(); }      // a aba já trocada: a mudança do endereço não redesenha de novo
   function fecha(aba) { ui().ini = null; naAba(aba); }
+  // Só os números, para quem chega por convite de um profissional: o treino vem dele, e nenhuma pergunta de programa aparece.
+  const numeros = depois => { ui().ini = Object.assign(comeco(), {passo: 'numeros', depois}); };
   // Fim do caminho. x: os números (ou null). Quem é novo ganha a conta agora; os outros só trocam de plano.
   function conclui(x, conferido) {
     const e = st(), de = e.destino || {}, A = app(), r = e.r, c = de.tipo === 'programa' ? semana(PL.programa(de.id)) : null, respondeu = e.respondeu;
+    if (e.depois) { if (novo()) cria(x, null, 0); else if (x) poeNumeros(x); A.E.virt = {}; ui().ini = null; return e.depois(); }
     const velho = anos(x ? x.data_nascimento : (T.perfil() || {}).data_nascimento) >= IDOSO;
     if (velho && !e.ciente && (de.tipo === 'medida' || (c && PL.programa(de.id).objetivo !== 'longevidade'))) { e.x = x; return vai('idade'); }
     if (de.tipo === 'numeros') { poeNumeros(x); A.toast('Números salvos.' + (velho ? ' Depois dos 60, converse com um médico antes de treinar.' : '')); return fecha('hoje'); }
@@ -224,5 +230,5 @@
   }
   // O que já foi digitado sobrevive a voltar uma tela e ao redesenho que vem quando os dados chegam do banco.
   if (d) d.addEventListener('input', ev => { const el = ev.target, e = g.__app && ui().ini; if (e && el.closest('form[data-form="inicio"]')) (e.num = e.num || {})[el.id] = el.type === 'checkbox' ? el.checked : el.value; });
-  g.IN = {encaixa, repete, anos, recomenda, cria, poeNumeros, comeco, tela, cartaoPlano, cartaoNumeros, semTreino, acao: (n, b) => { try { return acao(n, b); } catch (e) { app().toast(e.message); return true; } }, enviar: ev => { try { enviar(ev); } catch (e) { app().toast(e.message); } }};
+  g.IN = {encaixa, repete, anos, recomenda, cria, poeNumeros, numeros, comeco, tela, cartaoPlano, cartaoNumeros, semTreino, comCarga, acao: (n, b) => { try { return acao(n, b); } catch (e) { app().toast(e.message); return true; } }, enviar: ev => { try { enviar(ev); } catch (e) { app().toast(e.message); } }};
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -26,13 +26,14 @@
 .trn-sub .lkb{min-height:44px;padding:0 0 0 6px}
 .crp .xb{width:44px;height:44px}
 .trn .btn.sm,.crp .btn.sm{min-height:44px}
-.trn-nome{flex:1 1 0;min-width:min(100%,5ch);font:900 52px/.86 var(--display);text-transform:uppercase;letter-spacing:-.005em;overflow-wrap:anywhere;padding-top:2px}
+/* a palavra mais longa (--l letras) manda: se não couber ao lado do dia e do tempo, eles descem; se passar da tela, a letra diminui */
+.trn-nome{flex:1 1 0;max-width:100%;font:900 min(52px,calc((min(100vw,620px) - 36px)/var(--l,1)/.47))/.86 var(--display);text-transform:uppercase;letter-spacing:-.005em;overflow-wrap:break-word;padding-top:2px}
 .trn-esc{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line);border-radius:var(--radius,8px);background:var(--surface)}
 .trn-pr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:14px;color:var(--muted)}
 
 /* treino em andamento: o topo encolhe para uma linha e sobra tela para o exercício */
 .trn.indo .trn-topo{align-items:center;flex-wrap:nowrap}
-.trn.indo .trn-nome{font-size:30px}
+.trn.indo .trn-nome{font-size:clamp(20px,calc((min(100vw,620px) - 200px)/var(--l,1)/.47),30px);min-width:min(100%,5ch);overflow-wrap:anywhere}
 .trn.indo .trn-topo .eyebrow{display:none}
 
 /* barra do treino: um bloco por exercício, mais alto quanto mais séries, enchendo conforme as séries saem */
@@ -129,14 +130,16 @@ span.sr-ck{cursor:auto}
 .sr-rec{font-size:14px;font-variant-numeric:tabular-nums}
 .sr-n{display:grid;gap:8px}
 /* Sobra: os cinco botões nunca ficam com menos de 44 px. Se o rótulo não couber ao lado (fonte maior, tela estreita), ele sobe para a linha de cima. */
-.sr-rir{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
+.sr-rir{display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
 .sr-rir span{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+/* a palavra e os números na mesma linha, cada um com 44 px de toque; só em 320 px os números descem */
+.sr-rir .termo{display:inline-flex;align-items:center;min-width:44px;min-height:44px}.sr-rir .termo::after{content:none}
 .sr-rg{flex:1 1 220px;display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));min-width:0}
-.sr-rir button,.nota10 button{position:relative;height:44px;padding:0;border-radius:var(--radius-sm,6px);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:800 19px/1 var(--display);cursor:pointer;font-variant-numeric:tabular-nums;touch-action:manipulation}
+.sr-rg button,.nota10 button{position:relative;height:44px;padding:0;border-radius:var(--radius-sm,6px);border:1px solid var(--line);background:var(--surface);color:var(--ink);font:800 19px/1 var(--display);cursor:pointer;font-variant-numeric:tabular-nums;touch-action:manipulation}
 .sr-rg button{border-radius:0;margin-left:-1px}
 .sr-rg button:first-child{border-radius:var(--radius-sm,6px) 0 0 var(--radius-sm,6px);margin-left:0}
 .sr-rg button:last-child{border-radius:0 var(--radius-sm,6px) var(--radius-sm,6px) 0}
-.sr-rir button[aria-pressed=true],.nota10 button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);z-index:1}
+.sr-rg button[aria-pressed=true],.nota10 button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);z-index:1}
 .sr-ac{display:flex;gap:8px}
 .sr-ok{flex:1;min-height:54px;font:800 21px/1 var(--display);letter-spacing:.05em;text-transform:uppercase;transition:transform .08s ease-out}
 .sr-ok:active{transform:scale(.98)}
@@ -266,3 +269,11 @@ span.sr-ck{cursor:auto}
 .dd-ex b{overflow-wrap:anywhere}
 .dd-ex select{grid-column:1/-1;width:100%;min-width:0;height:46px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface2);color:var(--ink);font-size:16px}
 .dd-av{padding:10px 12px;border-radius:var(--radius,8px);background:var(--surface2);border-left:4px solid var(--warn);font-size:14px}
+/* "Tenho 30 minutos" (js/diacurto.js) */
+.trn-sub .dc-t{display:inline-flex;align-items:center;gap:2px;padding:0;font-variant-numeric:tabular-nums}
+.dc-t svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.dc-t[aria-expanded=true] svg{transform:rotate(180deg)}
+.dc-p{display:grid;gap:10px}.dc-p .seg{--pc:var(--accent)}.dc-p .seg button{flex:1;min-width:0;padding:0 4px}
+.dc-r .dc-b{display:flex;flex-wrap:wrap;gap:0 18px}
+.dc-l{margin:0;padding:0 0 4px 18px;font-size:14px;color:var(--muted);display:grid;gap:4px}
+.dc-l b{color:var(--ink)}

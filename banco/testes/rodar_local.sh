@@ -16,9 +16,19 @@ roda "$1" -1 -f migracoes/007_treino_completo.sql -f migracoes/008_batimentos_e_
 saida=$(psql "$1" -q -f testes/testes_convites.sql -f testes/testes_senha.sql -f testes/testes_dieta.sql 2>&1 || true)
 for t in treino avisos; do saida="$saida
 $(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)"; done
+# 012: entra sozinha por cima do pacote, passa pelos testes dela e pelos do treino, e sai sem deixar rastro.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes12"
+roda "$1" -1 -f migracoes/012_mudancas.sql
+for t in mudancas treino avisos; do saida="$saida
+$(psql "$1" -q -f testes/testes_$t.sql 2>&1 || true)"; done
+saida="$saida
+$(psql "$1" -q -v url="$1" -v ON_ERROR_STOP=1 -f testes/testes_mudancas_replica.sql 2>&1 || true)"
+roda "$1" -f desfazer/012.sql
+psql "$1" -At -f testes/impressao.sql > "$tmp/depois12"
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
-# Passa só se os cinco blocos chegaram ao fim e nenhuma linha falhou.
-[ "$(echo "$saida" | grep -c "RESULTADO:")" = "5" ]
+# Passa só se os nove blocos chegaram ao fim e nenhuma linha falhou.
+[ "$(echo "$saida" | grep -c "RESULTADO:")" = "9" ]
+diff "$tmp/antes12" "$tmp/depois12" && echo "ok     desfazer a 012 deixa o esquema igual ao de antes"
 ! echo "$saida" | grep -q "^FALHA"
 
 # O desfazer: para enquanto houver treino que o banco antigo não aceita, para se algo se perderia, e com a confirmação deixa o esquema igual ao de antes.
@@ -33,3 +43,39 @@ diff "$tmp/antes" "$tmp/depois" && echo "ok     desfazer deixa o esquema igual a
 # E o pacote entra de novo depois de desfeito.
 roda "$1" -1 -f migracoes/007_treino_completo.sql -f migracoes/008_batimentos_e_avisos.sql -f "$tmp/009.sql"
 echo "ok     o pacote entra de novo depois de desfeito"
+
+# Profissionais (010) e exclusão de conta (011): nada do que já existe muda, os testes passam, e o desfazer volta ao mesmo ponto.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes"
+roda "$1" -1 -f migracoes/010_profissionais.sql -f migracoes/011_excluir_conta.sql
+psql "$1" -At -f testes/impressao.sql > "$tmp/depois"
+diff "$tmp/antes" "$tmp/depois" && echo "ok     010 e 011 não mudam nenhuma tabela, política ou permissão que já existia"
+saida=$(psql "$1" -q -f testes/testes_profissionais.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:"
+! echo "$saida" | grep -q "^FALHA"
+roda "$1" -f desfazer/010_profissionais.sql
+psql "$1" -At -c "select count(*) from pg_class where relnamespace = 'privado'::regnamespace and relkind = 'r'" | grep -qx 2
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     desfazer a 010 e a 011 volta ao mesmo ponto"
+roda "$1" -1 -f migracoes/010_profissionais.sql -f migracoes/011_excluir_conta.sql
+echo "ok     a 010 e a 011 entram de novo depois de desfeitas"
+
+# Área do aluno (013), em cima da 010: o mesmo roteiro.
+roda "$1" -1 -f migracoes/013_area_do_aluno.sql
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes" - && echo "ok     a 013 não muda nenhuma tabela, política ou permissão que já existia"
+saida=$(psql "$1" -q -f testes/testes_area_do_aluno.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:"
+! echo "$saida" | grep -q "^FALHA"
+psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" > "$tmp/perm"
+roda "$1" -f desfazer/013_area_do_aluno.sql
+psql "$1" -At -c "select count(*) from pg_class where relnamespace = 'privado'::regnamespace and relkind = 'r'" | grep -qx 15
+roda "$1" -1 -f migracoes/013_area_do_aluno.sql
+psql "$1" -At -c "select descricao from privado.tb_permissao order by 1" | diff "$tmp/perm" - && echo "ok     a 013 se desfaz e entra de novo"
+# Com ela no lugar, os testes da 010 e da 011 continuam passando.
+saida=$(psql "$1" -q -f testes/testes_profissionais.sql 2>&1 || true)
+echo "$saida" | grep -q "RESULTADO:"
+! echo "$saida" | grep -q "^FALHA" && echo "ok     os testes da 010 e da 011 passam com a 013 no banco"
+
+# A 012 fica no fim, para a bancada já ter o banco completo.
+roda "$1" -1 -f migracoes/012_mudancas.sql
+echo "ok     a 012 entra de novo"

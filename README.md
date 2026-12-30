@@ -31,19 +31,23 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `programas.js`: programas prontos; `planos-tela.js`: planos guardados, programas e arquivo para enviar
 - `alimentos.js`: tabela de alimentos (gerada)
 - `dieta.js`: cardápio e porções
+- `compras.js`: lista de compras e cozinhar para vários dias, a partir do cardápio
 - `dieta-tela.js`: tela da dieta
 - `calculos.js`: anilhas, aquecimento, quilos e libras
-- `ajustes.js`: peças dos Ajustes e preferências do treino
+- `ajustes.js`: peças dos Ajustes, preferências do treino, seções que abrem no toque (`AJ.secao`, `AJ.grupo`) e palavras explicadas (`AJ.termo`)
 - `treino-regras.js`: regras do treino em andamento (tipos de série, superséries, medidas, troca de exercício, atualizar a rotina), sem tela
 - `treino.js`: tela de treino, descanso e cronômetro da série
+- `guiado.js`: treino guiado sem as mãos e cronômetro de rounds, com sino e voz do aparelho
 - `corpo.js`: tela Corpo
 - `dados.js`: planilhas e importação do Strong e do Hevy
 - `historico.js`: lista de treinos, calendário e relatórios
-- `evolucao.js`: mapa do corpo, treinos por semana e gráfico de cada exercício
+- `evolucao.js`: resposta "você está avançando?" e, em seções, mapa do corpo, treinos por semana, gráfico de cada exercício, força e check-in
 - `pwa.js`: instalação, versão nova e uso sem internet
 - `imagem.js`: imagem do treino para compartilhar
 - `batimentos.js`: cinta cardíaca
 - `avisos.js`: notificações
+- `prescricao.js`: conferência do treino e da dieta que um profissional publica e contas com os dados do aluno, sem tela
+- `profissional.js` e `profissional-dieta.js`: área de quem atende (alunos, convite, treino e dieta); só aparece para quem tem papel no banco (`banco/PROFISSIONAIS.md`)
 - `app.js`: demais telas
 - `config.js`: endereço e chave publicável do banco
 
@@ -63,7 +67,7 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 
 ## App instalável e uso sem internet
 
-- `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão.
+- `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão. No instante da troca, cada página recebe só arquivos da versão que a entregou: a que veio da anterior continua com a cópia anterior e, ao abrir, vai direto para a nova.
 - `site/js/pwa.js` cuida da instalação guiada por aparelho, do aviso de versão nova, do compartilhar e do cartão "Aplicativo" dos Ajustes. As telas só encaixam `PWA.convite()`, `PWA.cartao()`, `PWA.ajusteTela()` e `PWA.botaoCompartilhar()`.
 - Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
@@ -86,7 +90,7 @@ npm test                          # regras do treinador, plano e estrutura do si
 npm run test:navegador            # o app inteiro no navegador, em tela de celular e em 1920 x 1080
 ```
 
-Os testes de navegador rodam no modo demonstração e barram qualquer pedido para fora da máquina, então nunca gravam nada no banco.
+Os testes de navegador rodam no modo demonstração e barram qualquer pedido para fora da máquina, então nunca gravam nada no banco. As seções de Hoje, Plano e Ajustes nascem fechadas; o servidor de teste entrega todas abertas, e `secoes.test.js` testa o app como vai ao ar.
 
 Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo pull request. Tela nova? Acrescente um passo em `testes/navegador/app.test.js`.
 

@@ -148,7 +148,8 @@
     const v = treinos.map(t => t.ex.some(e => { const it = e.catalogo_id ? g.CAT.por(e.catalogo_id) : e.exercicio_id && g.CAT.doExercicio(e.exercicio_id); return !!it && CORRE.test(it.id); }));
     return soma(treinos.map((t, i) => v[i] ? (t.dias || []).length : 0)) > 3 ? v.map(() => false) : v;
   }
-  function avalia(d) {
+  // de: para quem é o plano, quando não é para a própria conta: {regioes: [{regiao_corporal_id, nome}], meta: dias por semana, nome}.
+  function avalia(d, de) {
     const erros = [], avisos = [], vol = {}, diasDe = {}, usados = {};
     const nomeEx = id => (N.por('tb_exercicio', id) || {}).nome || 'exercício';
     if (!d.nome || d.nome.trim().length < 2) erros.push('Dê um nome ao plano.');
@@ -185,11 +186,11 @@
     const junto = [1, 2, 3, 4, 5, 6, 0].find(x => corre.has(x) && corre.has((x + 1) % 7));
     if (junto != null) avisos.push({grav: 'atencao', texto: 'Corrida em dias seguidos (' + U.DIAS3[junto] + ' e ' + U.DIAS3[(junto + 1) % 7] + '): quem está começando precisa de um dia de descanso entre elas.'});
     const exReg = new Set(), regs = [];              // exercícios cujo grupo principal carrega uma região que a pessoa acompanha
-    T.regioes().forEach(r => { const af = T.R.afeta[r.regiao_corporal_id]; if (!af || !af.pular.length) return; let pega = false;
+    (de ? de.regioes || [] : T.regioes()).forEach(r => { const af = T.R.afeta[r.regiao_corporal_id]; if (!af || !af.pular.length) return; let pega = false;
       d.treinos.forEach(t => t.ex.forEach(e => { if (T.musculos(e.exercicio_id).some(m => +m.fator_volume === 1 && af.pular.includes(m.grupo_muscular_id))) { exReg.add(nomeEx(e.exercicio_id)); pega = true; } }));
       if (pega) regs.push(r.nome.charAt(0).toLowerCase() + r.nome.slice(1)); });
-    if (exReg.size) avisos.push({grav: 'info', texto: lista(Array.from(exReg)) + ' carrega ' + lista(regs) + ', que você acompanha. Comece leve; com dor 5 ou mais o treinador tira do dia.'});
-    const mt = T.meta('treinos_semana');
+    if (exReg.size) avisos.push({grav: 'info', texto: lista(Array.from(exReg)) + ' carrega ' + lista(regs) + (de ? ', que ' + (de.nome || 'o aluno') + ' acompanha por causa de dor. Prefira cargas leves no começo.' : ', que você acompanha. Comece leve; com dor 5 ou mais o treinador tira do dia.')});
+    const mt = de ? null : T.meta('treinos_semana');
     if (nDias && mt && nDias !== mt) avisos.push({grav: 'info', texto: 'O plano tem ' + nDias + (nDias === 1 ? ' dia' : ' dias') + ' de treino. Ao salvar, a meta semanal passa de ' + mt + ' para ' + nDias + '.'});
     return {valido: !erros.length, erros, avisos, volume, treinos, dias: nDias};
   }
@@ -388,10 +389,17 @@
     if (j.tipo !== FORMATO.tipo) nao(j.tabelas ? 'Este arquivo é uma cópia completa dos dados, não um treino para compartilhar.' : 'Este arquivo não traz um treino.');
     if (!(j.versao >= 1)) nao('O arquivo não diz a versão dele. Peça para enviarem de novo.');
     if (j.versao > FORMATO.versao) nao('Este arquivo foi feito numa versão mais nova do app. Atualize o app e tente de novo.');
+    if (!obj(j.plano) || !Array.isArray(j.plano.treinos) || !j.plano.treinos.length) nao('O arquivo não traz nenhum treino.');
+    return confere(j.plano);
+  }
+  // Confere um plano que veio de fora da conta: arquivo recebido ou treino publicado por um profissional (prescricao.js).
+  // o.cargas: aceita a carga alvo de cada série. No arquivo ela sai, porque é de quem enviou.
+  function confere(p, o0) {
+    const cargas = !!(o0 && o0.cargas), nao = m => { throw new Error(m); }, obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
     const texto = (v, a, b, onde) => { if (typeof v !== 'string' || v.trim().length < a || v.trim().length > b) nao(onde + (a ? ' precisa ter de ' + a + ' a ' + b + ' letras.' : ' passa de ' + b + ' letras.')); return v.trim(); };
     const nume = (v, a, b, onde, inteiro) => { if (typeof v !== 'number' || !(v >= a && v <= b) || (inteiro !== false && v % 1)) nao(onde + ' fora do limite (' + a + ' a ' + b + ').'); return v; };
-    const p = j.plano; if (!obj(p) || !Array.isArray(p.treinos) || !p.treinos.length) nao('O arquivo não traz nenhum treino.');
-    if (p.treinos.length > LIM.treinos) nao('O arquivo traz ' + p.treinos.length + ' treinos, e um plano aceita até ' + LIM.treinos + '.');
+    if (!obj(p) || !Array.isArray(p.treinos) || !p.treinos.length) nao('Não há nenhum treino aqui.');
+    if (p.treinos.length > LIM.treinos) nao('Aqui há ' + p.treinos.length + ' treinos, e um plano aceita até ' + LIM.treinos + '.');
     const usados = new Set(), proprios = new Set();
     const c = {nome: texto(p.nome, 2, 80, 'O nome do plano'), treinos: p.treinos.map((t, i) => {
       const rt = 'Treino ' + (i + 1); if (!obj(t)) nao(rt + ' está vazio.'); if (!Array.isArray(t.ex) || !t.ex.length) nao(rt + ' não tem exercício.'); if (t.ex.length > LIM.exercicios) nao(rt + ' tem mais de ' + LIM.exercicios + ' exercícios.');
@@ -400,7 +408,7 @@
       return {nome: texto(t.nome, 2, 40, 'O nome do treino ' + (i + 1)), foco: t.foco == null ? '' : texto(t.foco, 0, 120, 'O foco do treino ' + (i + 1)), dias, ex: t.ex.map((e, k) => {
         const re = rt + ', exercício ' + (k + 1); if (!obj(e)) nao(re + ' está vazio.'); const nome = texto(e.nome, 2, 80, re + ': o nome'), item = (typeof e.catalogo_id === 'string' && g.CAT.por(e.catalogo_id)) || g.CAT.porNome(nome), ch = item ? item.id : g.CAT.sem(nome);
         if (vistos.has(ch)) nao(re + ': ' + nome + ' aparece duas vezes no mesmo treino.'); vistos.add(ch); let pr = null, medido = item && item.registro;
-        if (!item) { const q = e.proprio; if (!obj(q) || !Array.isArray(q.musculos) || !q.musculos.length || q.musculos.length > 10 || q.musculos.some(m => !Array.isArray(m) || !N.por('tb_grupo_muscular', m[0]) || !(m[1] === 1 || m[1] === 0.5))) nao(re + ': ' + nome + ' não está na biblioteca e o arquivo não diz que músculos ele treina.');
+        if (!item) { const q = e.proprio; if (!obj(q) || !Array.isArray(q.musculos) || !q.musculos.length || q.musculos.length > 10 || q.musculos.some(m => !Array.isArray(m) || !N.por('tb_grupo_muscular', m[0]) || !(m[1] === 1 || m[1] === 0.5))) nao(re + ': ' + nome + ' não está na biblioteca e falta dizer que músculos ele treina.');
           pr = {equipamento: N.por('tb_tipo_equipamento', q.equipamento) ? q.equipamento : 'maquina', composto: q.composto === true, registro: N.por('tb_tipo_registro', q.registro) ? q.registro : null, musculos: q.musculos}; proprios.add(nome); medido = pr.registro; }
         const o = {catalogo_id: item ? item.id : null, nome: item ? item.nome : nome, proprio: pr, series_alvo: nume(e.series_alvo, 1, LIM.series, re + ': séries'), repeticoes_min: nume(e.repeticoes_min, 1, 50, re + ': repetições'), repeticoes_max: nume(e.repeticoes_max, 1, 50, re + ': repetições'),
           descanso_segundos: nume(e.descanso_segundos, 15, 600, re + ': descanso'), rir_alvo: nume(e.rir_alvo, 0, 5, re + ': sobra')};
@@ -410,8 +418,8 @@
         if (e.series != null) { if (!Array.isArray(e.series) || !e.series.length || e.series.length > LIM.linhas) nao(re + ': séries detalhadas inválidas.');
           const tr = N.por('tb_tipo_registro', medido || 'carga_reps') || {};
           o.series = e.series.map((x, n) => { const rs = re + ', série ' + (n + 1); if (!obj(x) || !N.por('tb_tipo_serie', x.tipo_serie_id)) nao(rs + ': tipo de série desconhecido.');
-            const y = {tipo_serie_id: x.tipo_serie_id}, L = {repeticoes_min: [1, 1000], repeticoes_max: [1, 1000], rir_alvo: [0, 5], tempo_segundos: [1, 86400], distancia_m: [0.1, 500000]};
-            Object.keys(L).forEach(q => { if (x[q] != null) y[q] = nume(x[q], L[q][0], L[q][1], rs + ': valor', q !== 'distancia_m'); });
+            const y = {tipo_serie_id: x.tipo_serie_id}, L = {repeticoes_min: [1, 1000], repeticoes_max: [1, 1000], rir_alvo: [0, 5], tempo_segundos: [1, 86400], distancia_m: [0.1, 500000]}; if (cargas) L.carga_kg = [0, 999];
+            Object.keys(L).forEach(q => { if (x[q] != null) y[q] = nume(x[q], L[q][0], L[q][1], rs + ': valor', q !== 'distancia_m' && q !== 'carga_kg'); });
             if (y.repeticoes_min > y.repeticoes_max || (y.repeticoes_min != null && y.repeticoes_max == null)) nao(rs + ': o mínimo de repetições passa do máximo.');
             if (tr.usa_distancia ? !y.distancia_m : tr.usa_tempo && !y.tempo_segundos) nao(rs + ': falta ' + (tr.usa_distancia ? 'a distância.' : 'o tempo.')); return y; });
           const w = o.series.filter(conta).length; if (w < 1 || w > LIM.series) nao(re + ': séries fora do limite (1 a ' + LIM.series + ').'); o.series_alvo = w; }
@@ -423,5 +431,5 @@
   // O exercício próprio mora na biblioteca (catalogo.js): criar, editar e duplicar seguem as mesmas regras.
   const criaExercicio = x => g.CAT.criar(x);
   g.PL = {LIM, rascunho, exNovo, avalia, corridas, salvar, limparVazios, criaExercicio, temAlvos, temGuardados, medida, linhaSerie, emLinhas, conta, comSeries, alvoUnico, alvoTxt, arrumaGrupos, moveEx, juntaEx, separaEx, nomeLivre, duplicaTreino, somaTreino, treinoDaSessao,
-    empacota, abre, assinatura, programas, programa, resumo, doModelo, guardados, emUso, guardar, poePasta, duplicaGuardado, excluiGuardado, guardaEmUso, trocar, usar, usaConteudo, arquivo, nomeArquivo, leArquivo};
+    empacota, abre, assinatura, programas, programa, resumo, doModelo, guardados, emUso, guardar, poePasta, duplicaGuardado, excluiGuardado, guardaEmUso, trocar, usar, usaConteudo, arquivo, nomeArquivo, leArquivo, confere};
 })(typeof window !== 'undefined' ? window : globalThis);

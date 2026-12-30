@@ -32,7 +32,9 @@ const semeia = pag => pag.evaluate(() => {
   }
   window.__app.render(true);
 });
-const vai = async pag => { await pag.click('#tabs a[href="#evolucao"]'); await pag.waitForSelector('[data-ev="musculos"]'); };
+const abreSecoes = async (pag, ids) => { for (const id of ids) { const b = pag.locator(`[data-a="ev-sec"][data-v="${id}"]`); if (await b.getAttribute('aria-expanded') === 'false') await b.click(); } };
+const entra = async pag => { await pag.click('#tabs a[href="#evolucao"]'); await pag.waitForSelector('[data-ev="resposta"]'); };
+const vai = async pag => { await entra(pag); await abreSecoes(pag, ['musculos', 'treinos', 'exercicio']); await pag.waitForSelector('[data-ev="musculos"]'); };
 const toca = async (pag, sel, x, y) => { const p = await pag.locator(sel).evaluate((el, [x, y]) => { el.scrollIntoView({block: 'center'}); const q = new DOMPoint(x, y).matrixTransform(el.getScreenCTM()); return [q.x, q.y]; }, [x, y]); await pag.mouse.click(p[0], p[1]); };   // no ponto do desenho, como o dedo
 const txt = (pag, s) => pag.locator(s).textContent(), semVazar = pag => pag.evaluate(() => { const m = document.querySelector('#app'); return document.documentElement.scrollWidth <= innerWidth && m.scrollWidth <= m.clientWidth + 1; });
 
@@ -43,6 +45,29 @@ test('sem treino: a tela abre, explica e o mapa fala que não há treino', async
   for (const p of ['d30', 'm3', 'a1', 'tudo']) await pag.click(`[data-a="ev-per"][data-v="${p}"]`);
   for (const p of ['a1', 'tudo']) await pag.click(`[data-a="ev-pert"][data-v="${p}"]`);
   assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('abre com a resposta e três números, cabe em duas telas de celular e cada número leva à sua seção', async () => {
+  const {ctx, pag, erros} = await abre(390, 844); await semeia(pag); await entra(pag);
+  const r = await pag.evaluate(() => ({r: window.EV.resposta(), al: window.T.alertas(window.N.U.hoje()), cs: window.CL.classes().filter(c => c.classe === 'avancando').length, alto: document.querySelector('#app').scrollHeight}));
+  assert.equal(await txt(pag, '.ev-r h1'), r.r.titulo); assert.equal(r.r.numeros[1].valor.split(' ')[0], String(r.cs), 'o número é o mesmo de Quem avança e quem parou'); assert.ok(r.alto <= 844 * 2 + 240 * r.al.filter(a => a.acao).length, 'altura ' + r.alto);
+  assert.equal(await pag.locator('.ev-sb[aria-expanded=true]').count(), 0); assert.deepEqual(await pag.locator('.ev-sb').evaluateAll(xs => xs.map(x => x.dataset.v)), ['avisos', 'musculos', 'treinos', 'aderencia', 'exercicio', 'classes', 'niveis', 'recordes', 'checkin', 'relatorio'], 'nada saiu da tela');
+  assert.equal(await pag.locator('.coluna > .alerta').count(), r.al.filter(a => a.acao).length, 'aviso que pede decisão fica à vista'); await abreSecoes(pag, ['avisos']); assert.equal(await pag.locator('.alerta').count(), r.al.length, 'os outros ficam na seção');
+  await pag.click('[data-a="ev-ir"][data-v="classes"]'); await pag.waitForSelector('[data-cl="classes"]'); assert.ok(await pag.evaluate(() => { const y = document.querySelector('[data-sec="classes"]').getBoundingClientRect().top; return y >= 0 && y < innerHeight / 2; })); assert.equal(await pag.evaluate(() => document.activeElement.dataset.v), 'classes');
+  await pag.click('.ev-r a[href="#corpo"]'); await pag.waitForFunction(() => location.hash === '#corpo'); await entra(pag); assert.equal(await pag.locator('[data-cl="classes"]').count(), 1, 'a seção continua aberta na volta');
+  assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('check-in começado não se perde ao abrir outra seção, nem ao fechar e voltar', async () => {
+  const {ctx, pag, erros} = await abre(360, 740); await entra(pag); await abreSecoes(pag, ['checkin']); await pag.fill('#ck-nota', 'semana puxada'); await pag.locator('[data-dim]').first().selectOption('5');
+  await abreSecoes(pag, ['aderencia']); assert.equal(await pag.inputValue('#ck-nota'), 'semana puxada'); await pag.click('[data-a="ev-sec"][data-v="checkin"]'); assert.equal(await pag.locator('#ck-nota').count(), 0); await abreSecoes(pag, ['checkin']);
+  assert.equal(await pag.inputValue('#ck-nota'), 'semana puxada'); assert.equal(await pag.locator('[data-dim]').first().inputValue(), '5'); await pag.click('[data-form="checkin"] [type="submit"]'); assert.match(await txt(pag, '[data-sec="checkin"] .ev-sb small'), /Feito/);
+  assert.deepEqual(await pag.evaluate(() => window.N.linhas('tb_checkin_semanal').map(c => c.observacao)), ['semana puxada']); assert.deepEqual(erros, []); await ctx.close();
+});
+
+test('o link dos avisos em Hoje chega com os avisos abertos', async () => {
+  const {ctx, pag, erros} = await abre(390, 844); await semeia(pag); await pag.evaluate(() => { const a = document.createElement('a'); a.href = '#evolucao'; a.id = 'lk'; a.textContent = 'Ver os avisos'; document.querySelector('#app .col').prepend(a); });
+  await pag.click('#lk'); await pag.waitForSelector('[data-ev="resposta"]'); assert.equal(await pag.getAttribute('[data-a="ev-sec"][data-v="avisos"]', 'aria-expanded'), 'true'); assert.deepEqual(erros, []); await ctx.close();
 });
 
 test('mapa do corpo em 360 px: cor, texto e lista dizem a mesma coisa, por toque e por teclado', async () => {
@@ -111,14 +136,14 @@ test('EV.abre leva de qualquer tela ao gráfico do exercício', async () => {
 
 test('nada vaza para os lados nem corta texto em 5 larguras, com a fonte de reserva mais larga', {timeout: 180000}, async () => {
   for (const [w, h, tema] of [[320, 568], [360, 740, {cor: 'rosa', modo: 'escuro'}], [768, 1024], [1366, 768], [1920, 1080, {cor: 'grafite', modo: 'escuro'}]]) {
-    const {ctx, pag, erros} = await abre(w, h, tema); await semeia(pag); await pag.addStyleTag({content: 'body{font-family:"DejaVu Sans",sans-serif!important}'}); await vai(pag);
+    const {ctx, pag, erros} = await abre(w, h, tema); await semeia(pag); await pag.addStyleTag({content: 'body{font-family:"DejaVu Sans",sans-serif!important}'}); await entra(pag); assert.ok(await semVazar(pag), w + 'px fechado'); await vai(pag); await abreSecoes(pag, ['avisos', 'aderencia', 'classes', 'niveis', 'recordes', 'checkin', 'relatorio']);
     for (const [per, met, pert] of [['sem', 'treinos', 'm3'], ['m3', 'volume', 'a1'], ['tudo', 'reps', 'tudo'], ['a1', 'tempo', 'm3']]) {
       await pag.click(`[data-a="ev-per"][data-v="${per}"]`); await pag.click(`[data-a="ev-met"][data-v="${met}"]`); await pag.click(`[data-a="ev-pert"][data-v="${pert}"]`);
       assert.ok(await semVazar(pag), `${w}px ${per} ${met}`);
-      const fora = await pag.evaluate(() => { const c = document.querySelector('[data-ev="treinos"]').getBoundingClientRect(); return Array.from(document.querySelectorAll('.ev-cols b,.ev-cols span')).filter(e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return b.width && (b.left < c.left || b.right > c.right); }).map(e => e.textContent); });
+      const fora = await pag.evaluate(() => { const c = document.querySelector('[data-ev="treinos"]').closest('.ev-gr').getBoundingClientRect(); return Array.from(document.querySelectorAll('.ev-cols b,.ev-cols span')).filter(e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return b.width && (b.left < c.left || b.right > c.right); }).map(e => e.textContent); });
       assert.deepEqual(fora, [], `${w}px ${met}: rótulo fora do cartão`);
     }
-    assert.ok(await pag.evaluate(() => Array.from(document.querySelectorAll('.ev-l,.ev-seg button')).every(b => b.getBoundingClientRect().height >= 44)), `${w}px: alvo de toque menor que 44`);
+    assert.ok(await pag.evaluate(() => Array.from(document.querySelectorAll('.ev-l,.ev-seg button,.ev-sb,.ev-tres>*')).every(b => b.getBoundingClientRect().height >= 44)), `${w}px: alvo de toque menor que 44`);
     assert.deepEqual(erros, [], w + 'px'); await ctx.close();
   }
 });

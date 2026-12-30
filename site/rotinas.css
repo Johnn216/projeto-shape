@@ -7,10 +7,27 @@
 .ed-lt span{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);text-align:center;white-space:nowrap}
 .ed-l.aq input,.ed-l.aq select{color:var(--muted);border-style:dashed}
 .edx-g.ed-so{grid-template-columns:minmax(0,130px)}
-.edx.ss{margin-left:-14px;border-left:4px solid var(--accent);padding-left:10px}
-.edx.ss-j{padding-bottom:12px;margin-bottom:-12px}
+/* exercício em uma linha: a alça arrasta, o toque abre */
+.edx{padding-top:0;gap:0;position:relative;background:var(--surface)}
+.edt>.edx+.edx{margin-top:-10px}
+.edx-l{display:flex;align-items:stretch;gap:2px;min-width:0}
+.edx-h{flex:none;width:44px;min-height:56px;margin-left:-12px;display:grid;place-items:center;border:0;background:none;color:var(--muted);cursor:grab;touch-action:none}
+.edx-h svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.edx-h:disabled{opacity:.3;cursor:default}
+.edx-t{position:relative;flex:1;min-height:56px;justify-content:center;padding:8px 26px 8px 0;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.edx-t::after,.ed-ab::after{content:"";position:absolute;right:4px;top:50%;width:9px;height:9px;margin-top:-7px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg)}
+.edx-t[aria-expanded=true]::after,.ed-ab[aria-expanded=true]::after{transform:rotate(225deg);margin-top:-2px}
 .edx-t .pill{align-self:flex-start;margin-bottom:2px}
-.edt{scroll-margin-top:12px}
+.edx-c{display:flex;flex-direction:column;gap:10px;padding:2px 0 14px;min-width:0}
+.edx-c .ex-lk{min-height:32px}
+.edx.ss{margin-left:-14px;border-left:4px solid var(--accent);padding-left:10px}
+.edx.leva{z-index:3;background:var(--surface2);outline:2px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.28);border-radius:8px;border-top-color:transparent;user-select:none}
+.edx.leva .edx-h{cursor:grabbing}
+.edx.pre::before,.edx.pos::after{content:"";position:absolute;left:0;right:0;height:4px;border-radius:2px;background:var(--accent);z-index:2}
+.edx.pre::before{top:-2px}.edx.pos::after{bottom:-2px}
+.ed-ab{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:44px;padding:0 26px 0 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;text-align:left;cursor:pointer}
+.ed-ab small{white-space:nowrap;font-size:13px;font-weight:400;color:var(--muted)}
+.edt{scroll-margin-top:12px}.edt .dias .dia{display:grid;place-items:center}
 
 /* cabeçalho das telas de programas e prévia */
 .pt-topo{display:flex;align-items:center;gap:2px}
@@ -46,3 +63,6 @@
 .ge-rec{list-style:none;margin:0;padding:0}.ge-rec li{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
 /* Montar por objetivo é um cartão só: em tela larga fica numa coluna, com o título em cima. */
 @media (min-width:1360px){#app[data-tela="plano"]:not(.editando)>.col.ge{columns:auto;max-width:760px}}
+/* treinos do plano em uso: uma linha por treino, com a cor dele */
+.pt-ts .pl:first-child>.sec{border-top:0}
+.pt-ts .pt-cor{flex:none;width:18px;height:18px;border-radius:50%;border:5px solid var(--pc)}
