@@ -22,7 +22,7 @@ const ORDEM = ['bg', 'surface', 'surface2', 'line', 'ink', 'muted', 'accent', 'o
 function gera() {
   const {TEMA} = carregaTema(), {paleta, ESTADOS: E} = TEMA._, padrao = TEMA.CORES[0];
   const vars = p => ORDEM.map(k => `--${k}:${p[k]}`).join(';'), de = (c, modo, preto) => vars(paleta(Object.assign({}, c, {modo, preto})));
-  const escuroComum = `--push:#FF6B6B;--pull:#6EA8FF;--legs:#46D98B;--rest:#8C98A1;--d-comida:#FFB43A;--d-agua:#62B6FF;--good:${E.escuro.good};--warn:${E.escuro.warn};--bad:${E.escuro.bad};
+  const escuroComum = `--push:#FF6B6B;--pull:#6EA8FF;--legs:#46D98B;--rest:#8C98A1;--d-comida:#FFB43A;--d-agua:#62B6FF;--arco:var(--accent);--good:${E.escuro.good};--warn:${E.escuro.warn};--bad:${E.escuro.bad};
   --scrim:rgb(0 0 0/.6);--shadow:0 0 0 1px rgb(255 255 255/.04),0 14px 34px -14px rgb(0 0 0/.8);--relevo:0 0 0 0 transparent;--controle:color-mix(in srgb,var(--ink) 9%,transparent);--controle-2:color-mix(in srgb,var(--ink) 15%,transparent);--escolhido:color-mix(in srgb,var(--ink) 20%,var(--surface));color-scheme:dark`;
   let css = `/* Tema do Projeto Shape: toda cor do app sai destas variáveis.
    ARQUIVO GERADO por ferramentas/gera-tema.js a partir de site/js/tema.js. Para mudar uma cor, edite tema.js e rode o gerador.
@@ -32,6 +32,8 @@ function gera() {
   --push:#D9363E;--pull:#2563EB;--legs:#16915A;--rest:#7B848C;
   /* mostradores: comida em âmbar, sono e água em azul; o treino usa a cor da pessoa */
   --d-comida:#985000;--d-agua:#1B62AE;
+  /* parte acesa do arco: no claro, o tom de texto da cor, porque amarelo e lima somem no cinza */
+  --arco:var(--accent-ink);
   /* as mesmas anilhas como fundo de bloco: texto branco por cima passa de 4,5:1 e a cor é igual no claro e no escuro */
   --push-b:#BF2A33;--pull-b:#1D55D0;--legs-b:#0E7547;--rest-b:#48515A;--on-b:#FFFFFF;--good:${E.claro.good};--warn:${E.claro.warn};--bad:${E.claro.bad};
   --focus:var(--accent-ink);--scrim:rgb(20 23 26/.45);--shadow:0 1px 2px rgb(20 23 26/.06),0 12px 30px -14px rgb(20 23 26/.3);--relevo:0 1px 2px rgb(20 23 26/.05);

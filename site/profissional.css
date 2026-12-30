@@ -39,7 +39,7 @@ body.so-atende #tabs a.so-atende-aba,body.so-atende #tabs a.so-lado{display:flex
 .pf-ve .btn{flex:none}
 
 /* ---------- convite ---------- */
-.pf-cod{font:600 min(44px,11.5vw)/1 var(--display);letter-spacing:.06em;font-variant-numeric:tabular-nums;user-select:all;white-space:nowrap}
+.pf-cod{font:600 min(44px,calc(11.5vw/var(--z,1)))/1 var(--display);letter-spacing:.06em;font-variant-numeric:tabular-nums;user-select:all;white-space:nowrap}
 .pf-pede{margin:6px 0;padding-left:20px}
 .pf .campo small.nota{font-size:13px}
 

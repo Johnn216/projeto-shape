@@ -67,3 +67,15 @@ test('mover um bloco do Hoje pelas setas diz a posição nova', async () => {
   const {pag, fim} = await abre(390); await pag.click('[data-a=jt-arruma]'); await pag.focus('.jt-l[data-b=dia] .jt-h'); await pag.keyboard.press('ArrowDown');
   assert.match(await pag.textContent('#toast'), /: \d+º de \d+\./); await fim();
 });
+
+test('blocos de série: nenhum número passa do bloco, com 3 a 12 séries, carga longa e letra maior', async () => {
+  const {pag, vai, tamanho, fim} = await abre(320), ruins = []; await vai('treino'); await pag.fill('.sr-p [data-tr=c]', '102,5'); await pag.click('[data-a=tr-feita]');
+  for (let n = 4; n <= 12; n++) {
+    if (n > 4) await pag.evaluate(() => document.querySelector('[data-a=tr-mais-serie]').click()); if (![4, 5, 7, 9, 12].includes(n)) continue;
+    for (const t of ['normal', 'grande', 'maior']) { await tamanho(t); for (const [w, h] of [[320, 568], [344, 882], [360, 740], [390, 844], [412, 915]]) {
+      await pag.setViewportSize({width: w, height: h});
+      ruins.push(...await pag.evaluate(onde => { const out = []; document.querySelectorAll('.exr.aberto :is(.sr-i,.sr-v)').forEach(b => { const q = b.getBoundingClientRect(), ws = document.createTreeWalker(b, 4); while (ws.nextNode()) { const x = ws.currentNode; if (!x.data.trim()) continue; const g = document.createRange(); g.selectNodeContents(x); const r = g.getBoundingClientRect(); if (r.width && (r.left < q.left - .5 || r.right > q.right + .5)) out.push(`${onde}: ${x.data}`); const f = parseFloat(getComputedStyle(x.parentElement).fontSize); if (f < 12) out.push(`${onde}: ${x.data} com letra de ${f}`); } }); return [...new Set(out)]; }, `${n} séries, ${t}, ${w}`));
+    } }
+  }
+  assert.deepEqual(ruins, []); await fim();
+});
