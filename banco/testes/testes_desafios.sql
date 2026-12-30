@@ -91,7 +91,8 @@ begin
   update privado.tb_desafio set fim = seg + 20 where desafio_id = d1; delete from public.tb_sessao where data_sessao >= seg; perform pg_temp.treina(ana, h, 8, 70); perform pg_temp.treina(bia, h, 8, 45);
   insert into public.tb_medicao (usuario_id, indicador_id, data_medicao, valor) values (ana, 'peso_kg', h, 71.3); insert into public.tb_regiao_monitorada (usuario_id, regiao_corporal_id) select ana, regiao_corporal_id from public.tb_regiao_corporal limit 1; insert into public.tb_registro_dor (usuario_id, regiao_corporal_id, momento_dor_id, data_registro, intensidade) select ana, (select regiao_corporal_id from public.tb_regiao_monitorada where usuario_id = ana), (select momento_dor_id from public.tb_momento_dor limit 1), h, 9;
   x := pg_temp.como(caio, format('select public.fn_desafio(%L)', d1)); y := x::jsonb->'feitos'->>0; 
-  ok := x !~* 'secret|71\.3|@exemplo|"77|dor|peso|usuario'; foreach u in array gente loop ok := ok and position(u::text in x) = 0; end loop;
+  ok := x !~* 'secret|71\.3|@exemplo|"77(\.\d+)?"|(\[|:|,) ?77(\.\d+)?[],}]|dor|peso|usuario';      -- 77 é a carga: o valor inteiro, em texto ou número; um identificador sorteado pode começar com 77
+  foreach u in array gente loop ok := ok and position(u::text in x) = 0; end loop;
   res := res || (case when ok then 'ok    ' else 'FALHA ' end || '19 a resposta não traz carga, exercício, nome do treino, nota, peso, dor, e-mail nem o número da conta de ninguém');
   select string_agg((f->>'tipos') || '|' || (f->>'minutos'), ',') into y from jsonb_array_elements(x::jsonb->'feitos') f where f->>'de' in (pa::text, pb::text) and f->>'dia' = h::text; select count(*) into n from jsonb_array_elements(x::jsonb->'pessoas') f where f->>'eu' = 'false' and f->'semana' ? 'feito';
   res := res || (case when y is null and n = 0 then 'ok    ' else 'FALHA ' end || '20 sem autorizar, tipo, minutos e treino a mais não aparecem; "true" em texto não liga nada');
