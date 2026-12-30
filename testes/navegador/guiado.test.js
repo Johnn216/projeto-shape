@@ -3,12 +3,12 @@
 'use strict';
 const test = require('node:test'), assert = require('node:assert/strict');
 const {chromium} = require('playwright');
-const {iniciar} = require('./servidor'), {monta} = require('./conta');
+const {iniciar} = require('./servidor'), {monta} = require('./conta'), {criar} = require('./nuvem-falsa');
 
 const TERCA = '2026-12-29T10:00:00-03:00';
-let srv, nav;
+let srv, nav; const servidores = [];
 test.before(async () => { srv = await iniciar(); nav = await chromium.launch(); });
-test.after(async () => { await nav.close(); await srv.fechar(); });
+test.after(async () => { await nav.close(); await srv.fechar(); await Promise.all(servidores.map(s => s.fechar())); });
 
 async function abre(opc) {
   opc = opc || {};
@@ -70,10 +70,53 @@ test('app fechado no meio: volta sozinho, com tudo o que já acabou', async () =
   await p2.click('[data-gu=fez][data-k="0"]'); await p2.clock.runFor(6000); assert.equal(await fase(p2), 'Tiro 2 de 6'); assert.equal((await feitas(p2)).length, 2); assert.deepEqual(erros, []); await ctx.close();
 });
 
-test('série marcada um instante antes de o app morrer volta do guardado', async () => {
-  const {ctx, pag, erros} = await abre({programa: 'correr10'}); await pag.click('.gu-ent'); await pag.click('[data-gu=comeca]'); await anda(pag, 616);
-  await pag.evaluate(() => { const x = window.N.linhas('tb_serie').find(window.T.feita); window.N.grava('tb_serie', Object.assign({}, x, {concluida_em: null, tempo_segundos: null})); });      // o app fechou antes de gravar
-  await pag.clock.runFor(1500); await pag.reload(); await pag.waitForSelector('.gu-num'); assert.deepEqual((await feitas(pag)).map(x => x.t), [600]); assert.deepEqual(erros, []); await ctx.close();
+// Falha 12D1 da auditoria: o guiado remarcava, ao voltar, a série que a pessoa tinha desmarcado. Aqui há conta, com o banco de mentira.
+const PERFIL = {usuario_id: 'conta-1', nome_exibicao: null, altura_cm: 178, data_nascimento: '1995-06-15', sexo_biologico_id: null, criado_em: '2026-12-01T00:00:00Z', atualizado_em: '2026-12-01T00:00:00Z'};
+async function comConta() {
+  const nuvem = criar(), s = await iniciar(nuvem.troca), erros = [], ctxs = []; servidores.push(s); nuvem.tab.tb_perfil = [PERFIL];
+  const aparelho = async () => { const ctx = await nav.newContext({viewport: {width: 390, height: 844}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', serviceWorkers: 'block'}); ctxs.push(ctx); ctx.setDefaultTimeout(15000);
+    await ctx.route('**/*', r => new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort()); await nuvem.liga(ctx, 'conta-1'); return ctx; };
+  const abreEm = async ctx => { const p = await ctx.newPage(); p.on('pageerror', e => erros.push(e.message)); await p.goto(s.url); await p.waitForFunction(() => window.N && window.__app && window.N.uid && window.N.estado.baixou); return p; };
+  // Rounds curtos já guardados como escolha da pessoa: três de 10 segundos, sem descanso. Volta com o primeiro feito e o guiado em pausa.
+  const umRound = async p => { await p.evaluate(() => { localStorage.setItem('ps2:guiado-rounds:' + window.N.uid, JSON.stringify({modo: '', n: 3, t: 10, d: 0, ex: 'rounds-de-luta'})); location.hash = 'treino'; });
+    await p.click('[data-a="tr-livre"]'); await p.click('[data-a="tr-escolha"]'); await p.click('.trn-esc [data-gu=rounds]'); await p.click('[data-gu=comeca]'); await p.click('[data-gu=pula]');
+    await p.waitForFunction(() => window.N.linhas('tb_serie').some(window.T.feita)); await p.click('[data-gu=pausa]'); await sobe(p); };
+  const sobe = async p => { await p.evaluate(() => window.N.enviar()); await p.waitForFunction(() => !window.N.pendentes()); };
+  const marcas = p => p.evaluate(() => window.N.linhas('tb_serie').sort((a, b) => a.ordem - b.ordem).map(x => window.T.feita(x) ? 'F' : '-').join('')), banco = () => nuvem.tab.tb_serie.slice().sort((a, b) => a.ordem - b.ordem).map(x => x.concluida_em ? 'F' : '-').join('');
+  const fim = async () => { assert.deepEqual(erros, []); await Promise.all(ctxs.map(c => c.close())); };
+  return {aparelho, abreEm, umRound, sobe, marcas, banco, fim};
+}
+const primeira = p => p.evaluate(() => window.N.linhas('tb_serie').sort((a, b) => a.ordem - b.ordem)[0].serie_id);
+const desmarca = (p, id) => p.evaluate(i => { window.N.grava('tb_serie', Object.assign({}, window.N.por('tb_serie', i), {concluida_em: null})); }, id);
+
+test('série desmarcada em outra aba não volta a ficar feita quando o guiado reabre', async () => {
+  const m = await comConta(), ctx = await m.aparelho(), a = await m.abreEm(ctx); await m.umRound(a); assert.equal(m.banco(), 'F--');
+  const b = await m.abreEm(ctx); await desmarca(b, await primeira(b)); await m.sobe(b); assert.equal(m.banco(), '---');
+  await a.reload(); await a.waitForSelector('#guiado [data-gu=continua]'); await m.sobe(a); assert.equal(await m.marcas(a), '---'); assert.equal(m.banco(), '---'); await m.fim();
+});
+
+test('série desmarcada ou tirada em outro aparelho continua assim quando o guiado reabre', async () => {
+  for (const tira of [false, true]) {
+    const m = await comConta(), a = await m.abreEm(await m.aparelho()); await m.umRound(a); const b = await m.abreEm(await m.aparelho()), id = await primeira(b);
+    if (tira) await b.evaluate(i => window.RT.tiraSerie(i), id); else await desmarca(b, id); await m.sobe(b); const certo = tira ? '--' : '---'; assert.equal(m.banco(), certo);
+    await a.evaluate(() => window.N.baixar()); await a.waitForFunction(c => window.N.linhas('tb_serie').length === c && !window.N.linhas('tb_serie').some(window.T.feita), certo.length);
+    await a.reload(); await a.waitForSelector('#guiado [data-gu=continua]'); await m.sobe(a); assert.equal(await m.marcas(a), certo); assert.equal(m.banco(), certo); await m.fim();
+  }
+});
+
+test('app morto no instante em que a série acaba: ela já está guardada, sem o guiado remarcar nada', async () => {
+  const m = await comConta(), ctx = await m.aparelho(), a = await m.abreEm(ctx), cdp = await ctx.newCDPSession(a);
+  const guardou = new Promise(ok => a.on('console', x => { if (x.text() === 'SERIE') { cdp.send('Page.crash').catch(() => {}); ok(); } }));      // derruba a página: nem pagehide nem espera de gravação
+  await a.evaluate(() => { const f = window.N.grava; window.N.grava = (t, r, ...z) => { const v = f(t, r, ...z); if (t === 'tb_serie' && r.concluida_em) Promise.resolve().then(() => {}).then(() => console.log('SERIE')); return v; }; });
+  m.umRound(a).catch(() => {}); await guardou; const b = await m.abreEm(ctx); assert.equal(await m.marcas(b), 'F--'); await m.fim();
+});
+
+test('na demonstração também: morto no instante, a série está lá; desmarcada, continua desmarcada', async () => {
+  const {ctx, pag, erros, nova} = await abre({programa: 'correr10'}), cdp = await ctx.newCDPSession(pag); await pag.click('.gu-ent'); await pag.click('[data-gu=comeca]'); await anda(pag, 608); assert.equal((await feitas(pag)).length, 0);
+  const agora = await pag.evaluate(() => Date.now()), guardou = new Promise(ok => pag.on('console', x => { if (x.text() === 'SERIE') { cdp.send('Page.crash').catch(() => {}); ok(); } }));
+  await pag.evaluate(() => { const f = window.N.gravaLote; window.N.gravaLote = l => { const v = f(l); console.log('SERIE'); return v; }; }); pag.clock.fastForward(4000).catch(() => {}); await guardou;
+  await pag.close(); const p2 = await nova(); await p2.clock.install({time: new Date(agora + 14e3)}); await p2.goto(srv.url); await p2.waitForSelector('#guiado [data-gu]'); assert.deepEqual((await feitas(p2)).map(x => x.t), [600]);
+  await desmarca(p2, await p2.evaluate(() => window.N.linhas('tb_serie').find(window.T.feita).serie_id)); await p2.clock.runFor(1500); await p2.reload(); await p2.waitForSelector('#guiado [data-gu]'); assert.equal((await feitas(p2)).length, 0); assert.deepEqual(erros, []); await ctx.close();
 });
 
 test('cronômetro de rounds: modelo pronto, vira treino livre no histórico; parar no começo não deixa lixo', async () => {

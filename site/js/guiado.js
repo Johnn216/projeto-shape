@@ -98,7 +98,8 @@
   function grava(st, p, em) {
     const s = N.por('tb_sessao', st.sid); if (!s || !N.por('tb_sessao_exercicio', p.seid)) return null; const quando = new Date(em).toISOString();
     let x = N.por('tb_serie', p.sid); if (!x) { const id = RT.insereSeries(p.seid, T.seriesDe(p.seid).length, [{}])[0]; x = id && N.por('tb_serie', id); } if (!x || feita(x)) return null;
-    N.grava('tb_serie', RT.com(Object.assign({}, x, {carga_kg: p.c, repeticoes: p.r, rir: p.falha ? 0 : x.rir, concluida_em: quando}), {tempo_segundos: p.t ? Math.min(RT.LIM.tempoMax, Math.round(p.t)) : null, distancia_m: null}));
+    const nova = RT.com(Object.assign({}, x, {carga_kg: p.c, repeticoes: p.r, rir: p.falha ? 0 : x.rir, concluida_em: quando}), {tempo_segundos: p.t ? Math.min(RT.LIM.tempoMax, Math.round(p.t)) : null, distancia_m: null});
+    if (N.modo !== 'local' || !N.gravaLote([['tb_serie', [nova]]])) N.grava('tb_serie', nova);      // com conta, a fila guarda na hora; na demonstração só o lote guarda, e o resto espera quase um segundo
     const s1 = RT.retomada(s); if (s1 !== s || (!s1.iniciada_em && s.data_sessao === U.iso(new Date(st.ini)))) N.grava('tb_sessao', Object.assign({}, s1, {iniciada_em: s1.iniciada_em || new Date(st.ini).toISOString()}));
     return x.serie_id;
   }
@@ -342,7 +343,7 @@
     const ag = Date.now(); if (g0.uid !== N.uid || g0.v !== 1 || ag - g0.visto > VALE) return poe('', null);
     if (g0.aba !== aba && ag - g0.visto < 8000) { espera = setTimeout(retoma, 8500); return; }                    // outra aba pode estar conduzindo este treino
     const s = N.por('tb_sessao', g0.sid); if (!s) { if (N.estado.baixou) poe('', null); return; } if (s.concluida_em) return poe('', null);
-    fecha(); st = g0; Object.keys(st.feitos).forEach(id => { const x = N.por('tb_serie', id), f = st.feitos[id]; if (!x || !feita(x)) { const novo = grava(st, Object.assign({}, f.p, {sid: id}), f.em); if (novo && novo !== id) { st.feitos[novo] = f; delete st.feitos[id]; st.ordem = st.ordem.map(q => q === id ? novo : q); } } });      // a gravação do app espera quase um segundo: se ele fechou nesse meio tempo, a série volta daqui
+    fecha(); st = g0;      // as séries já estão guardadas desde a hora em que acabaram: marcar de novo aqui desfaria o que a pessoa desmarcou, nesta tela ou em outro aparelho
     Object.assign(app().E.ui, {trSessao: st.sid, trDia: hoje(), treinoSel: null}); if (st.pausado) { ult = ag; ligaSom(); pinta(); acesa(true); tick = setInterval(bate, 200); return; }
     if (!volto(st.visto, ag)) roda(false);
   }
