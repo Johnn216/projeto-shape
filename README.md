@@ -39,6 +39,7 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `treino-regras.js`: regras do treino em andamento (tipos de série, superséries, medidas, troca de exercício, atualizar a rotina), sem tela
 - `treino.js`: tela de treino, descanso e cronômetro da série
 - `guiado.js`: treino guiado sem as mãos e cronômetro de rounds, com sino e voz do aparelho
+- `jeito.js`: o Hoje de cada um (blocos e ordem), objetivo, frases e modo foco do treino
 - `corpo.js`: tela Corpo
 - `dados.js`: planilhas e importação do Strong e do Hevy
 - `semana.js`: cardio, luta e esporte com esforço, perna poupada depois de um dia forte e pausa (`SM`)

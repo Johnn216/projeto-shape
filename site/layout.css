@@ -91,7 +91,7 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
   #app:is([data-tela="hoje"],[data-tela="plano"]):not(.editando)>.col>*{break-inside:avoid;margin:0 0 16px}
   #app:is([data-tela="hoje"],[data-tela="plano"]):not(.editando)>.col>a{display:block}
   /* Hoje: à esquerda o que o treinador diz e a semana; à direita o registro do dia. */
-  #app[data-tela="hoje"]>.col>.tiles{break-before:column}
+  #app[data-tela="hoje"]>.col>.tiles.quebra{break-before:column}
   #app[data-tela="hoje"] .hero .in{max-width:1088px}
 }
 
@@ -119,7 +119,7 @@ header.topo:has(.eng[hidden]){padding-right:max(8px,env(safe-area-inset-right))}
 .aj-mini.meio .aj-tela:last-child i:nth-child(2)::after{display:none}
 /* cores: cada uma é uma anilha */
 .aj-cores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-@media (min-width:600px){.aj-cores{grid-template-columns:repeat(8,minmax(0,1fr))}}
+@media (min-width:600px){.aj-cores{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .aj-cor{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;min-height:84px;padding:10px 2px 8px;border:1px solid transparent;border-radius:var(--radius);background:transparent;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);transition:background-color .15s,color .15s}
 .aj-cor span{overflow-wrap:anywhere;text-align:center;line-height:1.2}
 .aj-anilha{width:44px;height:44px;border-radius:50%;flex:none;background:radial-gradient(circle,var(--surface) 0 11%,var(--c) 12.5% 27%,var(--surface) 28.5% 32%,var(--c) 33.5% 100%);transition:transform .15s}

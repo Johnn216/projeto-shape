@@ -197,7 +197,7 @@
   function corpoDe(peca, id, titulo, aberto) { const h = g.MC && id && g.MC[peca] ? g.MC[peca](id) : ''; return h ? `<details class="dica trn-or trn-mus"${aberto ? ' open' : ''}><summary>${titulo}</summary>${h}</details>` : ''; }
   function resumoFim(s, plano) {
     const r = g.DC.resumo(s, T.resumoSessao(s)), dv = r.variacaoVolumePct, p = RT.prefs(), recs = g.CL.recordesDoTreino(s.sessao_id), vol = C.txtVolume(r.volume, p.unidade).split(' ');
-    return `<section class="card trn-ok"><p class="trn-selo">Treino concluído</p>
+    return `<section class="card trn-ok"><p class="trn-selo">Treino concluído</p>${s.data_sessao === hoje() ? g.JT.falaFim(s.data_sessao) : ''}
       <div class="stats trn-st"><div class="stat"><b>${r.series}</b><span>${r.series === 1 ? 'série feita' : 'séries feitas'}</span></div><div class="stat"><b>${vol[0]}</b><span>${vol[1]} de volume${dv != null ? ' (' + (dv >= 0 ? '+' : '−') + num(Math.abs(dv), 0) + '%)' : ''}</span></div>${r.cumprimento == null ? '' : `<div class="stat"><b>${r.cumprimento}%</b><span>séries na faixa</span></div>`}${r.minutos == null ? '' : `<div class="stat"><b>${r.minutos}</b><span>${r.minutos === 1 ? 'minuto' : 'minutos'}</span></div>`}</div>
       ${recs.length ? `<div class="trn-rec"><span class="pill good">${recs.length === 1 ? 'Recorde' : recs.length + ' recordes'}</span>${recs.map(x => `<p><b>${esc(nomeEx(x.exercicio_id))}</b> ${esc(x.nome)}: ${esc(RT.naUnidade(x.texto, p))}</p>`).join('')}</div>` : ''}
       ${g.DC.notaFim(r)}${s.esforco_percebido || s.observacao ? `<p class="nota">${s.esforco_percebido ? 'Esforço ' + s.esforco_percebido + ' de 10' : ''}${s.esforco_percebido && s.observacao ? ' · ' : ''}${esc(s.observacao || '')}</p>` : ''}
@@ -243,6 +243,32 @@
     a.toast(id === seid ? 'Agora é ' + nomeEx(exId) + '.' : 'As séries feitas ficaram em ' + de + '. ' + nomeEx(exId) + ' entrou logo depois.');
   }
 
+  // ---------- modo foco: um exercício por tela, números grandes e um botão ----------
+  // Só muda o desenho: séries, descanso, sugestão e gravação são os mesmos da tabela. A escolha fica em JT (js/jeito.js).
+  // "Ver treino inteiro" vale até o fim do treino daquele dia (u.trInteiro) e não mexe na escolha; quem liga e desliga é o botão do treino inteiro ou os Ajustes.
+  const emFoco = cx => g.JT.foco() && ui().trInteiro !== chaveVirt(cx);
+  const VAI = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+  function telaFoco(o) {
+    const {cx, e, ct, feitas, total, min, pausa, aj, comecou, avisos, topo} = o, u = ui(), s = e.sessao, a = A(), un = RT.prefs().unidade;
+    const cab = `<header class="fc-topo"><button type="button" class="btn sm" data-a="tr-foco">Ver treino inteiro</button><p class="fc-ct"><span><b>${feitas}</b>/${total} séries</span>${min != null ? `<span id="tr-min">${min} min</span>` : comecou || u.fim ? '' : `<span>${g.DC.tempo(cx, inteira(cx), e)}</span>`}</p></header>${pausa ? '<div class="trn-pausa"><b>Treino em pausa</b><button type="button" class="btn pri" data-a="tr-pausa">Retomar</button></div>' : ''}`;
+    const casa = x => `${a.faixa()}<div class="col trn trn-fc indo${comecou ? ' fc-indo' : ''} t-${a.corDe(N.por('tb_treino', cx.tid))}">${cab}${x}</div>`;
+    if (u.fim) return casa(formFim(s));
+    const da = abertoId(e), prox = RT.retoma(e), it = e.itens.find(y => y.se.sessao_exercicio_id === da) || (prox && prox.it) || e.itens[e.itens.length - 1], i = e.itens.indexOf(it), se = it.se, te = it.te, id = se.sessao_exercicio_id, ex = RT.linhaEx(se.exercicio_id), px = RT.dica(it, cx.d, cx.tid), at = ativaId(it, e);
+    const dor = te.treino_exercicio_id && te.exercicio_id === se.exercicio_id ? aj[te.treino_exercicio_id] : null, grupo = RT.grupoDe(e, it), n = it.series.length, vai = (k, nome) => { const y = e.itens[i + k]; return `<button type="button" class="fc-v" data-a="tr-ir" data-se="${y ? esc(y.se.sessao_exercicio_id) : ''}" aria-label="${nome}${y ? ': ' + esc(nomeEx(y.se.exercicio_id)) : ''}"${y ? '' : ' disabled'}>${VAI(k)}</button>`; };
+    const pts = `<ol class="fc-pts">${it.series.map((x, j) => { const {rot, nome} = NUMERO(it, j), ok = feita(x); return `<li><button type="button" class="${ok ? 'ok' : ''}${x.serie_id === at ? ' at' : ''}" data-a="tr-serie" data-s="${esc(x.serie_id)}"${x.serie_id === at ? ' aria-current="step"' : ''} aria-label="${nome}, ${ok ? 'feita: ' + esc(extenso(RT.valores(x, px.med), px.med, un)) + '. Tocar para corrigir' : 'falta'}">${ok ? IC.ok : `<span>${rot}</span>`}</button></li>`; }).join('')}</ol>`;
+    const j = it.series.findIndex(x => x.serie_id === at), feito = ct[i].n && ct[i].f === ct[i].n, resta = prox && prox.it !== it ? prox.it : null;
+    const corpo = j >= 0 ? `<ol class="sr">${painel(it, j, px, ex, un)}</ol>` : `<div class="fc-ok"><p>${feito ? 'Exercício feito.' : 'Escolha uma série.'}</p>${resta ? `<button type="button" class="btn pri" data-a="tr-ir" data-se="${esc(resta.se.sessao_exercicio_id)}">Ir para ${esc(nomeEx(resta.se.exercicio_id))}</button>` : feitas === total ? '<button type="button" class="btn pri" data-a="tr-concluir">Concluir treino</button>' : ''}</div>`;
+    const mais = u.trFcMais || u.trMais === id || (u.trPainel || '').indexOf(id + '|') === 0;
+    const tira = u.trDesfaz ? `<div class="crp-des"><span>${esc(u.trDesfaz.nome)} saiu do treino</span><button type="button" class="lkb" data-a="tr-desfaz">Desfazer</button></div>` : '';
+    const doTreino = `<div class="acoes fc-tr"><button type="button" class="btn sm" data-a="tr-extra">+ exercício</button>${comecou ? (temHorario() && !pausa ? '<button type="button" class="btn sm" data-a="tr-pausa">Pausar treino</button>' : '') : '<button type="button" class="btn sm" data-a="tr-escolha">Outro dia ou treino</button>'}${comecou && feitas < total ? '<button type="button" class="btn sm" data-a="tr-concluir">Concluir treino agora</button>' : ''}</div>${g.DC.botao(cx, inteira(cx), e)}`;
+    return casa(`${avisos}${tira}${topo}<section class="card exr aberto" data-se="${esc(id)}"><div class="fc-nav">${vai(-1, 'Anterior')}<div><p class="nota">Exercício ${i + 1} de ${e.itens.length}</p><h1 class="fc-nome">${esc(ex.nome)}</h1></div>${vai(1, 'Próximo')}</div>
+      ${dor ? `<p class="exr-av"><span class="pill warn">${dor.tipo === 'parar' ? 'Dor forte' : dor.tipo === 'pular' ? 'Pular hoje' : 'Reduzir'}</span> ${esc(dor.texto)}${dor.troca ? ` <button type="button" class="lkb" data-a="tr-troca-dor" data-cat="${esc(dor.troca.catalogo_id)}">Trocar por ${esc(dor.troca.nome)}</button>` : ''}</p>` : ''}${doDia(it, cx, false)}
+      ${grupo.length > 1 ? `<p class="exr-av"><span class="pill">Supersérie</span> Alterne com ${esc(grupo.filter(y => y !== it).map(y => nomeEx(y.se.exercicio_id)).join(' e '))}.</p>` : ''}${pts}${corpo}
+      <div class="coach ${px.tipo}"><b>${esc(px.titulo)}</b><span>${esc(px.texto)}</span></div>
+      ${[te.observacao && 'Nota da rotina: ' + te.observacao, ex.anotacao && 'Sua anotação: ' + ex.anotacao, se.observacao && 'Hoje: ' + se.observacao].filter(Boolean).map(x => `<p class="exr-u">${esc(x)}</p>`).join('')}
+      <details class="dica fc-mais"${mais ? ' open' : ''}><summary>Trocar, anotar e mais</summary><div class="acoes exr-ms">${n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-mais-serie">+ série</button>' : ''}${n > 1 && !feita(it.series[n - 1]) ? '<button type="button" class="btn sm" data-a="tr-menos-serie">− série</button>' : ''}</div>${opcoes(it, i, e, px, ex, false)}${doTreino}</details></section>${!cx.tid && !mais ? '<button type="button" class="btn trn-ex" data-a="tr-extra">+ Adicionar exercício</button>' : ''}`);
+  }
+
   // ---------- a tela ----------
   function tela() {
     const a = A(), u = ui(), cx = contexto(), {d, ts, tid, hj} = cx, quando = (d === hoje() ? 'Hoje' : hj ? 'Desde ontem' : 'Registrando') + ' · ' + U.DIAS3[U.diaSemana(d)] + ', ' + fmtData(d), e = estrutura(cx);
@@ -252,6 +278,7 @@
     const tr = N.por('tb_treino', tid), s = e.sessao, conc = !!s.concluida_em, plano = tid ? T.plano() : null, pr = T.prontidao(d), aj = tid ? T.ajustesDor(tid, d) : {}, vazio = !e.itens.length;
     const ct = e.itens.map(RT.conta), feitas = ct.reduce((n, x) => n + x.f, 0), total = ct.reduce((n, x) => n + x.n, 0), aberto = abertoId(e), min = RT.minutosDe(s, RT.termino(s)), comecou = e.itens.some(it => it.series.some(feita)), andando = hj && !conc && comecou, pausa = !conc && !!s.pausada_em;
     u.trTela = {sid: s.sessao_id}; telaAcesa(andando && !pausa);
+    if (hj && !conc && !vazio && !u.trEscolha && !u.trHora && !(u.dcPainel && g.DC.cartao(cx, inteira(cx), e)) && emFoco(cx)) { u.trVisto = s.sessao_id; return telaFoco({cx, e, ct, feitas, total, min: andando ? min : null, pausa, aj, comecou, avisos: avisosDia(cx, e, pr, aj, comecou), topo: (g.GU ? g.GU.entrada(e, cx) : '') + (g.BT ? g.BT.vivo() : '')}); }
     if (andando && aberto && u.trVisto !== s.sessao_id) setTimeout(() => rola(aberto), 0);   // voltou para a aba no meio do treino: já cai no exercício da vez
     u.trVisto = s.sessao_id;
     const barra = vazio ? '' : `<div class="trn-fixo"><div class="trn-barra" role="group" aria-label="Exercícios do treino">${e.itens.map((it, i) => { const {f, n} = ct[i], id = it.se.sessao_exercicio_id;
@@ -268,12 +295,13 @@
       ${g.DC.cartao(cx, inteira(cx), e)}${conc ? cartaoRotina(s) + (u.trHora ? '' : resumoFim(s, plano)) : avisosDia(cx, e, pr, aj, comecou)}${u.trHora && !e.virtual ? formHora(s) : ''}
       ${u.trDesfaz ? `<div class="crp-des"><span>${esc(u.trDesfaz.nome)} saiu do treino</span><button type="button" class="lkb" data-a="tr-desfaz">Desfazer</button></div>` : ''}${vazio ? '<p class="nota">Treino livre: escolha o primeiro exercício. A carga da última vez já vem preenchida, e no fim ele fica guardado no Histórico.</p>' : ''}
       ${e.itens.map((it, i) => cartao(it, i, cx, e, aberto, aj)).join('')}</div>
-      <div class="coluna trn-lado">${somar}${g.DC.botao(cx, inteira(cx), e)}${fim}${conc || comecou ? '' : corpoDe('cartaoTreino', tid, 'Músculos do treino de hoje')}${orient}${apagar}</div></div>`;
+      <div class="coluna trn-lado">${hj && !conc && !vazio ? '<button type="button" class="btn" data-a="tr-foco">Modo foco: uma série por tela</button>' : ''}${somar}${g.DC.botao(cx, inteira(cx), e)}${fim}${conc || comecou ? '' : corpoDe('cartaoTreino', tid, 'Músculos do treino de hoje')}${orient}${apagar}</div></div>`;
   }
 
   // ---------- gravações ----------
   function acha(e, sid) { for (const it of e.itens) { const j = it.series.findIndex(x => x.serie_id === sid); if (j >= 0) return {it, j, x: it.series[j]}; } return null; }
   function rola(seid) {
+    if ($('.trn-fc')) { A().main.scrollTop = 0; return; }
     const el = seid ? $('.exr[data-se="' + seid + '"]') : $('.trn-fim, .trn-conc'); if (!el || !el.scrollIntoView) return;
     el.scrollIntoView({block: seid ? 'start' : 'center', behavior: calmo() ? 'auto' : 'smooth'});
   }
@@ -325,6 +353,7 @@
       case 'tr-sel': zera(u); u.treinoSel = b.dataset.t; u.dataTreino = cx.d === hoje() ? null : cx.d; u.trSessao = null; u.trEscolha = false; a.render(true); return true;
       case 'tr-livre': zera(u); u.treinoSel = 'livre'; u.dataTreino = cx.d === hoje() ? null : cx.d; u.trSessao = null; u.trEscolha = false; a.render(true); a.main.scrollTop = 0; return true;
       case 'tr-abre': abreSessao(b.dataset.s); return true;
+      case 'tr-foco': { const liga = !emFoco(cx), era = g.JT.foco(); u.trInteiro = liga ? null : chaveVirt(cx); if (liga && !era) g.JT.definir({treino_foco: true}); u.trFcMais = false; u.dcPainel = false; if (!liga && u.trAberto === '') u.trAberto = null; a.render(true); if (liga) a.main.scrollTop = 0; else rola(abertoId(estrutura(contexto()))); const f = $('[data-a=tr-foco]'); if (f) f.focus({preventScroll: true}); return true; }
       case 'tr-abrir': u.trAberto = abertoId(estrutura(cx)) === seid ? '' : seid; u.trTipo = null; return fica();
       case 'tr-ir': u.trAberto = b.dataset.se; fica(); rola(b.dataset.se); return true;
       case 'tr-serie': u.trSerie = u.trSerie === b.dataset.s ? null : b.dataset.s; u.trAnima = u.trSerie; u.trTipo = null; a.render(true); return true;
@@ -442,7 +471,7 @@
   document.addEventListener('contextmenu', ev => { if (ev.target.closest && ev.target.closest('.stp-b')) ev.preventDefault(); });
   document.addEventListener('focusin', ev => { const el = ev.target; if (el.matches && el.matches('.stp input') && el.select) setTimeout(() => { try { el.select(); } catch (e) {} }, 0); });
   document.addEventListener('keydown', ev => { const el = ev.target; if (ev.key !== 'Enter' || !el.matches || !el.matches('.sr-p .stp input')) return; ev.preventDefault(); el.blur(); concluiSerie(el.closest('[data-s]').dataset.s); });
-  document.addEventListener('toggle', ev => { const el = ev.target; if (el.classList && el.classList.contains('sr-an')) ui().trAnil = el.open; if (el.classList && el.classList.contains('exr-mais')) { const c = el.closest('.exr'); ui().trMais = el.open && c ? c.dataset.se : null; } }, true);
+  document.addEventListener('toggle', ev => { const el = ev.target; if (el.classList && el.classList.contains('sr-an')) ui().trAnil = el.open; if (el.classList && el.classList.contains('fc-mais')) ui().trFcMais = el.open; if (el.classList && el.classList.contains('exr-mais')) { const c = el.closest('.exr'); ui().trMais = el.open && c ? c.dataset.se : null; } }, true);
 
   // ---------- descanso: conta pelo horário de término, então sobrevive a tela bloqueada e a recarregar ----------
   // Leva o dono junto: quem sai ou troca de conta não deixa a próxima série na tela de quem entra.

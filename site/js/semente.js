@@ -133,11 +133,12 @@
     fase: {tipo_fase_id: 'cutting', ritmo_min_pct_semana: 0.5, ritmo_max_pct_semana: 1.0},
     regioes: []
   };
-  // Padrões das preferências, iguais aos do banco (banco/migracoes/007): N.pref(tabela) junta com o que a pessoa mudou.
+  // Padrões das preferências, iguais aos do banco (banco/migracoes/007 e 019): N.pref(tabela) junta com o que a pessoa mudou.
   const PREFERENCIAS = {
     tb_preferencia_treino: {unidade: 'kg', barra_kg: 20, smith_kg: 0, maquina_anilha_kg: 0, anilhas_kg: [25, 20, 15, 10, 5, 2.5, 1.25], anilhas_lb: [45, 35, 25, 10, 5, 2.5],
       aquecimento: [{pct: 50, reps: 8}, {pct: 70, reps: 4}, {pct: 85, reps: 2}], descanso_padrao_segundos: 90, som: true, vibracao: true, tela_acesa: true, ultima_vez: 'qualquer'},
-    tb_preferencia_programa: {objetivo: null, nivel: null, dias_semana: null, minutos_treino: null, equipamentos: [], musculos_foco: [], variedade: 'manter', exercicios_recusados: []}
+    tb_preferencia_programa: {objetivo: null, nivel: null, dias_semana: null, minutos_treino: null, equipamentos: [], musculos_foco: [], variedade: 'manter', exercicios_recusados: []},
+    tb_preferencia_tela: {objetivo: null, tom: 'parceiro', treino_foco: false, hoje_ordem: null, aparencia: null}
   };
   const PROTEINAS = [['Peito de frango grelhado', '100 g', 31], ['Patinho moído cozido', '100 g', 26], ['Tilápia grelhada', '100 g', 26], ['Atum em lata drenado', '1 lata', 26], ['Whey', '1 dose de 30 g', 24], ['Ovo inteiro', '1 unidade', 6]];
   // Modelos de plano para o editor. Exercício: [nome, séries, repetições mín., máx., descanso em segundos, sobra alvo].

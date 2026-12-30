@@ -209,7 +209,7 @@ test('teclado: setas trocam a opção, Tab passa uma vez por grupo e o foco apar
   await pag.keyboard.press('ArrowRight'); await assenta(pag);
   assert.deepEqual(await pag.evaluate(() => [document.activeElement.dataset.v, document.activeElement.getAttribute('aria-checked'), document.documentElement.dataset.modo]), ['escuro', 'true', 'escuro']);
   await pag.keyboard.press('ArrowLeft'); await assenta(pag); assert.equal(await pag.evaluate(() => document.documentElement.dataset.modo), 'claro');
-  assert.equal(await pag.evaluate(() => document.querySelectorAll('.aj-modos [tabindex="0"]').length), 1, 'um só ponto de Tab por grupo');
+  assert.equal(await pag.evaluate(() => Array.from(document.querySelectorAll('.aj-modos')).map(x => x.querySelectorAll('[tabindex="0"]').length).join()), '1,1', 'um só ponto de Tab por grupo');
   await pag.keyboard.press('Tab'); assert.equal(await pag.evaluate(() => document.activeElement.dataset.tema), 'cor');
   assert.deepEqual(await pag.evaluate(() => { const s = getComputedStyle(document.activeElement); return [s.outlineStyle, parseFloat(s.outlineWidth) >= 2]; }), ['solid', true], 'foco visível');
   await pag.focus('[data-tema=movimento]'); await pag.keyboard.press('Space'); await assenta(pag);

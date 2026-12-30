@@ -28,6 +28,7 @@ e ainda não estão aqui; o texto delas continua guardado no próprio banco, em 
 | `016_desafios.sql` | Desafios entre amigos: placar, pausa, reações e recados. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `017_paineis.sql` | Painéis do profissional: a semana de cada aluno numa ida só e a resposta às decisões prontas. Depende da 010; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `018_semana_unica_e_pausa.sql` | Luta e esporte na lista de cardio, esforço de 1 a 10, perna poupada no treino do dia e pausa por doença, lesão, viagem ou férias (os lembretes param nela). Depende da 008 e da 012; desfazer antes da 012 | **não aplicada**, espera o sim do Johnn |
+| `019_preferencia_tela.sql` | `tb_preferencia_tela`: objetivo, jeito de falar, modo foco, ordem do Hoje e aparência seguem a conta. Depende da 012; desfazer antes dela | **não aplicada**, espera o sim do Johnn |
 | `021_registros_do_dia.sql` | Horários de deitar e de acordar, lembretes de água e de dormir. Depende da 008 e da 009; desfazer antes delas | **não aplicada**, espera o sim do Johnn |
 
 Os campos da 007 e da 008 estão explicados em `CONTRATO.md`, junto com os da 018; as funções da 010, da 011, da 013, da 014, da 015 e da 017, em `PROFISSIONAIS.md`; as da 016, em `DESAFIOS.md`.

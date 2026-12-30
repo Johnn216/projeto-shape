@@ -160,6 +160,18 @@ retrato18 "$1" | diff "$tmp/antes18" - && echo "ok     desfazer a 018 volta ao m
 roda "$1" -1 -f migracoes/018_semana_unica_e_pausa.sql
 echo "ok     a 018 entra de novo depois de desfeita"
 
+# O jeito de cada um (019), que precisa da 012: só acrescenta, os testes passam, recusa se desfazer com escolha guardada e volta ao mesmo ponto.
+psql "$1" -At -f testes/impressao.sql > "$tmp/antes19"
+roda "$1" -1 -f migracoes/019_preferencia_tela.sql
+saida=$(psql "$1" -q -f testes/testes_preferencia_tela.sql 2>&1 || true)
+echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
+echo "$saida" | grep -q "RESULTADO:"
+! echo "$saida" | grep -q "^FALHA"
+roda "$1" -f desfazer/019_preferencia_tela.sql
+psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes19" - && echo "ok     desfazer a 019 volta ao mesmo ponto"
+roda "$1" -1 -f migracoes/019_preferencia_tela.sql
+echo "ok     a 019 entra de novo"
+
 # Registros do dia (021), por cima de tudo: os testes dela e os dos lembretes de antes passam, e o desfazer para se for perder horário de sono, e volta ao mesmo ponto.
 psql "$1" -At -f testes/impressao.sql > "$tmp/antes21"
 epoca=$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")

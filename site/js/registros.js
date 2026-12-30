@@ -232,7 +232,7 @@
   }
   function executa() {
     if (!pend || !A() || !N.logado || !T.perfil()) return; const p = pend, a = A(); if (Date.now() - p.em > 6e5) { pend = null; return; } if (p.tipo !== 'anotar' && p.tipo !== 'dia' && p.tipo !== 'agua' && semConta() && Date.now() - p.em < 6000) return void setTimeout(executa, 1000);
-    pend = null; const u = ui(); u.rdDia = null; if (a.E.tab !== 'hoje') a.ir('hoje');
+    pend = null; const u = ui(); u.rdDia = null; if (a.E.tab !== 'hoje') a.ir('hoje'); u.rdPediu = true;      // quem tirou "Seu dia" do Hoje e veio por um atalho vê o cartão no alto
     if (p.tipo === 'agua') { const ml = Math.round(toNum(p.txt) || copos()[0]); if (ml < LIM_COPO[0] || ml > LIM_COPO[1]) return a.toast('O atalho de água vai de ' + LIM_COPO[0] + ' a ' + LIM_COPO[1] + ' ml.'); if (!bebe(hoje(), ml)) return; a.render(true); a.toast('+' + txtMl(ml) + '. Hoje: ' + txtL((valor('agua_l', hoje()) || 0) + naFila(hoje()) / 1000) + ' L.'); }
     else if (p.tipo === 'deitar') { deita(); a.render(true); a.toast('Boa noite. Ao acordar, toque em Acordei.'); }
     else if (p.tipo === 'acordei') { if (naCama()) acorda(); else { u.rdHoras = {}; a.render(true); a.toast('Diga a que horas deitou e acordou.'); } }
@@ -276,7 +276,7 @@
       case 'rd-agua': bebe(dia, +v); a.render(true); { const n2 = $(`[data-a="rd-agua"][data-v="${v}"]`); if (n2) n2.focus({preventScroll: true}); } return true;
       case 'rd-copos': u.rdCopos = u.rdCopos ? null : {}; a.render(true); return true;
       case 'rd-dia': { const x = addDias(dia, +b.dataset.n); u.rdDia = x >= h ? null : x; u.rdHoras = null; a.render(true); const n2 = $(`[data-a="rd-dia"][data-n="${b.dataset.n}"]:not([disabled])`) || $('[data-a="rd-dia"]:not([disabled])'); if (n2) n2.focus({preventScroll: true}); return true; }
-      case 'rd-ver': { u.rdDia = v === h ? null : v; u.rdHoras = null; a.render(true); const c = $('#rd-dia'); if (c) c.scrollIntoView({block: 'start'}); return true; }
+      case 'rd-ver': { u.rdPediu = true; u.rdDia = v === h ? null : v; u.rdHoras = null; a.render(true); const c = $('#rd-dia'); if (c) c.scrollIntoView({block: 'start'}); return true; }
       case 'rd-desfaz': desfaz(); return true;
       case 'rd-deitei': deita(); a.render(true); a.toast('Boa noite. Ao acordar, toque em Acordei.'); return true;
       case 'rd-acordei': acorda(); return true;
