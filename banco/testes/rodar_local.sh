@@ -189,8 +189,13 @@ n=0; psql "$1" -At -c "select md5(prosrc) from pg_proc where pronamespace in ('p
 roda "$1" -1 -f migracoes/020_lugares_e_cardapio_da_semana.sql
 echo "ok     a 020 entra de novo depois de desfeita"
 
-# Registros do dia (021), por cima de tudo: os testes dela e os dos lembretes de antes passam, e o desfazer para se for perder horário de sono, e volta ao mesmo ponto.
+# Registros do dia (021), por cima de tudo: os testes dela e os dos lembretes de antes passam, os goles somam com o que já havia, e o desfazer guarda o total e volta ao mesmo ponto.
 psql "$1" -At -f testes/impressao.sql > "$tmp/antes21"
+agua() { psql "$1" -v ON_ERROR_STOP=1 -At -c "select valor from public.tb_medicao where usuario_id = '00000000-0000-0000-0000-0000000000b1' and indicador_id = 'agua_l' and data_medicao = '2026-12-20'"; }
+gole() { psql "$1" -v ON_ERROR_STOP=1 -q -c "begin; insert into public.tb_agua (usuario_id, data_agua, ml) values ('00000000-0000-0000-0000-0000000000b1', '2026-12-20', $2); select pg_sleep($3); commit" > /dev/null; }
+roda "$1" -c "insert into privado.tb_convite (email) values ('teste.021@exemplo.invalid')" \
+  -c "insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at) values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'teste.021@exemplo.invalid', 'x', now(), now())" \
+  -c "insert into public.tb_medicao (usuario_id, indicador_id, data_medicao, valor) values ('00000000-0000-0000-0000-0000000000b1', 'agua_l', '2026-12-20', 1.3)"
 epoca=$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")
 roda "$1" -1 -f migracoes/021_registros_do_dia.sql
 [ "$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")" != "$epoca" ] || exit 1; diz 0 "com a 012, a 021 manda cada aparelho baixar as listas de novo"
@@ -198,7 +203,17 @@ saida=$(psql "$1" -q -f testes/testes_registros_do_dia.sql -f testes/testes_avis
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true
 [ "$(echo "$saida" | grep -c "RESULTADO:")" = "2" ]
 semfalha
+gole "$1" 200 1 & gole "$1" 500 0.5 & gole "$1" 100 0 & wait
+[ "$(agua "$1")" = "2.10" ]; diz $? "a água de antes entra como total do dia, e três goles ao mesmo tempo somam nela"
+# O app de antes grava o total no mesmo instante em que chega um gole, num dia ainda vazio: um espera o outro, e nenhum dos dois é recusado.
+n=0; for i in 1 2 3 4 5 6; do
+  psql "$1" -v ON_ERROR_STOP=1 -q -c "begin; insert into public.tb_medicao (usuario_id, indicador_id, data_medicao, valor) select '00000000-0000-0000-0000-0000000000b1', 'agua_l', date '2025-01-01' + g, 1 from generate_series($i * 40, $i * 40 + 39) g; commit" > "$tmp/t1" 2>&1 & p1=$!
+  psql "$1" -v ON_ERROR_STOP=1 -q -c "begin; insert into public.tb_agua (usuario_id, data_agua, ml) select '00000000-0000-0000-0000-0000000000b1', date '2025-01-01' + g, 200 from generate_series($i * 40, $i * 40 + 39) g; commit" > "$tmp/t2" 2>&1 & p2=$!
+  wait $p1 || { grep -q "duplicate key" "$tmp/t1" || n=1; }; wait $p2 || n=1
+done; diz $n "total do app de antes e gole no mesmo instante não se travam"
 roda "$1" -f desfazer/021_registros_do_dia.sql
+[ "$(agua "$1")" = "2.10" ]; diz $? "desfazer a 021 guarda o total de água"
 n=0; psql "$1" -At -f testes/impressao.sql | diff "$tmp/antes21" - || n=1; diz $n "desfazer a 021 volta ao mesmo ponto"
 roda "$1" -1 -f migracoes/021_registros_do_dia.sql
-echo "ok     a 021 entra de novo"
+[ "$(agua "$1")" = "2.10" ]; diz $? "a 021 entra de novo, com o mesmo total"
+roda "$1" -c "delete from auth.users where id = '00000000-0000-0000-0000-0000000000b1'"

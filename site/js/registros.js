@@ -128,41 +128,63 @@
   // Devolve se gravou: fora da faixa, o app já disse por quê, e nada aqui pode dizer que anotou.
   function poeValor(ind, dia, v, antes) { const era = valor(ind, dia); if (!A().registra(ind, dia, v)) return false; antes.push({ind, dia, era, foi: valor(ind, dia)}); return true; }
   function poeSono(dia, x, antes) { if (!poeValor('sono_h', dia, x.horas, antes)) return false; if (temHoras()) { poeValor('deitou_min', dia, x.deitou == null ? null : x.deitou, antes); poeValor('acordou_min', dia, x.deitou == null ? null : x.acordou, antes); } return true; }
-  // Aparelho que acabou de abrir ainda não sabe o que o outro anotou: somar em cima do total antigo apagaria a água de lá.
-  // O gole espera a conta chegar, guardado no aparelho: fechar o app nesses segundos não o perde.
+  // Com tb_agua no banco, cada gole é uma linha e entra na hora (T.poeAgua). Sem ela, vale o total do dia, e aparelho que acabou de abrir ainda não sabe o que o outro anotou: somar em cima do total antigo apagaria a água de lá.
+  // Nesse caso o gole espera a conta chegar, guardado no aparelho: fechar o app nesses segundos não o perde.
   const kGoles = () => 'ps2:goles:' + N.uid, goles = () => { const xs = guardado(kGoles()); return Array.isArray(xs) ? xs.filter(x => x && x.ml > 0 && x.dia) : []; };
-  let relogio = null; const semConta = () => N.modo === 'nuvem' && !N.estado.baixou && N.estado.sinc !== 'offline', naFila = dia => U.soma(goles().filter(x => x.dia === dia).map(x => x.ml));
+  let relogio = null; const semConta = () => N.modo === 'nuvem' && N.estado.sinc !== 'offline' && (!N.estado.baixou || (N.tem('tb_agua') && !T.temAgua())), naFila = dia => U.soma(goles().filter(x => x.dia === dia).map(x => x.ml));
   function bebe(dia, ml) {
-    if (!semConta()) return somaAgua(dia, ml);
+    if (T.temAgua() || !semConta()) return somaAgua(dia, ml);
     guarda(kGoles(), goles().concat({dia, ml})); des = null; clearTimeout(relogio); relogio = setTimeout(() => solta(true), 6000); return true;
   }
-  function somaAgua(dia, ml) { const antes = []; if (!poeValor('agua_l', dia, arr((valor('agua_l', dia) || 0) + ml / 1000, 2), antes)) return false; des = {uid: N.uid, dia, txt: '+' + txtMl(ml) + ' de água', antes, cardio: []}; return true; }
+  // Fora da faixa, quem recusa e explica é o registra().
+  function poeGole(dia, ml, antes) {
+    const soma = arr((valor('agua_l', dia) || 0) + ml / 1000, 2), i = N.por('tb_indicador', 'agua_l'); if (!T.temAgua() || (i && soma > i.valor_maximo)) return poeValor('agua_l', dia, soma, antes);
+    antes.push({ind: 'agua_l', dia, gole: T.poeAgua(dia, ml)}); return true;
+  }
+  function somaAgua(dia, ml) { const antes = []; if (!poeGole(dia, ml, antes)) return false; des = {uid: N.uid, dia, txt: '+' + txtMl(ml) + ' de água', antes, cardio: []}; return true; }
   function solta(jaDeu) { if (!N.uid || !T.perfil() || (!jaDeu && semConta())) return; const xs = goles(); if (!xs.length) return; guarda(kGoles(), null); clearTimeout(relogio); const por = {}; xs.forEach(x => { por[x.dia] = (por[x.dia] || 0) + x.ml; }); Object.keys(por).forEach(dia => somaAgua(dia, por[dia])); if (A().E.tab === 'hoje') A().render(); }
   // Sono de hoje anotado de outro jeito encerra a noite aberta. Quem deitou há menos de uma hora está corrigindo a noite passada, e continua na cama.
   function fechaCama(dia) { const c = naCama(); if (!c || dia !== hoje() || Date.now() - c < MIN_SONO * 6e4) return null; const x = guardado(kCama()); guarda(kCama(), null); return x; }
   function grava(itens) {
-    const antes = [], cardio = []; let cama = null; const foram = itens.filter(i => {
-      if (i.erro) return false; if (i.tipo === 'agua') return poeValor('agua_l', i.dia, arr((valor('agua_l', i.dia) || 0) + i.ml / 1000, 2), antes); if (i.tipo === 'med') return poeValor(i.ind, i.dia, i.valor, antes);
+    const antes = [], cardio = []; let cama = null, espera = false; const foram = itens.filter(i => {
+      if (i.erro) return false; if (i.tipo === 'agua' && semConta() && !T.temAgua()) return espera = bebe(i.dia, i.ml); if (i.tipo === 'agua') return poeGole(i.dia, i.ml, antes); if (i.tipo === 'med') return poeValor(i.ind, i.dia, i.valor, antes);
       if (i.tipo === 'sono') { if (!poeSono(i.dia, i, antes)) return false; cama = fechaCama(i.dia) || cama; return true; }
       const id = U.uuid(); cardio.push(id); N.grava('tb_cardio', {cardio_id: id, data_cardio: i.dia, tipo_cardio_id: i.id, duracao_min: i.min, observacao: null, registrado_em: U.agora()}); return true;
     });
-    if (foram.length) des = {uid: N.uid, dia: foram[0].dia, txt: foram.length === 1 ? rotulo(foram[0]) : foram.length + ' registros', antes, cardio, cama}; return foram;
+    if (foram.length) des = {uid: N.uid, dia: foram[0].dia, txt: foram.length === 1 ? rotulo(foram[0]) : foram.length + ' registros', antes, cardio, cama}; if (espera) des = null; return foram;
   }
   // Tira só o que aquele toque pôs. Água que entrou depois, por aqui ou por outro aparelho, fica; outro valor trocado depois também.
   function desfaz() {
     const x = des; des = null; if (!x || x.uid !== N.uid) return; let mudou = false;
-    x.antes.slice().reverse().forEach(a => { const v = valor(a.ind, a.dia); if (a.ind === 'agua_l' && v != null && v !== a.foi) { A().registra(a.ind, a.dia, Math.max(0, arr(v - (a.foi - (a.era || 0)), 2))); return; } if (v !== a.foi) { mudou = true; return; } A().registra(a.ind, a.dia, a.era); });
+    x.antes.slice().reverse().forEach(a => { if (a.gole) { const r = N.por('tb_agua', a.gole); if (r && T.agua(a.dia).contam.includes(r)) N.apaga('tb_agua', r); else mudou = true; return; } const v = valor(a.ind, a.dia); if (a.ind === 'agua_l' && v != null && v !== a.foi) { A().registra(a.ind, a.dia, Math.max(0, arr(v - (a.foi - (a.era || 0)), 2))); return; } if (v !== a.foi) { mudou = true; return; } A().registra(a.ind, a.dia, a.era); });
     x.cardio.forEach(id => { const c = N.por('tb_cardio', id); if (c) N.apaga('tb_cardio', c); }); if (x.cama && !naCama()) guarda(kCama(), x.cama); A().render(true); A().toast(mudou ? 'Um valor mudou depois e ficou como está.' : 'Desfeito.');
+  }
+
+  // Total que subiu por tb_medicao (antes de a soma valer aqui, ou de planilha e dados trazidos) vira linha de tb_agua no banco, e só aparece aqui depois de descer.
+  // Por isso a soma só liga depois de uma descida feita com a fila vazia (até lá o gole espera, como na conta que ainda não chegou), e uma descida a mais acontece quando há dia com total e sem linha.
+  let acertando = false, acertou = 0, tAcerto = null, semLinha = '';
+  function acertaAgua() {
+    if (N.modo !== 'nuvem' || !N.logado || !N.estado.baixou || acertando) return; if (!N.tem('tb_agua')) return T.ligaAgua(false);
+    if (!T.temAgua() && N.estado.limpa && !N.pendentes()) T.ligaAgua(true);
+    const dias = N.uid + N.de('tb_medicao', 'indicador_id', 'agua_l').filter(m => !T.agua(m.data_medicao).contam.length).map(m => m.data_medicao).sort().join(); if (dias === N.uid) semLinha = '';
+    if (N.pendentes() || (T.temAgua() && (dias === N.uid || dias === semLinha))) return;      // os mesmos dias depois de descer: não insiste
+    const falta = acertou + 5000 - Date.now(), uid = N.uid; clearTimeout(tAcerto); if (falta > 0) { tAcerto = setTimeout(acertaAgua, falta); return; }
+    acertando = true; acertou = Date.now(); if (T.temAgua()) semLinha = dias; let deu = false; N.baixarNova().then(ok => { deu = ok; if (ok && N.uid === uid && N.tem('tb_agua') && !N.pendentes()) { T.ligaAgua(true); solta(); if (T.perfil() && A().E.tab === 'hoje') A().render(); } }).catch(() => {}).then(() => { acertando = false; if (deu || N.uid !== uid) acertaAgua(); });
   }
 
   // ---------- vou dormir, acordei ----------
   const kCama = () => 'ps2:cama:' + N.uid, naCama = () => { const x = guardado(kCama()), t = x && Date.parse(x.em); return t && t <= Date.now() + 6e4 && Date.now() - t < 36 * 36e5 ? new Date(t) : null; };
   const relogioDe = x => pad(x.getHours()) + ':' + pad(x.getMinutes());
   function deita(em) { guarda(kCama(), {em: (em || new Date()).toISOString()}); }
-  function acorda() {
+  // Cochilo soma ao sono do dia, e a noite pode ter sido anotada em outro aparelho há pouco: com internet, confere antes de somar.
+  let conferindo = false;
+  function acorda(conferiu) {
     const ini = naCama(), agora = new Date(), min = ini && Math.round((agora - ini) / 6e4), a = A(), cama = guardado(kCama()); if (!ini) return a.render(true);
     if (min < MIN_SONO) { guarda(kCama(), null); a.render(true); return a.toast('Menos de 1 hora na cama: não anotei como sono.'); }
     if (min > MAX_SONO) { guarda(kCama(), null); ui().rdHoras = {de: relogioDe(ini), ate: ''}; ui().rdDia = null; a.render(true); return a.toast('Passou muito tempo. Confira a hora em que acordou.'); }
+    if (conferindo) return; if (!conferiu && N.modo === 'nuvem' && U.iso(ini) === hoje() && !(g.navigator && g.navigator.onLine === false)) {
+      conferindo = true; const segue = () => { if (conferindo) { conferindo = false; clearTimeout(limite); acorda(true); } }, limite = setTimeout(segue, 4000); a.toast('Conferindo o sono de hoje.'); N.baixarNova().then(segue, segue); return;
+    }
     // A duração vem do tempo que passou de verdade, e não do relógio: vale também em viagem e na troca de horário.
     const dia = hoje(), jaTem = valor('sono_h', dia);
     if (jaTem != null && U.iso(ini) === dia) {      // dormiu e acordou no mesmo dia, com a noite já anotada: é cochilo, e soma
@@ -264,7 +286,8 @@
         const ls = [], s = t.objectStore('fila'); da(ls); s.openCursor().onsuccess = ev => { const c = ev.target.result; if (!c) return; const x = c.value || {}, velho = !(Date.now() - x.em < 14 * 864e5); if (x.uid === uid && !velho) ls.push(x); if (x.uid === uid || velho) c.delete(); c.continue(); };
         const a = t.objectStore('ajustes'); a.put(copos(), 'copos'); a.put(uid, 'uid');
       });
-      if (N.uid !== uid) return; xs.filter(x => x.tipo === 'agua' && x.ml >= LIM_COPO[0] && x.ml <= LIM_COPO[1]).forEach(x => bebe(U.iso(new Date(x.em)), x.ml));
+      if (N.uid !== uid) { if (xs.length) await conversa(t => xs.forEach(x => t.objectStore('fila').add(x))); return; }      // a conta mudou no meio: devolve, e a dona recolhe quando voltar
+      xs.filter(x => x.tipo === 'agua' && x.ml >= LIM_COPO[0] && x.ml <= LIM_COPO[1]).forEach(x => bebe(U.iso(new Date(x.em)), x.ml));
       const cama = xs.filter(x => x.tipo === 'deitar').pop(); if (cama && valor('sono_h', U.iso(new Date(cama.em + 6 * 36e5))) == null) deita(new Date(cama.em)); if (xs.length) A().render();
     } catch (e) { /* aparelho sem esse guardado: os botões do aviso ficam sem efeito, o resto segue */ } finally { recolhendo = false; }
   }
@@ -300,14 +323,13 @@
       const el = $('#rd-txt'), r = le(el.value, {copos: lugares()}), bons = r.itens.filter(i => !i.erro); if (!el.value.trim()) return a.toast('Escreva, por exemplo: 2 copos, 8 mil passos.'); if (r.aviso) return a.toast(r.aviso); if (!bons.length) return a.toast('Não achei nada para anotar nessa frase.');
       // Sem dia escrito, vale o dia que está na tela.
       if (dia !== h && r.dia === h && !/\bhoje\b/.test(sem(el.value))) bons.forEach(i => { i.dia = dia; });
-      if (semConta() && bons.some(i => i.tipo === 'agua')) return a.toast('Buscando seus dados. Tente de novo em alguns segundos.');
       const foram = grava(bons); if (!foram.length) return; const faltou = r.itens.filter(i => !foram.includes(i)).map(i => i.txt).concat(r.resto || []).join(', ');
-      u.rdTxt = faltou; u.rdDia = foram[0].dia === h ? null : foram[0].dia; a.render(true); a.toast('Anotado: ' + des.txt + '.' + (faltou ? ' Ficou de fora: ' + faltou + '.' : '')); return;
+      u.rdTxt = faltou; u.rdDia = foram[0].dia === h ? null : foram[0].dia; a.render(true); a.toast('Anotado: ' + (des ? des.txt : foram.map(rotulo).join(', ')) + '.' + (faltou ? ' Ficou de fora: ' + faltou + '.' : '')); return;
     }
     if (f === 'rd-copos') { const xs = [0, 1, 2].map(i => toNum($('#rd-c' + i).value)), tem = xs.filter(x => x != null); if (!tem.length || tem.some(x => x < LIM_COPO[0] || x > LIM_COPO[1])) return a.toast('Cada copo vai de ' + LIM_COPO[0] + ' a ' + LIM_COPO[1] + ' ml.'); guarda(kCopos(), xs.map(x => x == null ? null : Math.round(x))); u.rdCopos = null; a.render(true); a.toast('Copos salvos.'); recolhe(); return; }
     if (f === 'rd-horas') { const j = juntaHoras($('#rd-de').value, $('#rd-ate').value); if (!j) return a.toast('Confira os horários: a noite deu mais de 16 horas.'); grava([Object.assign({tipo: 'sono', dia}, j)]); if (dia === h) guarda(kCama(), null); u.rdHoras = null; a.render(true); }
   }
-  N.ouvir(t => { if (t === 'auth') { des = null; clearTimeout(relogio); return; } if (t !== 'dados' && t !== 'sinc') return; solta(); executa(); recolhe(); });
+  N.ouvir(t => { if (t === 'auth') { des = null; acertou = 0; clearTimeout(relogio); clearTimeout(tAcerto); return; } if (t !== 'dados' && t !== 'sinc') return; acertaAgua(); solta(); executa(); recolhe(); });
   if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'visible') recolhe(); });
   if (g.navigator && g.navigator.serviceWorker) g.navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.tipo === 'registros') recolhe(); });
 

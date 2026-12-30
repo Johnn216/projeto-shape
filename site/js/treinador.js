@@ -32,12 +32,33 @@
   // A meta que vale no dia. A de calorias pode estar segurada na manutenção (semPerder), sem que a linha gravada mude.
   const meta = (ind, data) => { const d = data || U.hoje(), m = metaLinha(ind, d), s = m && ind === 'kcal' ? semPerder(d) : null; return s && s.kcal ? s.kcal : m ? +m.valor : null; };
   // Contas de peso e dieta feitas uma vez só, até alguma dessas tabelas mudar (N.linhas devolve outra lista a cada mudança).
-  const DEPENDE = ['tb_medicao', 'tb_refeicao', 'tb_meta', 'tb_fase', 'tb_perfil'], conta = {refs: [], m: new Map()};
+  const DEPENDE = ['tb_medicao', 'tb_agua', 'tb_refeicao', 'tb_meta', 'tb_fase', 'tb_perfil'], conta = {refs: [], m: new Map()};
   function uma(chave, f) {
     if (DEPENDE.some((t, i) => N.linhas(t) !== conta.refs[i])) { conta.refs = DEPENDE.map(t => N.linhas(t)); conta.m = new Map(); }
     if (!conta.m.has(chave)) conta.m.set(chave, f()); return conta.m.get(chave);
   }
-  const emOrdem = ind => uma('m:' + ind, () => N.de('tb_medicao', 'indicador_id', ind).slice().sort(cmp('data_medicao'))), medicoes = ind => emOrdem(ind).slice();
+  // Água: cada toque é uma linha de tb_agua (021), e o dia é a soma delas. Assim dois aparelhos somam em vez de um apagar o total do outro.
+  // Linha "eh_total" é o total escrito à mão: vale no lugar do que veio antes, e os toques seguintes somam nele. O banco faz a mesma conta e a guarda em tb_medicao, de onde leem os lembretes, os painéis e o app antigo.
+  // Sem conta, ou com o banco ainda sem a tabela, vale o total em tb_medicao. Quem liga a soma neste aparelho é o registros.js (acertaAgua), quando as linhas da conta já desceram; a resposta vale também sem internet.
+  const kAgua = () => 'ps2:agua:' + N.uid;
+  function temAgua() { if (N.modo !== 'nuvem' || N.emprestado || !N.tem('tb_agua')) return false; try { return localStorage.getItem(kAgua()) === '1'; } catch (e) { return false; } }
+  function ligaAgua(sim) { try { if (sim) localStorage.setItem(kAgua(), '1'); else localStorage.removeItem(kAgua()); } catch (e) { /* sem espaço: segue pelo total */ } }
+  const emDaAgua = r => Date.parse(r.registrado_em), TETO_AGUA = 15000;
+  // As linhas de um dia viram {ml, contam, ate}: contam são as que entram na soma, da última "eh_total" em diante.
+  function somaAgua(linhas) {
+    const xs = linhas.slice().sort((a, b) => emDaAgua(a) - emDaAgua(b) || (a.agua_id < b.agua_id ? -1 : 1)), contam = xs.slice(Math.max(0, xs.map(r => !!r.eh_total).lastIndexOf(true)));
+    return {ml: Math.min(TETO_AGUA, U.soma(contam.map(r => +r.ml))), contam, ate: xs.length ? emDaAgua(xs[xs.length - 1]) : 0};
+  }
+  const diasDeAgua = () => uma('agua', () => { const por = new Map(); N.linhas('tb_agua').forEach(r => { if (!por.has(r.data_agua)) por.set(r.data_agua, []); por.get(r.data_agua).push(r); }); por.forEach((xs, dia) => por.set(dia, somaAgua(xs))); return por; });
+  const agua = dia => diasDeAgua().get(dia) || {ml: 0, contam: [], ate: 0};
+  // Põe um gole, ou o total do dia, e devolve o código da linha. O total fica depois de tudo que este aparelho conhece, e o gole depois do último total, mesmo com o relógio de um deles errado.
+  function poeAgua(dia, ml, total) {
+    const x = agua(dia), t = x.contam[0] && x.contam[0].eh_total ? emDaAgua(x.contam[0]) : 0, id = U.uuid();
+    N.grava('tb_agua', {agua_id: id, data_agua: dia, ml: Math.round(ml), eh_total: !!total, registrado_em: new Date(Math.max(Date.now(), (total ? x.ate : t) + 1)).toISOString()}); return id;
+  }
+  // Planilha importada entra pelo total, em tb_medicao; vale daqui até as linhas dela descerem do banco.
+  const aguaPorDia = () => { const por = diasDeAgua(), xs = N.de('tb_medicao', 'indicador_id', 'agua_l').filter(m => m.importacao_id && !por.has(m.data_medicao)); por.forEach((x, dia) => xs.push({medicao_id: null, indicador_id: 'agua_l', data_medicao: dia, valor: Math.round(x.ml / 10) / 100, registrada_em: new Date(x.ate).toISOString()})); return xs; };
+  const emOrdem = ind => { const soma = ind === 'agua_l' && temAgua(); return uma('m:' + ind + (soma ? ':soma' : ''), () => (soma ? aguaPorDia() : N.de('tb_medicao', 'indicador_id', ind).slice()).sort(cmp('data_medicao'))); }, medicoes = ind => emOrdem(ind).slice();
   // Quantas medições há até o dia, numa lista em ordem de data.
   const ate = (ms, data) => { let a = 0, b = ms.length; while (a < b) { const m = (a + b) >> 1; if (ms[m].data_medicao <= data) a = m + 1; else b = m; } return a; };
   // As pesagens que entram na conta. Um número mais de 12% longe do valor do meio das outras de 10 dias antes e depois é erro de digitação: continua na lista da pessoa, mas não muda média, gasto nem aviso.
@@ -48,7 +69,7 @@
   });
   // A pesagem do dia ficou fora da conta por parecer erro de digitação?
   const pesoEstranho = data => !!medicao('peso_kg', data) && !pesosAte(data).some(m => m.data_medicao === data);
-  const medicao = (ind, data) => N.de('tb_medicao', 'indicador_id', ind).find(m => m.data_medicao === data) || null;
+  const medicao = (ind, data) => (ind === 'agua_l' ? emOrdem(ind) : N.de('tb_medicao', 'indicador_id', ind)).find(m => m.data_medicao === data) || null;
   const plano = () => N.linhas('tb_plano').find(p => !p.vigente_ate) || null;
   const treinos = () => { const p = plano(); return p ? N.de('tb_treino', 'plano_id', p.plano_id).slice().sort(cmp('ordem')) : []; };
   const treinoDoDia = data => { const p = plano(); if (!p) return null; const d = N.por('tb_plano_dia', p.plano_id, U.diaSemana(data)); return d ? N.por('tb_treino', d.treino_id) : null; };
@@ -896,7 +917,7 @@
     if (ds.length) { L.push('', 'DOR'); ds.forEach(x => L.push(fmtData(x.data_registro) + ' ' + ((N.por('tb_regiao_corporal', x.regiao_corporal_id) || {}).nome || '') + ': ' + x.intensidade + '/10 (' + x.momento_dor_id + ')')); }
     return L.join('\n');
   }
-  g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
+  g.T = {R, fase, perfil, meta, metaLinha, medicoes, medicao, temAgua, ligaAgua, agua, somaAgua, poeAgua, plano, treinos, treinoDoDia, prescricao, sessaoDe, sessoesDoDia, exDaSessao, seriesDe, seriesDaSessao, feitasDaSessao, feita, deTrabalho, contaSeries, e1rm, melhor,
     refeicoes, nutricao, cardioMin, diasTreinados, regioes, musculos, historico, proxima, retorno, alvosDaRotina, temCiclo, ciclo, cicloAberto, inicioCiclo, comecaCiclo, tamanhoDoProximo, adiaDeload, pulaDeload, deloadAgora, encerraCiclo, sobraDaSemana, modo, sobraDe, doloridas, causaPlato, veredito, semForca, capacidades, entreTreinos, variacao, quedas, forca, dor, ajustesDor, volume, peso, gasto, ajusteCalorias, aderencia, prontidao, semanasSeguidas, alertas, resumoSessao, relatorio, pontoZero, chegada, virada, viraFase, confereFase, semPerder, pesoEstranho, pesoRef, previaMeta, novaMeta, pesoMinimo, semDeficit, bemEstar, gorduraPct, composicao, marcos, recordes, fecharSemana, parado, sumiu,
     atividades, temAtividades, nomeAtividade, diasAtivos, feitoNoDia, semanaUnica, ehPerna, diaForte, doExercicio, pausas, pausa, diasDePausa, MOTIVOS};
   g.T.pisoKcal = pisoKcal;
