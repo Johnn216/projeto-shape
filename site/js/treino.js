@@ -98,6 +98,8 @@
   function marca(x, nome, ok, trava) {
     return trava ? `<span class="sr-ck" aria-hidden="true">${ok ? IC.ok : ''}</span>` : `<button type="button" class="sr-ck" data-a="tr-marca" data-s="${esc(x.serie_id)}" aria-pressed="${ok}" aria-label="${nome}: ${ok ? 'feita. Tocar para desmarcar' : 'falta. Tocar para marcar como feita'}">${IC.ok}</button>`;
   }
+  // O maior número da fila, em em: a letra dos blocos encolhe até ele caber, e, quando nem assim cabe, a fila quebra em mais linhas (.sr, treino.css).
+  const maisLargo = (it, px, un) => Math.max(...it.series.flatMap((x, j) => [RT.curto(feita(x) ? RT.valores(x, px.med) : Object.assign({}, RT.previsto(it, j, px), (ui().trRasc || {})[x.serie_id]), px.med, un), antes(it, j, px, un)]).map(g.PECAS.larg));
   function linha(it, j, px, un, trava) {
     const x = it.series[j], ok = feita(x), med = px.med, v = ok ? RT.valores(x, med) : Object.assign({}, RT.previsto(it, j, px), (ui().trRasc || {})[x.serie_id]), {rot, nome} = NUMERO(it, j), ant = antes(it, j, px, un);
     const rec = ok && recordesDe(x).length > 0;
@@ -184,7 +186,7 @@
       <div class="coach ${px.tipo}"><b>${esc(px.titulo)}</b><span>${esc(px.texto)}</span></div>
       <div class="exr-ref">${aq.length && px.mostraAq && !fez && !comAq ? `<span class="exr-u">Aquecimento: ${aq.map(w => C.txtUn(w.kg, un) + ' × ' + w.reps).join(' · ')}</span>` : ''}${te.observacao ? `<span class="exr-u">Nota da rotina: ${esc(te.observacao)}</span>` : ''}${ex.anotacao ? `<span class="exr-u">Sua anotação: ${esc(ex.anotacao)}</span>` : ''}${se.observacao ? `<span class="exr-u">Hoje: ${esc(se.observacao)}</span>` : ''}</div>
       <div class="sr-t"><div class="sr-cab" aria-hidden="true"><span>Série</span><span>Hoje</span><span>${ult ? 'Última ' + fmtData(ult.data) : ''}</span><span>Feita</span></div>
-      <ol class="sr" style="--n:${it.series.length < 6 ? Math.max(3, it.series.length) : Math.min(5, Math.ceil(it.series.length / 2))}">${it.series.map((x, j) => x.serie_id === at ? daVez(it, j, px, un) + painel(it, j, px, ex, un) : linha(it, j, px, un, conc)).join('')}</ol></div>
+      <ol class="sr" style="--n:${it.series.length < 6 ? Math.max(3, it.series.length) : Math.min(5, Math.ceil(it.series.length / 2))};--c:${maisLargo(it, px, un)}">${it.series.map((x, j) => x.serie_id === at ? daVez(it, j, px, un) + painel(it, j, px, ex, un) : linha(it, j, px, un, conc)).join('')}</ol></div>
       ${recs ? `<p class="sr-rec"><span class="pill good">Recorde</span> ${esc(recs[0].nome)}: ${esc(RT.naUnidade(recs[0].texto, RT.prefs()))}, antes ${esc(RT.naUnidade(recs[0].anterior, RT.prefs()))}</p>` : ''}
       <div class="acoes exr-ms">${n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-mais-serie">+ série</button>' : ''}${n > 1 && !feita(it.series[n - 1]) ? '<button type="button" class="btn sm" data-a="tr-menos-serie">− série</button>' : ''}${!conc && RT.pronto() && med.c && med.r && n < LIM.series ? '<button type="button" class="btn sm" data-a="tr-drop">+ drop</button>' : ''}${aq.length && !comAq && !fez ? '<button type="button" class="btn sm" data-a="tr-aquece">Incluir aquecimento</button>' : ''}</div>
       ${opcoes(it, i, e, px, ex, conc)}</div>`;

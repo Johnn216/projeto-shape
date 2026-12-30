@@ -84,7 +84,7 @@
 .gu-px{grid-column:1/-1;text-align:center;font-weight:600}
 .gu-bts button{min-height:58px;padding:0 8px;border:2px solid var(--gl);border-radius:var(--radius);background:none;color:inherit;font:600 21px/1 var(--display);letter-spacing:.04em;cursor:pointer}
 .gu-bts .gu-p{grid-column:1/-1;min-height:76px;border-color:currentColor;font-size:25px}
-.pausado .gu-num{opacity:.55}
+.pausado .gu-num{opacity:.78}
 /* dez segundos finais: moldura que pulsa */
 .gu-indo.final::after{content:"";position:fixed;inset:0;border:12px solid var(--on-accent);pointer-events:none;animation:gu-pulsa 1s ease-in-out infinite}
 @keyframes gu-pulsa{50%{opacity:.25}}

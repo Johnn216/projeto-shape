@@ -46,7 +46,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:var(--radius);border:1px solid transparent;background:var(--controle);font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .btn.sm{min-height:40px;padding:0 14px;font-size:14px;border-radius:10px}
-.btn.perigo{color:var(--bad)}
+.btn.perigo{color:var(--bad);background:var(--bad-soft)}
 .btn:disabled{opacity:.5;cursor:default}
 .card{background:var(--surface);border-radius:var(--radius-lg);box-shadow:var(--relevo);padding:var(--pad);display:flex;flex-direction:column;gap:10px;min-width:0}
 .card h2{font:600 19px/1.2 var(--body);letter-spacing:-.005em}
@@ -159,10 +159,10 @@ details.dica{font-size:14px;color:var(--muted)}details.dica summary{cursor:point
 [hidden]{display:none!important}
 header.topo{flex:none;background:var(--bg);height:48px}
 header.topo .nuvem{margin-left:auto}
-#novo{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:600}
+#novo{flex:none;display:flex;align-items:center;gap:8px;padding:4px 14px;background:var(--accent);color:var(--on-accent);font-size:14px;font-weight:600}
 #novo span{flex:1;min-width:0}
 #novo .sem{border-color:transparent}
-#novo button{flex:none;height:32px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid currentColor;background:transparent;color:inherit;font-weight:700;cursor:pointer}
+#novo button{flex:none;min-height:44px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid currentColor;background:transparent;color:inherit;font-weight:700;cursor:pointer}
 .set{grid-template-columns:20px 1fr 10px 1fr 54px 44px;gap:6px}
 .set select{width:100%;min-width:0;height:46px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);text-align:center;font:600 20px/1 var(--display);padding:0 2px}
 .set.ok select{background:transparent;border-color:transparent}
@@ -193,7 +193,7 @@ header.topo .nuvem{margin-left:auto}
 .edx{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .edx-t{display:flex;flex-direction:column;gap:2px;min-width:0}.edx-t b{overflow-wrap:anywhere}
 .edx-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);gap:6px}
-.dias.sem{flex-wrap:nowrap}.dias.sem .dia{flex:1 1 0;min-width:0;padding:0}
+.dias.sem{flex-wrap:nowrap}.dias.sem .dia{flex:1 1 0;min-width:0;padding:0;font-size:min(14px,calc(4.2vw/var(--z,1)))}
 .mini{display:flex;flex-direction:column;gap:3px;min-width:0}
 .mini span{font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
 .mini select{padding-right:0}

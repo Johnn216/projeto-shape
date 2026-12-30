@@ -83,6 +83,8 @@ body:not(.com-nav) #app,body.sem-menu:not(:has(#timer.on)) #app{padding-bottom:c
   :root[data-tamanho] .aj-tam:has(span){flex-direction:column;gap:3px;min-height:60px}
   :root[data-tamanho] .semana .dia .mini{font-size:9.5px}
 }
+/* letra maior: o nome do exercício vale mais que o desenho */
+@media (max-width:459.98px){:root[data-tamanho="maior"] :is(.edx,.exr,.ex-pk) .ex-l .ex-mini{display:none}}
 @media (max-width:374.98px){.ex-pk .ex-t b{font-size:14px;letter-spacing:-.01em}}
 @media (max-width:359.98px){.aj-tam{font-size:12.5px;padding:0 2px}:root[data-tamanho] .aj-tam{font-size:10.5px}:root[data-tamanho] .pt-linha{gap:6px}:root[data-tamanho] .pt-linha .campo>span{font-size:11px;letter-spacing:-.02em}}
 @media (max-width:359.98px){
