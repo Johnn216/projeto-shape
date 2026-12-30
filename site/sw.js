@@ -1,5 +1,5 @@
 // Casca offline do app. A versão muda a cada publicação; o banco nunca passa por aqui.
-const VERSAO = 'shape-202612300612';
+const VERSAO = 'shape-202612300924';
 // Um arquivo por linha: duas frentes que acrescentam arquivos ao mesmo tempo não brigam pela mesma linha.
 const CASCA = [
   './',
@@ -17,10 +17,16 @@ const CASCA = [
   'inicio.css',
   'calculos.css',
   'historico.css',
+  'semana.css',
   'evolucao.css',
   'pwa.css',
+  'pecas.css',
   'profissional.css',
+  'painel.css',
   'aluno.css',
+  'registros.css',
+  'desafios.css',
+  'jeito.css',
   'manifest.webmanifest',
   'vendor/supabase.js',
   'js/tema.js',
@@ -46,7 +52,9 @@ const CASCA = [
   'js/dieta-tela.js',
   'js/prescricao.js',
   'js/calculos.js',
+  'js/pecas.js',
   'js/ajustes.js',
+  'js/lugares.js',
   'js/treino-regras.js',
   'js/diacurto.js',
   'js/treino.js',
@@ -54,6 +62,7 @@ const CASCA = [
   'js/corpo.js',
   'js/inicio.js',
   'js/dados.js',
+  'js/semana.js',
   'js/historico.js',
   'js/evolucao.js',
   'js/pwa.js',
@@ -62,10 +71,17 @@ const CASCA = [
   'js/avisos.js',
   'js/equipe.js',
   'js/profissional-dieta.js',
+  'js/profissional-modelos.js',
+  'js/decisoes.js',
+  'js/painel.js',
   'js/profissional.js',
   'js/aluno.js',
+  'js/registros.js',
+  'js/desafios.js',
+  'js/jeito.js',
   'js/app.js',
-  'icons/icon-192.png',
+  'icons/marca-192.png',
+  'icons/marca.svg',
   'fontes/big-shoulders-display-800-900.woff2',
   'fontes/barlow-condensed-700.woff2',
   'fontes/barlow-condensed-800.woff2',
@@ -128,12 +144,34 @@ self.addEventListener('message', e => {
   if (e.data && e.data.tipo === 'abri') e.waitUntil(abriu(e.source).catch(() => {}).then(() => { if (e.ports && e.ports[0]) e.ports[0].postMessage({pronto: true}); }));      // quem abriu espera esta resposta antes de ler o guardado
 });
 
+// O que a pessoa anota pelos botões do aviso espera aqui, com a conta que recebe os avisos neste aparelho; o app (js/registros.js) recolhe quando abre. Mesmo formato nos dois arquivos.
+const noGuardado = f => new Promise((ok, nao) => {
+  const r = self.indexedDB.open('shape-registros', 1); r.onupgradeneeded = () => { r.result.createObjectStore('fila', {autoIncrement: true}); r.result.createObjectStore('ajustes'); }; r.onerror = () => nao(r.error);
+  r.onsuccess = () => { const b = r.result, t = b.transaction(['fila', 'ajustes'], 'readwrite'); let v; f(t.objectStore('fila'), t.objectStore('ajustes'), x => { v = x; }); t.oncomplete = () => { b.close(); ok(v); }; t.onerror = t.onabort = () => { b.close(); nao(t.error); }; };
+});
+// Sem a conta anotada pelo app, o aviso sai sem botões: um registro sem dono não teria para onde ir.
+async function botoes(tipo) {
+  if (!/^(agua_|dormir$)/.test(tipo)) return [];
+  try {
+    const o = await noGuardado((fila, ajustes, da) => { const x = {}; ajustes.get('uid').onsuccess = e => { x.uid = e.target.result; }; ajustes.get('copos').onsuccess = e => { x.copos = e.target.result; }; da(x); }); if (!o.uid) return [];
+    return tipo === 'dormir' ? [{action: 'deitar', title: 'Vou dormir'}] : (Array.isArray(o.copos) && o.copos.length ? o.copos : [200, 500]).slice(0, 2).map(ml => ({action: 'agua:' + ml, title: '+' + ml + ' ml'}));
+  } catch (erro) { return []; }
+}
+async function anota(acao) {
+  const m = /^agua:(\d{2,4})$/.exec(acao), item = m ? {tipo: 'agua', ml: +m[1], em: Date.now()} : {tipo: 'deitar', em: Date.now()};
+  const foi = await noGuardado((fila, ajustes, da) => { ajustes.get('uid').onsuccess = e => { if (e.target.result) { fila.add(Object.assign(item, {uid: e.target.result})); da(true); } }; }).catch(() => false);
+  if (!foi) return false; (await self.clients.matchAll({type: 'window', includeUncontrolled: true})).forEach(c => c.postMessage({tipo: 'registros'})); return m ? 'Anotado: +' + m[1] + ' ml de água' : 'Boa noite. De manhã, abra o app e toque em Acordei.';
+}
+
 // Aviso vindo do servidor. O navegador exige mostrar algo sempre, então conteúdo ilegível vira um aviso genérico.
+const mostra = (titulo, corpo, tipo, tela, mais) => self.registration.showNotification(titulo, Object.assign({body: corpo, icon: 'icons/marca-192.png', badge: 'icons/aviso-96.png', tag: tipo, lang: 'pt-BR', data: {tela}}, mais));
 self.addEventListener('push', e => {
   let a = {}; try { a = e.data.json() || {}; } catch (erro) { /* genérico */ }
-  e.waitUntil(self.registration.showNotification(a.titulo || 'Projeto Shape', {body: a.corpo || 'Abra o app para ver o seu dia.', icon: 'icons/icon-192.png', badge: 'icons/aviso-96.png', tag: a.tipo || 'aviso', lang: 'pt-BR', data: {tela: a.tela || 'hoje'}}));
+  const tipo = a.tipo || 'aviso'; e.waitUntil(botoes(tipo).then(actions => mostra(a.titulo || 'Projeto Shape', a.corpo || 'Abra o app para ver o seu dia.', tipo, a.tela || 'hoje', actions.length ? {actions} : {})));
 });
+const abre = async tela => { const js = await self.clients.matchAll({type: 'window', includeUncontrolled: true}), j = js.find(c => c.visibilityState === 'visible') || js[0]; if (!j) return self.clients.openWindow('./#' + tela); await j.focus().catch(() => {}); j.postMessage({tipo: 'ir', tela}); };
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const t = e.notification.data && e.notification.data.tela, tela = /^[a-z]+$/.test(t || '') ? t : 'hoje';
-  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(async js => { const j = js.find(c => c.visibilityState === 'visible') || js[0]; if (!j) return self.clients.openWindow('./#' + tela); await j.focus().catch(() => {}); j.postMessage({tipo: 'ir', tela}); }));
+  if (!e.action) return e.waitUntil(abre(tela));
+  e.waitUntil(anota(e.action).then(txt => txt ? mostra(txt, 'Toque para ver o seu dia.', e.notification.tag, 'dia', {silent: true}) : abre(tela)));
 });

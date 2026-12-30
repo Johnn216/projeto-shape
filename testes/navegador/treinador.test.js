@@ -12,7 +12,7 @@ test.after(async () => { await nav.close(); await srv.fechar(); await Promise.al
 
 async function abre(opc) {
   opc = opc || {};
-  const ctx = await nav.newContext({viewport: opc.tela || {width: 390, height: 844}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', colorScheme: opc.tema || 'light'}), pag = await ctx.newPage(), erros = [], fora = [];
+  const ctx = await nav.newContext({viewport: opc.tela || {width: 390, height: 844}, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', reducedMotion: 'reduce', colorScheme: opc.tema || 'light', hasTouch: !!opc.toque, isMobile: !!opc.toque}), pag = await ctx.newPage(), erros = [], fora = [];
   pag.on('pageerror', e => erros.push(e.message)); pag.on('console', m => { if (m.type() === 'error') erros.push(m.text()); });
   await ctx.route('**/*', r => { const u = new URL(r.request().url()); if (u.hostname === '127.0.0.1') return u.pathname === '/js/config.js' ? r.fulfill({contentType: 'application/javascript', body: 'window.CONFIG = {};'}) : r.continue(); fora.push(u.hostname); return r.abort(); });
   await pag.clock.install({time: new Date(SEGUNDA)});
@@ -243,4 +243,37 @@ test('rodada 5: Cancelar interrompe "Passar para manutenção" que ainda espera 
   await p.click('[data-a=cp-manter]'); await p.click('[data-a=cp-meta]'); await p.click('[data-a=cp-meta-nao]'); await aviso(p, /Cancelado: a sua meta continua 76 kg/); await p.waitForFunction(() => window.conferiu === 'igual'); await p.waitForTimeout(200);
   assert.equal(await p.evaluate(() => window.T.fase().tipo_fase_id), 'cutting'); assert.equal(await p.evaluate(() => window.N.pendentes()), 0); assert.deepEqual(abertas(), ['cutting 76']);
   nuvem.demora = null; await p.click('[data-a=cp-manter]'); await aviso(p, /Manutenção valendo/); await calmo(p); assert.deepEqual(abertas(), ['manutencao 76']); await fim();
+});
+
+test('13L2: na coluna "Última", a série que não foi feita naquele dia fica vazia, sem a carga de um treino mais antigo', async () => {
+  const {pag, aba, redesenha, fim} = await abre(); await feito(pag, 14); await feito(pag, 7);
+  await pag.evaluate(() => { const {N, T} = window, velho = N.U.addDias(N.U.hoje(), -14); N.linhas('tb_sessao').forEach(s => T.exDaSessao(s.sessao_id).forEach(se => { const xs = T.seriesDe(se.sessao_exercicio_id); xs.forEach((x, k) => N.grava('tb_serie', Object.assign({}, x, s.data_sessao === velho || k < xs.length - 1 ? {carga_kg: 30 + 10 * k} : {carga_kg: null, repeticoes: null, rir: null, concluida_em: null}))); })); });
+  await redesenha(); await aba('treino'); const linhas = await pag.locator('.exr.aberto .sr-l .u').allTextContents(), n = linhas.length; assert.ok(n >= 2, linhas.join('|'));
+  linhas.slice(0, -1).forEach(x => assert.notEqual(x.trim(), '')); assert.equal(linhas[n - 1].trim(), '', 'a última não foi feita naquele dia'); await fim();
+});
+
+test('dor anotada no check-in de domingo vale no treino de segunda: a nota leva o dia em que foi dada', async () => {
+  const {pag, aba, redesenha, fim} = await abre(); await ombroDoi(pag, 2); const quando = async t => { await pag.clock.setFixedTime(new Date(t)); await redesenha(); };
+  await quando('2027-01-03T20:00:00-03:00'); await aba('evolucao'); if (!await pag.locator('[data-form="checkin"]').count()) await pag.click('[data-a="ev-sec"][data-v="checkin"]');
+  await pag.locator('#ck-d-ombro_direito').fill('8'); await pag.click('[data-form="checkin"] [type=submit]');
+  assert.ok((await pag.evaluate(() => window.N.linhas('tb_registro_dor').map(r => r.data_registro + ' ' + r.intensidade))).includes('2027-01-03 8')); assert.equal(await pag.innerText('#ck-d-ombro_direito-o'), '8', 'reaberto no mesmo dia, mostra a nota');
+  await quando('2027-01-04T10:00:00-03:00'); assert.ok(await pag.evaluate(() => window.T.alertas(window.N.U.hoje()).some(a => /Não faça os exercícios/.test(a.texto))), 'na segunda o app ainda manda não fazer'); await fim();
+});
+
+test('rolar a tela com o dedo sobre o controle de dor não dá nota; tocar e arrastar de lado, sim', async () => {
+  const {pag, aba, fim} = await abre({toque: true}); await ombroDoi(pag, 6); await pag.clock.setFixedTime(new Date('2026-12-29T18:00:00-03:00')); await aba('evolucao'); if (!await pag.locator('[data-form="checkin"]').count()) await pag.click('[data-a="ev-sec"][data-v="checkin"]');
+  const cdp = await pag.context().newCDPSession(pag), sel = '#ck-d-ombro_direito', el = pag.locator(sel), estado = () => el.evaluate(e => [e.value, document.querySelector('#' + e.id + '-o').textContent, e.dataset.mexeu || '']), topo = () => el.evaluate(e => e.getBoundingClientRect().top);
+  const dedo = async (de, para) => { const b = await el.boundingBox(), p = ([fx, dy]) => [{x: b.x + 8 + (b.width - 16) * fx, y: b.y + b.height / 2 + dy}]; await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: p(de)}); for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: p([de[0] + (para[0] - de[0]) * i / 10, de[1] + (para[1] - de[1]) * i / 10])}); await new Promise(r => setTimeout(r, 16)); } await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []}); await new Promise(r => setTimeout(r, 200)); };
+  assert.deepEqual(await estado(), ['6', '–', '']);
+  // No fim da página (o último caso) não há mais o que rolar, mas o gesto continua sendo de rolar.
+  for (const [x, dy, onde, rola] of [[0.1, -150, 'end', true], [0.9, -150, 'end', true], [0.1, 150, 'center', true], [0.9, -150, 'center', false]]) { await el.evaluate((e, onde) => e.scrollIntoView({block: onde}), onde); const t = await topo(); await dedo([x, 0], [x + 0.02, dy]); assert.equal(Math.abs(await topo() - t) > 40, rola, 'rolagem a partir de ' + onde); assert.deepEqual(await estado(), ['6', '–', ''], 'rolou a partir de ' + x); }
+  await dedo([0.6, 0], [0.9, 0]); assert.deepEqual(await estado(), ['9', '9', '1'], 'arrastar de lado dá a nota'); await dedo([0.2, 0], [0.22, -150]); assert.deepEqual(await estado(), ['9', '9', '1'], 'rolar depois mantém a nota dada');
+  await dedo([0.3, 0], [0.3, 0]); assert.deepEqual(await estado(), ['3', '3', '1'], 'tocar dá a nota'); await fim();
+});
+
+test('15L10: em dia de prontidão moderada, o Hoje não manda ir perto da falha ao lado de "sem ir à falha"', async () => {
+  const {pag, redesenha, fim} = await abre(), frases = async () => { const xs = []; for (const tom of ['parceiro', 'direto']) for (let i = 0; i < 28; i++) { await pag.clock.setFixedTime(new Date(Date.UTC(2026, 11, 28 + i, 13))); xs.push(...await pag.evaluate(tom => { const {N, T, JT} = window, h = N.U.hoje(); if (!T.treinoDoDia(h)) return []; JT.definir({tom}); window.__app.E.virt = {}; if (window.__dor) window.__app.registraDor('ombro_direito', 'dia_a_dia', h, 9); window.__app.render(true); const f = document.querySelector('.fala'); return [T.prontidao(h).nivel + ': ' + (f ? f.textContent.trim() : '')]; }, tom)); } return xs; };
+  await pag.evaluate(() => { const {N} = window; N.grava('tb_fase', Object.assign({}, window.T.fase(), {})); window.JT.definir({objetivo: 'hipertrofia'}); }); await redesenha();
+  const boa = await frases(); assert.ok(boa.some(x => /Perto da falha/.test(x)), 'sem dor a frase existe: ' + boa.join(' | '));
+  await ombroDoi(pag, 9); await pag.evaluate(() => { window.__dor = 1; }); const dor = await frases(); assert.ok(dor.length > 10 && dor.every(x => /^(moderada|baixa)/.test(x)), dor.join(' | ')); assert.deepEqual(dor.filter(x => /falha|últimas repetições|Execução/i.test(x)), []); await fim();
 });

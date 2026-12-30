@@ -43,7 +43,7 @@ test('site/tema.css está em dia com site/js/tema.js', () => {
 
 test('preferências: valores inválidos caem no padrão e as escolhas ficam guardadas', () => {
   const a = carregaTema({ modo: 'xx', cor: 'nao-existe', custom: 'zzz', tamanho: 'gigante', preto: 'sim' });
-  assert.deepEqual({ ...a.TEMA.ler() }, { modo: 'auto', cor: 'anilha', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto', modoReal: 'claro', calmo: false });
+  assert.deepEqual({ ...a.TEMA.ler() }, { modo: 'auto', cor: 'anilha', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: 'anilhas', modoReal: 'claro', calmo: false });
   a.TEMA.definir({ cor: 'rosa', modo: 'escuro', preto: true }, true);
   assert.equal(a.attrs['data-cor'], 'rosa'); assert.equal(a.attrs['data-modo'], 'escuro'); assert.equal(a.attrs['data-preto'], '');
   assert.equal(JSON.parse(a.memoria['ps2:tema']).cor, 'rosa');
@@ -63,4 +63,23 @@ test('cada conta guarda o próprio tema no aparelho', () => {
 test('automático segue o aparelho', () => {
   assert.equal(carregaTema(null, true).TEMA.ler().modoReal, 'escuro'); assert.equal(carregaTema(null, false).TEMA.ler().modoReal, 'claro');
   assert.equal(carregaTema({ modo: 'claro' }, true).TEMA.ler().modoReal, 'claro');
+});
+
+test('estilos prontos: cada um muda só aparência que existe, e a tela recebe os cantos e a cor dos treinos', () => {
+  const a = carregaTema(), base = Object.keys(a.TEMA.PADRAO);
+  assert.ok(a.TEMA.ESTILOS.length >= 5); assert.equal(new Set(a.TEMA.ESTILOS.map(e => JSON.stringify(e.v))).size, a.TEMA.ESTILOS.length);
+  for (const e of a.TEMA.ESTILOS) {
+    for (const k of Object.keys(e.v)) assert.ok(base.includes(k), e.id + ': ' + k);
+    a.TEMA.definir(e.v, true); const p = a.TEMA.ler(); for (const k of Object.keys(e.v)) assert.equal(p[k], e.v[k], e.id + ': ' + k);
+    assert.equal(a.attrs['data-cantos'], e.v.cantos === 'padrao' ? undefined : e.v.cantos); assert.equal(a.attrs['data-treinos'], e.v.treinos === 'cor' ? 'cor' : undefined);
+  }
+  a.TEMA.definir({ tamanho: 'maior' }, true); a.TEMA.definir(a.TEMA.ESTILOS[1].v, true); assert.equal(a.TEMA.ler().tamanho, 'maior', 'estilo não mexe no tamanho da letra');
+});
+
+test('aparência que segue a conta: só entra onde a pessoa ainda não escolheu', () => {
+  const a = carregaTema({ cor: 'vermelho' }), subiu = []; a.TEMA.aoEscolher(p => subiu.push(p));
+  a.TEMA.conta('ana'); assert.equal(a.TEMA.escolhido(), false, 'a cor veio do aparelho, não dela');
+  a.TEMA.recebe({ cor: 'roxo', cantos: 'retos', modo: 'torto' }); assert.equal(a.TEMA.ler().cor, 'roxo'); assert.equal(a.TEMA.ler().modo, 'auto'); assert.equal(a.TEMA.escolhido(), true); assert.equal(subiu.length, 0, 'receber não é escolher');
+  a.TEMA.definir({ cor: 'lima' }, true); assert.equal(subiu.length, 1); assert.equal(subiu[0].cor, 'lima'); assert.ok(!('modoReal' in subiu[0]));
+  a.TEMA.conta(null); assert.equal(a.TEMA.escolhido(), false);
 });

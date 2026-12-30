@@ -1,0 +1,14 @@
+/* Semana única e pausa (js/semana.js) */
+.sm-lista .item{gap:10px}
+.sm-lista .acoes{flex-wrap:nowrap}
+.sm-soma{border-top:1px solid var(--line);padding-top:10px}
+.sm-erro{color:var(--bad)}
+.sm-erro:empty{display:none}
+.semana .dia .sm-m{color:var(--ink);text-transform:none}
+/* Histórico: atividade fora da musculação e dias de pausa */
+.ht-dia .sm-at{position:absolute;top:0;left:calc(50% - 4px);width:9px;height:9px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
+span.ht-dia .sm-at{top:4px}
+.ht-dia.pausa>span{background:var(--controle)}
+.ht-dia.pausa>span::after{content:"";position:absolute;bottom:8px;width:7px;height:6px;border:solid currentColor;border-width:0 2px}
+.ht-leg .sm-at{width:9px;height:9px;border-radius:50%;background:var(--ink)}
+.ht-leg .sm-pz{width:10px;height:11px;border:solid var(--ink);border-width:0 3px;border-radius:1px}

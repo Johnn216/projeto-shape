@@ -1,6 +1,6 @@
 # Contrato de campos do banco (funções novas do treino)
 
-Versão 10, 29/12/2026 (o app baixa só o que mudou; na versão 9, rodada 9 da auditoria: fila longa e cache coberto pela outra aba; na versão 8, rodada 8 da auditoria: a fila de uma aba não cobre a da outra; na versão 7, rodada 7 da auditoria: aba na versão anterior aberta junto com a nova; na versão 6, rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
+Versão 11, 30/12/2026 (migração 018: semana única e pausa; na versão 10: o app baixa só o que mudou; na versão 9, rodada 9 da auditoria: fila longa e cache coberto pela outra aba; na versão 8, rodada 8 da auditoria: a fila de uma aba não cobre a da outra; na versão 7, rodada 7 da auditoria: aba na versão anterior aberta junto com a nova; na versão 6, rodada 6 da auditoria: uma ligação com o Supabase por conta aberta; na versão 5, rodada 4 da auditoria: mudança no meio do envio e casas decimais; na versão 4, rodada 2 da auditoria: duas abas, campos que combinam, série por fazer e espaço no aparelho; na versão 3 entraram a fila por coluna, `N.descarta` e regras entre aparelhos no fim da seção; na versão 2 entraram `N.gravaLote` e a origem `shape` em `tb_importacao`). Dona: frente Banco. As frentes programam por este arquivo no modo demonstração; o banco real só muda depois do sim do Johnn.
 Se um campo não servir, avise a frente Banco: não crie campo por conta própria, porque o pacote é um só.
 
 ## Regras gerais
@@ -16,7 +16,7 @@ Se um campo não servir, avise a frente Banco: não crie campo por conta própri
 
 | Função | Para que serve |
 | --- | --- |
-| `N.pref(tabela)` | A linha de preferência da conta por cima dos padrões. Vale para `tb_preferencia_treino` e `tb_preferencia_programa` |
+| `N.pref(tabela)` | A linha de preferência da conta por cima dos padrões. Vale para `tb_preferencia_treino`, `tb_preferencia_programa` e `tb_preferencia_tela` |
 | `N.apagaArvore(tabela, linha)` | Apaga a linha e tudo que depende dela (treino feito, plano, importação) com um pedido só ao banco. Devolve quantas linhas saíram, ou `false` se algo em uso impede (exercício que está num treino). `N.apaga` continua apagando uma linha |
 | `N.gravaLote([[tabela, linhas], ...])` | Muitas linhas de várias tabelas de uma vez. Tudo ou nada: devolve `false` e não deixa nada se não couber no aparelho. Avisa a tela uma vez só |
 | `N.recusados()` | O que o banco recusou e está guardado na fila: `[{tabela, chave, linha, erro, desde, passageira}]` |
@@ -34,7 +34,7 @@ Entre aparelhos e abas:
 - Linha criada de novo com a mesma chave de uma que foi apagada (ou debaixo dela, ou que a exclusão levaria junto, como as sessões de uma importação desfeita) só sobe depois que a exclusão for atendida. Apagar algo que já está debaixo de uma exclusão na fila não gera outro pedido.
 - Número é arredondado para as casas que o banco guarda na hora de gravar (peso 80,4567 vira 80,46). Sem isso, a exclusão com a internet caindo parecia mudança de outro aparelho.
 - Limite: se o outro aparelho devolveu o campo exatamente ao valor de antes, não dá para saber se o envio sem resposta tinha entrado, e a mudança daqui é mandada de novo.
-- Com o app à vista, a cada 15 s (60 s depois de 10 min sem registrar nada) ele pergunta se os treinos de ontem e hoje mudaram, e só baixa se mudaram. Dois aparelhos que começam o mesmo treino dentro desses 15 s, ou sem internet, ainda criam dois registros.
+- Com o app à vista, a cada 15 s (60 s depois de 10 min sem registrar nada) ele pergunta se os treinos e as medidas (água, sono, passos, peso) de ontem e hoje mudaram, e só baixa se mudaram. Dois aparelhos que começam o mesmo treino dentro desses 15 s, ou sem internet, ainda criam dois registros.
 - Coluna nova obrigatória e sem padrão em `tb_treino`, `tb_treino_exercicio`, `tb_treino_serie`, `tb_sessao_exercicio` ou `tb_serie` precisa entrar em `OBRIGA` (`js/nucleo.js`).
 - `registrada_em` de `tb_medicao` passa a ser a hora da última correção do valor.
 - Treino, exercício ou fechamento apagado em um aparelho e mexido em outro volta inteiro. Sem mexida, some dos dois.
@@ -91,6 +91,7 @@ Entre aparelhos e abas:
 | `eh_deload` | booleano | **A marca de deload vale por treino feito.** true = não conta como queda de força |
 | `prontidao_aplicada` | booleano | true = a pessoa aceitou o ajuste do dia (função 59); desfazer = false |
 | `importacao_id` | uuid ou null | De qual importação veio |
+| `perna_poupada` | booleano ou null | Da 018. true = a pessoa aceitou poupar a perna depois de um dia forte de luta, corrida ou esporte: só os exercícios de perna valem como carga segurada (`T.doExercicio`) |
 
 - Agora cabe mais de um treino por dia, inclusive da mesma rotina. `T.sessaoDe(treino, data)` devolve só o primeiro.
 - A nota do treino continua em `observacao` (até 600).
@@ -204,6 +205,19 @@ Os grupos musculares continuam os 10 de hoje.
 | `variedade` | `manter`, `por_ciclo` ou `toda_semana` | `manter` |
 | `exercicios_recusados` | lista de até 500: `catalogo_id` ou, se não houver, `exercicio_id` | [] |
 
+### tb_preferencia_tela (uma linha por conta, migração 019): o jeito de cada um
+
+| Campo | Formato | Padrão |
+| --- | --- | --- |
+| `usuario_id` | chave | |
+| `objetivo` | id de `PRG.OBJETIVOS`, até 30 letras. O banco não confere a lista: id desconhecido o app ignora | null = o app deduz do plano e da fase |
+| `tom` | `parceiro`, `direto` ou `nenhum` | `parceiro` |
+| `treino_foco` | booleano: uma série por tela no treino | false |
+| `hoje_ordem` | lista de até 40 ids de bloco do Hoje, na ordem; `-` na frente = fora da tela | null = ordem do app |
+| `aparencia` | objeto do `TEMA.guardavel()`, até 600 letras | null |
+
+Sem a tabela no banco, `JT` (site/js/jeito.js) guarda o mesmo em `ps2:jeito:<conta>` e leva para a conta quando ela aparecer.
+
 ### tb_plano_guardado: função 20
 
 | Campo | Formato | Regra |
@@ -261,6 +275,45 @@ Semana do ciclo = dias desde `data_inicio` ÷ 7 + 1. Deload na semana `semanas +
 - Ordem de gravação: importação, exercícios, treinos, exercícios do treino, séries.
 - **Espaço no aparelho:** o navegador guarda cerca de 5 milhões de caracteres por site. Quando o histórico não cabe por extenso (`ps2:c`), o núcleo guarda em formato compacto (`ps2:z`): 27 mil séries ocupam uns 2 milhões. Não leia essas chaves direto; use `N.linhas`.
 
+### tb_cardio e tb_pausa (migração 018): semana única e pausa
+
+`tb_cardio` guarda também luta e esporte. A linha é a de sempre, com um campo a mais; quem só soma minutos não muda nada.
+
+| Campo | Formato | Regra |
+| --- | --- | --- |
+| `tb_cardio.esforco` | inteiro, 1 a 10, ou ausente | Quanto cansou. Só vai ao banco quando a pessoa diz |
+| `tb_cardio.tipo_cardio_id` | novos: `luta_em_pe`, `luta_de_chao`, `futebol`, `quadra`, `outra` | Leia o nome em `tb_tipo_cardio`. `T.temAtividades()` diz se o banco já os conhece |
+
+`tb_pausa`: `pausa_id`, `motivo` (`doenca`, `lesao`, `viagem`, `ferias`, `outro`), `data_inicio`, `data_volta` (o dia em que volta: já não é pausa), `criado_em`.
+
+- `T.pausa(data)` devolve a pausa daquele dia ou null; `T.diasDePausa(de, ate)` conta os dias. Tela ou aviso novo que cobra treino, dieta ou registro consulta uma das duas.
+- Esforço da semana = minutos × esforço, somando treino e atividade (`T.semanaUnica`). Compara a pessoa com ela mesma; não vender como medida exata, e na musculação é fraca.
+- Dor alta, peso fora do saudável e meta batida avisam mesmo em pausa. Dia de pausa sai da aderência, da meta da semana e do ciclo; semana com pausa não quebra a sequência.
+
+### tb_lugar (migração 020): lugares de treino
+
+| Campo | Formato | Padrão |
+| --- | --- | --- |
+| `lugar_id` | uuid, chave. O app usa `U.uuidDe('lugar:' + tipo)`, para dois aparelhos sem internet criarem a mesma "Casa" | |
+| `nome` | texto, 1 a 40 | |
+| `tipo` | `academia`, `casa`, `viagem` ou `outro` | `outro` |
+| `equipamentos` | ids de `tb_tipo_equipamento` e apoios (`banco`, `barra_fixa`, `paralelas`, `suporte`, `esteira`) | vazia = tem de tudo |
+| `barra_kg`, `smith_kg`, `maquina_anilha_kg`, `anilhas_kg`, `anilhas_lb` | iguais aos de `tb_preferencia_treino`; no lugar, valem estes | |
+| `barra_max_kg` | número acima de 0 ou null | null = sem limite |
+| `halteres_kg`, `kettlebells_kg` | até 40 pesos | vazia = qualquer peso |
+| `ativo` | booleano. Lugar tirado fica, porque o treino feito nele diz com que pesos foi | true |
+
+- `tb_preferencia_treino.lugar_id` = onde a pessoa treina agora; `tb_sessao.lugar_id` = onde o treino foi feito. Sem chave estrangeira de propósito: id que não existe vale como "sem lugar".
+- Leia por `LU.atual()` e `LU.doTreino(sessao)`; barra e anilhas, por `AJ.treino.ler()`, que já devolve as do lugar.
+
+### Cardápio da semana (migração 020)
+
+- `tb_cardapio_item.dia_semana`: 0 domingo a 6 sábado, ou null = todos os dias. Quem soma o cardápio precisa somar um dia, não a tabela inteira.
+- `tb_cardapio_item.cardapio_item_id`: os 18 primeiros caracteres dizem de que montagem o item é (UUID versão 7: a hora). Dois aparelhos podem gravar dois cardápios ao mesmo tempo, e só o mais novo vale. Quem lê a tabela passa por `DIETA.emUso(itens)`; quem grava um cardápio inteiro usa `DIETA.novaMontagem` e `DIETA.idNa`.
+- "Comi isso" grava `tb_refeicao` com id que sai do dia, da refeição e do item (`U.uuidDe`): marcar nos dois aparelhos é uma linha só.
+- `tb_preferencia_dieta.gastar_pouco`: booleano, padrão false.
+- O app só manda essas colunas quando `N.tem('tb_lugar')`.
+
 ### Aparelho: funções 56, 58
 
 Nomes e formatos de `../aparelho/contrato-banco.md`, sem mudança. O que ficou decidido além dele:
@@ -268,6 +321,14 @@ Nomes e formatos de `../aparelho/contrato-banco.md`, sem mudança. O que ficou d
 - **Fotos (51):** saíram da versão por decisão do Johnn em 28/12/2026. O pacote não tem tabela de foto nem usa o armazenamento de arquivos do Supabase.
 - **Batimentos:** como no contrato.
 - **`tb_aviso`:** `usuario_id, tipo_aviso_id, ativo, horario, fuso`. Fuso desconhecido é recusado. `fechar_semana` sai no domingo, se o check-in daquela semana ainda não foi feito.
+- **Lembretes da 021:** `agua_manha` e `agua_tarde` (só para quem está atrás da meta espalhada das 7h às 21h) e `dormir`. O texto não diz quanto a pessoa bebeu ou dormiu. Os botões do aviso anotam sem abrir o app: o service worker guarda em IndexedDB (`shape-registros`) e `js/registros.js` recolhe quando o app abre.
+- **Água (021), `tb_agua`:** `agua_id`, `usuario_id`, `data_agua`, `ml`, `eh_total`, `registrado_em`. Cada toque é uma linha, com o código criado no aparelho: dois aparelhos somam, reenviar não repete e desfazer apaga só a linha dele. `eh_total` é o total escrito à mão: vale no lugar do que veio antes, e os goles seguintes somam nele. Teto de 15 L por dia.
+  - O banco mantém o total do dia em `tb_medicao` (`agua_l`), por gatilho. Lembretes, painéis e a versão anterior do app leem de lá. Total gravado direto em `tb_medicao` (versão anterior, planilha) vira uma linha `eh_total`; total apagado leva as linhas do dia.
+  - No app, ler sempre por `T.medicao('agua_l', dia)` e `T.medicoes('agua_l')`, e gravar por `registra()` (total) ou `T.poeAgua(dia, ml)` (gole). Não gravar `agua_l` em `tb_medicao`.
+  - `T.temAgua()` diz se a soma vale neste aparelho. Ela só liga depois de uma descida com a fila vazia (`N.estado.limpa`); sem conta, ou sem a 021 no banco, vale o total em `tb_medicao`, como antes.
+  - Limite: a versão anterior do app continua gravando o total, e pode apagar o gole do outro aparelho se estiver desatualizada.
+- **Cochilo:** soma ao `sono_h` do dia. Com internet, o app confere o banco antes de somar. Dois aparelhos sem internet ainda ficam com o último valor de sono, passos e peso, que são valores do dia e não somas.
+- **Horários do sono (021):** indicadores `deitou_min` e `acordou_min` em `tb_medicao`, em minutos contados do meio-dia da véspera (23:00 = 660, 6:30 = 1110). Só valem quando `RD.temHoras()` é verdadeiro. `sono_h` continua sendo a duração.
 - **`tb_aparelho_push`:** só pelas funções `fn_registrar_aparelho(p_endereco, p_p256dh, p_auth, p_nome)` e `fn_remover_aparelho(p_endereco)`. A conta só lê as próprias linhas. Até 10 aparelhos por conta; o mais antigo sai.
 - **Envio:** o agendador roda a cada 15 minutos e só chama a função de borda `enviar-avisos` quando há aviso vencido. Ela recebe o segredo no cabeçalho `x-avisos-segredo` e chama, com a chave de serviço:
   - `fn_avisos_a_enviar()` → `{tipo_aviso_id, treino_nome, endereco, chave_p256dh, chave_auth}`, uma linha por aparelho, já marcadas como enviadas no dia;

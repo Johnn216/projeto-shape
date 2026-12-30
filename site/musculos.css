@@ -10,7 +10,7 @@
 .mc-p.mc-d2{fill:var(--mc-medio)}.mc-p.mc-d1{fill:var(--mc-leve)}
 .mc-p.on{stroke:var(--ink);stroke-width:5}
 .mc-z{display:block;flex:none;border-radius:var(--radius);background:var(--surface2)}
-.mc-mini{width:44px;height:52px;border-radius:6px}
+.mc-mini{width:44px;height:52px;border-radius:var(--radius-sm)}
 /* corpo e lista: corpo inteiro ao lado do texto, metade do corpo em cima dele, maior */
 .mc-ex{display:flex;gap:14px;align-items:center}
 .mc-ex .mc{flex:1 1 56%;min-width:0;width:100%;max-width:300px;height:auto}

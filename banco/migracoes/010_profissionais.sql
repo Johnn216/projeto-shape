@@ -238,6 +238,7 @@ create function privado.fn_anota_acesso(p_vinculo uuid, p_permissao text) return
 $$;
 
 -- Confere e anota. A recusa é sempre igual: não diz se o aluno existe, se o vínculo acabou ou se falta permissão.
+-- Chame numa linha só dela (v := privado.fn_exige(...)), nunca dentro de um where: lá ela roda uma vez por linha da tabela, ou nenhuma.
 create function privado.fn_exige(p_aluno uuid, p_permissao text) returns uuid language plpgsql security definer set search_path to '' as $$
 declare v uuid := privado.fn_vinculo_com(privado.fn_eu(), p_aluno, p_permissao);
 begin
@@ -309,10 +310,14 @@ language sql stable security definer set search_path to '' as $$
   from privado.tb_profissional p join privado.tb_profissional_papel pp on pp.usuario_id = p.usuario_id where p.usuario_id = (select auth.uid()) order by pp.papel_id
 $$;
 
--- Convite vencido perde também a liberação de cadastro que abriu, se ninguém criou a conta.
+-- Convite vencido ou cancelado perde também a liberação de cadastro que abriu, se ninguém criou a conta.
+-- Com outro convite aberto para o mesmo e-mail, a liberação passa para ele: só o último a sair fecha o cadastro.
 create function privado.fn_limpa_convites() returns void language sql security definer set search_path to '' as $$
+  update privado.tb_convite_vinculo o set abriu_cadastro = true where o.usado_em is null and o.expira_em >= now() and not o.abriu_cadastro
+    and exists (select 1 from privado.tb_convite_vinculo f where f.email = o.email and f.abriu_cadastro and f.usado_em is null and f.expira_em < now());
   with fora as (delete from privado.tb_convite_vinculo c where c.usado_em is null and c.expira_em < now() returning c.email, c.abriu_cadastro)
   delete from privado.tb_convite t using fora f where f.abriu_cadastro and t.email = f.email and not exists (select 1 from auth.users u where lower(u.email) = t.email)
+    and not exists (select 1 from privado.tb_convite_vinculo o where o.email = t.email and o.usado_em is null and o.expira_em >= now())
 $$;
 
 -- Devolve o código. Com e-mail, libera também o cadastro de quem ainda não tem conta. A resposta é igual tendo conta ou não.
@@ -354,8 +359,15 @@ begin
 end $$;
 
 -- A prescrição publicada deste autor para este aluno e o rascunho aberto. Vazio quando não há nenhum dos dois.
+-- Até quando as respostas do aluno (aplicou, recusou) chegam a quem escreveu: sem fim enquanto ele puder ver ou montar aquela parte; depois, até o momento em que deixou de poder.
+create function privado.fn_resposta_ate(p_autor uuid, p_aluno uuid, p_tipo text) returns timestamptz language sql stable security definer set search_path to '' as $$
+  select case when privado.fn_vinculo_com(p_autor, p_aluno, p_tipo || '.prescrever') is not null or privado.fn_vinculo_com(p_autor, p_aluno, p_tipo || '.ver') is not null then 'infinity'::timestamptz
+    else (select f.em from privado.tb_consentimento f join (select c.consentimento_id, c.vinculo_id from privado.tb_consentimento c join privado.tb_vinculo v on v.vinculo_id = c.vinculo_id
+        where v.profissional_id = p_autor and v.aluno_id = p_aluno and c.permissoes && array[p_tipo || '.prescrever', p_tipo || '.ver'] order by c.consentimento_id desc limit 1) u on f.vinculo_id = u.vinculo_id and f.consentimento_id > u.consentimento_id
+      order by f.consentimento_id limit 1) end
+$$;
 create function privado.fn_resumo_prescricao(p_autor uuid, p_aluno uuid, p_tipo text) returns jsonb language sql stable security definer set search_path to '' as $$
-  select case when count(*) > 0 then jsonb_build_object('publicada_em', max(p.publicada_em), 'valida_ate', max(p.valida_ate), 'resposta', max(p.resposta), 'rascunho', bool_or(p.situacao = 'rascunho')) end
+  select case when count(*) > 0 then jsonb_build_object('publicada_em', max(p.publicada_em), 'valida_ate', max(p.valida_ate), 'resposta', max(p.resposta) filter (where p.respondida_em <= privado.fn_resposta_ate(p_autor, p_aluno, p_tipo)), 'rascunho', bool_or(p.situacao = 'rascunho')) end
   from privado.tb_prescricao p where p.autor_id = p_autor and p.aluno_id = p_aluno and p.tipo = p_tipo and p.situacao in ('publicada', 'rascunho')
 $$;
 
@@ -552,10 +564,11 @@ $$;
 -- ---------- prescrição ----------
 create function public.fn_prescricao_salvar(p_aluno uuid, p_tipo text, p_titulo text, p_conteudo jsonb, p_id uuid default null) returns uuid
 language plpgsql security definer set search_path to '' as $$
-declare v_uid uuid := privado.fn_eu(); v_vinc privado.tb_vinculo%rowtype; v uuid;
+declare v_uid uuid := privado.fn_eu(); v_porta uuid; v_vinc privado.tb_vinculo%rowtype; v uuid;
 begin
   if p_tipo is null or p_tipo not in ('treino', 'dieta') then raise exception 'Você não tem acesso a isto.' using errcode = '42501'; end if;
-  select * into v_vinc from privado.tb_vinculo where vinculo_id = privado.fn_exige(p_aluno, p_tipo || '.prescrever');
+  v_porta := privado.fn_exige(p_aluno, p_tipo || '.prescrever');
+  select * into v_vinc from privado.tb_vinculo where vinculo_id = v_porta;
   if p_id is null then
     insert into privado.tb_prescricao (aluno_id, autor_id, papel_id, tipo, autor_nome, autor_apresentacao, titulo, conteudo)
     values (p_aluno, v_uid, v_vinc.papel_id, p_tipo, v_vinc.profissional_nome, v_vinc.profissional_apresentacao, btrim(p_titulo), p_conteudo)
@@ -589,21 +602,18 @@ begin
   if not found then raise exception 'Você não tem acesso a isto.' using errcode = '42501'; end if;
 end $$;
 
--- Aluno: as dele, sem rascunho. Autor: as que escreveu, mesmo depois do fim do vínculo. Outro profissional: a publicada, se o aluno liberou ver treino ou cardápio.
+-- Aluno: as dele, sem rascunho. Autor: as que escreveu, mesmo depois do fim do vínculo, com a resposta até onde fn_resposta_ate diz.
+-- Outro profissional não recebe nada daqui: o plano e o cardápio em uso saem de fn_aluno_dados.
 create function public.fn_prescricoes(p_aluno uuid default null) returns table (prescricao_id uuid, aluno_id uuid, tipo text, titulo text, conteudo jsonb, recado text, situacao text, resposta text,
   autor_nome text, autor_apresentacao text, sou_autor boolean, publicada_em timestamptz, valida_ate date, atualizada_em timestamptz)
 language plpgsql security definer set search_path to '' as $$
 #variable_conflict use_column
-declare v_uid uuid := privado.fn_eu(); v_aluno uuid := coalesce(p_aluno, v_uid); v_treino boolean := false; v_dieta boolean := false; v uuid;
+declare v_uid uuid := privado.fn_eu(); v_aluno uuid := coalesce(p_aluno, v_uid); v_treino timestamptz := 'infinity'; v_dieta timestamptz := 'infinity';
 begin
-  if v_aluno <> v_uid then
-    v := privado.fn_vinculo_com(v_uid, v_aluno, 'treino.ver'); if v is not null then v_treino := true; perform privado.fn_anota_acesso(v, 'treino.ver'); end if;
-    v := privado.fn_vinculo_com(v_uid, v_aluno, 'dieta.ver'); if v is not null then v_dieta := true; perform privado.fn_anota_acesso(v, 'dieta.ver'); end if;
-  end if;
-  return query select p.prescricao_id, p.aluno_id, p.tipo, p.titulo, p.conteudo, p.recado, p.situacao, p.resposta, p.autor_nome, p.autor_apresentacao, coalesce(p.autor_id = v_uid, false), p.publicada_em, p.valida_ate, p.atualizada_em
+  if v_aluno <> v_uid then v_treino := privado.fn_resposta_ate(v_uid, v_aluno, 'treino'); v_dieta := privado.fn_resposta_ate(v_uid, v_aluno, 'dieta'); end if;
+  return query select p.prescricao_id, p.aluno_id, p.tipo, p.titulo, p.conteudo, p.recado, p.situacao, case when p.respondida_em <= case p.tipo when 'treino' then v_treino else v_dieta end then p.resposta end, p.autor_nome, p.autor_apresentacao, coalesce(p.autor_id = v_uid, false), p.publicada_em, p.valida_ate, p.atualizada_em
     from privado.tb_prescricao p
-    where p.aluno_id = v_aluno and ((v_aluno = v_uid and p.situacao <> 'rascunho') or p.autor_id = v_uid
-      or (p.situacao = 'publicada' and ((p.tipo = 'treino' and v_treino) or (p.tipo = 'dieta' and v_dieta))))
+    where p.aluno_id = v_aluno and ((v_aluno = v_uid and p.situacao <> 'rascunho') or p.autor_id = v_uid)
     order by p.publicada_em desc nulls first, p.atualizada_em desc limit 100;
 end $$;
 
@@ -615,19 +625,21 @@ begin
 end $$;
 
 -- ---------- recados da equipe ----------
+-- O aluno lê todos. Cada profissional lê a partir do começo do próprio acompanhamento.
 create function public.fn_equipe_recados(p_aluno uuid default null) returns table (recado_id uuid, autor_nome text, papel text, texto text, meu boolean, criado_em timestamptz)
 language plpgsql security definer set search_path to '' as $$
-declare v_uid uuid := privado.fn_eu(); v_aluno uuid := coalesce(p_aluno, v_uid);
+declare v_uid uuid := privado.fn_eu(); v_aluno uuid := coalesce(p_aluno, v_uid); v_desde timestamptz := '-infinity'; v uuid;
 begin
-  if v_aluno <> v_uid then perform privado.fn_exige(v_aluno, 'equipe.conversar'); end if;
-  return query select r.recado_equipe_id, r.autor_nome, r.papel_id, r.texto, coalesce(r.autor_id = v_uid, false), r.criado_em from privado.tb_recado_equipe r where r.aluno_id = v_aluno order by r.criado_em desc limit 200;
+  if v_aluno <> v_uid then v := privado.fn_exige(v_aluno, 'equipe.conversar'); select x.iniciado_em into v_desde from privado.tb_vinculo x where x.vinculo_id = v; end if;
+  return query select r.recado_equipe_id, r.autor_nome, r.papel_id, r.texto, coalesce(r.autor_id = v_uid, false), r.criado_em from privado.tb_recado_equipe r where r.aluno_id = v_aluno and r.criado_em >= v_desde order by r.criado_em desc limit 200;
 end $$;
 
 create function public.fn_equipe_escrever(p_texto text, p_aluno uuid default null) returns void language plpgsql security definer set search_path to '' as $$
-declare v_uid uuid := privado.fn_eu(); v_aluno uuid := coalesce(p_aluno, v_uid); v_papel text; v_nome text;
+declare v_uid uuid := privado.fn_eu(); v_aluno uuid := coalesce(p_aluno, v_uid); v_papel text; v_nome text; v_porta uuid;
 begin
   if v_aluno <> v_uid then
-    select v.papel_id, v.profissional_nome into v_papel, v_nome from privado.tb_vinculo v where v.vinculo_id = privado.fn_exige(v_aluno, 'equipe.conversar');
+    v_porta := privado.fn_exige(v_aluno, 'equipe.conversar');
+    select v.papel_id, v.profissional_nome into v_papel, v_nome from privado.tb_vinculo v where v.vinculo_id = v_porta;
   else
     if not exists (select 1 from privado.tb_vinculo v where v.aluno_id = v_uid and v.encerrado_em is null and v.profissional_id is not null) then raise exception 'Você ainda não tem profissional no app.' using errcode = 'P0001'; end if;
     select coalesce((select nome_exibicao from public.tb_perfil where usuario_id = v_uid), 'Aluno') into v_nome;
@@ -639,7 +651,7 @@ end $$;
 -- ---------- permissões de execução ----------
 do $$ declare f regprocedure; begin
   for f in select p.oid::regprocedure from pg_catalog.pg_proc p where p.pronamespace = 'privado'::regnamespace and p.proname in ('fn_eu', 'fn_vinculo_com', 'fn_anota_acesso', 'fn_exige', 'fn_exige_dona', 'fn_grava_permissoes', 'fn_limpa_convites',
-      'fn_acha_convite', 'fn_so_acrescenta', 'fn_prescricao_fixa', 'fn_exercicios', 'fn_resumo_prescricao') loop
+      'fn_acha_convite', 'fn_so_acrescenta', 'fn_prescricao_fixa', 'fn_exercicios', 'fn_resumo_prescricao', 'fn_resposta_ate') loop
     execute format('revoke all on function %s from public, anon, authenticated', f);
   end loop;
   for f in select p.oid::regprocedure from pg_catalog.pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('fn_dona_profissional', 'fn_dona_suspender', 'fn_dona_profissionais', 'fn_meus_papeis', 'fn_prof_convidar', 'fn_prof_convites',

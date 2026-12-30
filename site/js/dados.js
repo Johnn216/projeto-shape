@@ -178,7 +178,7 @@
         b.series.forEach((s, n) => { i++; L.tb_serie.push({serie_id: U.uuidDe(seid + ':' + n), usuario_id: uid, sessao_exercicio_id: seid, ordem: n + 1, tipo_serie_id: s.tipo, carga_kg: s.carga, repeticoes: s.reps, rir: s.rir == null ? null : Math.min(10, Math.max(0, Math.round(s.rir))), tempo_segundos: s.tempo, distancia_m: s.dist, concluida_em: new Date(ini.getTime() + Math.round(passo * i)).toISOString()}); }); });
       r.treinos++; r.series += total; if (!r.de || dia < r.de) r.de = dia; if (!r.ate || dia > r.ate) r.ate = dia;
     });
-    const doDia = new Set(N.linhas('tb_medicao').map(m => m.indicador_id + '|' + m.data_medicao)), agora = U.agora();
+    const doDia = new Set(N.linhas('tb_medicao').concat(T.medicoes('agua_l')).map(m => m.indicador_id + '|' + m.data_medicao)), agora = U.agora();
     lido.medidas.forEach(m => { const i = N.por('tb_indicador', m.ind), k = m.ind + '|' + m.data; if (opc.desde && m.data < opc.desde) return; if (!i || m.valor < +i.valor_minimo || m.valor > +i.valor_maximo) { r.ignoradas++; return; } if (doDia.has(k)) { r.medidasRepetidas++; return; } doDia.add(k);
       L.tb_medicao.push({medicao_id: U.uuidDe('imp:' + k), usuario_id: uid, indicador_id: m.ind, data_medicao: m.data, valor: m.valor, registrada_em: agora, importacao_id: impId}); r.medidas++; if (!r.de || m.data < r.de) r.de = m.data; if (!r.ate || m.data > r.ate) r.ate = m.data; });
     r.exercicios = Array.from(destino.values()).filter(x => x.series).sort((a, b) => b.series - a.series);
@@ -222,7 +222,7 @@
       return csv.escreve(['Início', 'Fim', 'Duração (min)', 'Pausa (min)', 'Treino', 'Exercício', 'Equipamento', 'Grupo muscular', 'Ordem', 'Supersérie', 'Série', 'Tipo', 'Carga (kg)', 'Repetições', 'Sobra', 'Tempo (s)', 'Distância (m)', 'Deload', 'Esforço', 'Observação do exercício', 'Observação do treino'], out);
     },
     medidas() {
-      const inds = N.linhas('tb_indicador').filter(i => N.de('tb_medicao', 'indicador_id', i.indicador_id).length).sort(cmp('ordem')), datas = Array.from(new Set(N.linhas('tb_medicao').map(m => m.data_medicao))).sort();
+      const inds = N.linhas('tb_indicador').filter(i => T.medicoes(i.indicador_id).length).sort(cmp('ordem')), datas = Array.from(new Set([].concat(...inds.map(i => T.medicoes(i.indicador_id).map(m => m.data_medicao))))).sort();
       return csv.escreve(['Data'].concat(inds.map(rotuloInd)), datas.map(dt => [dt].concat(inds.map(i => { const m = T.medicao(i.indicador_id, dt); return m ? +m.valor : null; }))));
     }
   };

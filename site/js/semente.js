@@ -16,14 +16,16 @@
     tb_tipo_registro: [['carga_reps', 'Carga e repetições', 1, 1, 0, 0], ['corpo_reps', 'Peso do corpo', 0, 1, 0, 0], ['corpo_lastro', 'Peso do corpo com lastro', 1, 1, 0, 0], ['corpo_ajuda', 'Peso do corpo com ajuda', 1, 1, 0, 0],
       ['tempo', 'Tempo', 0, 0, 1, 0], ['tempo_carga', 'Tempo com carga', 1, 0, 1, 0], ['distancia_tempo', 'Distância e tempo', 0, 0, 1, 1], ['distancia_carga', 'Distância com carga', 1, 0, 0, 1]
     ].map((r, i) => ({tipo_registro_id: r[0], nome: r[1], usa_carga: !!r[2], usa_repeticoes: !!r[3], usa_tempo: !!r[4], usa_distancia: !!r[5], ordem: i + 1})),
-    tb_tipo_aviso: [['treino_do_dia', 'Treino do dia'], ['pesar', 'Pesagem'], ['fechar_semana', 'Fechar a semana']].map((r, i) => ({tipo_aviso_id: r[0], nome: r[1], ordem: i + 1})),
-    tb_tipo_cardio: [['bike', 'Bike ergométrica', true], ['caminhada', 'Caminhada no plano', true], ['eliptico', 'Elíptico', true], ['natacao', 'Natação', true], ['escada', 'Escada', false], ['corrida', 'Corrida', false]]
+    tb_tipo_aviso: [['treino_do_dia', 'Treino do dia'], ['pesar', 'Pesagem'], ['fechar_semana', 'Fechar a semana'], ['agua_manha', 'Água, de manhã'], ['agua_tarde', 'Água, à tarde'], ['dormir', 'Hora de dormir']].map((r, i) => ({tipo_aviso_id: r[0], nome: r[1], ordem: i + 1})),
+    tb_tipo_cardio: [['bike', 'Bike ergométrica', true], ['caminhada', 'Caminhada no plano', true], ['eliptico', 'Elíptico', true], ['natacao', 'Natação', true], ['escada', 'Escada', false], ['corrida', 'Corrida', false],
+      ['luta_em_pe', 'Boxe, muay thai ou outra luta em pé', false], ['luta_de_chao', 'Jiu-jítsu, judô ou outra luta de chão', false], ['futebol', 'Futebol', false], ['quadra', 'Vôlei, basquete ou tênis', false], ['outra', 'Outra atividade', true]]
       .map(r => ({tipo_cardio_id: r[0], nome: r[1], baixo_impacto: r[2]})),
     tb_indicador: [
       ['peso_kg', 'Peso', 'kg', 1, 30, 300, true, 1], ['passos', 'Passos', 'passos', 0, 0, 100000, true, 2], ['sono_h', 'Sono', 'h', 1, 0, 24, true, 3], ['agua_l', 'Água', 'L', 1, 0, 15, true, 4], ['cintura_cm', 'Cintura', 'cm', 1, 30, 250, true, 5], ['pescoco_cm', 'Pescoço', 'cm', 1, 20, 80, true, 6], ['peito_cm', 'Peito', 'cm', 1, 30, 250, true, 7], ['braco_cm', 'Braço', 'cm', 1, 10, 100, true, 8], ['coxa_cm', 'Coxa', 'cm', 1, 20, 150, true, 9], ['quadril_cm', 'Quadril', 'cm', 1, 30, 250, true, 10], ['kcal', 'Calorias', 'kcal', 0, 800, 8000, false, 11], ['proteina_g', 'Proteína', 'g', 0, 0, 500, false, 12], ['cardio_min_semana', 'Cardio por semana', 'min', 0, 0, 2000, false, 13], ['treinos_semana', 'Treinos por semana', 'treinos', 0, 0, 14, false, 14],
       ['ombros_cm', 'Ombros', 'cm', 1, 50, 250, true, 15], ['abdomen_cm', 'Abdômen', 'cm', 1, 30, 250, true, 16], ['braco_esquerdo_cm', 'Braço esquerdo', 'cm', 1, 10, 100, true, 17], ['braco_direito_cm', 'Braço direito', 'cm', 1, 10, 100, true, 18],
       ['antebraco_esquerdo_cm', 'Antebraço esquerdo', 'cm', 1, 10, 80, true, 19], ['antebraco_direito_cm', 'Antebraço direito', 'cm', 1, 10, 80, true, 20], ['coxa_esquerda_cm', 'Coxa esquerda', 'cm', 1, 20, 150, true, 21], ['coxa_direita_cm', 'Coxa direita', 'cm', 1, 20, 150, true, 22],
-      ['panturrilha_esquerda_cm', 'Panturrilha esquerda', 'cm', 1, 10, 100, true, 23], ['panturrilha_direita_cm', 'Panturrilha direita', 'cm', 1, 10, 100, true, 24], ['gordura_pct', 'Gordura corporal', '%', 1, 2, 70, true, 25]
+      ['panturrilha_esquerda_cm', 'Panturrilha esquerda', 'cm', 1, 10, 100, true, 23], ['panturrilha_direita_cm', 'Panturrilha direita', 'cm', 1, 10, 100, true, 24], ['gordura_pct', 'Gordura corporal', '%', 1, 2, 70, true, 25],
+      ['deitou_min', 'Hora de deitar', 'min desde 12h', 0, 0, 2160, true, 26], ['acordou_min', 'Hora de acordar', 'min desde 12h', 0, 0, 2160, true, 27]
     ].map(r => ({indicador_id: r[0], nome: r[1], unidade: r[2], casas_decimais: r[3], valor_minimo: r[4], valor_maximo: r[5], eh_registravel: r[6], ordem: r[7]})),
     tb_tipo_fase: [{tipo_fase_id: 'cutting', nome: 'Cutting', sinal_peso: -1}, {tipo_fase_id: 'manutencao', nome: 'Manutenção', sinal_peso: 0}, {tipo_fase_id: 'bulking', nome: 'Ganho de massa', sinal_peso: 1}],
     tb_origem_meta: [['inicial', 'Plano inicial'], ['usuario', 'Você'], ['treinador', 'Treinador'], ['algoritmo', 'Algoritmo']].map(r => ({origem_meta_id: r[0], nome: r[1]})),
@@ -62,7 +64,9 @@
       ['veredito_semana', 'Veredito da semana', 'Junta força, peso e adesão numa frase só. Sem dado suficiente, diz que não sabe.'],
       ['ciclo_treino', 'Ciclo de semanas', 'A sobra diminui a cada semana e o ciclo fecha numa semana de deload.'],
       ['troca_por_dor', 'Troca por dor', 'Troca o exercício por outro que poupa a região e volta ao original quando a dor baixa.'],
-      ['variar_exercicio', 'Variar exercícios', 'Sugere trocar de exercício no ritmo que você escolheu, sem repetir os recusados.']
+      ['variar_exercicio', 'Variar exercícios', 'Sugere trocar de exercício no ritmo que você escolheu, sem repetir os recusados.'],
+      ['dia_forte', 'Dia forte de luta ou corrida', 'Luta, corrida ou esporte forte hoje ou ontem: com um toque, os exercícios de perna ficam na mesma carga, com mais sobra.'],
+      ['pausa', 'Pausa', 'Doença, lesão, viagem ou férias: sem cobrança e sem lembrete, e a sequência de semanas continua.']
     ].map(r => ({regra_treinador_id: r[0], nome: r[1], descricao: r[2]}))
   };
 
@@ -129,11 +133,12 @@
     fase: {tipo_fase_id: 'cutting', ritmo_min_pct_semana: 0.5, ritmo_max_pct_semana: 1.0},
     regioes: []
   };
-  // Padrões das preferências, iguais aos do banco (banco/migracoes/007): N.pref(tabela) junta com o que a pessoa mudou.
+  // Padrões das preferências, iguais aos do banco (banco/migracoes/007 e 019): N.pref(tabela) junta com o que a pessoa mudou.
   const PREFERENCIAS = {
     tb_preferencia_treino: {unidade: 'kg', barra_kg: 20, smith_kg: 0, maquina_anilha_kg: 0, anilhas_kg: [25, 20, 15, 10, 5, 2.5, 1.25], anilhas_lb: [45, 35, 25, 10, 5, 2.5],
       aquecimento: [{pct: 50, reps: 8}, {pct: 70, reps: 4}, {pct: 85, reps: 2}], descanso_padrao_segundos: 90, som: true, vibracao: true, tela_acesa: true, ultima_vez: 'qualquer'},
-    tb_preferencia_programa: {objetivo: null, nivel: null, dias_semana: null, minutos_treino: null, equipamentos: [], musculos_foco: [], variedade: 'manter', exercicios_recusados: []}
+    tb_preferencia_programa: {objetivo: null, nivel: null, dias_semana: null, minutos_treino: null, equipamentos: [], musculos_foco: [], variedade: 'manter', exercicios_recusados: []},
+    tb_preferencia_tela: {objetivo: null, tom: 'parceiro', treino_foco: false, hoje_ordem: null, aparencia: null}
   };
   const PROTEINAS = [['Peito de frango grelhado', '100 g', 31], ['Patinho moído cozido', '100 g', 26], ['Tilápia grelhada', '100 g', 26], ['Atum em lata drenado', '1 lata', 26], ['Whey', '1 dose de 30 g', 24], ['Ovo inteiro', '1 unidade', 6]];
   // Modelos de plano para o editor. Exercício: [nome, séries, repetições mín., máx., descanso em segundos, sobra alvo].

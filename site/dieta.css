@@ -6,13 +6,17 @@
 @media (min-width:1360px){
   .dt.grade>.navdia,.dt.grade>.dt-res{grid-column:1/-1}
   .dt.grade>.dt-lado{position:sticky;top:22px}
+  /* sem cardápio: as refeições à esquerda e "monte o seu" à direita, em vez de uma coluna vazia */
+  .dt.grade:has(>.dt-monta){grid-template-rows:auto auto auto 1fr}
+  .dt.grade>.dt-monta{grid-column:2;grid-row:3}
+  .dt.grade>.dt-monta+.coluna{grid-column:1;grid-row:3/span 2}
+  .dt.grade>.dt-monta~.dt-lado{grid-column:2;grid-row:4;position:static}
 }
-.dt-aviso{border:1px solid var(--line);border-radius:var(--radius,8px);color:var(--ink)}
+.dt-aviso{border:1px solid var(--line);border-radius:var(--radius);color:var(--ink)}
 
 /* cartão de cada refeição: o anel é a anilha do treino, vazio enquanto falta e cheio quando a refeição foi feita */
-.dt-ref{border-left:5px solid var(--line)}
-.dt-ref.vez{border-left-color:var(--accent)}
-.dt-ref.feito{border-left-color:var(--good)}
+/* refeição ainda vazia: nome e botão na mesma linha */
+.dt-ref:has(>.dt-cab+.acoes:last-child){flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:space-between}.dt-ref:has(>.dt-cab+.acoes:last-child)>.dt-cab{flex:1 1 130px}
 .dt-cab{display:flex;align-items:center;gap:10px;min-width:0}
 .dt-tit{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .dt-tit h2{overflow-wrap:anywhere}
@@ -31,9 +35,9 @@
 .dt-un{font-size:14px;color:var(--muted);font-weight:400}
 .dt-tr{min-height:44px;padding:0 4px 0 10px;border:0;background:transparent;color:var(--accent-ink);font-weight:700;font-size:14px;cursor:pointer;flex:none}
 .dt-qt{display:flex;align-items:center;gap:8px;min-width:0}
-.dt-b{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface2);color:var(--ink);font:800 26px/1 var(--display);cursor:pointer;flex:none;padding:0;touch-action:manipulation}
+.dt-b{width:44px;height:44px;border-radius:50%;border:0;background:var(--controle);color:var(--ink);font:800 26px/1 var(--display);cursor:pointer;flex:none;padding:0;touch-action:manipulation}
 .dt-b:active{background:var(--accent-soft,var(--line))}
-.dt-med{flex:1;min-width:0;height:44px;padding:0 8px;border:1px solid var(--line);border-radius:var(--radius-sm,6px);background:var(--surface2);color:var(--ink);font-size:16px}
+.dt-med{flex:1;min-width:0;height:44px;padding:0 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);color:var(--ink);font-size:16px}
 
 /* busca de alimento e trocas */
 .dt-pick .pk{max-height:340px}
@@ -47,18 +51,19 @@
 .dt .chip.on{background:var(--accent-soft,var(--surface));border-color:var(--accent);color:var(--ink)}
 .dt-troca{margin-top:2px}
 
+details.card.dt-manual{display:block;padding-block:8px}
 details.dt-manual>summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 details.dt-manual form{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .dt-fonte{font-size:12px}
 
 /* repetir uma refeição ou o dia: um botão que mostra o que vai entrar */
-.dt-igual{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:48px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--radius-sm,6px);background:transparent;color:var(--ink);text-align:left;font-size:14px;line-height:1.35;cursor:pointer;overflow-wrap:anywhere}
+.dt-igual{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:48px;padding:10px 12px;border:1px dashed var(--line);border-radius:var(--radius-sm);background:transparent;color:var(--ink);text-align:left;font-size:14px;line-height:1.35;cursor:pointer;overflow-wrap:anywhere}
 .dt-igual b{color:var(--accent-ink);font-size:15px}
 .dt-igual small{color:var(--muted);font-size:13px}
 .dt-igual:active{background:var(--accent-soft,var(--surface2))}
 .dt-dia{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0}
 /* ajuste num toque, dito em comida */
-.dt-aj{border-left:5px solid var(--accent)}
+.dt-aj{background:var(--accent-soft)}
 .dt-mud{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:15px;line-height:1.35}
 
 /* lista de compras e cozinhar para vários dias */
@@ -85,3 +90,15 @@ details.dt-manual form{display:flex;flex-direction:column;gap:10px;margin-top:10
 .lc-l b{min-width:0;overflow-wrap:anywhere}
 .lc-un{text-align:right;color:var(--muted);font-size:14px;max-width:55%}
 .lc-potes{display:flex;flex-direction:column}
+
+/* cardápio da semana */
+.dt-sobra{margin:0}
+.dt-dias{display:flex;flex-direction:column}
+.dt-dias button{display:flex;align-items:flex-start;gap:12px;width:100%;min-height:48px;padding:10px 8px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.dt-dias button:first-child{border-top:0}
+.dt-dias button[aria-pressed="true"]{background:var(--accent-soft,var(--surface2));border-radius:var(--radius-sm,6px)}
+.dt-dias b{flex:none;width:2.4em}
+.dt-dias span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.dt-dias small{color:var(--muted);font-size:14px;line-height:1.35}.dt-dias [aria-pressed=true] small{color:var(--ink)}
+.dt form .chip,.dt .navdia .btn{min-height:44px}
+.dt .navdia .btn{min-width:44px}

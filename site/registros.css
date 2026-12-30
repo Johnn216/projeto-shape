@@ -1,0 +1,42 @@
+/* Cartão "Seu dia" do Hoje (js/registros.js): água, sono, passos e a frase. Só variáveis de tema.css. */
+.rd{gap:10px}
+.rd-nav{display:flex;align-items:center;gap:2px}
+.rd-nav b{min-width:64px;text-align:center;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+.rd-nav button{display:grid;place-items:center;width:44px;height:44px;margin:-8px 0;padding:0;border:0;background:transparent;cursor:pointer;color:var(--ink)}
+.rd-nav button:last-child{margin-right:-12px}
+.rd-nav button:disabled{color:var(--line);cursor:default}
+.rd-frase{display:flex;gap:8px}
+.rd-frase input{flex:1;min-width:0;min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface2);font-size:16px}
+.rd-frase input::placeholder{color:var(--muted)}
+#rd-previa:empty{display:none}
+#rd-previa{display:flex;flex-direction:column;gap:6px}
+.rd-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rd-des{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 0 12px;background:var(--surface2);border-radius:8px;font-size:14px;font-weight:600}
+.rd-des .lkb{min-height:44px;padding:0 12px}
+/* Uma linha por registro: nome e recado em cima, valor à esquerda e o que se toca à direita. */
+.rd-l{display:grid;grid-template-columns:minmax(min-content,1fr) auto;align-items:center;gap:2px 12px;padding-top:10px;border-top:1px solid var(--line)}
+.rd-h{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.rd-h .nota{text-align:right}
+.rd-h .rot{display:flex;align-items:center;gap:7px;color:var(--ink)}.rd-h .ic{width:19px;height:19px;color:var(--muted)}
+.rd-l .val{min-width:0;align-items:baseline}
+.rd-l .val input{width:3em;min-width:0;min-height:44px;border:0;border-bottom:2px solid var(--line);border-radius:0;background:transparent;font:900 30px/1 var(--display);padding:2px 0;font-variant-numeric:tabular-nums;appearance:textfield;-moz-appearance:textfield}
+.rd-l .val input::-webkit-inner-spin-button,.rd-l .val input::-webkit-outer-spin-button{appearance:none;margin:0}
+/* o campo tem a largura do número, para a unidade ficar encostada nele */
+@supports (field-sizing:content){.rd-l .val input{field-sizing:content;width:auto;min-width:1.5em;max-width:4.4em}}
+.rd-l .val input:focus{border-bottom-color:var(--accent)}
+.rd-b{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.rd-b .btn{min-height:44px;min-width:44px;gap:0}
+.rd-l .barra{grid-column:1/-1;margin-top:6px}
+/* Sem botões (passos, peso): tudo numa linha só. */
+.rd-s .rd-h{grid-column:auto;flex-direction:column;align-items:flex-start;gap:2px}
+.rd-s .rd-h .nota{text-align:left}
+.rd-s .val input{text-align:right}
+.rd-f{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px;align-items:end;margin-top:8px}
+.rd-f .btn{grid-column:1/-1}
+/* Os sete dias: uma coluna por dia, uma marca por registro. O dia inteiro é o botão. */
+.rd-sem{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.rd-sem button{display:flex;flex-direction:column;align-items:center;gap:5px;min-height:44px;padding:8px 0;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-size:12px;font-weight:600;color:var(--muted)}
+.rd-sem i{width:14px;height:8px;border-radius:3px;border:1.5px solid var(--line)}
+.rd-sem i.on{background:var(--good);border-color:var(--good)}
+@media (max-width:359px){.rd-b{gap:6px}.rd-b .btn{padding:0 9px}.rd-agua .rd-b .btn span{display:none}}
+@media (hover:hover){.rd-sem button:hover{border-color:var(--muted)}}

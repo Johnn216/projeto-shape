@@ -64,9 +64,12 @@ test('avisos: o service worker mostra o que chegou, aguenta conteúdo ilegível,
   const inteiro = await chromium.launch({channel: 'chromium'}); try {      // o Chromium enxuto dos outros testes não mostra avisos
   const {ctx, pag, srv} = await abre({perm: 'granted', nav: inteiro}); await pag.evaluate(() => navigator.serviceWorker.ready.then(() => 0)); const cdp = await ctx.newCDPSession(pag); let reg = null; cdp.on('ServiceWorker.workerRegistrationUpdated', e => { for (const r of e.registrations) if (!r.isDeleted) reg = r.registrationId; }); await cdp.send('ServiceWorker.enable'); await espera(() => reg, 'o service worker aparecer');
   const manda = data => cdp.send('ServiceWorker.deliverPushMessage', {origin: srv.url.replace(/\/$/, ''), registrationId: reg, data}), lista = () => pag.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map(n => [n.title, n.body, n.tag, n.data.tela]));
-  await manda(JSON.stringify({tipo: 'treino_do_dia', titulo: 'Hoje é dia de Push', corpo: 'Toque para abrir o treino.', tela: 'treino'})); await espera(async () => (await lista()).length === 1, 'o aviso aparecer'); assert.deepEqual(await lista(), [['Hoje é dia de Push', 'Toque para abrir o treino.', 'treino_do_dia', 'treino']]);
-  await manda('isto não é json'); await espera(async () => (await lista()).length === 2, 'o aviso genérico'); assert.ok((await lista()).some(n => n[0] === 'Projeto Shape' && n[3] === 'hoje'));
-  const sw = ctx.serviceWorkers()[0]; await sw.evaluate(async () => { const n = (await self.registration.getNotifications()).find(x => x.tag === 'treino_do_dia'); self.dispatchEvent(new NotificationEvent('notificationclick', {notification: n})); }); await pag.waitForFunction(() => window.__app.E.tab === 'treino');
+  // Pedir a lista enquanto um aviso ainda está aparecendo faz o Chromium apagá-lo; por isso quem conta é o próprio service worker, e a lista só é lida depois.
+  const sw = ctx.serviceWorkers()[0]; await sw.evaluate(() => { const r = self.registration, mostra = r.showNotification.bind(r); self.__mostrou = 0; r.showNotification = async (...a) => { await mostra(...a); self.__mostrou++; }; });
+  const mostrou = (n, oque) => espera(async () => await sw.evaluate(() => self.__mostrou) === n, oque);
+  await manda(JSON.stringify({tipo: 'treino_do_dia', titulo: 'Hoje é dia de Push', corpo: 'Toque para abrir o treino.', tela: 'treino'})); await mostrou(1, 'o aviso aparecer'); assert.deepEqual(await lista(), [['Hoje é dia de Push', 'Toque para abrir o treino.', 'treino_do_dia', 'treino']]);
+  await manda('isto não é json'); await mostrou(2, 'o aviso genérico'); const dois = await lista(); assert.equal(dois.length, 2); assert.ok(dois.some(n => n[0] === 'Projeto Shape' && n[3] === 'hoje'));
+  await sw.evaluate(async () => { const n = (await self.registration.getNotifications()).find(x => x.tag === 'treino_do_dia'); self.dispatchEvent(new NotificationEvent('notificationclick', {notification: n})); }); await pag.waitForFunction(() => window.__app.E.tab === 'treino');
   } finally { await inteiro.close(); }
 });
 

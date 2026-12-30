@@ -65,7 +65,7 @@ test('3G2: um dia bom demais, sozinho, não vira queda depois', () => {
 test('só o Treinador diz que a força caiu: conta nova em outro arquivo não passa', () => {
   const pasta = path.join(__dirname, '../site/js'), arqs = fs.readdirSync(pasta).filter(f => f.endsWith('.js') && !/^catalogo|^alimentos/.test(f)), conta = (f, re) => (fs.readFileSync(path.join(pasta, f), 'utf8').match(re) || []).length;
   const usos = re => Object.fromEntries(arqs.map(f => [f, conta(f, re)]).filter(x => x[1])), dica = 'Para dizer que a força caiu, use T.quedas (ou CL.classe). Se o uso novo não compara treinos, atualize a lista deste teste.';
-  assert.deepEqual(usos(/T\.e1rm\b/g), {'classificacao.js': 2, 'evolucao.js': 4, 'historico.js': 1, 'imagem.js': 1}, 'força estimada fora do Treinador só para recorde, gráfico e melhor série. ' + dica);
+  assert.deepEqual(usos(/T\.e1rm\b/g), {'classificacao.js': 2, 'evolucao.js': 4, 'historico.js': 1, 'imagem.js': 1, 'registros.js': 1}, 'força estimada fora do Treinador só para recorde, gráfico, melhor série e a comparação entre noites longas e curtas (registros.js), que não diz que a força caiu. ' + dica);
   assert.deepEqual(usos(/repeticoes( \|\| 0)?\)? \/ 30/g), {'classificacao.js': 1, 'treinador.js': 2}, 'fórmula da força. ' + dica);
   assert.deepEqual(usos(/classe = 'caindo'/g), {'classificacao.js': 1}, dica); assert.match(ler('js/classificacao.js'), /if \(quedaPct != null\) \{ o\.classe = 'caindo'/);
   // A Evolução só repete em palavras o veredito do Treinador (EV.resposta): uma vez, e a partir de T.veredito.

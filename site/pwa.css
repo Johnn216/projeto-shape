@@ -2,16 +2,16 @@
 .pwa-passos{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .pwa-passos li::marker{font-weight:700;color:var(--muted)}
 /* Imagem do treino para compartilhar (js/imagem.js) */
-#img-treino{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);flex-direction:column;gap:12px}
+#img-treino{width:min(420px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:18px;border:0;border-radius:var(--radius-lg);background:var(--surface);color:var(--ink);flex-direction:column;gap:12px}
 #img-treino[open]{display:flex}
 #img-treino::backdrop{background:rgba(0,0,0,.6)}
 #img-treino .cab{align-items:center}
-#img-treino h2{font:800 23px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
-#img-treino canvas{align-self:center;max-width:100%;min-height:0;flex:0 1 auto;max-height:58dvh;border:1px solid var(--line);border-radius:6px}
+#img-treino h2{font:700 20px/1.2 var(--body);letter-spacing:-.01em}
+#img-treino canvas{align-self:center;max-width:100%;min-height:0;flex:0 1 auto;max-height:58dvh;border:1px solid var(--line);border-radius:var(--radius-sm)}
 #img-treino .seg{flex:none}#img-treino .acoes .btn{flex:1}
 /* Cinta cardíaca (js/batimentos.js) */
 .bt{display:flex;align-items:center;gap:8px;min-height:44px}.bt .lkb:last-child{margin-left:auto}.bt .lkb:first-child{margin-left:0}
 .bt-c{width:22px;height:22px;flex:none;fill:var(--bad)}.bt-n{min-width:2.1ch;font:900 30px/1 var(--display);font-variant-numeric:tabular-nums}.bt-t{font-size:14px;color:var(--muted);min-width:0}
-.bt-r h3{margin:0;font:800 18px/1 var(--display);text-transform:uppercase;letter-spacing:.04em}
+.bt-r h3{margin:0;font:700 17px/1.2 var(--body)}
 /* Avisos (js/avisos.js) */
 .av-l{display:flex;flex-direction:column;gap:6px}.av-h{max-width:160px}
