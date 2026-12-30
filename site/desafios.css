@@ -18,29 +18,20 @@ body.desafia .topo .des{position:relative;flex:none;display:grid;place-items:cen
 .ds h1:focus{outline:none}
 .ds .pt-topo{gap:10px}.ds .pt-v{margin-right:-8px}
 
-/* ---------- cores e emblema: uma anilha com o desenho no meio ---------- */
+/* ---------- cores e emblema ---------- */
 .c-destaque{--c:var(--accent);--cb:var(--accent);--cb-t:var(--on-accent)}.c-vermelha{--c:var(--push);--cb:var(--push-b);--cb-t:var(--on-b)}.c-azul{--c:var(--pull);--cb:var(--pull-b);--cb-t:var(--on-b)}.c-verde{--c:var(--legs);--cb:var(--legs-b);--cb-t:var(--on-b)}.c-cinza{--c:var(--rest);--cb:var(--rest-b);--cb-t:var(--on-b)}
 .ds-an{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle,var(--surface) 0 56%,var(--c) 57.5% 86%,var(--surface) 87.5% 90%,var(--c) 91.5% 100%)}
 .ds-an svg{width:46%;height:46%;fill:none;stroke:var(--ink);stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
 .ds-an.m{width:60px;height:60px}.ds-an.g{width:92px;height:92px}
 .ds-exemplo{display:flex}.ds-exemplo .ds-an{width:72px;height:72px}.ds-exemplo .ds-an+.ds-an{margin-left:-14px}
 
-/* ---------- a barra da semana ganha uma anilha por dia ---------- */
-.ds-barra{position:relative;display:flex;align-items:center;gap:5px;height:48px;padding-left:24px;max-width:340px}
-.ds-barra::before{content:"";position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--line)}
-.ds-barra::after{content:"";position:absolute;left:15px;top:50%;width:5px;height:18px;margin-top:-9px;border-radius:2px;background:var(--rest)}
-.ds-barra i{position:relative;z-index:1;width:15px;height:48px;border-radius:4px;background:var(--surface);border:1.5px solid var(--muted)}
-.ds-barra .on{background:var(--c);border-color:var(--c)}
-.ds-barra i:nth-child(3),.ds-barra i:nth-child(4){height:40px}.ds-barra i:nth-child(5){height:32px}.ds-barra i:nth-child(6){height:26px}
-.ds-min{height:14px;border-radius:7px}.ds-min i{background:var(--c);border-radius:7px}
-.ds-des .ds-barra{height:26px;padding-left:16px;gap:4px;margin-top:6px;max-width:190px}.ds-des .ds-barra::before{height:4px;margin-top:-2px}.ds-des .ds-barra::after{left:9px;width:4px;height:12px;margin-top:-6px}
-.ds-des .ds-barra i{width:10px;height:26px;border-radius:3px}.ds-des .ds-barra i:nth-child(3),.ds-des .ds-barra i:nth-child(4){height:21px}.ds-des .ds-barra i:nth-child(5){height:17px}.ds-des .ds-barra i:nth-child(6){height:14px}
-.ds-des .ds-min{height:8px;margin-top:6px}
-/* no bloco de cor a barra é da cor do texto: cheia é dia feito, vazada é dia que falta */
-.ds-sem{padding:18px 16px}.ds-sem .ds-barra::before,.ds-sem .ds-barra::after{background:currentColor;opacity:.45}
-.ds-sem .ds-barra i{background:var(--cb);border:2px solid currentColor}.ds-sem .ds-barra .on{background:currentColor;border-color:currentColor}
-.ds-sem .ds-min{background:color-mix(in srgb,currentColor 24%,transparent)}.ds-sem .ds-min i{background:currentColor}
-.ds-sem .ds-num{font-size:40px}.ds-sem p{font-weight:600}
+/* ---------- a semana é uma fila de luzes, uma por dia que conta ---------- */
+.ds-barra{display:flex;gap:4px;max-width:200px;margin-top:6px}
+.ds-barra i{flex:1;max-width:28px;height:14px;border-radius:2px;background:var(--apagado)}
+.ds-barra .on{background:var(--c)}
+.ds-min{height:8px;margin-top:6px}.ds-min i{background:var(--c)}
+.ds-sem{flex-direction:row;align-items:center;gap:16px}.ds-sem>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.ds-sem .mst{flex:0 0 136px;--mst:var(--c)}
 
 /* ---------- lista ---------- */
 .ds-l{list-style:none;margin:0;padding:0}.ds-l li+li,.ds-hoje .ds-des+.ds-des{border-top:1px solid var(--line)}
@@ -71,19 +62,20 @@ body.desafia .topo .des{position:relative;flex:none;display:grid;place-items:cen
 .ds-comb{margin:0;display:flex;flex-direction:column;gap:8px}.ds-comb div{display:flex;gap:12px}.ds-comb dt{flex:none;width:72px;color:var(--muted);font-size:14px}.ds-comb dd{margin:0;font-weight:600}
 
 /* ---------- placar ---------- */
-.ds-num{font:900 34px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.ds-num small{font:600 15px/1 var(--body);color:var(--muted)}.ds-num.g{font-size:56px}
+.ds-num{font:600 34px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.ds-num small{font:600 15px/1 var(--body);color:var(--muted)}.ds-num.g{font-size:56px}
 .ds-pl{list-style:none;margin:0;padding:0}
 .ds-p{display:flex;align-items:center;gap:10px;padding:10px 0;min-width:0}.ds-p+.ds-p{border-top:1px solid var(--line)}
 .ds-p.eu{margin:0 -8px;padding:10px 8px;border-radius:var(--radius);background:var(--accent-soft)}.ds-p.eu,.ds-p.eu+.ds-p{border-top-color:transparent}.ds-p.eu :is(.nota,small){color:var(--ink)}
 .ds-p .pf-av{width:36px;height:36px;font-size:15px}.ds-p.eu .pf-av{background:var(--surface)}
-.ds-lug{position:relative;flex:none;width:30px;text-align:center;font:900 28px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--muted)}
+.ds-lug{position:relative;flex:none;width:30px;text-align:center;font:600 28px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--muted)}
 .ds-lug.p1{font-size:38px;color:var(--ink)}.ds-lug.p2,.ds-lug.p3{color:var(--ink)}
-.ds-pts{flex:none;min-width:52px;display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.ds-pts b{font:900 26px/1 var(--display)}.ds-pts small{font-size:12px;color:var(--muted);white-space:nowrap}
+.ds-pts{flex:none;min-width:52px;display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}.ds-pts b{font:600 34px/1 var(--display)}.ds-pts small{font-size:12px;color:var(--muted);white-space:nowrap}
+.ds-luz{gap:clamp(2px,.6vw,3px);margin-top:8px}.ds-luz i{flex:1 1 0;width:auto;min-width:0;height:16px;max-width:22px}.ds-luz .on{background:var(--ink);opacity:.8}.ds-p.eu .ds-luz .on{background:var(--c);opacity:1}
 .ds-fio{display:block;height:5px;margin-top:5px;border-radius:3px;background:var(--line);overflow:hidden}.ds-fio i{display:block;height:100%;border-radius:3px;background:var(--c)}.ds-fio.g{height:16px;border-radius:8px;margin:0}.ds-fio.g i{border-radius:8px}
 .ds-time{display:flex;flex-direction:column;gap:6px;padding:12px 0}.ds-time+.ds-time{border-top:1px solid var(--line)}
-.ds-th{display:flex;align-items:center;gap:10px}.ds-th h3{flex:1;min-width:0;font:800 24px/1 var(--display);text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
+.ds-th{display:flex;align-items:center;gap:10px}.ds-th h3{flex:1;min-width:0;font:700 19px/1.2 var(--body);overflow-wrap:anywhere}
 .ds-juntos{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
-.ds-fim{align-items:flex-start;padding:20px 18px}.ds-fim h2{font:900 34px/.95 var(--display);letter-spacing:0;overflow-wrap:anywhere}
+.ds-fim{align-items:flex-start;padding:20px 18px}.ds-fim h2{font:700 28px/1.12 var(--body);letter-spacing:-.015em;overflow-wrap:anywhere}
 
 /* ---------- últimos dias, recados e opções ---------- */
 .ds-fe{list-style:none;margin:0 0 6px;padding:0}.ds-fe li{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;min-height:48px;padding:4px 0}

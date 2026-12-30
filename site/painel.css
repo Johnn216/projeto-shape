@@ -4,7 +4,7 @@
 .pn-voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* ---------- o que ver, para quem faz os dois ---------- */
-.pn>.pn-topo{grid-column:1/-1}
+.pn>.pn-topo,.pn>.pn-ns{grid-column:1/-1}
 .pn-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}.pn-topo .pf-abas{flex:1 1 320px;max-width:620px}
 /* filtro, mais quieto que as abas: só o escolhido tem fundo */
 .pn-lente{display:flex;gap:2px}
@@ -33,7 +33,6 @@
 .pn-f:first-child{border-top:0}.pn-f:last-child{padding-bottom:0}.pn-f p{min-width:0;overflow-wrap:anywhere}.pn-f .btn{flex:none;min-height:44px}
 
 /* ---------- números ---------- */
-.pn .stat b{font-size:34px}.pn .stat span{display:block;margin-top:4px;font-size:13px;line-height:1.3}
 
 /* ---------- a semana de cada um ---------- */
 .pn-r{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(182px,1.7fr);align-items:center;gap:8px;min-height:60px;padding:6px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -44,7 +43,7 @@
 .pn-c.hj{background:var(--surface2);border-radius:6px}
 .pn-k{display:block}.pn-t,.pn-k{flex:none;position:relative;box-sizing:border-box}
 /* as mesmas marcas da semana de Hoje: cheio com ✓, tracejado, anel, ponto e duas barras */
-.pn-t{display:grid;place-items:center;width:20px;height:20px;border-radius:50%}
+.pn-t{display:grid;place-items:center;width:22px;height:20px;border-radius:4px}
 .pn-t.feito{background:var(--accent)}.pn-t.feito::after{content:"";width:14px;height:14px;background:var(--on-accent);-webkit-mask:var(--ic-certo) center/contain no-repeat;mask:var(--ic-certo) center/contain no-repeat}
 .pn-t.faltou{border:2px dashed var(--muted)}
 .pn-t.hoje{border:3px solid var(--accent-ink)}

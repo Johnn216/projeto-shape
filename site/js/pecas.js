@@ -1,7 +1,9 @@
-// Peças visuais usadas por todas as telas: ícones, disco com ícone e medidor em forma de anilha. Só desenho, sem dado e sem regra.
+// Peças visuais usadas por todas as telas: ícones, disco com ícone e mostradores. Só desenho, sem dado e sem regra.
 // PECAS.icone('agua')            o traço, na cor do texto
 // PECAS.disco('agua')            o traço dentro de um disco, para abrir uma linha
-// PECAS.medidor({valor, meta, estado, rotulo, dentro})  a anilha que enche conforme se chega à meta. estado: '', 'good', 'warn'
+// PECAS.medidor({valor, meta, estado, rotulo, dentro})  mostrador pequeno, para caber num quadro. estado: '', 'good', 'warn'
+// PECAS.mostrador({valor, meta, centro, sub, nome, cor, riscos, href, rotulo})  mostrador de painel, com riscos e ponteiro. cor: 'comida', 'agua' ou nada (a do app)
+// PECAS.luzes(feitas, total)  uma luz por série ou por dia: acesa é feita, apagada é a que falta
 // PECAS.cabe('102,5')         style com a largura do número: a letra encolhe até ele caber no campo (.stp e .tile, pecas.css)
 (function () {
   'use strict';
@@ -62,17 +64,27 @@
   const icone = nome => ICONES[nome] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONES[nome]}"/></svg>` : '';
   const disco = nome => ICONES[nome] ? `<span class="disco">${icone(nome)}</span>` : '';
   const daSecao = (id, nome) => disco(nome || SECAO[id] || (/^ori-/.test(id) ? 'livro' : ''));
+  // O arco dos mostradores tem 240 graus: dois terços da volta.
+  const VOLTA = 2 / 3, parte = o => o.meta > 0 ? Math.max(0, Math.min(1, o.valor / o.meta)) : 0;
   function medidor(o) {
-    const p = o.meta > 0 ? Math.max(0, Math.min(100, o.valor / o.meta * 100)) : 0;
-    return `<span class="medidor ${esc(o.estado || '')}"${o.rotulo ? ` role="img" aria-label="${esc(o.rotulo)}"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="m-t" cx="50" cy="50" r="42"/>${p > 0 ? `<circle class="m-v" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${p.toFixed(1)} 100"/>` : ''}</svg>${o.dentro ? `<span class="m-d">${o.dentro}</span>` : ''}</span>`;
+    const p = parte(o) * 100;
+    return `<span class="medidor ${esc(o.estado || '')}"${o.rotulo ? ` role="img" aria-label="${esc(o.rotulo)}"` : ''}><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="m-t" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${(100 * VOLTA).toFixed(1)} 100"/>${p > 0 ? `<circle class="m-v" cx="50" cy="50" r="42" pathLength="100" stroke-dasharray="${(p * VOLTA).toFixed(1)} 100"/>` : ''}</svg>${o.dentro ? `<span class="m-d">${o.dentro}</span>` : ''}</span>`;
   }
-  // Largura do número na letra dos números, em em: algarismo 0,485, sinal de pontuação 0,29. Campo vazio conta como um "0,0".
-  const larg = v => { const s = String(v == null ? '' : v); let n = 0; for (const c of s) n += /[.,:]/.test(c) ? 0.29 : 0.485; return Math.max(1.26, n).toFixed(2); };
+  const noArco = (r, g) => { const a = g * Math.PI / 180; return (50 + r * Math.cos(a)).toFixed(1) + ' ' + (50 + r * Math.sin(a)).toFixed(1); };
+  function mostrador(o) {
+    const p = parte(o), n = o.riscos || 4, fim = 150 + 240 * p; let k = '';
+    for (let i = 0; i <= n; i++) { const g = 150 + 240 * i / n; k += 'M' + noArco(38.5, g) + 'L' + noArco(34, g); }
+    const tag = o.href ? 'a' : o.acao ? 'button' : 'span';
+    return `<${tag} class="mst${o.cor ? ' ' + esc(o.cor) : ''}"${o.href ? ` href="${esc(o.href)}"` : o.acao ? ` type="button" ${o.acao}` : ''}${o.href || o.acao ? '' : ' role="img"'} aria-label="${esc(o.rotulo)}"><span class="mst-d" aria-hidden="true"><svg viewBox="0 0 100 78"><circle class="m-t" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${(100 * VOLTA).toFixed(1)} 100"/>${p > 0 ? `<circle class="m-v" cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="${(100 * VOLTA * p).toFixed(1)} 100"/>` : ''}<path class="m-r" d="${k}"/>${o.meta > 0 ? `<path class="m-p" d="M${noArco(50, fim)}L${noArco(33, fim)}"/>` : ''}</svg><span class="mst-c"><b>${esc(o.centro)}</b><span>${esc(o.sub || '')}</span></span></span><span class="mst-n" aria-hidden="true">${esc(o.nome)}</span></${tag}>`;
+  }
+  const luzes = (f, n, cls) => n > 0 ? `<span class="luzes${cls ? ' ' + cls : ''}" aria-hidden="true">${Array.from({length: n}, (_, i) => `<i${i < f ? ' class="on"' : ''}></i>`).join('')}</span>` : '';
+  // Largura do número na letra dos números, em em: algarismo 0,515, sinal de pontuação 0,31. Campo vazio conta como um "0,0".
+  const larg = v => { const s = String(v == null ? '' : v); let n = 0; for (const c of s) n += /[.,:]/.test(c) ? 0.31 : 0.515; return Math.max(1.34, n).toFixed(2); };
   const cabe = v => ` style="--n:${larg(v)}"`;
   if (window.document && document.addEventListener) {
     const mede = el => { if (el && el.style && el.style.getPropertyValue('--n')) el.style.setProperty('--n', larg(el.value)); };
     document.addEventListener('input', ev => mede(ev.target));
     document.addEventListener('change', ev => { const el = ev.target; requestAnimationFrame(() => mede(el)); });      // quem corrige o valor digitado faz isso no mesmo aviso
   }
-  window.PECAS = {icone, disco, daSecao, medidor, cabe, ICONES, SECAO};
+  window.PECAS = {icone, disco, daSecao, medidor, mostrador, luzes, cabe, ICONES, SECAO};
 })();

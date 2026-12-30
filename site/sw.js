@@ -82,10 +82,10 @@ const CASCA = [
   'js/app.js',
   'icons/marca-192.png',
   'icons/marca.svg',
-  'fontes/big-shoulders-display-800-900.woff2',
-  'fontes/barlow-condensed-700.woff2',
-  'fontes/barlow-condensed-800.woff2',
-  'fontes/hanken-grotesk-400-700.woff2',
+  'fontes/barlow-500.woff2',
+  'fontes/barlow-600.woff2',
+  'fontes/barlow-700.woff2',
+  'fontes/barlow-semi-condensed-600.woff2',
 ];
 // No site publicado o app sai sempre da cópia guardada: abre na hora, igual com ou sem internet, e só muda quando a VERSAO muda.
 // Em prévia de pull request (deploy-preview-12--...) e no computador de quem desenvolve a VERSAO não muda a cada envio: ali a rede vem primeiro.
