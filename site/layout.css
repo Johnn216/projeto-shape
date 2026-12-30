@@ -6,7 +6,8 @@
 ::selection{background:var(--accent);color:var(--on-accent)}
 html{-webkit-text-size-adjust:100%}
 body{-webkit-tap-highlight-color:transparent}
-a,button,summary,label,select,input[type=checkbox],input[type=range]{touch-action:manipulation}
+a,button,summary,label,select,input[type=checkbox]{touch-action:manipulation}
+input[type=range]{touch-action:pan-y}
 /* Tamanho: amplia o conteúdo inteiro (texto, campos e botões), e a tela se rearruma. */
 :root[data-tamanho="grande"] #app{zoom:1.1}
 :root[data-tamanho="maior"] #app{zoom:1.2}

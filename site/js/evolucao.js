@@ -247,7 +247,7 @@
     const sg = segundaDe(h), ck = N.linhas('tb_checkin_semanal').find(c => c.data_inicio_semana === sg), dims = N.linhas('tb_dimensao_bem_estar').slice().sort(cmp('ordem'));
     const nota = dm => { const r = ck && N.por('tb_checkin_resposta', ck.checkin_semanal_id, dm); return r ? r.nota : 3; };
     return `<form class="card" data-form="checkin"><h2>Check-in da semana</h2><p class="nota">Semana de ${U.fmtData(sg)}. De 1 (ruim) a 5 (ótimo).</p><div class="linha">${dims.map(dm => `<label class="campo" for="ck-${dm.dimensao_bem_estar_id}"><span>${esc(dm.nome)}</span><select id="ck-${dm.dimensao_bem_estar_id}" data-dim="${dm.dimensao_bem_estar_id}">${[1, 2, 3, 4, 5].map(n => `<option value="${n}"${nota(dm.dimensao_bem_estar_id) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}</div>
-      ${T.regioes().map(r => A().campoDor('ck-d-' + r.regiao_corporal_id, r, r.nome + ' no dia a dia:', 'dia_a_dia', sg)).join('')}
+      ${T.regioes().map(r => A().campoDor('ck-d-' + r.regiao_corporal_id, r, r.nome + ' no dia a dia:', 'dia_a_dia', h)).join('')}
       <label class="campo" for="ck-nota"><span>Como foi a semana</span><textarea id="ck-nota" maxlength="600">${esc(ck && ck.observacao || '')}</textarea></label><button class="btn pri" type="submit">${ck ? 'Atualizar check-in' : 'Salvar check-in'}</button></form>`;
   }
   function cartaoRelatorio() {
