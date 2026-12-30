@@ -120,8 +120,8 @@ test('queda de verdade continua aparecendo quando o treino foi inteiro', () => {
 
 // ---------- auditoria, rodada 12 ----------
 // treinos = [{ha: dias atrás, cargas: [kg ou null = por fazer], reps}], do mais antigo para o mais novo.
-function conta12(treinos) {
-  contaNova(); const te0 = T.prescricao(T.treinos()[0].treino_id).find(x => RT.linhaEx(x.exercicio_id).tipo_equipamento_id === 'barra'), te = N.grava('tb_treino_exercicio', Object.assign({}, te0, alvo, {series_alvo: 3})); if (!N.por('tb_exercicio', te.exercicio_id)) N.grava('tb_exercicio', Object.assign({}, RT.linhaEx(te.exercicio_id)));
+function conta12(treinos, series, equip) {
+  contaNova(); const te0 = T.prescricao(T.treinos()[0].treino_id).find(x => RT.linhaEx(x.exercicio_id).tipo_equipamento_id === 'barra'), te = N.grava('tb_treino_exercicio', Object.assign({}, te0, alvo, {series_alvo: series || 3})); if (equip) N.grava('tb_exercicio', Object.assign({}, RT.linhaEx(te.exercicio_id), {tipo_equipamento_id: equip})); if (!N.por('tb_exercicio', te.exercicio_id)) N.grava('tb_exercicio', Object.assign({}, RT.linhaEx(te.exercicio_id)));
   treinos.forEach(t => { const d = dias(-t.ha), sid = U.uuid(), seid = U.uuid(); N.grava('tb_sessao', {sessao_id: sid, treino_id: te.treino_id, data_sessao: d, iniciada_em: d + 'T10:00:00Z', concluida_em: d + 'T10:30:00Z'}); N.grava('tb_sessao_exercicio', {sessao_exercicio_id: seid, sessao_id: sid, exercicio_id: te.exercicio_id, treino_exercicio_id: te.treino_exercicio_id, ordem: 1});
     t.cargas.forEach((c, k) => { const x = {serie_id: U.uuid(), sessao_exercicio_id: seid, ordem: k + 1, tipo_serie_id: 'trabalho', carga_kg: null, repeticoes: null, rir: null, concluida_em: null}; if (c == null) N.grava('tb_serie', x); else faz(x, {carga_kg: c, repeticoes: t.reps || 10, rir: t.rir == null ? null : t.rir}, d); }); });
   return te;
@@ -146,4 +146,23 @@ test('quem passa a deixar sempre a série mais pesada por fazer volta a ter a fo
   let te = conta12([{ha: 56, cargas: [40, 50, 60], reps: 9, rir: 1}].concat(curtos)); assert.notEqual(CL.classe(te.exercicio_id, H).classe, 'sem_dados'); assert.deepEqual(T.quedas(H), {}, 'mudar o jeito de treinar não é queda');
   te = conta12([{ha: 56, cargas: [40, 50, 60], reps: 9, rir: 1}].concat(curtos.map((t, i) => i < 9 ? t : Object.assign({}, t, {reps: 5, rir: 0})))); assert.ok(T.quedas(H)[te.exercicio_id] < -8, 'e queda de verdade nesses treinos aparece');
   te = conta12([{ha: 60, cargas: [40, 50, 60], reps: 9, rir: 1}].concat(curtos.map((t, i) => i < 5 ? t : Object.assign({}, t, {cargas: [40, null, null]})))); assert.notEqual(CL.classe(te.exercicio_id, H).classe, 'sem_dados', 'nem quando encurta duas vezes');
+});
+
+// ---------- auditoria, rodada 13 ----------
+test('13M1: carga subindo a cada série, quem falha e deixa as últimas por fazer recebe carga menor no terceiro treino', () => {
+  for (const [cheio, feitas] of [[[60, 70, 80, 90], 3], [[60, 70, 80, 90], 2], [[60, 70, 80, 90, 100], 3], [[60, 70, 80], 1], [[60, 70, 80], 2]]) {
+    const falhou = cheio.map((c, k) => k < feitas ? c : null), monta = n => T.proxima(conta12([{ha: 20, cargas: cheio, reps: 9}].concat([12, 8].slice(2 - n).map(ha => ({ha, cargas: falhou, reps: 4, rir: 0}))), cheio.length), H), rot = cheio.join('/') + ', fez ' + feitas;
+    assert.equal(monta(1).tipo, 'manter', 'uma falha só não baixa: ' + rot);
+    const px = monta(2); assert.equal(px.tipo, 'reduzir', rot + ': ' + px.titulo); px.cargas.forEach((c, k) => assert.ok(c < cheio[k], rot + ' pediu ' + px.cargas.join('/')));
+  }
+});
+test('13M2: na volta de uma pausa, nenhuma série passa da carga de antes dela', () => {
+  for (const equip of ['maquina', 'halter']) for (const base of equip === 'maquina' ? [[60, 20, 20], [80, 30, 30], [50, 30, 30], [40, 60, 80]] : [[6, 10, 16], [24, 14, 14], [30, 12, 12]]) for (const pausa of [25, 45, 90, 200]) for (const falta of [false, true]) {
+    const antes = x => [12, 8].map(ha => ({ha: ha + pausa + x, cargas: base, reps: 9, rir: 2})), volta = T.proxima(conta12(antes(-8), 3, equip), H).cargas, px = T.proxima(conta12(antes(-4).concat({ha: 4, cargas: volta.map((c, k) => falta && k === 2 ? null : c), reps: 10, rir: 2}), 3, equip), H);
+    (px.cargas || []).forEach((c, k) => assert.ok(c <= base[k] + 0.01, [equip, 'antes', base.join('/'), pausa, 'dias, voltou', volta.join('/'), falta, 'pediu', px.cargas.join('/')].join(' ')));
+  }
+});
+test('13L1: quem deixou a última série por fazer não lê que fechou todas', () => {
+  const antes = {ha: 8, cargas: [40, 50, 60], reps: 10, rir: 2}, texto = cargas => { const px = T.proxima(conta12([antes, {ha: 4, cargas, reps: 10, rir: 2}]), H); assert.equal(px.titulo, 'Suba a carga'); return px.texto; };
+  assert.match(texto([40, 50, null]), /^Você chegou a 10 nas séries que fez\. Hoje/); assert.match(texto([40, 50, 60]), /^Você fechou todas as séries\. Hoje/);
 });
