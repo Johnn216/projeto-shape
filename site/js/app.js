@@ -3,7 +3,7 @@
   'use strict';
   // No instante em que uma versão nova assume, o navegador pode entregar a página da versão anterior com este arquivo já da nova: faltam as peças que a página antiga não carrega e a tela parava em "Abrindo seu diário".
   // Nada foi lido nem anotado ainda. Espera até 1 s a troca terminar (às vezes ela só termina quando esta página sai) e abre de novo UMA vez; se ainda faltar peça, deixa um botão, para nunca recarregar em laço. Toda peça do index.html entra nesta lista (um teste confere).
-  const PECAS_DO_APP = 'TEMA SEMENTE N T CATALOGO DES CAT CL PROGRAMAS PRG PL GE CORPO MC EX ED PT ALIMENTOS DIETA COMPRAS DT PR CALC PECAS AJ LU RT DC TR GU CP IN DD SM HT EV PWA IMG BT AV EQ PD PM DP PN PF AL RD DS JT'.split(' ');
+  const PECAS_DO_APP = 'TEMA SEMENTE N T CATALOGO DES CAT CL PROGRAMAS PRG PL GE CORPO MC EX ED PT ALIMENTOS DIETA COMPRAS DT PR CALC PECAS AJ LU RT DC TR GU CP IN DD SM HT EV PWA IMG BT AV EQ PD PM DP PN PF AL RD DS JT TU'.split(' ');
   if (PECAS_DO_APP.some(k => !window[k])) return void abreDeNovo();
   try { sessionStorage.removeItem('ps2:meio'); } catch (e) { /* sem memória da aba */ }
   async function abreDeNovo() {
@@ -60,7 +60,7 @@
     <div class="col">${rec ? `<form class="card" data-form="nova-senha"><h2>Nova senha</h2><label class="campo" for="l-nova"><span>Senha nova</span><input id="l-nova" type="password" autocomplete="new-password" minlength="6" required></label><button class="btn pri" type="submit">Salvar senha</button></form>`
       : `<form class="card" data-form="login"><h2>Entrar</h2>${window.AL.avisoLogin()}${window.DS.avisoLogin()}<label class="campo" for="l-email"><span>E-mail</span><input id="l-email" type="email" autocomplete="email" required></label><label class="campo" for="l-senha"><span>Senha</span><input id="l-senha" type="password" autocomplete="current-password" minlength="6" required></label>
       <p class="nota" id="l-msg" role="alert">${esc(E.ui.msgLogin || '')}</p><div class="acoes"><button class="btn pri" type="submit">Entrar</button><button type="button" class="btn" data-a="criar-conta">Criar conta</button><button type="button" class="btn sm" data-a="esqueci">Esqueci a senha</button></div>
-      <p class="nota">A primeira conta criada vira a dona do app. Depois disso, só entra quem for convidado.</p></form>`}</div>`;
+      <p class="nota">A primeira conta criada vira a dona do app. Depois disso, só entra quem for convidado.</p>${window.TU.linhaLogin()}</form>`}</div>`;
   }
   // Primeiro acesso: o caminho até o primeiro treino mora em js/inicio.js (IN).
 
@@ -198,7 +198,8 @@
         S({id: 'profissionais', titulo: 'Profissionais', valor: 'Quem pode atender alunos', corpo: window.PF.cartaoDona()})])}
       ${G('Dados e conta', [
         S({id: 'dados', titulo: 'Seus dados', valor: 'Planilhas, cópia e importação', corpo: window.DD.cartao()}),
-        S({id: 'conta', titulo: 'Conta', valor: (N.modo === 'nuvem' ? N.email || '' : 'Modo demonstração') + (pend ? ' · ' + pend + ' aguardando envio' : ''), corpo: cConta()})])}${window.MC.credito()}</div></div>`;
+        S({id: 'conta', titulo: 'Conta', valor: (N.modo === 'nuvem' ? N.email || '' : 'Modo demonstração') + (pend ? ' · ' + pend + ' aguardando envio' : ''), corpo: cConta()}),
+        S({id: 'termo-uso', titulo: 'Termo de uso', valor: 'Fase de testes: grátis e sem garantia', corpo: window.TU.cartao()})])}${window.MC.credito()}</div></div>`;
   }
 
   // ---------- moldura ----------
@@ -282,6 +283,7 @@
     E.sujo = false; E.rej = N.estado.rejeitados; const lendo = !!a && a.id === 'rec-h', devolve = guardaFoco(a), y = main.scrollTop, v = tela();
     try { main.innerHTML = v(); } catch (e) { console.error(e); main.innerHTML = `<div class="col"><section class="card"><h2>Algo deu errado nesta tela</h2><p class="nota">Seus registros continuam salvos. Erro: ${esc(e && e.message)}</p></section></div>`; }
     if (N.logado && T.perfil() && TITULO[E.tab] && !$('h1', main)) main.insertAdjacentHTML('afterbegin', `<h1 class="so-voz">${TITULO[E.tab]}</h1>`);      // toda tela tem um título para o leitor de tela
+    if (N.logado && !E.ui.recuperando && (E.tab === 'alunos' || (E.tab === 'hoje' && T.perfil() && !E.ui.jtHoje))) main.insertAdjacentHTML('afterbegin', window.TU.aviso());
     const so = soAtende(), nav = !!(N.logado && (T.perfil() || so) && !E.ui.recuperando), eng = $('.topo .eng'), atende = nav && window.PF.ativo();
     document.body.classList.toggle('atende', atende); document.body.classList.toggle('so-atende', nav && so); document.body.classList.toggle('desafia', nav && !so && window.DS.existe());
     if (lendo && $('#rec-h')) $('#rec-h').focus({preventScroll: true});      // a tela se refaz quando os convites chegam: o foco não se perde

@@ -79,6 +79,7 @@ const CASCA = [
   'js/registros.js',
   'js/desafios.js',
   'js/jeito.js',
+  'js/termo.js',
   'js/app.js',
   'icons/marca-192.png',
   'icons/marca.svg',
