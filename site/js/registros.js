@@ -346,5 +346,5 @@
   if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'visible') recolhe(); });
   if (g.navigator && g.navigator.serviceWorker) g.navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.tipo === 'registros') recolhe(); });
 
-  g.RD = {cartao, secao, ajustes, acao, digita, numero, enviar, link, executa, recolhe, dono, le, rotulo, juntaHoras, ritmo, sono, forcaSono, sonoForca, temHoras, copos, hhmm, txtH};
+  g.RD = {cartao, secao, ajustes, acao, digita, numero, enviar, link, esperando: () => !!pend, executa, recolhe, dono, le, rotulo, juntaHoras, ritmo, sono, forcaSono, sonoForca, temHoras, copos, hhmm, txtH};
 })(typeof window !== 'undefined' ? window : globalThis);

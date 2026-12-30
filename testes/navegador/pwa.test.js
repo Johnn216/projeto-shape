@@ -270,6 +270,29 @@ test('versão nova pronta: não recarrega sozinha com treino em andamento nem co
   await t.pag.click('#novo [data-pwa="adiar"]'); assert.equal(await t.pag.locator('#novo').isHidden(), true); assert.equal(await t.pag.locator('#pwa-cartao [data-pwa="atualizar"]').count(), 1, 'nos Ajustes continua à mão');
 });
 
+test('versão nova pronta: quem monta um plano ou escolhe opções sem salvar volta ao app e encontra tudo como deixou (rodada 17)', async () => {
+  const t = await comNova('shape-209901120000'), volta = async o => { await some(t.pag, 61000); await t.pag.waitForTimeout(300); assert.equal(await mesma(t.pag), true, o); };
+  await vai(t.pag, 'plano'); await t.pag.evaluate(() => { window.ED.abrir(); window.__app.render(true); }); await t.pag.waitForSelector('#ed-n-0'); const n = await t.pag.evaluate(() => window.__app.E.ui.ed.d.treinos.length);
+  await t.pag.locator('[data-a="ed-t-add"]').first().click(); await volta('plano no editor'); assert.equal(await t.pag.evaluate(() => window.__app.E.ui.ed.d.treinos.length), n + 1);
+  await t.pag.evaluate(() => { window.ED.fecha(); window.__app.render(true); });
+  for (const [html, muda] of [['<select id="x17"><option>a<option>b</select>', 'selectedIndex=1'], ['<input type="radio" id="x17">', 'checked=true'], ['<input type="range" id="x17" max="10" value="0">', 'value=7'], ['<textarea id="x17">já redesenhado com o texto</textarea>', 'dispatchEvent(new Event("input",{bubbles:true}))']]) {
+    await t.pag.evaluate(([h, m]) => { document.querySelector('#app').insertAdjacentHTML('beforeend', h); new Function('document.querySelector("#x17").' + m)(); }, [html, muda]); await volta(html); await t.pag.evaluate(() => document.querySelector('#x17').remove());
+  }
+  await t.pag.evaluate(() => document.querySelector('#app').insertAdjacentHTML('beforeend', '<select><option>a<option>b</select><select><option>a<option selected>b</select>'));
+  await some(t.pag, 61000); await t.pag.waitForFunction(() => !window.__mesmaPagina && window.LOTE === 'nova');      // sem nada por salvar, a troca segue sozinha
+});
+
+test('versão nova pronta: conta nova no meio das perguntas não volta para a primeira; sem resposta nenhuma, atualiza (rodada 17)', async () => {
+  for (const responde of [true, false]) {
+    const t = await abre({sw: true, publicado: true}); await t.pag.waitForSelector(PRIMEIRO); await swPronto(t.pag);
+    await t.pag.locator('.in-topo').click(); if (responde) await t.pag.locator('[data-a="in-r"]').first().click();
+    publica(t, responde ? 'shape-209901130000' : 'shape-209901140000'); await t.pag.evaluate(() => { window.__mesmaPagina = true; return navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => {}); }); await t.pag.waitForFunction(() => window.PWA._est.nova);
+    await some(t.pag, 61000);
+    if (responde) { await t.pag.waitForTimeout(300); assert.equal(await mesma(t.pag), true); assert.equal(await t.pag.evaluate(() => window.__app.E.ui.ini.passo), 'nivel'); }
+    else await t.pag.waitForFunction(() => !window.__mesmaPagina && window.LOTE === 'nova');
+  }
+});
+
 test('depois de atualizar: a faixa conta o que mudou, uma vez; quem acabou de chegar não vê', async () => {
   const t = await abre({sw: true, publicado: true}); await cadastra(t.pag); await swPronto(t.pag); await t.pag.waitForFunction(() => JSON.parse(localStorage.getItem('ps2:pwa')).vista); assert.equal(await t.pag.locator('#novo').isHidden(), true);
   t.estado.arq['/js/novidades.js'] = 'window.NOVIDADES = [{em: "209901100000", itens: ["Coisa nova <1>"]}, {em: "202001010000", itens: ["Coisa velha"]}];'; publica(t, 'shape-209901100000');
@@ -294,11 +317,29 @@ test('instalar: link aberto dentro do WhatsApp ou do Instagram manda para o nave
   const i = await abre({ua: IPHONE}); await cadastra(i.pag); assert.match(await i.pag.locator('#pwa-convite').textContent(), /entre com a sua conta/);
 });
 
+const compartilha = (p, nome, val) => p.evaluate(([nome, val]) => { const f = document.createElement('form'), i = document.createElement('input'); f.method = 'post'; f.action = 'receber'; f.enctype = 'multipart/form-data'; i.name = nome; f.append(i); if (nome === 'arquivo') { i.type = 'file'; const d = new DataTransfer(); d.items.add(new File([val], 'strong.csv', {type: 'text/csv'})); i.files = d.files; } else i.value = val; document.body.append(f); f.submit(); }, [nome, val]);
+const PLANILHA = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n2026-12-01 18:00:00,Peito,1h,Bench Press (Barbell),1,60,8,0,0,,,\n';
 test('Compartilhar para o Shape: planilha abre a prévia da importação e texto vai para a anotação do dia', async () => {
   const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
-  const manda = (nome, val) => t.pag.evaluate(([nome, val]) => { const f = document.createElement('form'), i = document.createElement('input'); f.method = 'post'; f.action = 'receber'; f.enctype = 'multipart/form-data'; i.name = nome; f.append(i); if (nome === 'arquivo') { i.type = 'file'; const d = new DataTransfer(); d.items.add(new File([val], 'strong.csv', {type: 'text/csv'})); i.files = d.files; } else i.value = val; document.body.append(f); f.submit(); }, [nome, val]);
-  await manda('arquivo', 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\n2026-12-01 18:00:00,Peito,1h,Bench Press (Barbell),1,60,8,0,0,,,\n');
+  await compartilha(t.pag, 'arquivo', PLANILHA);
   await t.pag.waitForSelector('#dd-janela[open]'); assert.match(await t.pag.locator('#dd-janela').textContent(), /Importar do Strong/);
   assert.equal(await t.pag.evaluate(async () => (await (await caches.open('recebidos')).keys()).length), 0, 'o arquivo não fica guardado');
-  await manda('texto', 'peso 82,1'); await t.pag.waitForFunction(() => { const e = document.querySelector('#rd-txt'); return e && e.value === 'peso 82,1'; }); assert.deepEqual(t.erros, []);
+  await compartilha(t.pag, 'texto', 'peso 82,1'); await t.pag.waitForFunction(() => { const e = document.querySelector('#rd-txt'); return e && e.value === 'peso 82,1'; }); assert.deepEqual(t.erros, []);
+});
+
+test('Compartilhar para o Shape: a versão nova que chega em seguida, sem toque nenhum, não leva embora a planilha nem a frase (rodada 17)', async () => {
+  const chega = async (t, v) => { publica(t, v); comSw(t); await t.pag.evaluate(() => { window.__mesmaPagina = true; return navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => {}); }).catch(() => {}); await t.pag.waitForFunction(() => window.PWA && (window.PWA._est.nova || window.LOTE === 'nova'), null, {timeout: 15000}); await t.pag.waitForTimeout(500); };
+  const comSw = t => { t.estado.sw = t.estado.sw.replace(/'\.\/#/g, "'./?sw=1#"); };      // aqui na máquina a página só acompanha a versão com ?sw=1
+  const t = await abre({sw: true, publicado: true}); comSw(t); await cadastra(t.pag); await t.pag.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update()).then(() => {})); await t.pag.waitForTimeout(1500); await t.pag.reload(); await swPronto(t.pag);
+  await compartilha(t.pag, 'arquivo', PLANILHA); await t.pag.waitForSelector('#dd-janela[open]'); await swPronto(t.pag); await chega(t, 'shape-209901150000');
+  assert.equal(await t.pag.locator('#dd-janela[open]').count(), 1, 'a prévia continua aberta'); assert.equal(await mesma(t.pag), true);
+  await compartilha(t.pag, 'texto', 'peso 82,1'); await t.pag.waitForFunction(() => (document.querySelector('#rd-txt') || {}).value === 'peso 82,1'); await swPronto(t.pag); await chega(t, 'shape-209901160000');
+  assert.equal(await t.pag.inputValue('#rd-txt'), 'peso 82,1'); assert.equal(await mesma(t.pag), true); assert.deepEqual(t.erros, []);
+});
+
+test('Compartilhar para o Shape: app fechado antes da prévia não deixa a planilha guardada no aparelho (rodada 17)', async () => {
+  const t = await abre({sw: true}); await cadastra(t.pag); await swPronto(t.pag);
+  await t.pag.evaluate(async v => { const f = new FormData(); f.append('arquivo', new File([v], 'strong.csv')); await fetch('receber', {method: 'POST', body: f}); }, PLANILHA); assert.equal(await t.pag.evaluate(() => caches.has('recebidos')), true);
+  await t.pag.goto('about:blank'); await t.pag.goto(t.url); await t.pag.waitForFunction(() => window.T && window.T.perfil() && document.querySelector('#app .hero .titulo'));
+  await t.pag.waitForTimeout(700); assert.equal(await t.pag.evaluate(() => caches.has('recebidos')), false); assert.equal(await t.pag.locator('#dd-janela[open]').count(), 0); assert.deepEqual(t.erros, []);
 });
