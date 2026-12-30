@@ -66,7 +66,9 @@
     });
     if (mostra.length < todos.length) { c.fillStyle = K.line; c.fillRect(M, y, dir - M, 2); escreve('e mais ' + plural(todos.length - mostra.length, 'exercício', 'exercícios'), M + 28, y + meio + 15, '500 36px ' + TEXTO, K.muted); }
     // assinatura
-    const pe = F.a - F.base; escreve('PROJETO ', M, pe, '800 54px ' + DISPLAY, K.ink); const w = c.measureText('PROJETO ').width; escreve('SHAPE', M + w, pe, '900 54px ' + DISPLAY, cor);
+    const pe = F.a - F.base, s = d.querySelector('#marca-p'), m = M + (s ? 72 : 0);
+    if (s) { c.save(); c.translate(M, pe - 49); c.scale(.56, .56); c.translate(50, 50); c.rotate(-12 * Math.PI / 180); c.translate(-50, -50); c.fillStyle = cor; c.fill(new Path2D(s.getAttribute('d'))); c.restore(); }      // o símbolo do topo do app
+    escreve('PROJETO ', m, pe, '800 54px ' + DISPLAY, K.ink); const w = c.measureText('PROJETO ').width; escreve('SHAPE', m + w, pe, '900 54px ' + DISPLAY, cor);
   }
 
   // ---------- janela com a prévia ----------

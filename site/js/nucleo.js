@@ -4,11 +4,11 @@
   const S = g.SEMENTE;
   // tabela → colunas da PK, na ordem mãe → filha (a fila grava nessa ordem e apaga na ordem inversa)
   const TAB = {
-    tb_perfil: ['usuario_id'], tb_preferencia_treino: ['usuario_id'], tb_preferencia_programa: ['usuario_id'], tb_fase: ['fase_id'], tb_meta: ['meta_id'], tb_importacao: ['importacao_id'], tb_medicao: ['medicao_id'],
+    tb_perfil: ['usuario_id'], tb_lugar: ['lugar_id'], tb_preferencia_treino: ['usuario_id'], tb_preferencia_programa: ['usuario_id'], tb_preferencia_tela: ['usuario_id'], tb_fase: ['fase_id'], tb_meta: ['meta_id'], tb_importacao: ['importacao_id'], tb_medicao: ['medicao_id'], tb_agua: ['agua_id'],
     tb_exercicio: ['exercicio_id'], tb_exercicio_musculo: ['exercicio_id', 'grupo_muscular_id'], tb_exercicio_substituto: ['exercicio_id', 'substituto_exercicio_id'],
     tb_plano_guardado: ['plano_guardado_id'], tb_plano: ['plano_id'], tb_plano_orientacao: ['plano_orientacao_id'], tb_treino: ['treino_id'], tb_plano_dia: ['plano_id', 'dia_semana'], tb_treino_exercicio: ['treino_exercicio_id'],
     tb_treino_serie: ['treino_serie_id'], tb_ciclo: ['ciclo_id'], tb_sessao: ['sessao_id'], tb_sessao_exercicio: ['sessao_exercicio_id'], tb_serie: ['serie_id'], tb_batimento_sessao: ['sessao_id'],
-    tb_refeicao: ['refeicao_id'], tb_cardapio_item: ['cardapio_item_id'], tb_preferencia_dieta: ['usuario_id'], tb_cardio: ['cardio_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
+    tb_refeicao: ['refeicao_id'], tb_cardapio_item: ['cardapio_item_id'], tb_preferencia_dieta: ['usuario_id'], tb_cardio: ['cardio_id'], tb_pausa: ['pausa_id'], tb_checkin_semanal: ['checkin_semanal_id'], tb_checkin_resposta: ['checkin_semanal_id', 'dimensao_bem_estar_id'],
     tb_regiao_monitorada: ['usuario_id', 'regiao_corporal_id'], tb_registro_dor: ['registro_dor_id'], tb_recado: ['recado_id'], tb_alerta_dispensado: ['usuario_id', 'regra_treinador_id', 'chave_contexto'], tb_aviso: ['usuario_id', 'tipo_aviso_id']
   };
   // O que o banco faz sozinho ao apagar uma linha. LEVA: apaga junto. SOLTA: esvazia o vínculo. PRESA: recusa enquanto houver uso.
@@ -29,13 +29,13 @@
   // Textos que a pessoa escreve nas linhas de UNICA, com o tamanho que o banco aceita.
   const NOTAS = {tb_exercicio: {anotacao: 300, dica_execucao: 600}, tb_checkin_semanal: {observacao: 600}};
   // Tabelas em que criar a linha já é uma escolha da pessoa, com a mesma chave nos dois aparelhos. Nas outras (catálogo, importação) os valores de nascença vêm do app: se o banco tem outro, alguém corrigiu.
-  const ESCOLHA = new Set(['tb_perfil', 'tb_preferencia_treino', 'tb_preferencia_programa', 'tb_preferencia_dieta', 'tb_plano_dia', 'tb_aviso', 'tb_regiao_monitorada', 'tb_checkin_resposta']);
+  const ESCOLHA = new Set(['tb_perfil', 'tb_preferencia_treino', 'tb_preferencia_programa', 'tb_preferencia_tela', 'tb_preferencia_dieta', 'tb_plano_dia', 'tb_aviso', 'tb_regiao_monitorada', 'tb_checkin_resposta']);
   // Além da chave, da mãe e da ordem, o que o banco exige para aceitar a linha: a troca de ordem leva só isto e não encosta no resto.
   const OBRIGA = {tb_treino: ['nome'], tb_treino_exercicio: ['exercicio_id', 'series_alvo', 'repeticoes_min', 'repeticoes_max', 'descanso_segundos'], tb_treino_serie: ['tipo_serie_id'], tb_sessao_exercicio: ['exercicio_id'], tb_serie: ['tipo_serie_id']};
   // Só uma linha aberta por conta (sem data de fim).
   const ABERTA = {tb_plano: ['vigente_desde', 'vigente_ate'], tb_fase: ['data_inicio', 'data_fim'], tb_ciclo: ['data_inicio', 'data_fim']};
   // Coluna que diz quando a linha mudou pela última vez: decide quando os dois aparelhos mexeram no mesmo campo.
-  const QUANDO = {tb_medicao: 'registrada_em', tb_perfil: 'atualizado_em', tb_preferencia_treino: 'atualizado_em', tb_preferencia_programa: 'atualizado_em', tb_preferencia_dieta: 'atualizado_em', tb_plano_guardado: 'atualizado_em'};
+  const QUANDO = {tb_medicao: 'registrada_em', tb_perfil: 'atualizado_em', tb_preferencia_treino: 'atualizado_em', tb_preferencia_programa: 'atualizado_em', tb_preferencia_tela: 'atualizado_em', tb_preferencia_dieta: 'atualizado_em', tb_plano_guardado: 'atualizado_em', tb_lugar: 'atualizado_em'};
   // Campos que o banco só aceita combinando entre si: [campos, quando não combinam, campo que decide de que lado vêm todos]. Sem o último, vêm do lado daqui.
   const depois = (a, b) => a != null && b != null && (typeof a === 'number' ? a > b : Date.parse(a) > Date.parse(b)), algum = (r, cs) => cs.some(c => r[c] != null);
   const COMBINA = {
@@ -43,10 +43,10 @@
     tb_serie: [[['concluida_em', 'repeticoes', 'tempo_segundos', 'distancia_m'], r => r.concluida_em != null && !algum(r, ['repeticoes', 'tempo_segundos', 'distancia_m'])]],
     tb_treino_exercicio: [[['repeticoes_min', 'repeticoes_max'], r => depois(r.repeticoes_min, r.repeticoes_max)]], tb_treino_serie: [[['repeticoes_min', 'repeticoes_max'], r => depois(r.repeticoes_min, r.repeticoes_max)]],
     tb_plano: [[['vigente_desde', 'vigente_ate'], r => depois(r.vigente_desde, r.vigente_ate)]], tb_fase: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)], [['ritmo_min_pct_semana', 'ritmo_max_pct_semana'], r => depois(r.ritmo_min_pct_semana, r.ritmo_max_pct_semana)]],
-    tb_ciclo: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)]], tb_refeicao: [[['alimento_id', 'medida_id', 'quantidade', 'gramas'], r => { const v = ['alimento_id', 'medida_id', 'quantidade', 'gramas'].filter(c => r[c] != null).length; return v > 0 && v < 4; }]]
+    tb_ciclo: [[['data_inicio', 'data_fim'], r => depois(r.data_inicio, r.data_fim)]], tb_pausa: [[['data_inicio', 'data_volta'], r => !depois(r.data_volta, r.data_inicio)]], tb_refeicao: [[['alimento_id', 'medida_id', 'quantidade', 'gramas'], r => { const v = ['alimento_id', 'medida_id', 'quantidade', 'gramas'].filter(c => r[c] != null).length; return v > 0 && v < 4; }]]
   };
   // Casas decimais que o banco guarda: o app já grava arredondado, para a tela, a fila e o banco terem o mesmo número.
-  const CASAS = {tb_perfil: {altura_cm: 1}, tb_fase: {peso_inicial_kg: 2, peso_meta_kg: 2, ritmo_min_pct_semana: 2, ritmo_max_pct_semana: 2}, tb_meta: {valor: 2}, tb_medicao: {valor: 2}, tb_exercicio_musculo: {fator_volume: 1}, tb_preferencia_treino: {barra_kg: 2, smith_kg: 2, maquina_anilha_kg: 2},
+  const CASAS = {tb_perfil: {altura_cm: 1}, tb_fase: {peso_inicial_kg: 2, peso_meta_kg: 2, ritmo_min_pct_semana: 2, ritmo_max_pct_semana: 2}, tb_meta: {valor: 2}, tb_medicao: {valor: 2}, tb_exercicio_musculo: {fator_volume: 1}, tb_preferencia_treino: {barra_kg: 2, smith_kg: 2, maquina_anilha_kg: 2}, tb_lugar: {barra_kg: 2, smith_kg: 2, maquina_anilha_kg: 2, barra_max_kg: 2},
     tb_serie: {carga_kg: 2, distancia_m: 1}, tb_treino_serie: {carga_kg: 2, distancia_m: 1}, tb_cardapio_item: {quantidade: 2}, tb_refeicao: {quantidade: 2, gramas: 1, kcal: 1, proteina_g: 1, carboidrato_g: 1, gordura_g: 1}};
   const ORDEM = Object.keys(TAB), DOM = Object.keys(S.DOMINIOS), SEP = '\u0001';
   // Apaga da filha para a mãe. A importação vai antes do exercício: os treinos dela saem junto e soltam os exercícios que ela criou.
@@ -100,7 +100,8 @@
   // ---------- estado ----------
   // vez: conta as trocas de conta. Quem esperou a rede confere por ela, e não pela conta: a mesma pessoa pode ter saído e voltado, com outra no meio, e o que foi lido na espera pode ser da outra.
   let vez = 0, C = {}, P = {}, V = {}, memo = {}, sb = null, sess = null, uid = null, modo = 'local', cfgN = null;
-  let estado = {sinc: 'local', baixou: false, erro: null, rejeitados: 0};
+  let estado = {sinc: 'local', baixou: false, limpa: false,      // limpa: a última descida começou e terminou com a fila vazia, então o que está aqui é o que está no banco
+    erro: null, rejeitados: 0};
   const ouvintes = [];
   const emite = (tipo, extra) => ouvintes.forEach(f => { try { f(tipo, extra); } catch (e) { console.error(e); } });
   const ls = {
@@ -285,6 +286,15 @@
   // Preferências da conta por cima dos padrões do app: campo que a pessoa nunca mudou vem com o padrão.
   const pref = t => { const o = Object.assign({}, S.PREFERENCIAS[t]), r = linhas(t)[0] || {}; Object.keys(r).forEach(c => { if (r[c] != null) o[c] = r[c]; }); return o; };
 
+  // Faz uma conta com as linhas de outra pessoa no lugar das desta conta: o profissional usa as mesmas regras do aluno (decisoes.js).
+  // tabelas: {tabela: [linhas]}. f roda na hora, sem espera no meio. Nada é gravado, e tentar gravar para a conta: as linhas são de outra pessoa.
+  let emprestado = false; const soLeitura = () => { if (emprestado) throw new Error('Os dados do aluno são só para leitura.'); };
+  function com(tabelas, f) {
+    soLeitura(); const c = C, m = memo, novo = {}; ORDEM.forEach(t => { novo[t] = {}; }); DOM.forEach(t => { novo[t] = c[t]; });
+    Object.keys(tabelas || {}).forEach(t => { if (TAB[t]) (tabelas[t] || []).forEach((r, i) => { const k = chave(t, r); novo[t][/undefined/.test(k) || k in novo[t] ? '~' + i : k] = r; }); });      // o banco não manda a chave de toda linha
+    C = novo; memo = {}; emprestado = true; try { return f(); } finally { C = c; memo = m; emprestado = false; }
+  }
+
   // ---------- escrita (otimista: grava no cache e entra na fila) ----------
   let seq = 0;
   // Muitas linhas no mesmo instante adiantam a contagem: cada aba parte da maior que já viu, para a mudança feita depois ter sempre a hora maior.
@@ -310,7 +320,7 @@
   }
   const comCasas = (t, r) => { const cs = CASAS[t]; let n = r; if (cs) Object.keys(cs).forEach(c => { const v = r[c]; if (typeof v !== 'number' || !isFinite(v)) return; const a = Number(Math.round(Math.abs(v) + 'e' + cs[c]) + 'e-' + cs[c]) * (v < 0 ? -1 : 1); if (a === v || isNaN(a)) return; if (n === r) n = Object.assign({}, r); n[c] = a; }); return n; };
   function grava(t, r) {
-    junta(); mexeu = Date.now(); r = comCasas(t, r);
+    soLeitura(); junta(); mexeu = Date.now(); r = comCasas(t, r);
     if (TAB[t] && !r.usuario_id) r.usuario_id = uid;
     const k = chave(t, r), antes = C[t][k], muda = Object.keys(r).filter(c => !antes || !igual(antes[c], r[c]));
     if (t === 'tb_medicao' && antes && muda.includes('valor') && !muda.includes('registrada_em')) { r = Object.assign({}, r, {registrada_em: U.agora()}); muda.push('registrada_em'); }
@@ -320,7 +330,7 @@
     return C[t][k];
   }
   function apaga(t, r, resumo, leva) {
-    junta();
+    soLeitura(); junta();
     const k = chave(t, r); if (!C[t][k]) return;
     const pk = {}; pkDe(t).forEach(c => { pk[c] = C[t][k][c]; });
     // série que aqui está por fazer pode já ter sido feita em outro aparelho: o banco só apaga se ela continuar por fazer
@@ -369,7 +379,7 @@
       if (!p || !p.b || !(c in p.b)) return; const n = Object.assign({}, p, {b: Object.assign({}, p.b)}); delete n.b[c]; if (n.s) { n.s = Object.assign({}, n.s); delete n.s[c]; } poeFila(kp, Object.keys(n.b).length ? n : null); });      // quem esvazia no banco é a exclusão
   }
   // Apaga a linha e tudo que depende dela com um pedido só: o banco leva o resto junto. Devolve quantas linhas saíram, ou false se algo em uso impede.
-  function apagaArvore(t, r) {
+  function apagaArvore(t, r) { soLeitura();
     junta(); const fora = []; let presa = false;
     const alvo = C[t][chave(t, r)], resumo = alvo && resume(ramo(t, alvo));
     (function desce(t2, r2) {
@@ -385,7 +395,7 @@
     return fora.length + 1;
   }
   // Muitas linhas de uma vez, de várias tabelas: [[tabela, linhas], ...]. Tudo ou nada: se não couber no aparelho, desfaz e devolve false.
-  function gravaLote(lotes) {
+  function gravaLote(lotes) { soLeitura();
     junta();
     const antes = [], cabe = () => poeCache() && (modo === 'local' || gravaFila());
     lotes.forEach(([t, rs]) => rs.forEach(r => {
@@ -738,7 +748,7 @@
   // A conta inteira, mesmo que a marca valha. É o "Sincronizar agora" dos Ajustes.
   const baixarTudo = () => { duvida(); return baixarNova(); };
   async function desce() {
-    const v = vez; let tinhaDuvida = false;
+    const v = vez, limpa = !pendentes(); let tinhaDuvida = false;
     try {
       junta(); mexidas.clear(); levadas.clear();
       presas().forEach(k => { P[k].prox = 0; });      // abriu o app, voltou a rede ou tocou em sincronizar: tenta de novo tudo que foi recusado
@@ -790,7 +800,7 @@
       if (duvidou) sinc = null;      // a dúvida apareceu no meio desta descida: a próxima baixa tudo
       else if (so) { if (deixou) sinc = maisVelha(sinc, de); else if (sinc && sinc.e === de.e && sinc.n >= de.n) sinc = Object.assign(marca, {em: Math.min(sinc.em, de.em)}); }      // o guardado de outra aba pode ter trazido uma marca anterior à do pedido: vale ela
       else sinc = deixou ? maisVelha(sinc, marca) : marca;
-      estado.baixou = true; estado.sinc = 'ok'; estado.erro = null; estado.rejeitados = conta(); ultima = Date.now(); falhas = 0; vigia();
+      estado.baixou = true; estado.limpa = limpa && !mexidas.size && !pendentes(); estado.sinc = 'ok'; estado.erro = null; estado.rejeitados = conta(); ultima = Date.now(); falhas = 0; vigia();
       if (!nada || sujaC.size) guardaCache(); if (sujaP.size || pendentes()) salvaPend(); emite('dados'); if (pendentes()) agenda(100);
       return true;
     } catch (e) {
@@ -833,18 +843,20 @@
   }
 
   // ---------- outro aparelho aberto ao mesmo tempo ----------
-  // Com o app à vista, um pedido pequeno pergunta de tempos em tempos se os treinos de ontem e hoje mudaram; só se mudaram é que baixa. Sem isto, dois aparelhos abertos não se viam e abriam dois registros do mesmo treino.
+  // Com o app à vista, um pedido pequeno pergunta de tempos em tempos se os treinos e os registros (água, sono, peso) de ontem e hoje mudaram; só se mudaram é que baixa. Sem isto, dois aparelhos abertos não se viam e abriam dois registros do mesmo treino.
   let tV = null, mexeu = Date.now(), vistaEm = 0, diferenca = null, insistiu = null;
   const vigia = () => { clearTimeout(tV); if (modo === 'nuvem' && sess) tV = setTimeout(() => espia().then(vigia), Date.now() - mexeu < 6e5 ? 15000 : 60000); };
   async function espia() {
     if (modo !== 'nuvem' || !sess || !estado.baixou || descida || ocupado || (g.document && g.document.visibilityState === 'hidden') || (g.navigator && g.navigator.onLine === false)) return;
     const v = vez, desde = U.addDias(hoje(), -1), dif = []; vistaEm = Date.now();
-    const compara = (t, daqui, la) => { const m = new Map(la.map(r => [chave(t, r), r])), naFila = k => !!P[t + SEP + k];
-      la.forEach(r => { const k = chave(t, r), l = C[t][k]; if (!naFila(k) && (!l || !igual(l.concluida_em, r.concluida_em))) dif.push(k + (r.concluida_em || '')); });
+    const compara = (t, daqui, la, c) => { const m = new Map(la.map(r => [chave(t, r), r])), naFila = k => !!P[t + SEP + k]; c = c || 'concluida_em';
+      la.forEach(r => { const k = chave(t, r), l = C[t][k]; if (!naFila(k) && (!l || !igual(l[c], r[c]))) dif.push(k + (r[c] == null ? '' : r[c])); });
       daqui.forEach(l => { const k = chave(t, l); if (!m.has(k) && !naFila(k)) dif.push('-' + k); }); };
     try {
       const a = await comPrazo(sb.from('tb_sessao').select('sessao_id,concluida_em').gte('data_sessao', desde).limit(500), 8000); if (a.error || v !== vez || descida) return;
       compara('tb_sessao', a.data.length < 500 ? linhas('tb_sessao').filter(r => r.data_sessao >= desde) : [], a.data);
+      const d = await comPrazo(sb.from('tb_medicao').select('medicao_id,valor').gte('data_medicao', desde).limit(200), 8000); if (d.error || v !== vez || descida) return;
+      if (d.data.length < 200) compara('tb_medicao', linhas('tb_medicao').filter(r => r.data_medicao >= desde), d.data, 'valor');
       const itens = [].concat(...a.data.filter(r => r.concluida_em == null).map(r => de('tb_sessao_exercicio', 'sessao_id', r.sessao_id).map(x => x.sessao_exercicio_id))).slice(0, 60);
       if (!dif.length && itens.length) {
         const b = await comPrazo(sb.from('tb_serie').select('serie_id,concluida_em').in('sessao_exercicio_id', itens).limit(1000), 8000); if (b.error || v !== vez || descida) return;
@@ -923,7 +935,8 @@
   async function novaSenha(senha) { const {error} = await comConta(c => c.auth.updateUser({password: senha})); if (error) throw new Error(msgAuth(error)); }
   async function rpc(nome, args) {
     const {data, error} = await comConta(c => c.rpc(nome, args || {}));
-    if (error) throw new Error(ehRede(error) ? 'Sem conexão. Tente de novo.' : error.message || 'Não foi possível concluir.');
+    // firme: o banco respondeu que não, e repetir dá no mesmo. Sem isso (sem rede, banco fora do ar por um instante) ninguém deve apagar o que o aparelho lembra.
+    if (error) throw Object.assign(new Error(ehRede(error) ? 'Sem conexão. Tente de novo.' : error.message || 'Não foi possível concluir.'), {firme: !!error.code && !passageiro(error)});
     return data;
   }
   // A conta dona cria a conta de outra pessoa sem sair da própria: libera o e-mail e cadastra por um
@@ -999,7 +1012,7 @@
   }
   if (g.addEventListener && g.document) { g.addEventListener('pagehide', aoMudarVista); g.document.addEventListener('visibilitychange', aoMudarVista); g.addEventListener('focus', aoMudarVista); }
 
-  g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, baixarTudo, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
-    ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
+  g.N = {U, TAB, ORDEM, linhas, por, idx, de, pref, com, grava, gravaLote, apaga, apagaArvore, pendentes, recusados, descarta, iniciar, baixar, baixarNova, baixarTudo, enviar, entrar, criarConta, criarContaPara, recuperar, novaSenha, sair, rpc, tem, semear, resumoLocal, importarLocal,
+    ouvir: f => ouvintes.push(f), antesDeSair: f => despedidas.push(f), get modo() { return modo; }, get emprestado() { return emprestado; }, get uid() { return uid; }, get logado() { return modo === 'local' || !!sess; }, get email() { return sess ? sess.user.email : null; }, estado,
     _teste: {zera: () => { C = {}; ORDEM.concat(DOM).forEach(t => { C[t] = {}; }); DOM.forEach(t => S.DOMINIOS[t].forEach(r => { C[t][r[pkDom(t)]] = r; })); P = {}; sinc = null; duvidou = false; semFuncaoEm = 0; ameaca = null; memo = {}; sujaC.clear(); sujaP.clear(); mexidas.clear(); levadas.clear(); faltaC.clear(); aviso = false; uid = 'local'; modo = 'local'; meus.clear(); visto = leV().id; }}};
 })(typeof window !== 'undefined' ? window : globalThis);

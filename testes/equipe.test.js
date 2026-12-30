@@ -27,3 +27,9 @@ test('comparar: o mesmo plano não tem diferença, em todos os programas prontos
 test('termo: diz o que a lei pede e a versão cabe no banco', () => {
   const t = AL.TERMO.pontos('Paula').join(' ') + AL.TERMO.texto('Paula').map(x => x.join(' ')).join(' '); [/dados sensíveis/, /Lei Geral de Proteção/, /Estados Unidos/, /Quem administra o app/, /encerrar o acompanhamento a qualquer momento/, /não confere formação/, /18 anos/, /anota cada acesso/].forEach(r => assert.match(t, r)); assert.ok(AL.TERMO.versao.length <= 40 && /^rascunho/.test(AL.TERMO.versao));
 });
+test('equipe de duas pessoas: falta só o que deixa uma ver o que a outra monta, e a conversa', () => {
+  const p = (nome, ...xs) => ({nome, permissoes: xs.map(x => ({id: x.replace('+', ''), ligada: x[0] === '+'}))}), t = (...o) => p('Tito', '+treino.prescrever', '+treino.ver', 'saude.ver', ...o), d = (...o) => p('Dora', '+dieta.prescrever', '+dieta.ver', ...o), f = ps => EQ.falta(ps).map(x => [x.p.nome, x.falta.map(y => y.id)]);
+  assert.deepEqual(f([t('dieta.ver', '+equipe.conversar')]), []); assert.deepEqual(f([t('dieta.ver', '+equipe.conversar'), d('treino.ver', 'equipe.conversar')]), [['Tito', ['dieta.ver']], ['Dora', ['treino.ver', 'equipe.conversar']]]); assert.deepEqual(f([t('+dieta.ver', '+equipe.conversar'), d('+treino.ver', '+equipe.conversar')]), []);
+  // quem não monta nada não abre nada para ninguém
+  assert.deepEqual(f([t('dieta.ver', '+equipe.conversar'), p('Zé', 'dieta.prescrever', 'treino.ver', '+equipe.conversar')]), [['Zé', ['treino.ver']]]);
+});

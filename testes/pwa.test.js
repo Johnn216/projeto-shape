@@ -18,13 +18,21 @@ test('manifesto: identidade fixa, início e escopo dentro do site', () => {
   assert.ok(manifesto.icons.some(i => i.purpose === 'maskable') && manifesto.icons.some(i => i.sizes === '512x512' && i.purpose === 'any'));
 });
 
-test('manifesto: cada atalho do ícone abre uma aba que existe e tem ícone do tamanho declarado', () => {
-  const abas = Array.from(ler('index.html').matchAll(/<a href="#(\w+)"/g)).map(m => m[1]);
+test('manifesto: cada atalho do ícone abre uma aba ou um registro que existe e tem ícone do tamanho declarado', () => {
+  const abas = Array.from(ler('index.html').matchAll(/<a href="#(\w+)"/g)).map(m => m[1]), registros = /#\?\((anotar\|[a-z|]+)\)/.exec(ler('js/registros.js'))[1].split('|');
   assert.ok(manifesto.shortcuts.length >= 3 && manifesto.shortcuts.length <= 4, 'o Android mostra até 4 atalhos');
   for (const a of manifesto.shortcuts) {
-    const m = /^\.\/#(\w+)$/.exec(a.url); assert.ok(m && abas.includes(m[1]), 'atalho para aba que não existe: ' + a.url);
+    const m = /^\.\/#(\w+)$/.exec(a.url); assert.ok(m && (abas.includes(m[1]) || registros.includes(m[1])), 'atalho para lugar que não existe: ' + a.url);
     for (const i of a.icons) { const t = png(i.src); assert.equal(t.l + 'x' + t.a, i.sizes, i.src); }
   }
+});
+
+test('marca: todo ícone citado existe, o do app está na casca, e o do iPhone e o do aviso têm o tamanho certo', () => {
+  const usados = ['index.html', 'manifest.webmanifest', 'sw.js', 'js/avisos.js'].flatMap(f => Array.from(ler(f).matchAll(/icons\/[\w.-]+/g)).map(m => m[0]));
+  assert.ok(usados.length > 8); for (const u of usados) assert.ok(existe(u), 'ícone que não existe: ' + u);
+  assert.ok(manifesto.icons.some(i => casca.includes(i.src)), 'o ícone do app abre sem internet');
+  const apple = /rel="apple-touch-icon" href="([^"]+)"/.exec(ler('index.html'))[1], t = png(apple), av = png('icons/aviso-96.png'); assert.deepEqual([t.l, t.a, av.l, av.a], [180, 180, 96, 96]);
+  for (const id of ['marca-p', 'marca-g']) assert.match(ler('index.html'), new RegExp('<path id="' + id + '"'), 'o topo, a tela de entrada, a imagem do treino e ferramentas/gera-marca.js usam #' + id);
 });
 
 test('manifesto: telas do aviso de instalação existem, têm o tamanho declarado e seguem as regras do Chrome', () => {
@@ -54,7 +62,7 @@ test('casca offline cobre as fontes e tudo que os CSS puxam; nada do app vem de 
 });
 
 // ---------- service worker ----------
-function montaSW(host, rede, jaTinha) {      // jaTinha: cópias que já estavam no aparelho, {nome: {arquivo: resposta}}
+function montaSW(host, rede, mais, jaTinha) {      // mais: o que somar ao self do service worker; jaTinha: cópias que já estavam no aparelho, {nome: {arquivo: resposta}}
   const base = 'https://' + host + '/', ouv = {}, armazens = new Map(), feito = {pulou: false, assumiu: false, pedidos: []}, janelas = [];
   const chave = r => { const u = new URL(typeof r === 'string' ? r : r.url, base); return u.origin + u.pathname; };
   const busca = async r => { feito.pedidos.push(r); const resp = await rede(chave(r).slice(base.length - 1)); return Object.assign({ok: true, type: 'basic', redirected: false, clone() { return this; }}, resp); };
@@ -62,7 +70,7 @@ function montaSW(host, rede, jaTinha) {      // jaTinha: cópias que já estavam
     return {match: async r => m.get(chave(r)), put: async (r, resp) => { m.set(chave(r), resp); },
       addAll: async reqs => { const rs = await Promise.all(reqs.map(busca)); if (rs.some(x => !x.ok)) throw new Error('um arquivo falhou'); reqs.forEach((q, i) => m.set(chave(q), rs[i])); }}; };
   for (const n in jaTinha || {}) armazens.set(n, new Map(Object.keys(jaTinha[n]).map(a => [base + a, jaTinha[n][a]])));
-  const self = {location: new URL(base), addEventListener: (t, f) => { ouv[t] = f; }, skipWaiting: async () => { feito.pulou = true; }, clients: {claim: async () => { feito.assumiu = true; }, matchAll: async () => janelas.slice()}};
+  const self = {location: new URL(base), addEventListener: (t, f) => { ouv[t] = f; }, skipWaiting: async () => { feito.pulou = true; }, clients: {claim: async () => { feito.assumiu = true; }, matchAll: async () => janelas.slice()}}; Object.assign(self, mais); if (mais) Object.assign(self.clients, mais.clientes);
   vm.runInNewContext(ler('sw.js'), {self, URL, Response, Request: class { constructor(u, o) { this.url = new URL(u, base).href; Object.assign(this, o); } }, fetch: busca,
     caches: {open: async n => cache(n), keys: async () => Array.from(armazens.keys()), delete: async n => armazens.delete(n)}});
   const evento = async (tipo, extra) => { let p; await ouv[tipo](Object.assign({waitUntil: x => { p = x; }}, extra)); await p; };
@@ -105,7 +113,7 @@ test('service worker: duas janelas novas abrindo juntas esperam a mesma recarga 
 // 13D1: quem reabria o app no instante da troca recebia a página da versão anterior e os arquivos da nova, e a tela parava em "Abrindo seu diário".
 const VELHA = 'shape-202601010000', copiaVelha = () => ({[VELHA]: {'': {body: 'velha:/'}, 'js/app.js': {body: 'velha:/js/app.js'}}});
 test('service worker: na troca de versão, cada página recebe só arquivos da versão dela (rodada 13)', async () => {
-  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c), copiaVelha()); await sw.evento('install');
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c), null, copiaVelha()); await sw.evento('install');
   const app = async id => (await sw.pede('js/app.js', {}, {clientId: id})).body;
   assert.equal(await app('velha'), 'velha:/js/app.js', 'o navegador manda pedidos à versão nova antes mesmo do activate');
   await sw.evento('activate'); assert.deepEqual(Array.from(sw.armazens.keys()), [sw.versao], 'a cópia velha sai do aparelho');
@@ -116,14 +124,14 @@ test('service worker: na troca de versão, cada página recebe só arquivos da v
 });
 
 test('service worker: a página que abriu inteira na versão anterior durante a troca vai para a nova, uma vez só (rodada 13)', async () => {
-  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c), copiaVelha()), foi = [], j = (id, url) => ({id, url, navigate: async u => { foi.push(id + ' ' + u); }}), abri = source => sw.evento('message', {data: {tipo: 'abri'}, source});
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c), null, copiaVelha()), foi = [], j = (id, url) => ({id, url, navigate: async u => { foi.push(id + ' ' + u); }}), abri = source => sw.evento('message', {data: {tipo: 'abri'}, source});
   await sw.evento('install'); await abri(j('velha', sw.base)); assert.deepEqual(foi, ['velha ' + sw.base + '?versao=' + sw.versao]);
   await abri(j('velha', sw.base + '?versao=' + sw.versao)); assert.equal(foi.length, 1, 'endereço já marcado não recarrega de novo');
   await sw.pede('', {mode: 'navigate'}, {resultingClientId: 'nova'}); await abri(j('nova', sw.base)); assert.equal(foi.length, 1, 'página da própria versão fica');
 });
 
 test('service worker: sem troca em curso, em prévia, com cópia mais nova ou em navegador que não diz qual página nasceu, tudo como antes (rodada 13)', async () => {
-  const dela = async (host, tinha, antes) => { const sw = montaSW(host, async c => corpo(c), tinha); await sw.evento('install'); if (antes) await antes(sw); return (await sw.pede('js/app.js', {}, {clientId: 'x'})).body; }, site = 'projeto-shape.netlify.app';
+  const dela = async (host, tinha, antes) => { const sw = montaSW(host, async c => corpo(c), null, tinha); await sw.evento('install'); if (antes) await antes(sw); return (await sw.pede('js/app.js', {}, {clientId: 'x'})).body; }, site = 'projeto-shape.netlify.app';
   assert.equal(await dela(site), 'rede:/js/app.js'); assert.equal(await dela('deploy-preview-7--' + site, copiaVelha()), 'rede:/js/app.js');
   assert.equal(await dela(site, {'shape-209901010000': {'js/app.js': {body: 'futura'}}}), 'rede:/js/app.js', 'a versão em uso nunca entrega arquivo da que ainda está baixando');
   assert.equal(await dela(site, copiaVelha(), sw => sw.pede('', {mode: 'navigate'})), 'rede:/js/app.js', 'iPhone antes do iOS 16');
@@ -236,4 +244,29 @@ test('offline: memória do aparelho cheia vira aviso, não silêncio', async () 
   let cheio = 0; a.N.ouvir(t => { if (t === 'cheio') cheio++; });
   a.N.grava('tb_medicao', {medicao_id: 'm1', indicador_id: 'peso_kg', data_medicao: '2026-12-28', valor: 80, registrada_em: '2026-12-28T10:00:00Z'});
   a.some(); assert.ok(cheio >= 1);
+});
+
+// ---------- botões dos lembretes de água e de dormir ----------
+// Guardado do navegador, só com o que o service worker usa: duas gavetas e uma transação que termina quando os pedidos acabam.
+function guardadoFalso(gavetas) {
+  const pedido = (v, fim) => { const r = {}; queueMicrotask(() => { if (r.onsuccess) r.onsuccess({target: {result: v}}); fim(); }); return r; };
+  return {open: () => { const r = {}; queueMicrotask(() => { r.result = {close() {}, transaction() { const t = {}; let abertos = 0; const fim = () => { if (!--abertos) setTimeout(() => t.oncomplete(), 0); }, p = v => { abertos++; return pedido(v, fim); };
+    t.objectStore = n => ({get: k => p(gavetas[n][k]), add: v => { gavetas[n].push(v); return p(); }}); return t; }}; r.onsuccess(); }); return r; }};
+}
+async function comAvisos(ajustes) {
+  const mostrados = [], recados = [], abertas = [], g = {fila: [], ajustes}, sw = montaSW('shape.exemplo', async () => ({}), {indexedDB: ajustes && guardadoFalso(g), registration: {showNotification: async (t, o) => { mostrados.push(Object.assign({titulo: t}, o)); }}, clientes: {openWindow: async u => { abertas.push(u); }}});
+  const toca = action => sw.evento('notificationclick', {action, notification: {tag: 'agua_tarde', data: {tela: 'dia'}, close() {}}}), chega = a => sw.evento('push', {data: {json: () => a}}); return {sw, mostrados, recados, abertas, g, toca, chega};
+}
+test('lembrete de água: os botões usam os copos da pessoa e anotam com o app fechado, na conta certa', async () => {
+  const a = await comAvisos({uid: 'conta-a', copos: [300, 750, 1000]}); await a.chega({tipo: 'agua_tarde', titulo: 'Hora da água', corpo: 'x', tela: 'dia'});
+  assert.deepEqual(a.mostrados[0].actions.map(x => [x.action, x.title]), [['agua:300', '+300 ml'], ['agua:750', '+750 ml']]);
+  await a.toca('agua:750'); assert.equal(a.g.fila.length, 1); const x = a.g.fila[0]; assert.deepEqual([x.tipo, x.ml, x.uid], ['agua', 750, 'conta-a']); assert.ok(Math.abs(Date.now() - x.em) < 2000); assert.equal(a.abertas.length, 0, 'o app não abre'); assert.match(a.mostrados[1].titulo, /Anotado: \+750 ml/); assert.equal(a.mostrados[1].silent, true); assert.equal(a.mostrados[1].tag, 'agua_tarde');
+  await a.toca(''); assert.deepEqual(a.abertas, ['./#dia'], 'tocar no aviso, fora dos botões, abre o dia');
+});
+test('lembrete de dormir tem um botão só; os outros avisos, nenhum', async () => {
+  const a = await comAvisos({uid: 'conta-a'}); await a.chega({tipo: 'dormir', titulo: 'x'}); assert.deepEqual(Array.from(a.mostrados[0].actions, x => x.action), ['deitar']); await a.toca('deitar'); assert.equal(a.g.fila[0].tipo, 'deitar');
+  await a.chega({tipo: 'treino_do_dia', titulo: 'x'}); assert.equal(a.mostrados.at(-1).actions, undefined); await a.chega({tipo: 'agua_manha', titulo: 'x'}); assert.deepEqual(Array.from(a.mostrados.at(-1).actions, x => x.action), ['agua:200', 'agua:500']);
+});
+test('lembrete sem conta anotada ou sem guardado sai sem botões, e botão que não consegue gravar abre o app', async () => {
+  for (const aj of [{}, null]) { const a = await comAvisos(aj); await a.chega({tipo: 'agua_manha', titulo: 'Hora da água'}); assert.equal(a.mostrados.length, 1); assert.equal(a.mostrados[0].actions, undefined); await a.toca('agua:200'); assert.deepEqual(a.abertas, ['./#dia']); assert.equal(a.g.fila.length, 0); }
 });

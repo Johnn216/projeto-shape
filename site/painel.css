@@ -1,0 +1,66 @@
+/* Painel do profissional (painel.js). Só variáveis do tema. O destaque é a semana de cada um: forma e posição dizem tudo, a cor só reforça. */
+.pn>.pf-cab,.pn>.pf-abas,.pn>.av{grid-column:1/-1}
+.pn .lkb{white-space:normal;text-align:left}
+.pn-voz{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---------- o que ver, para quem faz os dois ---------- */
+.pn>.pn-topo{grid-column:1/-1}
+.pn-topo{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}.pn-topo .pf-abas{flex:1 1 320px;max-width:620px}
+/* filtro, mais quieto que as abas: só o escolhido tem fundo */
+.pn-lente{display:flex;gap:2px}
+.pn-lente button{min-height:44px;min-width:44px;padding:0 14px;border:0;background:transparent;font-weight:600;font-size:15px;color:var(--muted);cursor:pointer;position:relative;z-index:0}
+.pn-lente button[aria-pressed=true]{color:var(--ink);font-weight:700}
+.pn-lente button[aria-pressed=true]::before{content:"";position:absolute;z-index:-1;inset:5px 0;border-radius:99px;background:var(--controle-2)}
+
+/* ---------- decisões prontas ---------- */
+.pn-l{list-style:none;margin:0;padding:0}
+.pn-d{padding:14px 0;display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line)}
+.pn-d:first-child{border-top:0;padding-top:0}.pn-d:last-child{padding-bottom:0}
+.pn-quem{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:-8px 0}
+.pn-quem .lkb{overflow-wrap:anywhere}
+.pn-d h3{font-size:19px;line-height:1.2;font-weight:800;overflow-wrap:anywhere}.pn-d h3:focus,.pn-f p:focus{outline:none}
+.pn-d h3:focus-visible,.pn-f p:focus-visible{outline:2px solid var(--focus);outline-offset:3px;border-radius:2px}
+.pn-de{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 8px;font:700 24px/1.1 var(--display);font-variant-numeric:tabular-nums}
+.pn-de span:first-child{color:var(--muted)}.pn-de b{font-weight:900;font-size:32px}.pn-de small{font:500 14px/1.2 var(--body);color:var(--muted)}
+.pn-seta{align-self:center;width:24px;height:12px;fill:none;stroke:var(--muted);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pn-ver{align-self:flex-start;margin:-6px 0}
+.pn-mais{display:flex;flex-direction:column;gap:8px;font-size:15px}
+.pn-muda{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:15px;overflow-wrap:anywhere}
+.pn-mais blockquote{margin:0;padding:10px 12px;border-radius:var(--radius);background:var(--surface2);overflow-wrap:anywhere}
+.pn-d .acoes{margin-top:4px}.pn-d .acoes .btn{min-height:44px}.pn-d .acoes .btn.pri{min-width:112px}
+.pn-fs{border-top:1px solid var(--line)}
+.pn-f{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:56px;padding:8px 0;border-top:1px solid var(--line)}
+.pn-f:first-child{border-top:0}.pn-f:last-child{padding-bottom:0}.pn-f p{min-width:0;overflow-wrap:anywhere}.pn-f .btn{flex:none;min-height:44px}
+
+/* ---------- números ---------- */
+.pn .stat b{font-size:34px}.pn .stat span{display:block;margin-top:4px;font-size:13px;line-height:1.3}
+
+/* ---------- a semana de cada um ---------- */
+.pn-r{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(182px,1.7fr);align-items:center;gap:8px;min-height:60px;padding:6px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pn-cab{min-height:26px;padding:0;cursor:default;font-size:12px;font-weight:600;color:var(--muted)}.pn-cab .pn-ds span{text-align:center}.pn-cab .hj{color:var(--ink)}
+.pn-n{min-width:0;display:flex;flex-direction:column}.pn-n b{overflow-wrap:anywhere;line-height:1.25}.pn-n .nota{font-size:13px;line-height:1.3;font-variant-numeric:tabular-nums}
+.pn-ds{display:grid;grid-template-columns:repeat(7,1fr)}
+.pn-c{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;padding:3px 0}
+.pn-c.hj{background:var(--surface2);border-radius:6px}
+.pn-k{display:block}.pn-t,.pn-k{flex:none;position:relative;box-sizing:border-box}
+/* as mesmas marcas da semana de Hoje: cheio com ✓, tracejado, anel, ponto e duas barras */
+.pn-t{display:grid;place-items:center;width:20px;height:20px;border-radius:50%}
+.pn-t.feito{background:var(--accent)}.pn-t.feito::after{content:"";width:14px;height:14px;background:var(--on-accent);-webkit-mask:var(--ic-certo) center/contain no-repeat;mask:var(--ic-certo) center/contain no-repeat}
+.pn-t.faltou{border:2px dashed var(--muted)}
+.pn-t.hoje{border:3px solid var(--accent-ink)}
+.pn-t.livre::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--muted);opacity:.7}
+/* Pausa: duas barrinhas, como o botão de pausar. */
+.pn-t.pausa::after{content:"";width:9px;height:11px;border:solid var(--muted);border-width:0 3px;border-radius:1px}
+/* A linha do meio é a meta: ponto em cima dela é dentro, barra para cima é acima, para baixo é abaixo. */
+.pn-k{width:100%;max-width:34px;height:28px}
+.pn-k:not(.nada)::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.pn-k::after{content:"";position:absolute;left:50%;transform:translateX(-50%)}
+.pn-k.dentro::after{width:8px;height:8px;top:calc(50% - 4px);border-radius:50%;background:var(--ink)}
+.pn-k.hoje::after,.pn-k.sem-meta::after{width:9px;height:9px;top:calc(50% - 4px);border-radius:50%;border:2px solid var(--muted);background:var(--surface);box-sizing:border-box}
+.pn-k.acima::after{width:10px;height:var(--a);bottom:50%;border-radius:3px 3px 0 0;background:var(--warn)}
+.pn-k.abaixo::after{width:10px;height:var(--a);top:50%;border-radius:0 0 3px 3px;background:var(--pull)}
+.pn-k.nada::after{width:8px;height:2px;top:calc(50% - 1px);background:var(--muted);opacity:.45}
+.pn-leg{list-style:none;margin:0;padding:10px 0 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.pn-leg li{display:inline-flex;align-items:center;gap:6px}.pn-leg .pn-k{width:16px;height:26px}.pn-leg .pn-t{width:18px;height:18px}
+@media (hover:hover){.pn-r[data-id]:hover .pn-n b{text-decoration:underline;text-underline-offset:3px}}
+@media (max-width:379px){.pn .pf-abas button{min-width:0;padding:0 6px;font-size:14px}}

@@ -51,6 +51,8 @@ export function texto(l) {
   if (l.tipo_aviso_id === 'treino_do_dia') return {tipo: l.tipo_aviso_id, titulo: nome ? 'Hoje é dia de ' + nome : 'Hoje é dia de treino', corpo: 'Toque para abrir o treino.', tela: 'treino'};
   if (l.tipo_aviso_id === 'pesar') return {tipo: l.tipo_aviso_id, titulo: 'Hora da pesagem', corpo: 'Em jejum, ao acordar. Toque para registrar.', tela: 'corpo'};
   if (l.tipo_aviso_id === 'fechar_semana') return {tipo: l.tipo_aviso_id, titulo: 'Feche a sua semana', corpo: 'Leva um minuto e ajusta a próxima.', tela: 'evolucao'};
+  if (/^agua_/.test(l.tipo_aviso_id)) return {tipo: l.tipo_aviso_id, titulo: 'Hora da água', corpo: 'Beba um copo e anote por aqui.', tela: 'dia'};
+  if (l.tipo_aviso_id === 'dormir') return {tipo: l.tipo_aviso_id, titulo: 'Hora de dormir', corpo: 'Anote quando deitar. De manhã, toque em Acordei.', tela: 'dia'};
   return null;
 }
 // Pedido do agendador (sem corpo). O banco diz quem recebe agora e já marca como enviado; endereço que não existe mais é devolvido a ele.

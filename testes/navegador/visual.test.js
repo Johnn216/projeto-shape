@@ -58,7 +58,7 @@ test('moldura: navegação embaixo até 1079 px, barra lateral a partir de 1080 
       await vai(pag, aba); const v = await semVazar(pag);
       assert.ok(v.pagina <= 0, `${w}px ${aba}: a página rola para o lado (${v.pagina}px)`);
       assert.ok(v.conteudo <= 1, `${w}px ${aba}: o conteúdo rola para o lado (${v.conteudo}px)`);
-      const b = await pag.evaluate(() => { const t = document.querySelector('#app .hero .in'), c = document.querySelector('#app .col > :first-child'); return t && c ? Math.abs(t.getBoundingClientRect().left - c.getBoundingClientRect().left) : 0; });
+      const b = await pag.evaluate(() => { const t = document.querySelector('#app[data-tela=hoje] .hero, #app .hero .in'), c = document.querySelector('#app .col > :first-child'); return t && c ? Math.abs(t.getBoundingClientRect().left - c.getBoundingClientRect().left) : 0; });
       assert.ok(b <= 1, `${w}px ${aba}: o título do topo e os cartões não começam na mesma linha (${b}px de diferença)`);
       assert.deepEqual(v.fora, [], `${w}px ${aba}: elementos fora da tela`);
     }
@@ -209,7 +209,7 @@ test('teclado: setas trocam a opção, Tab passa uma vez por grupo e o foco apar
   await pag.keyboard.press('ArrowRight'); await assenta(pag);
   assert.deepEqual(await pag.evaluate(() => [document.activeElement.dataset.v, document.activeElement.getAttribute('aria-checked'), document.documentElement.dataset.modo]), ['escuro', 'true', 'escuro']);
   await pag.keyboard.press('ArrowLeft'); await assenta(pag); assert.equal(await pag.evaluate(() => document.documentElement.dataset.modo), 'claro');
-  assert.equal(await pag.evaluate(() => document.querySelectorAll('.aj-modos [tabindex="0"]').length), 1, 'um só ponto de Tab por grupo');
+  assert.equal(await pag.evaluate(() => Array.from(document.querySelectorAll('.aj-modos')).map(x => x.querySelectorAll('[tabindex="0"]').length).join()), '1,1', 'um só ponto de Tab por grupo');
   await pag.keyboard.press('Tab'); assert.equal(await pag.evaluate(() => document.activeElement.dataset.tema), 'cor');
   assert.deepEqual(await pag.evaluate(() => { const s = getComputedStyle(document.activeElement); return [s.outlineStyle, parseFloat(s.outlineWidth) >= 2]; }), ['solid', true], 'foco visível');
   await pag.focus('[data-tema=movimento]'); await pag.keyboard.press('Space'); await assenta(pag);
@@ -247,7 +247,7 @@ test('o que saiu do Plano funciona nos Ajustes: perfil, som e dados', async () =
 // Contraste medido na tela: cada texto contra o fundo que está de fato atrás dele.
 const auditoria = () => {
   const lin = c => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }, lum = c => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
-  const cor = s => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
+  const cor = s => { const k = /^color\(srgb ([^)]+)\)/.exec(s); if (k) { const p = k[1].split(/[\s/]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; } const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
   const fundo = el => { const pilha = []; for (let e = el; e; e = e.parentElement) { const c = cor(getComputedStyle(e).backgroundColor); if (c && c[3] > 0) { pilha.push(c); if (c[3] >= 1) break; } } let b = [255, 255, 255]; for (const c of pilha.reverse()) b = [0, 1, 2].map(i => c[i] * c[3] + b[i] * (1 - c[3])); return b; };
   const ruins = new Map();
   for (const el of document.querySelectorAll('body *')) {
@@ -260,6 +260,17 @@ const auditoria = () => {
   }
   return Array.from(ruins).map(x => x.join(' = '));
 };
+
+test('topo com o símbolo: cabe em celular estreito, também para quem atende, que tem o botão Alunos', async () => {
+  for (const w of [320, 360, 390]) {
+    const {pag, ctx} = await abre({w});
+    for (const atende of [false, true]) for (const txt of ['Salvo', 'Sem internet', 'Enviando 12']) {
+      const m = await pag.evaluate(([a, t]) => { document.body.classList.toggle('atende', a); document.querySelector('#nuvem').textContent = t; const r = s => document.querySelector(s).getBoundingClientRect(); return {simb: r('.simb'), marca: r('.marca').right, nuvem: r('#nuvem').left, eng: r('.topo .eng').right}; }, [atende, txt]);
+      assert.ok(m.simb.width >= 20 && m.marca <= m.nuvem && m.eng <= w, `${w}px, ${txt}${atende ? ', quem atende' : ''}: ${JSON.stringify(m)}`);
+    }
+    await ctx.close();
+  }
+});
 
 test('contraste na tela: todas as telas, em todas as cores, no claro, no escuro e no preto total', {timeout: 600000}, async () => {
   const {ctx, pag} = await abre(), falhas = [];

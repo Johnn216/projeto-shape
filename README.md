@@ -16,6 +16,7 @@ App de treino, dieta e peso que calcula a carga de cada exercício pelo históri
 O que tem em `site/js/` (uma linha por arquivo):
 
 - `tema.js`: cores e temas, aplicados antes de a tela aparecer
+- `pecas.js`: ícones, disco com ícone e medidor em forma de anilha, usados por todas as telas
 - `semente.js`: dados iniciais e modelos de treino
 - `nucleo.js`: dados e sincronização
 - `treinador.js`: regras do treinador
@@ -30,24 +31,29 @@ O que tem em `site/js/` (uma linha por arquivo):
 - `gerador.js`: programa por objetivo, ciclo de semanas, troca por dor, variedade e exercícios recusados
 - `programas.js`: programas prontos; `planos-tela.js`: planos guardados, programas e arquivo para enviar
 - `alimentos.js`: tabela de alimentos (gerada)
-- `dieta.js`: cardápio e porções
+- `dieta.js`: cardápio do dia e da semana, porções, opções econômica, vegetariana e vegana
 - `compras.js`: lista de compras e cozinhar para vários dias, a partir do cardápio
 - `dieta-tela.js`: tela da dieta
 - `calculos.js`: anilhas, aquecimento, quilos e libras
 - `ajustes.js`: peças dos Ajustes, preferências do treino, seções que abrem no toque (`AJ.secao`, `AJ.grupo`) e palavras explicadas (`AJ.termo`)
+- `lugares.js`: lugares de treino (academia, casa, viagem): o que dá para fazer em cada um, a troca do dia e a carga que existe lá (`LU`)
 - `treino-regras.js`: regras do treino em andamento (tipos de série, superséries, medidas, troca de exercício, atualizar a rotina), sem tela
 - `treino.js`: tela de treino, descanso e cronômetro da série
 - `guiado.js`: treino guiado sem as mãos e cronômetro de rounds, com sino e voz do aparelho
+- `jeito.js`: o Hoje de cada um (blocos e ordem), objetivo, frases e modo foco do treino
 - `corpo.js`: tela Corpo
 - `dados.js`: planilhas e importação do Strong e do Hevy
+- `semana.js`: cardio, luta e esporte com esforço, perna poupada depois de um dia forte e pausa (`SM`)
 - `historico.js`: lista de treinos, calendário e relatórios
 - `evolucao.js`: resposta "você está avançando?" e, em seções, mapa do corpo, treinos por semana, gráfico de cada exercício, força e check-in
 - `pwa.js`: instalação, versão nova e uso sem internet
 - `imagem.js`: imagem do treino para compartilhar
 - `batimentos.js`: cinta cardíaca
 - `avisos.js`: notificações
+- `registros.js`: cartão "Seu dia" (água, sono, passos, frase que anota tudo, dias anteriores), últimos 7 dias e os endereços de atalho
 - `prescricao.js`: conferência do treino e da dieta que um profissional publica e contas com os dados do aluno, sem tela
 - `profissional.js` e `profissional-dieta.js`: área de quem atende (alunos, convite, treino e dieta); só aparece para quem tem papel no banco (`banco/PROFISSIONAIS.md`)
+- `desafios.js`: desafios entre amigos, sem foto; só aparece com a migração 016 no banco (`banco/DESAFIOS.md`)
 - `app.js`: demais telas
 - `config.js`: endereço e chave publicável do banco
 
@@ -67,11 +73,13 @@ Para voltar atrás: reverta o merge na `main` (botão Revert do pull request) ou
 
 ## App instalável e uso sem internet
 
-- `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão. No instante da troca, cada página recebe só arquivos da versão que a entregou: a que veio da anterior continua com a cópia anterior e, ao abrir, vai direto para a nova.
+- `site/sw.js` guarda o app inteiro no aparelho (lista `CASCA`) e responde sempre dessa cópia no site publicado. A troca de versão acontece quando a `VERSAO` muda. Em prévia de pull request a rede vem primeiro, para o envio novo aparecer sem trocar a versão. No instante da troca, cada página recebe só arquivos da versão que a entregou: a que veio da anterior continua com a cópia anterior e, ao abrir, vai direto para a nova. Se mesmo assim a página de uma versão receber o `app.js` de outra, ele percebe que falta peça (`PECAS_DO_APP`) e abre de novo uma vez; se não resolver, mostra o botão "Abrir de novo".
 - `site/js/pwa.js` cuida da instalação guiada por aparelho, do aviso de versão nova, do compartilhar e do cartão "Aplicativo" dos Ajustes. As telas só encaixam `PWA.convite()`, `PWA.cartao()`, `PWA.ajusteTela()` e `PWA.botaoCompartilhar()`.
 - Registro feito sem internet fica no aparelho e entra numa fila (`js/nucleo.js`), que sobe quando a conexão volta.
 - As fontes ficam em `site/fontes/`. Nada do app vem de outro site, só os dados, do Supabase.
+- `node ferramentas/gera-marca.js` refaz a marca em imagem (ícone do app, aba do navegador, iPhone e aviso) a partir dos desenhos `#marca-g` e `#marca-p` do `site/index.html`. Se o desenho mudar, mude também o nome dos arquivos: o Chrome só troca o ícone de quem já instalou quando o endereço dele muda.
 - `node ferramentas/gera-pwa.js` refaz os ícones dos atalhos e as telas do aviso de instalação. Rode depois de mudança visual grande.
+- Endereços que anotam sem passar por telas, para o ícone, etiqueta NFC ou o app Atalhos: `#agua`, `#agua=500`, `#deitar`, `#acordei`, `#anotar` e `#anotar=frase` (a frase só grava depois do toque).
 - `site/js/imagem.js` desenha o resumo do treino (Story e Post) para compartilhar. Peso, medidas, dor e notas não entram na imagem.
 - `site/js/batimentos.js` lê a cinta cardíaca por Bluetooth (Chrome e Edge, no Android e no PC). No iPhone o botão não aparece.
 - `site/js/avisos.js` liga as notificações (cartão "Avisos" dos Ajustes). O agendador do banco chama a função de borda `banco/funcoes/enviar-avisos`, que cifra e entrega; `site/sw.js` mostra e abre a tela certa. No iPhone só funciona com o app instalado.
@@ -98,7 +106,8 @@ Mudou uma regra do treinador ou o editor de plano? Mude o teste junto, no mesmo 
 
 - **O repositório é público.** Nada de dado pessoal no código: plano, metas, lesões e medidas de cada pessoa ficam na conta dela no banco. Um teste barra isso.
 - **Nenhuma chave secreta no código.** A única chave no site é a publicável do Supabase (`sb_publishable_...`), que pode ser pública porque o banco protege cada linha por dono (RLS). Chave secreta, senha e token nunca entram aqui.
-- **Arquivo novo em `site/`** entra no `index.html` e na lista `CASCA` do `site/sw.js`, senão o app quebra offline.
+- **Tela, cartão ou botão novo segue o [DESIGN.md](DESIGN.md).** Cores, letras, peças prontas e o que conferir.
+- **Arquivo novo em `site/`** entra no `index.html` e na lista `CASCA` do `site/sw.js`, senão o app quebra offline. A peça que ele cria (`window.XX`) entra em `PECAS_DO_APP`, no `site/js/app.js`; um teste confere.
 - **Sem script embutido no HTML** (`<script>` sem `src`, `onclick=`): a política de segurança em `site/_headers` bloqueia.
 - **A `VERSAO` do `site/sw.js` muda a cada publicação.** É ela que faz o app instalado baixar os arquivos novos e avisar "Nova versão disponível". O pull request para a `main` é recusado se o site mudou e a versão não.
 

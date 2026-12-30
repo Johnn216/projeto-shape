@@ -4,7 +4,7 @@
 (function () {
   'use strict';
   var raiz = document.documentElement, K = 'ps2:tema';
-  var PADRAO = {modo: 'auto', cor: 'anilha', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto'};
+  var PADRAO = {modo: 'auto', cor: 'anilha', custom: '#12A594', preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: 'anilhas'};
   var MODOS = ['auto', 'claro', 'escuro'], TAMANHOS = {normal: 1, grande: 1.1, maior: 1.2};
   // Cada cor tem o tom do tema claro e o do escuro; "tom" diz o quanto ela tinge os fundos (0 = cinza puro).
   // A anilha é o visual original, com os cinzas escritos à mão; o grafite usa os mesmos cinzas.
@@ -15,7 +15,20 @@
     {id: 'laranja', nome: 'Laranja', claro: '#F0700F', escuro: '#FF9447', tom: 0.6},
     {id: 'verde', nome: 'Verde', claro: '#16874A', escuro: '#4FD08F', tom: 0.6},
     {id: 'azul', nome: 'Azul', claro: '#2563EB', escuro: '#78ADFF', tom: 0.7},
+    {id: 'roxo', nome: 'Roxo', claro: '#7C3AED', escuro: '#B79CFF', tom: 0.8},
+    {id: 'ciano', nome: 'Ciano', claro: '#0E7C8B', escuro: '#4FD3E3', tom: 0.7},
+    {id: 'lima', nome: 'Lima', claro: '#A3D610', escuro: '#C6F135', tom: 0.4},
+    {id: 'vinho', nome: 'Vinho', claro: '#8E1D4B', escuro: '#F08BB0', tom: 0.6},
     {id: 'grafite', nome: 'Grafite', claro: '#22272B', escuro: '#ECEAE4', tom: 0, base: true}
+  ];
+  // Estilos prontos: um toque muda tudo de uma vez. O primeiro é o app como ele nasce.
+  var ESTILOS = [
+    {id: 'anilha', nome: 'Anilha', v: {modo: 'auto', cor: 'anilha', preto: false, cantos: 'padrao', treinos: 'anilhas'}},
+    {id: 'neon', nome: 'Neon', v: {modo: 'escuro', cor: 'lima', preto: true, cantos: 'padrao', treinos: 'cor'}},
+    {id: 'noite', nome: 'Noite', v: {modo: 'escuro', cor: 'azul', preto: false, cantos: 'redondos', treinos: 'cor'}},
+    {id: 'ferro', nome: 'Ferro', v: {modo: 'escuro', cor: 'grafite', preto: false, cantos: 'retos', treinos: 'cor'}},
+    {id: 'chiclete', nome: 'Chiclete', v: {modo: 'claro', cor: 'rosa', preto: false, cantos: 'redondos', treinos: 'cor'}},
+    {id: 'brasa', nome: 'Brasa', v: {modo: 'escuro', cor: 'laranja', preto: true, cantos: 'retos', treinos: 'cor'}}
   ];
   // Cinzas originais do app, por aparência, e as cores de estado (certo, atenção, erro).
   var BASE = {
@@ -86,9 +99,10 @@
     if (o.cor === 'custom' || CORES.some(function (c) { return c.id === o.cor; })) p.cor = o.cor;
     if (hexRgb(o.custom)) p.custom = '#' + String(o.custom).trim().replace('#', '').toUpperCase();
     p.preto = o.preto === true; if (TAMANHOS[o.tamanho]) p.tamanho = o.tamanho; if (o.movimento === 'reduzido') p.movimento = 'reduzido';
+    if (o.cantos === 'redondos' || o.cantos === 'retos') p.cantos = o.cantos; if (o.treinos === 'cor') p.treinos = 'cor';
     return p;
   }
-  var prefs = limpa(ls.get(K)), contaId = null, ouvintes = [];
+  var prefs = limpa(ls.get(K)), contaId = null, ouvintes = [], escolhas = [];
   var mqEscuro = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null, mqCalmo = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   var VARS = ['bg', 'surface', 'surface2', 'line', 'ink', 'muted', 'accent', 'on-accent', 'accent-ink', 'accent-soft', 'good-soft', 'warn-soft', 'bad-soft'];
 
@@ -99,6 +113,8 @@
     if (prefs.preto) raiz.setAttribute('data-preto', ''); else raiz.removeAttribute('data-preto');
     if (prefs.tamanho !== 'normal') raiz.setAttribute('data-tamanho', prefs.tamanho); else raiz.removeAttribute('data-tamanho');
     if (prefs.movimento === 'reduzido') raiz.setAttribute('data-movimento', 'reduzido'); else raiz.removeAttribute('data-movimento');
+    if (prefs.cantos !== 'padrao') raiz.setAttribute('data-cantos', prefs.cantos); else raiz.removeAttribute('data-cantos');
+    if (prefs.treinos === 'cor') raiz.setAttribute('data-treinos', 'cor'); else raiz.removeAttribute('data-treinos');
     if (prefs.cor === 'custom') { var o = daCustom(prefs.custom); o.modo = modo; o.preto = prefs.preto; var p = paleta(o); VARS.forEach(function (v) { st.setProperty('--' + v, p[v]); }); }
     else VARS.forEach(function (v) { st.removeProperty('--' + v); });
     var m = document.querySelector('meta[name="theme-color"]');
@@ -106,10 +122,13 @@
   }
   function avisa() { var r = TEMA.ler(); ouvintes.forEach(function (f) { try { f(r); } catch (e) { console.error(e); } }); }
   function guarda() { ls.set(K, prefs); if (contaId) ls.set(K + ':' + contaId, prefs); }
+  // Tema que a conta só pegou do aparelho (de quem entrou antes, por exemplo): não foi escolha dela.
+  function chaveHerdou() { return K + ':' + contaId + ':herdou'; }
+  function copia() { var r = {}, k; for (k in prefs) r[k] = prefs[k]; return r; }
   function calmo() { return prefs.movimento === 'reduzido' || !!(mqCalmo && mqCalmo.matches); }
 
   var TEMA = {
-    CORES: CORES, MODOS: MODOS, TAMANHOS: TAMANHOS, PADRAO: PADRAO,
+    CORES: CORES, MODOS: MODOS, TAMANHOS: TAMANHOS, ESTILOS: ESTILOS, PADRAO: PADRAO,
     // Cópia das escolhas, com o que está valendo agora: modoReal ('claro' ou 'escuro') e calmo (menos movimento).
     ler: function () { var r = {}, k; for (k in prefs) r[k] = prefs[k]; r.modoReal = modoReal(); r.calmo = calmo(); return r; },
     // Muda uma ou mais escolhas, aplica na hora e guarda. Ex.: TEMA.definir({cor: 'rosa', modo: 'escuro'})
@@ -117,7 +136,8 @@
       var novo = {}, k; for (k in prefs) novo[k] = prefs[k]; for (k in parcial) novo[k] = parcial[k]; novo = limpa(novo);
       if (JSON.stringify(novo) === JSON.stringify(prefs)) return;
       var suave = !semTransicao && document.startViewTransition && !calmo() && document.visibilityState === 'visible';
-      prefs = novo; guarda();
+      prefs = novo; guarda(); if (contaId) ls.set(chaveHerdou(), null);
+      escolhas.forEach(function (f) { try { f(copia()); } catch (e) { console.error(e); } });
       // Quem ouve é avisado depois de as cores novas estarem na página (dá para ler as variáveis já trocadas).
       var troca = function () { aplicar(); avisa(); };
       if (suave) { try { document.startViewTransition(troca); return; } catch (e) { /* sem transição */ } }
@@ -126,10 +146,16 @@
     // O app informa quem entrou: se a conta já escolheu um tema neste aparelho, ele volta; se não, herda o atual.
     conta: function (id) {
       id = id ? String(id) : null; if (id === contaId) return; contaId = id; if (!id) return;
-      var g = ls.get(K + ':' + id); if (g) { prefs = limpa(g); ls.set(K, prefs); aplicar(); avisa(); } else ls.set(K + ':' + id, prefs);
+      var g = ls.get(K + ':' + id); if (g) { prefs = limpa(g); ls.set(K, prefs); aplicar(); avisa(); } else { ls.set(K + ':' + id, prefs); ls.set(chaveHerdou(), 1); }
     },
+    // A conta já escolheu um tema neste aparelho? Se não, o app pode trazer o que ela escolheu em outro (TEMA.recebe).
+    escolhido: function () { return !!contaId && !ls.get(chaveHerdou()) && JSON.stringify(prefs) !== JSON.stringify(limpa(null)); },
+    recebe: function (o) { var novo = limpa(o); if (JSON.stringify(novo) !== JSON.stringify(prefs)) { prefs = novo; aplicar(); avisa(); } guarda(); if (contaId) ls.set(chaveHerdou(), null); },
+    guardavel: copia,
+    // Avisa só quando a pessoa escolhe algo, com as escolhas: é o que sobe para a conta.
+    aoEscolher: function (f) { escolhas.push(f); },
     aoMudar: function (f) { ouvintes.push(f); },
-    restaurar: function () { TEMA.definir({modo: PADRAO.modo, cor: PADRAO.cor, preto: false, tamanho: 'normal', movimento: 'auto'}); },
+    restaurar: function () { TEMA.definir({modo: PADRAO.modo, cor: PADRAO.cor, preto: false, tamanho: 'normal', movimento: 'auto', cantos: 'padrao', treinos: 'anilhas'}); },
     // Para o gerador de tema.css e para os testes.
     _: {paleta: paleta, daCustom: daCustom, contraste: contraste, hex: hex, lch: lch, mistura: mistura, VARS: VARS, ESTADOS: ESTADOS}
   };

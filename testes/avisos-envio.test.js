@@ -34,4 +34,6 @@ test('avisos: pedido sem o segredo é recusado; com ele, envia o que o banco man
   const rec = chamadas.find(x => /recusado/.test(x[0])); assert.equal(rec[1].body, '{"p_endereco":"https://fcm.googleapis.com/morto"}'); assert.equal(rec[1].headers.Authorization, undefined, 'chave nova (sb_) só vai no apikey');
   assert.ok(!chamadas.some(x => /fcm/.test(x[0]) && JSON.stringify(x[1].headers).includes('sb_secret')), 'a chave do banco nunca vai para o serviço de avisos');
   assert.equal(texto({tipo_aviso_id: 'treino_do_dia', treino_nome: 'Push'}).titulo, 'Hoje é dia de Push');
+  for (const id of ['agua_manha', 'agua_tarde', 'dormir']) { const t = texto({tipo_aviso_id: id}); assert.equal(t.tipo, id); assert.equal(t.tela, 'dia'); assert.ok(t.titulo && t.corpo); assert.doesNotMatch(t.titulo + t.corpo, /\d|peso|atras|meta/i, 'a tela bloqueada não mostra quanto a pessoa bebeu ou dormiu'); }
+  assert.equal(texto({tipo_aviso_id: 'outro'}), null);
 });

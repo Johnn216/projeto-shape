@@ -106,6 +106,12 @@ test('treino: mais e menos, sobra opcional, corrigir e desmarcar uma série', as
   await mais.hover(); await pag.mouse.down(); await pag.clock.runFor(800); const durante = +(await pag.inputValue('.sr-p [data-tr=r]')); await pag.mouse.up();
   assert.ok(durante >= antes + 3, 'segurando: ' + antes + ' -> ' + durante);
   assert.equal(+(await pag.inputValue('.sr-p [data-tr=r]')), durante);
+  // vale também com um campo focado, e para quando a janela perde o foco
+  await pag.focus('.sr-p [data-tr=r]'); await mais.hover(); await pag.mouse.down(); await pag.clock.runFor(800); const comFoco = +(await pag.inputValue('.sr-p [data-tr=r]'));
+  assert.ok(comFoco >= durante + 3, 'segurando com o campo focado: ' + durante + ' -> ' + comFoco);
+  await pag.evaluate(() => window.dispatchEvent(new Event('blur'))); await pag.clock.runFor(400); assert.equal(+(await pag.inputValue('.sr-p [data-tr=r]')), comFoco, 'a janela perdeu o foco: para de somar'); await pag.mouse.up();
+  for (let i = comFoco; i > durante; i--) await pag.click('.stp[data-f=r] .stp-b[data-stp="-1"]');
+  assert.equal(+(await pag.inputValue('.sr-p [data-tr=r]')), durante);
 
   // corrigir a série já feita: tocar nela, mudar e salvar
   await pag.click('.sr-l.ok'); await pag.waitForFunction(() => /corrigindo/.test(document.querySelector('.sr-p .sr-rot').textContent));
@@ -133,7 +139,7 @@ test('treino: terminar as séries abre o "Como foi", conclui, mostra o resumo; r
   await pag.click('form[data-form="tr-fim"] button[type=submit]'); await pag.waitForSelector('.trn-ok');
   const s = await pag.evaluate(() => window.T.sessoesDoDia(window.N.U.hoje())[0]);
   assert.ok(s.concluida_em); assert.equal(s.esforco_percebido, 8); assert.equal(s.observacao, 'Ombro tranquilo');
-  assert.match(await pag.locator('.trn-ok').textContent(), new RegExp('Treino concluído\\s*' + ex.total + '\\s*séries feitas'));
+  assert.match(await pag.locator('.trn-ok').textContent(), new RegExp('Treino concluído\\D*' + ex.total + '\\s*séries feitas'));
   assert.equal(await pag.locator('.sr-p').count(), 0, 'treino concluído não deixa série aberta');
 
   await pag.click('[data-a=tr-reabrir]'); await pag.waitForSelector('[data-a=tr-concluir]');

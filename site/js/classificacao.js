@@ -24,7 +24,7 @@
   const naUn = v => un() === 'lb' ? v / LB : v, inteiroTxt = v => num(naUn(v), 0) + ' ' + un();   // força estimada e volume, sem casas
 
   // ---------- memória: vale até alguma tabela de treino mudar (N.linhas devolve outra lista a cada mudança) ----------
-  const DEPENDE = ['tb_serie', 'tb_sessao', 'tb_sessao_exercicio', 'tb_exercicio', 'tb_medicao', 'tb_fase', 'tb_perfil', 'tb_treino_exercicio'].concat(N.tem && N.tem('tb_ciclo') ? ['tb_ciclo'] : []);
+  const DEPENDE = ['tb_serie', 'tb_sessao', 'tb_sessao_exercicio', 'tb_exercicio', 'tb_medicao', 'tb_fase', 'tb_perfil', 'tb_treino_exercicio', 'tb_pausa'].concat(N.tem && N.tem('tb_ciclo') ? ['tb_ciclo'] : []);
   let refs = [], memo = new Map();
   function guarda(chave, f) {
     const agora = DEPENDE.map(t => N.linhas(t));

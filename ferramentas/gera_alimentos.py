@@ -102,6 +102,9 @@ add('grao_bico', 'Grão-de-bico cozido', cozido(575, 2.2), FEI, [CS(22)], 4, alt
     nota='TACO só traz o grão cru; valor do cru dividido por 2,2 (ganho de peso no cozimento).')
 add('ervilha', 'Ervilha em conserva', 560, FEI, [CS(27)], 3)
 add('tofu', 'Tofu', 584, FEI, [FM(50)], 2, alt='queijo de soja', lim=[1, 6])
+add('soja_texturizada', 'Proteína de soja refogada', [109, 17.2, 11.3, 0.4, 5.8], FEI, [CS(25)], 5, alt='pts soja texturizada carne de soja', lim=[2, 14],
+    nota='A TACO não traz a proteína de soja; valor de tabela internacional (USDA) para a farinha de soja desengordurada, dividido por 3 (ganho de peso na água). Sem o óleo do refogado.')
+add('proteina_vegetal', 'Proteína vegetal em pó', [380, 75, 9, 5, 4], FEI, [M('dose', 'dose (30 g)', 'doses (30 g)', 30)], 1, 0.5, tags=['whey'], alt='proteína de ervilha soja isolada arroz suplemento vegano', lim=[0.5, 2], nota='Média aproximada de rótulos.')
 
 # ---------- carnes, peixes e ovos ----------
 add('frango_peito', 'Peito de frango grelhado', 410, CAR, [FILE(100), M('file_p', 'filé pequeno', 'filés pequenos', 70)], 1, 0.5, tags=['frango'], alt='filé de frango', lim=[0.5, 3])
@@ -127,7 +130,7 @@ add('tilapia', 'Filé de tilápia grelhado', [128, 26.2, 0, 2.7, 0], CAR, [FILE(
 add('merluza', 'Filé de merluza assado', 301, CAR, [FILE(100)], 1, 0.5, tags=['peixe'], alt='peixe', lim=[0.5, 3])
 add('pescada_frita', 'Filé de pescada frito', 308, CAR, [FILE(100)], 1, 0.5, tags=['peixe'], alt='peixe frito')
 add('salmao', 'Salmão grelhado', 317, CAR, [FILE(100)], 1, 0.5, tags=['peixe'], alt='peixe', lim=[0.5, 2.5])
-add('sardinha_lata', 'Sardinha em conserva', 319, CAR, [LATA(84, 'lata (drenada)', 'latas (drenadas)'), UN(28)], 1, 0.5, tags=['peixe'], alt='sardinha em lata')
+add('sardinha_lata', 'Sardinha em conserva', 319, CAR, [LATA(84, 'lata (drenada)', 'latas (drenadas)'), UN(28)], 1, 0.5, tags=['peixe'], alt='sardinha em lata', lim=[0.5, 2])
 add('atum_lata', 'Atum em conserva', 277, CAR, [LATA(120, 'lata (drenada)', 'latas (drenadas)'), CS(16)], 0.5, 0.5, tags=['peixe'], alt='atum em lata', lim=[0.5, 1.5])
 add('ovo_cozido', 'Ovo cozido', 488, CAR, [UN(50)], 2, tags=['ovo'], lim=[1, 4])
 add('ovo_frito', 'Ovo frito ou mexido', 490, CAR, [UN(50)], 2, tags=['ovo'], alt='ovos mexidos', lim=[1, 4])
@@ -137,6 +140,7 @@ add('omelete', 'Omelete de queijo', 484, CAR, [UN(110, 'unidade (2 ovos)', 'unid
 # ---------- leite e queijos ----------
 add('leite_integral', 'Leite integral', [59, 3.1, 4.7, 3.1, 0], LEI, [COPO(206)], 1, 0.5, tags=['leite'], lim=[0.5, 2.5], nota='A TACO não traz o leite fluido; média de rótulos.')
 add('leite_desnatado', 'Leite desnatado', [34, 3.1, 4.9, 0.2, 0], LEI, [COPO(206)], 1, 0.5, tags=['leite'], lim=[0.5, 2.5], nota='A TACO não traz o leite fluido; média de rótulos.')
+add('leite_soja', 'Leite de soja sem açúcar', 582, LEI, [COPO(206)], 1, 0.5, alt='bebida de soja extrato', lim=[0.5, 2.5])
 add('iogurte_natural', 'Iogurte natural', 448, LEI, [POTE(170)], 1, 0.5, tags=['leite'], lim=[0.5, 2])
 add('iogurte_desnatado', 'Iogurte natural desnatado', 449, LEI, [POTE(170)], 1, 0.5, tags=['leite'], lim=[0.5, 2])
 add('iogurte_morango', 'Iogurte de morango', 451, LEI, [POTE(170)], 1, 0.5, tags=['leite'], alt='iogurte de fruta')
@@ -152,7 +156,7 @@ add('creme_leite', 'Creme de leite', 447, LEI, [CS(15)], 1, tags=['leite'])
 
 # ---------- óleos, castanhas e gorduras ----------
 add('azeite', 'Azeite de oliva', 260, GOR, [CS(8), CC(2.5)], 1, 0.5, lim=[0.5, 3])
-add('oleo', 'Óleo de soja', 272, GOR, [CS(8)], 1, 0.5)
+add('oleo', 'Óleo de soja', 272, GOR, [CS(8)], 1, 0.5, lim=[0.5, 3])
 add('manteiga', 'Manteiga', 261, GOR, [CC(5)], 1, 0.5, tags=['leite'])
 add('margarina', 'Margarina', 263, GOR, [CC(5)], 1, 0.5)
 add('pasta_amendoim', 'Pasta de amendoim', 558, GOR, [CS(15)], 1, 0.5, tags=['castanhas'], lim=[0.5, 3], ap=True, nota='Usa o valor do amendoim torrado da TACO, que é o único ingrediente da pasta integral.')

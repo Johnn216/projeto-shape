@@ -1,0 +1,30 @@
+// Um aluno inventado, com semanas de treino, peso, comida e dor, nas linhas que o banco guarda. Serve para os testes das decisões, para o banco de mentira e para as telas.
+// monta(g, o) devolve {linhas: {tabela: [...]}, treino, dieta}. O que não é pedido fica de fora.
+// o: {uid, h: hoje, programa, semanas, falta: treinos perdidos em cada 4, parado: chave do exercício que não sobe, peso: {hoje, porSemana, meta, fase}, kcal: meta, come: kcal anotadas por dia, semComida: dias sem anotar, dor: {regiao, nota, dias: [há quantos dias]}, desde: dias com o plano}
+'use strict';
+function monta(g, o) {
+  const {N, PL, CAT, DIETA} = g, {addDias, diaSemana} = N.U, h = o.h, u = o.uid || 'a', semanas = o.semanas || 10, L = {}, poe = (t, r) => { (L[t] = L[t] || []).push(Object.assign({usuario_id: u}, r)); return r; }; let n = 0; const id = p => u + '-' + p + (++n);
+  const treino = o.programa && JSON.parse(JSON.stringify(PL.programa(o.programa).conteudo)), itens = o.kcal && DIETA.gerar({kcal: o.kcal, proteina: o.prot || 140, variacao: o.variacao || 0}).itens, dieta = o.kcal && {itens, metas: {kcal: o.kcal, proteina_g: o.prot || 140}};
+  if (treino) {
+    const ex = {}, exId = c => { if (!ex[c]) { const it = CAT.por(c); ex[c] = id('ex'); poe('tb_exercicio', {exercicio_id: ex[c], nome: it.nome, tipo_equipamento_id: it.equip, eh_composto: !!it.composto, tipo_registro_id: it.registro || null, catalogo_id: c, ativo: true, musculos: it.musculos.map(m => ({grupo_muscular_id: m[0], fator_volume: m[1]}))}); } return ex[c]; };
+    const pid = poe('tb_plano', {plano_id: id('pl'), nome: treino.nome || 'Plano', vigente_desde: addDias(h, -(o.desde || semanas * 7)), vigente_ate: null}).plano_id, porDia = {};
+    treino.treinos.forEach((t, i) => { const tid = poe('tb_treino', {treino_id: id('tr'), plano_id: pid, nome: t.nome, foco: t.foco || '', ordem: i + 1}).treino_id; t.dias.forEach(d => { poe('tb_plano_dia', {plano_id: pid, dia_semana: d, treino_id: tid}); porDia[d] = {tid, t}; });
+      t.ex.forEach((e, k) => { const te = id('te'); poe('tb_treino_exercicio', {treino_exercicio_id: te, treino_id: tid, exercicio_id: exId(e.catalogo_id), ordem: k + 1, series_alvo: e.series_alvo, repeticoes_min: e.repeticoes_min, repeticoes_max: e.repeticoes_max, descanso_segundos: e.descanso_segundos, rir_alvo: e.rir_alvo}); }); });
+    let c = 0; for (let i = semanas * 7; i >= (o.pausa || 0); i--) { const dia = addDias(h, -i), p = porDia[diaSemana(dia)]; if (!p) continue; c++; if (o.falta && c % 4 < o.falta) continue;
+      const s = poe('tb_sessao', {sessao_id: id('s'), treino_id: p.tid, nome: p.t.nome, data_sessao: dia, iniciada_em: dia + 'T18:00:00Z', concluida_em: dia + 'T19:00:00Z', esforco_percebido: 7, eh_deload: false});
+      p.t.ex.forEach((e, k) => { const it = CAT.por(e.catalogo_id); if (it.registro && !/reps/.test(it.registro)) return; const x = poe('tb_sessao_exercicio', {sessao_exercicio_id: id('sx'), sessao_id: s.sessao_id, exercicio_id: exId(e.catalogo_id), ordem: k + 1}), sobe = e.catalogo_id === o.parado ? 0 : Math.floor((semanas * 7 - i) / 7) * 1.25;
+        for (let q = 1; q <= e.series_alvo; q++) poe('tb_serie', {serie_id: id('se'), sessao_exercicio_id: x.sessao_exercicio_id, ordem: q, tipo_serie_id: 'trabalho', carga_kg: 30 + sobe, repeticoes: Math.min(e.repeticoes_max, 10), rir: 2, concluida_em: dia + 'T18:30:00Z'}); }); }
+  }
+  if (o.peso) {
+    const p = o.peso, dias = semanas * 7; poe('tb_perfil', {altura_cm: p.altura || 170, data_nascimento: '1992-05-10', sexo_biologico_id: p.sexo || 'feminino'}); poe('tb_fase', {fase_id: id('f'), tipo_fase_id: p.fase || 'cutting', data_inicio: addDias(h, -dias), data_fim: null, peso_inicial_kg: p.hoje - p.porSemana * semanas, peso_meta_kg: p.meta});
+    for (let i = dias; i >= 0; i--) if (i % 2 === 0) poe('tb_medicao', {medicao_id: id('m'), indicador_id: 'peso_kg', data_medicao: addDias(h, -i), valor: Math.round((p.hoje - p.porSemana * i / 7 + [0.2, -0.1, 0.1, -0.2][i / 2 % 4]) * 10) / 10});
+  }
+  if (o.kcal) { itens.forEach(i => poe('tb_cardapio_item', Object.assign({cardapio_item_id: id('ci')}, i))); [['kcal', o.kcal], ['proteina_g', o.prot || 140]].forEach(m => poe('tb_meta', {meta_id: id('mt'), indicador_id: m[0], valor: m[1], vigente_desde: addDias(h, -(o.desde || semanas * 7))})); poe('tb_preferencia_dieta', {refeicoes_dia: 4, alimentos_excluidos: []}); }
+  if (o.come) for (let i = Math.min(56, semanas * 7); i >= 0; i--) { if ((o.semComida || []).includes(i)) continue; const k = o.come + [0, 120, -90, 60, -140, 210, -60][i % 7] * (o.varia == null ? 1 : o.varia); poe('tb_refeicao', {refeicao_id: id('r'), data_refeicao: addDias(h, -i), tipo_refeicao_id: 'almoco', descricao: 'Almoço', kcal: Math.round(k * 0.6), proteina_g: 80}); poe('tb_refeicao', {refeicao_id: id('r'), data_refeicao: addDias(h, -i), tipo_refeicao_id: 'jantar', descricao: 'Jantar', kcal: Math.round(k * 0.4), proteina_g: 52}); }
+  if (o.dor) { poe('tb_regiao_monitorada', {regiao_corporal_id: o.dor.regiao, observacao: null, ativo: true}); o.dor.dias.forEach(d => poe('tb_registro_dor', {registro_dor_id: id('d'), regiao_corporal_id: o.dor.regiao, momento_dor_id: 'pos_treino', data_registro: addDias(h, -d), intensidade: o.dor.nota})); }
+  return {linhas: L, treino, dieta};
+}
+// O que fn_aluno_dados devolve, por permissão.
+const AREA = {'treino.ver': ['tb_plano', 'tb_treino', 'tb_plano_dia', 'tb_treino_exercicio', 'tb_treino_serie', 'tb_exercicio'], 'execucao.ver': ['tb_sessao', 'tb_sessao_exercicio', 'tb_serie', 'tb_exercicio'], 'corpo.ver': ['tb_perfil', 'tb_fase', 'tb_medicao'], 'saude.ver': ['tb_registro_dor', 'tb_regiao_monitorada'], 'dieta.ver': ['tb_cardapio_item', 'tb_meta', 'tb_preferencia_dieta'], 'refeicao.ver': ['tb_refeicao']};
+const dados = L => Object.fromEntries(Object.entries(AREA).map(([p, ts]) => [p, Object.fromEntries(ts.map(t => [t, (L[t] || []).map(r => { const x = Object.assign({}, r); delete x.usuario_id; delete x.medicao_id; delete x.meta_id; delete x.registro_dor_id; return x; })]))]));
+module.exports = {monta, dados, AREA};

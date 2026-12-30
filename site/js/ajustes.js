@@ -5,12 +5,17 @@
   var T = window.TEMA, P = T._;
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); };
   var MODOS = [['auto', 'Automático'], ['claro', 'Claro'], ['escuro', 'Escuro']];
+  var CANTOS = [['padrao', 'Padrão'], ['redondos', 'Redondos'], ['retos', 'Retos']];
   var TAMANHOS = [['normal', 'Padrão'], ['grande', 'Grande'], ['maior', 'Maior']];
 
   function corAtual(p) { if (p.cor === 'custom') return P.daCustom(p.custom); return T.CORES.filter(function (c) { return c.id === p.cor; })[0] || T.CORES[0]; }
   // Cores da miniatura de cada aparência, na cor escolhida agora.
   function mini(c, modo, preto) { var o = {}, k; for (k in c) o[k] = c[k]; o.modo = modo; o.preto = preto; var p = P.paleta(o); return '--m-bg:' + p.bg + ';--m-sf:' + p.surface + ';--m-ln:' + p.line + ';--m-ink:' + p.ink + ';--m-ac:' + p.accent; }
   function minis(p) { var c = corAtual(p); return {claro: mini(c, 'claro', false), escuro: mini(c, 'escuro', p.preto)}; }
+  // Estilos prontos: o marcado é o que bate com tudo o que está escolhido agora.
+  function estiloDe(p) { var e = T.ESTILOS.filter(function (x) { return Object.keys(x.v).every(function (k) { return p[k] === x.v[k]; }); })[0]; return e ? e.id : ''; }
+  function comEstilo(p) { var o = {}, k; for (k in p) o[k] = p[k]; o.estilo = estiloDe(p); return o; }
+  function arteEstilo(e) { var v = e.v, c = corAtual(v), claro = v.modo !== 'escuro'; return '<span class="aj-mini ' + v.cantos + '" aria-hidden="true" style="' + mini(c, claro ? 'claro' : 'escuro', v.preto) + '"><span class="aj-tela"><i></i><i></i><i></i></span></span>'; }
   function radio(grupo, valor, marcado, cls, dentro, extra) { return '<button type="button" role="radio" class="' + cls + '" aria-checked="' + (marcado ? 'true' : 'false') + '" tabindex="' + (marcado ? '0' : '-1') + '" data-tema="' + grupo + '" data-v="' + esc(valor) + '"' + (extra || '') + '>' + dentro + '</button>'; }
 
   // Interruptor (liga e desliga). o = {id, rotulo, nota, ligado, attrs: 'data-a="..."'}
@@ -22,7 +27,7 @@
   function linha(rotulo, nota, controle) { return '<div class="aj-linha"><span class="g"><b>' + esc(rotulo) + '</b>' + (nota ? '<small class="nota">' + esc(nota) + '</small>' : '') + '</span>' + (controle || '') + '</div>'; }
 
   // ---------- seções que abrem no toque (Hoje, Plano e Ajustes) ----------
-  // Fechada, a linha já diz o valor de agora. o = {id, titulo, valor, corpo, antes, fica, solta}.
+  // Fechada, a linha já diz o valor de agora. o = {id, titulo, valor, corpo, icone, antes, fica, solta}. O ícone vem de PECAS.SECAO pelo id, ou do nome em icone.
   // fica: a escolha de deixar aberta vale também na próxima visita (guardada no aparelho, com a conta na chave). solta: o que está dentro continua como cartões separados.
   var SETA = '<svg class="sec-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>', FICA = {};
   var telaUi = function () { return (window.__app && window.__app.E.ui) || {}; }, chaveSec = function () { return 'ps2:secoes:' + window.N.uid; };
@@ -30,7 +35,7 @@
   function aberta(o) { var u = telaUi().sec || {}; if (o.id in u) return u[o.id]; return !!o.fica && lembradas().indexOf(o.id) >= 0; }
   function secao(o) {
     if (!o.corpo) return ''; if (o.fica) FICA[o.id] = true;
-    return '<details class="sec' + (o.solta ? ' solta' : '') + '" data-sec="' + esc(o.id) + '"' + (aberta(o) ? ' open' : '') + '><summary>' + (o.antes || '') + '<span class="g"><b>' + esc(o.titulo) + '</b><span class="nota sec-v">' + esc(o.valor || '') + '</span></span>' + SETA + '</summary><div class="sec-c">' + o.corpo + '</div></details>';
+    return '<details class="sec' + (o.solta ? ' solta' : '') + '" data-sec="' + esc(o.id) + '"' + (aberta(o) ? ' open' : '') + '><summary>' + (o.antes || window.PECAS.daSecao(o.id, o.icone)) + '<span class="g"><b>' + esc(o.titulo) + '</b><span class="nota sec-v">' + esc(o.valor || '') + '</span></span>' + SETA + '</summary><div class="sec-c">' + o.corpo + '</div></details>';
   }
   // Várias seções num cartão só. As vazias somem, e um grupo sem nenhuma não aparece.
   function grupo(rotulo, xs) { var ys = xs.filter(Boolean); return ys.length ? '<div class="card secs">' + (rotulo ? '<h2 class="rot">' + esc(rotulo) + '</h2>' : '') + ys.join('') + '</div>' : ''; }
@@ -66,7 +71,7 @@
 
   function valorAparencia() { var p = T.ler(); return MODOS.filter(function (x) { return x[0] === p.modo; })[0][1] + ' · ' + (p.cor === 'custom' ? 'Cor sua' : corAtual(p).nome); }
   function aparencia() {
-    var p = T.ler(), m = minis(p), sis = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var p = comEstilo(T.ler()), m = minis(p), sis = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     var modos = MODOS.map(function (x) {
       var arte = x[0] === 'auto' ? '<span class="aj-mini meio" aria-hidden="true"><span class="aj-tela" data-mini="claro" style="' + m.claro + '"><i></i><i></i><i></i></span><span class="aj-tela" data-mini="escuro" style="' + m.escuro + '"><i></i><i></i><i></i></span></span>'
         : '<span class="aj-mini" aria-hidden="true"><span class="aj-tela" data-mini="' + x[0] + '" style="' + m[x[0]] + '"><i></i><i></i><i></i></span></span>';
@@ -74,12 +79,17 @@
     }).join('');
     var cores = T.CORES.map(function (c) { return radio('cor', c.id, p.cor === c.id, 'aj-cor', '<i class="aj-anilha" aria-hidden="true"></i><span>' + esc(c.nome) + '</span>', ' style="--c:' + c.claro + ';--ce:' + c.escuro + '"'); }).join('');
     var cu = P.daCustom(p.custom);
+    var estilos = T.ESTILOS.map(function (e) { return radio('estilo', e.id, p.estilo === e.id, 'aj-modo', arteEstilo(e) + '<b>' + esc(e.nome) + '</b>'); }).join('');
+    if (!p.estilo) estilos = estilos.replace('tabindex="-1"', 'tabindex="0"');      // nenhum estilo marcado: o Tab ainda entra no grupo pelo primeiro
     return '<section class="card aj" data-aj="aparencia"><h2>Aparência</h2>' +
+      '<div class="aj-g"><p class="rot" id="aj-re">Estilos prontos</p><div class="aj-modos" role="radiogroup" aria-labelledby="aj-re">' + estilos + '</div><p class="nota">Um toque muda tudo. Abaixo, você ajusta cada parte.</p></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rm">Tema</p><div class="aj-modos" role="radiogroup" aria-labelledby="aj-rm">' + modos + '</div><p class="nota">O automático acompanha o tema claro ou escuro do aparelho.</p></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rc">Cor</p><div class="aj-cores" role="radiogroup" aria-labelledby="aj-rc">' + cores +
         '<label class="aj-cor aj-livre' + (p.cor === 'custom' ? ' on' : '') + '" style="--c:' + cu.claro + ';--ce:' + cu.escuro + '"><input type="color" data-tema="custom" value="' + esc(p.custom.toLowerCase()) + '" aria-label="Escolher outra cor"><i class="aj-anilha" aria-hidden="true"></i><span>Outra</span></label></div>' +
-        '<p class="nota">A cor vale para botões, barras e destaques. As cores de cada treino continuam as das anilhas.</p></div>' +
+        '<p class="nota">A cor vale para botões, barras e destaques.</p></div>' +
+      interruptor({id: 'aj-treinos', rotulo: 'Minha cor nos treinos', nota: 'Desligado, cada treino tem a cor de uma anilha: vermelho, azul e verde.', ligado: p.treinos === 'cor', attrs: 'data-tema="treinos"'}) +
       '<div class="so-escuro">' + interruptor({id: 'aj-preto', rotulo: 'Preto total', nota: 'Fundo preto puro no tema escuro. Gasta menos bateria em tela OLED.', ligado: p.preto, attrs: 'data-tema="preto"'}) + '</div>' +
+      '<div class="aj-g"><p class="rot" id="aj-rk">Cantos</p><div class="aj-seg" role="radiogroup" aria-labelledby="aj-rk">' + CANTOS.map(function (x) { return radio('cantos', x[0], p.cantos === x[0], 'aj-tam', '<i class="aj-canto ' + x[0] + '" aria-hidden="true"></i>' + x[1]); }).join('') + '</div></div>' +
       '<div class="aj-g"><p class="rot" id="aj-rt">Tamanho</p><div class="aj-seg" role="radiogroup" aria-labelledby="aj-rt">' + TAMANHOS.map(function (x, i) { return radio('tamanho', x[0], p.tamanho === x[0], 'aj-tam t' + i, '<span aria-hidden="true">Aa</span>' + x[1]); }).join('') + '</div></div>' +
       interruptor({id: 'aj-mov', rotulo: 'Menos movimento', nota: sis ? 'Seu aparelho já pede menos movimento, e o app respeita.' : 'Tira as transições e animações do app.', ligado: p.calmo, attrs: 'data-tema="movimento"' + (sis ? ' disabled' : '')}) +
       '<div class="acoes"><button type="button" class="btn sm" data-tema="restaurar">Voltar ao padrão</button></div></section>';
@@ -87,7 +97,7 @@
 
   // Acerta o que está marcado, sem redesenhar (o foco do teclado fica onde estava).
   function sincroniza() {
-    var p = T.ler(), m = null; valorDe('aparencia', valorAparencia());
+    var p = comEstilo(T.ler()), m = null; valorDe('aparencia', valorAparencia());
     Array.prototype.forEach.call(document.querySelectorAll('[data-aj="aparencia"]'), function (r) {
       m = m || minis(p);
       Array.prototype.forEach.call(r.querySelectorAll('[role=radio][data-tema]'), function (b) { var on = String(p[b.dataset.tema]) === b.dataset.v; b.setAttribute('aria-checked', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
@@ -96,6 +106,7 @@
       var liv = r.querySelector('.aj-livre'), cu = P.daCustom(p.custom), inp = liv && liv.querySelector('input');
       if (liv) { liv.classList.toggle('on', p.cor === 'custom'); liv.style.setProperty('--c', cu.claro); liv.style.setProperty('--ce', cu.escuro); if (inp && document.activeElement !== inp) inp.value = p.custom.toLowerCase(); }
       var sw = r.querySelector('[data-tema=preto]'); if (sw) sw.setAttribute('aria-checked', p.preto ? 'true' : 'false');
+      sw = r.querySelector('[data-tema=treinos]'); if (sw) sw.setAttribute('aria-checked', p.treinos === 'cor' ? 'true' : 'false');
       sw = r.querySelector('[data-tema=movimento]'); if (sw) sw.setAttribute('aria-checked', p.calmo ? 'true' : 'false');
     });
   }
@@ -104,7 +115,9 @@
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest && ev.target.closest('button[data-tema]'); if (!b || b.disabled) return;
     var k = b.dataset.tema, p = T.ler();
-    if (k === 'modo' || k === 'cor' || k === 'tamanho') { var o = {}; o[k] = b.dataset.v; T.definir(o); }
+    if (k === 'estilo') T.definir(T.ESTILOS.filter(function (e) { return e.id === b.dataset.v; })[0].v);
+    else if (k === 'treinos') T.definir({treinos: p.treinos === 'cor' ? 'anilhas' : 'cor'});
+    else if (k === 'modo' || k === 'cor' || k === 'tamanho' || k === 'cantos') { var o = {}; o[k] = b.dataset.v; T.definir(o); }
     else if (k === 'preto') T.definir({preto: !p.preto});
     else if (k === 'movimento') T.definir({movimento: p.movimento === 'reduzido' ? 'auto' : 'reduzido'});
     else if (k === 'restaurar') T.restaurar();
@@ -135,14 +148,17 @@
   // Conta que ainda não tem linha: vale o que já estava ligado ou desligado neste aparelho.
   const doAntigo = () => { const p = app().prefs || {}; return {som: p.som, tela_acesa: p.telaAcesa}; };
   const linha = () => naConta() ? N.por(TAB, N.uid) : guardada();
-  const ler = () => C.normaliza(linha() || doAntigo());
-  function definir(o) {
-    const p = C.normaliza(Object.assign(ler(), o)), semLinha = !linha();
+  // base = a preferência da conta; ler = ela com a barra e as anilhas do lugar onde a pessoa treina agora (js/lugares.js).
+  const base = () => C.normaliza(linha() || doAntigo()), ler = () => g.LU ? g.LU.sobre(base()) : base();
+  function definir(o, daConta) {
+    const l = !daConta && g.LU && g.LU.atual(), doLugar = l ? g.LU.DO_LUGAR.filter(k => k in o) : [];
+    if (doLugar.length) { const p = C.normaliza(Object.assign(ler(), o)), m = {}; doLugar.forEach(k => { m[k] = p[k]; }); g.LU.poe(l, m); o = Object.assign({}, o); doLugar.forEach(k => { delete o[k]; }); if (!Object.keys(o).length) { espelha(); return p; } }
+    const p = C.normaliza(Object.assign(base(), o)), semLinha = !linha(); if ('lugar_id' in o) p.lugar_id = o.lugar_id;
     // Aparelho novo que ainda não baixou a conta grava só o que mudou: o resto da linha, que está no banco, fica como está.
     const muda = semLinha && !(N.modo === 'nuvem' && !N.estado.baixou) ? p : Object.keys(o).reduce((r, k) => { r[k] = p[k]; return r; }, {});
     if (naConta()) N.grava(TAB, Object.assign({usuario_id: N.uid}, muda));
     else { try { localStorage.setItem(KL(), JSON.stringify(p)); } catch (e) { /* sem espaço: vale só até fechar */ } }
-    espelha(); return p;
+    espelha(); return ler();
   }
   // A tela de treino lê som, vibração e tela acesa das preferências do app: elas acompanham a conta.
   let visto = null;                                                      // som e tela acesa como estavam no último acerto com a conta
@@ -207,8 +223,8 @@
   // As anilhas, a barra e o aquecimento que a calculadora e o treino usam.
   function equipamento() {
     const p = ler(), un = p.unidade, meu = p['anilhas_' + un], jogo = Array.from(new Set(JOGO[un].concat(meu))).sort((a, b) => b - a);
-    return `<section class="card aj" data-aj="anilhas"><h2>Anilhas, barra e aquecimento</h2>
-      <div class="aj-g"><p class="rot" id="pt-ra">Anilhas da sua academia, ${un}</p><div class="pt-jogo" role="group" aria-labelledby="pt-ra">${jogo.map(a => `<button type="button" data-pt="anilha" data-v="${a}" aria-pressed="${meu.includes(a)}">${peso(a, un)}</button>`).join('')}</div>
+    return `<section class="card aj" data-aj="anilhas"><h2>Anilhas, barra e aquecimento</h2>${g.LU && g.LU.atual() ? `<p class="nota">Anilhas e barra de “${esc(g.LU.atual().nome)}”, onde você treina agora.</p>` : ''}
+      <div class="aj-g"><p class="rot" id="pt-ra">Anilhas que você tem, ${un}</p><div class="pt-jogo" role="group" aria-labelledby="pt-ra">${jogo.map(a => `<button type="button" data-pt="anilha" data-v="${a}" aria-pressed="${meu.includes(a)}">${peso(a, un)}</button>`).join('')}</div>
         <div class="pt-mais"><label class="campo" for="pt-outra"><span>Outra anilha, ${un}</span><input id="pt-outra" type="text" inputmode="decimal" autocomplete="off" maxlength="6"></label><button type="button" class="btn" data-pt="outra">Incluir</button></div></div>
       <div class="aj-g"><p class="rot">Peso da barra, ${un}</p><div class="linha pt-barras">${Object.keys(NOME_BARRA).map(k => `<label class="campo" for="pt-${k}"><span>${NOME_BARRA[k]}</span><input id="pt-${k}" data-pt="barra" data-k="${k}" type="text" inputmode="decimal" autocomplete="off" maxlength="6" value="${C.txt(p[k], un)}"></label>`).join('')}</div><p class="nota">Quanto a barra soma na carga que você anota. Se você anota só as anilhas, use 0.</p></div>
       <div class="aj-g"><p class="rot">Séries de aquecimento</p>${p.aquecimento.map((a, i) => `<div class="pt-linha${i ? ' seg2' : ''}"><label class="campo" for="pt-aq-p-${i}"><span>% da carga</span><input id="pt-aq-p-${i}" data-pt="aq" data-k="pct" data-i="${i}" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${a.pct}"></label><label class="campo" for="pt-aq-r-${i}"><span>Repetições</span><input id="pt-aq-r-${i}" data-pt="aq" data-k="reps" data-i="${i}" type="text" inputmode="numeric" autocomplete="off" maxlength="3" value="${a.reps}"></label><button type="button" class="btn" data-pt="aq-menos" data-i="${i}" aria-label="Tirar a série ${i + 1} do aquecimento">Tirar</button></div>`).join('')}
@@ -235,7 +251,7 @@
   d.addEventListener('click', ev => {
     const b = ev.target.closest && ev.target.closest('button[data-pt]'); if (!b) return; const p = ler(), v = b.dataset.v, aq = p.aquecimento;
     switch (b.dataset.pt) {
-      case 'unidade': if (v !== p.unidade) { const o = C.trocaUnidade(p, v); conta.txt = null; definir({unidade: o.unidade, barra_kg: o.barra_kg, smith_kg: o.smith_kg, maquina_anilha_kg: o.maquina_anilha_kg}); pinta(); } return;
+      case 'unidade': if (v !== p.unidade) { const o = C.trocaUnidade(base(), v); conta.txt = null; if (g.LU) g.LU.trocaUnidade(p.unidade, v); definir({unidade: o.unidade, barra_kg: o.barra_kg, smith_kg: o.smith_kg, maquina_anilha_kg: o.maquina_anilha_kg}, true); pinta(); } return;
       case 'vibracao': definir({vibracao: !p.vibracao}); return pinta();
       case 'anilha': return poeAnilha(+v);
       case 'outra': { const n = C.leNumero($('#pt-outra').value), x = n == null ? null : Math.round(n * 100) / 100; if (!naFaixa(x, 0.1, C.LIM.anilha)) return toast('Digite o peso da anilha, até ' + C.LIM.anilha + '.'); if (!p['anilhas_' + p.unidade].includes(x)) poeAnilha(x); return; }
@@ -266,5 +282,5 @@
     }
   });
 
-  AJ.treino = {ler, definir, espelha, doAparelho, cartao, calculadora, equipamento, valores, montagem, aquecimento};
+  AJ.treino = {ler, base, definir, espelha, doAparelho, cartao, calculadora, equipamento, valores, montagem, aquecimento};
 })(window);

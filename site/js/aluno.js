@@ -8,14 +8,14 @@
   const VOLTA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>', VAI = '<svg class="pf-vai" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   const REDE = /Sem conexão/, NEGADO = /não tem acesso/i, quantos = (n, a, b) => n + ' ' + (n === 1 ? a : b), primeiro = n => String(n || 'Profissional').trim().split(/\s+/)[0];
   const b = (a, txt, o) => `<button type="button" class="btn${o && o.pri ? ' pri' : ''}${o && o.sm ? ' sm' : ''}${o && o.perigo ? ' perigo' : ''}" data-a="al-${a}"${o && o.at ? ' ' + o.at : ''}${o && o.off ? ' disabled' : ''}>${txt}</button>`;
-  const lista = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
+  const lista = EQ.lista;
 
   // ---------- termo ----------
   // RASCUNHO: escrito para o app funcionar, sem revisão de advogado. Mudou o texto, muda a versão: ela vai para o banco junto com cada aceite.
-  const TERMO = {versao: 'rascunho-1',
+  const TERMO = {versao: 'rascunho-2',
     pontos: q => [`${q} vê só o que você ligar acima. Você muda ou desliga quando quiser, e vale na hora.`, 'Dor, sono, peso e a ficha são dados de saúde. Eles servem só para montar e acompanhar o seu treino e a sua dieta.', 'O app anota cada acesso, e você vê quem olhou o quê.', 'O app não confere formação nem registro de ninguém, e não substitui consulta médica.'],
     texto: q => [
-      ['Quem recebe os seus dados', `${q}, e só as partes que você liberar nesta tela. Outra pessoa só entra na sua equipe com outro convite, que você também precisa aceitar.`],
+      ['Quem recebe os seus dados', `${q}, e só as partes que você liberar nesta tela. Outra pessoa só entra na sua equipe com outro convite, que você também precisa aceitar. Se duas pessoas te acompanharem e você ligar “Conversar na equipe” para as duas, uma fica sabendo da outra e de quando ela muda o seu treino ou a sua dieta.`],
       ['Para que servem', 'Montar, ajustar e acompanhar o seu treino e a sua dieta. Quem recebe não pode usar para outra coisa nem passar adiante.'],
       ['Dados de saúde', 'Peso, medidas, dor, sono, batimentos, alergias e o que você contar na ficha são dados sensíveis pela Lei Geral de Proteção de Dados. Por isso o app pede uma autorização só para eles, na segunda caixa abaixo.'],
       ['Onde ficam', 'No banco de dados do app, num servidor nos Estados Unidos. Quem administra o app tem acesso técnico a esse banco, para manter o serviço funcionando.'],
@@ -26,7 +26,7 @@
 
   // ---------- quem me acompanha ----------
   // conta: o que o banco disse desta conta. Só a lista de profissionais fica lembrada no aparelho, para o app saber deles sem internet.
-  const K = 'ps2:equipe:', zero = uid => ({uid, sabe: false, existe: false, profs: [], nov: {recados: 0, pendentes: [], vencem: []}, em: 0}); let conta = zero(null);
+  const K = 'ps2:equipe:', zero = uid => ({uid, sabe: false, existe: false, profs: [], nov: {recados: 0, pendentes: [], vencem: []}, em: 0, vez: 0, voando: 0, pedi: 0, li: 0, certo: {}, falhou: {}}); let conta = zero(null);
   const guardado = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, poe = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço: pergunta de novo na próxima vez */ } };
   const daConta = () => N.modo === 'nuvem' && N.logado && conta.uid === N.uid, existe = () => daConta() && conta.existe, esperando = () => daConta() && !conta.sabe;
   const ativos = () => existe() ? conta.profs.filter(p => !p.encerrado_em) : [], ligadas = p => p.permissoes.filter(x => x.ligada).map(x => x.id), com = perm => ativos().filter(p => ligadas(p).includes(perm)), quem = perm => (com(perm)[0] || {}).nome || null;
@@ -35,12 +35,15 @@
   const liberadas = () => Array.from(new Set(ativos().reduce((xs, p) => xs.concat(ligadas(p)), [])));
   // A resposta que chega depois de trocar de conta não entra na tela da outra.
   function pede(nome, args) { const u = app().E.ui, vale = f => x => { if (app().E.ui === u) return f(x); return new Promise(() => {}); }; return N.rpc(nome, args || {}).then(vale(x => x), vale(e => { throw e; })); }
-  const devendo = () => saida().some(x => x.nome === 'fn_prescricao_responder' && x.args.p_resposta === 'aplicada');
+  const devendo = () => saida().some(x => x.nome === 'fn_dieta_usar'), emUso = () => (conta.profs.find(p => p.dieta) || {}).dieta || null, respondeu = id => saida().some(x => x.nome === 'fn_prescricao_responder' && x.args.p_id === id);
+  // A leitura pode ter saído antes de algo que o aluno mudou aqui, e chegar depois. vez conta essas mudanças; voando, as de permissão que o banco ainda não confirmou.
+  // Leitura velha não entra: lê de novo. Com mudança ainda no ar, as chaves e a dieta que valem são as da tela.
   function le() {
-    const c = conta, devia = devendo(); c.em = Date.now(); return Promise.all([N.rpc('fn_meus_profissionais'), N.rpc('fn_aluno_novidades')]).then(([ps, nv]) => {
-      if (c !== conta || !daConta()) return false; nv = nv || {}; const de = devia || devendo() ? (c.profs.find(p => p.dieta) || {}).vinculo_id : nv.dieta_de;      // enquanto o banco não sabe que a dieta foi aplicada, vale o que o aparelho sabe
-      c.mudo = false; c.existe = Array.isArray(ps); c.profs = c.existe ? ps.map(p => Object.assign({}, p, {permissoes: p.permissoes || [], dieta: !!de && p.vinculo_id === de})) : []; c.nov = {recados: +nv.recados || 0, pendentes: nv.pendentes || [], vencem: nv.vencem || []};
-      poe(K + c.uid, c.existe && c.profs.length ? c.profs : null); escoa(); return true; }, e => { if (c !== conta || !daConta()) return false; c.mudo = REDE.test(e.message); if (!c.mudo) { c.existe = false; c.profs = []; poe(K + c.uid, null); } return false; });
+    const c = conta, v = c.vez, n = ++c.pedi; c.em = Date.now(); return Promise.all([N.rpc('fn_meus_profissionais'), N.rpc('fn_aluno_novidades')]).then(([ps, nv]) => {
+      if (c !== conta || !daConta()) return false; if (n < c.li) return true; const deve = devendo(), velha = v !== c.vez; if (velha && !deve && !c.voando) return le();
+      nv = nv || {}; c.li = n; const antes = p => c.profs.find(x => x.vinculo_id === p.vinculo_id), dieta = p => deve || velha ? (antes(p) || {}).dieta || false : !!nv.dieta_de && p.vinculo_id === nv.dieta_de && (nv.dieta_id || true);
+      c.mudo = false; c.existe = Array.isArray(ps); c.profs = c.existe ? ps.map(p => Object.assign({}, p, {permissoes: (c.voando || velha) && antes(p) ? antes(p).permissoes : p.permissoes || [], dieta: dieta(p)})) : []; c.nov = {recados: +nv.recados || 0, pendentes: (nv.pendentes || []).filter(x => !respondeu(x.prescricao_id)), vencem: nv.vencem || []};
+      if (!c.voando) poe(K + c.uid, c.existe && c.profs.length ? c.profs : null); escoa(); return true; }, e => { if (c !== conta || !daConta()) return false; c.mudo = !e.firme; if (!c.mudo) { c.existe = false; c.profs = []; poe(K + c.uid, null); } return false; });
   }
   function descobre() {
     if (N.modo !== 'nuvem' || !N.logado) { conta = zero(null); return Promise.resolve(); }
@@ -54,13 +57,13 @@
 
   // ---------- respostas que esperam a internet ----------
   // O que o aluno decidiu vale no aparelho na hora; o aviso ao banco fica numa fila e sai quando der. Repetir um pedido não muda nada.
-  const S = 'ps2:equipe:saida:', saida = () => { const x = guardado(S + N.uid); return Array.isArray(x) ? x : []; }; let escoando = null;
-  function manda(nome, args) { let xs = saida(); if (nome === 'fn_ficha_salvar') xs = xs.filter(x => x.nome !== nome); poe(S + N.uid, xs.concat({id: U.uuid(), nome, args})); return escoa(); }
+  const S = 'ps2:equipe:saida:', saida = () => { const x = guardado(S + N.uid); return Array.isArray(x) ? x : []; }; let escoando = null;      // {uid, p}: cada conta esvazia só a própria fila
+  function manda(nome, args) { let xs = saida(); if (nome === 'fn_ficha_salvar') xs = xs.filter(x => x.nome !== nome); poe(S + N.uid, xs.concat({id: U.uuid(), nome, args})); conta.vez++; return escoa(); }
   function escoa() {
-    if (escoando) return escoando; const uid = N.uid;
-    const um = () => { if (!N.logado || N.uid !== uid) return null; const x = saida()[0]; if (!x) return null; const tira = () => { poe(S + uid, (guardado(S + uid) || []).filter(y => y.id !== x.id)); return um(); };
-      return N.rpc(x.nome, x.args).then(tira, e => { if (REDE.test(e.message) || N.uid !== uid) return null; if (!NEGADO.test(e.message)) toast(e.message); return tira(); }); };
-    escoando = Promise.resolve(um()).catch(() => {}).then(() => { escoando = null; const v = saida(); if (!v.length) poe(S + uid, null); }); return escoando;
+    const uid = N.uid; if (escoando && escoando.uid === uid) return escoando.p; const eu = escoando = {uid}, resta = () => guardado(S + uid) || [];
+    const um = () => { if (!N.logado || N.uid !== uid) return null; const x = saida()[0]; if (!x) return null; const tira = () => { poe(S + uid, resta().filter(y => y.id !== x.id)); if (conta.uid === uid) conta.vez++; return um(); };
+      return N.rpc(x.nome, x.args).then(tira, e => { if (!e.firme || N.uid !== uid) return null; if (!NEGADO.test(e.message)) toast(e.message); return tira(); }); };
+    return eu.p = Promise.resolve().then(um).catch(() => {}).then(() => { if (escoando === eu) escoando = null; if (!resta().length) poe(S + uid, null); });
   }
 
   // ---------- convite que chega pelo link ----------
@@ -89,14 +92,19 @@
     const segue = () => { poe(C, null); if (!T.perfil() && g.PF.ativo()) app().E.ui.pfInicio = true; e.nome = e.c.nome; e.vistas = e.perms.slice(); return le().then(() => { e.ocupado = false; if (T.perfil()) return abreFicha(); e.passo = 'numeros'; g.IN.numeros(depoisDosNumeros); pinta(true); }); };
     // A resposta pode se perder na volta: antes de dizer que não valeu, confere se o vínculo já nasceu.
     const duvida = msg => le().then(() => { if (ativos().some(p => !antes.includes(p.vinculo_id))) return segue(); e.ocupado = false; if (msg) e.falta = msg; else { e.morto = true; poe(C, null); } app().render(true); });
-    pede('fn_convite_aceitar', {p_codigo: e.codigo, p_permissoes: e.perms, p_termo: TERMO.versao, p_maior_de_idade: true}).then(v => v ? segue() : duvida(null), x => REDE.test(x.message) ? (e.ocupado = false, e.falta = x.message, app().render(true)) : duvida(x.message));
+    pede(passa(e).length ? 'fn_convite_aceitar_passando' : 'fn_convite_aceitar', {p_codigo: e.codigo, p_permissoes: e.perms, p_termo: TERMO.versao, p_maior_de_idade: true}).then(v => v ? segue() : duvida(null), x => REDE.test(x.message) ? (e.ocupado = false, e.falta = x.message, app().render(true)) : duvida(x.message));
   }
+  // O que já tem quem monte e passaria para a pessoa nova: só uma monta o treino, e só uma monta a dieta.
+  const passa = e => ['treino', 'dieta'].map(t => ({t, de: quem(t + '.prescrever')})).filter(x => x.de && e.perms.includes(x.t + '.prescrever'));
+  const avisoPassa = (e, q) => { const xs = passa(e); if (!xs.length) return ''; const o = {treino: 'o treino', dieta: 'a dieta'}, des = Array.from(new Set(xs.map(x => x.de))); return `<p class="av warn" id="al-passa">Hoje ${xs.map(x => `quem monta ${o[x.t]} é ${esc(primeiro(x.de))}`).join(', e ')}. Se aceitar assim, passa a ser ${q}. ${esc(lista(des.map(primeiro)))} ${des.length > 1 ? 'continuam' : 'continua'} na sua equipe com o resto que você liberou. Para não trocar, desligue ${lista(xs.map(x => x.t === 'dieta' ? '“Montar a dieta”' : '“Montar o treino”'))} acima.</p>`; };
   function depoisDosNumeros() { abreFicha(); }
+  // A ficha que vale: a que ainda espera para subir, ou a do banco. Sem resposta é erro, e nunca ficha em branco: salvar uma em branco apagaria a guardada.
+  function leFicha() { const c = conta, v = c.vez, x = saida().filter(y => y.nome === 'fn_ficha_salvar').pop(), r = x && x.args.p_respostas; return x ? Promise.resolve(r ? {respostas: r, atualizada_em: U.agora()} : null) : pede('fn_ficha').then(f => v === c.vez ? f || null : leFicha()); }
   // Só pergunta as partes que alguém vai ver e que ainda estão em branco.
   function abreFicha() {
-    const u = ui(), e = u.entrada; e.passo = 'ficha'; e.partes = null; e.i = 0; pinta(true);
+    const u = ui(), e = u.entrada; e.passo = 'ficha'; e.partes = null; e.semFicha = false; e.i = 0; pinta(true);
     const abre = f => { if (u.entrada !== e) return; u.f = comeca(f); const r = e.ja = EQ.limpa(f); e.partes = EQ.partes(e.vistas).filter(p => !r[p.id]); if (!e.partes.length) return fim(); pinta(true); };
-    pede('fn_ficha').then(r => abre(r && r.respostas), () => abre(null));
+    leFicha().then(r => abre(r && r.respostas), () => { if (u.entrada !== e) return; e.semFicha = true; pinta(true); });
   }
   // O que o app já sabe entra respondido.
   function comeca(f) {
@@ -121,7 +129,7 @@
         <div class="al-perms">${ped.map(p => liga(p, e.perms.includes(p.id), 'perm-convite')).join('')}</div>${opc.length ? `<details class="dica"${opc.some(p => e.perms.includes(p.id)) ? ' open' : ''}><summary>Não pediu, mas dá para liberar</summary><div class="al-perms">${opc.map(p => liga(p, e.perms.includes(p.id), 'perm-convite')).join('')}</div></details>` : ''}</section>
       <section class="card" id="al-termo"><h2>Antes de aceitar</h2><ul class="al-pontos">${TERMO.pontos(esc(q)).map(x => `<li>${x}</li>`).join('')}</ul><details class="dica"><summary>Ler o termo completo</summary>${TERMO.texto(esc(c.nome)).map(x => `<h3 class="rot">${x[0]}</h3><p>${x[1]}</p>`).join('')}<p class="nota">Versão ${TERMO.versao}.</p></details>
         <label class="chk" for="al-leu"><input id="al-leu" type="checkbox" data-al="leu"${e.leu ? ' checked' : ''}> <span>Li e autorizo ${esc(q)} a usar os itens que liguei, inclusive dados de saúde.</span></label><label class="chk" for="al-idade"><input id="al-idade" type="checkbox" data-al="idade"${e.idade ? ' checked' : ''}> <span>Tenho 18 anos ou mais.</span></label>
-        <p class="av bad" role="alert"${e.falta ? '' : ' hidden'}>${esc(e.falta || '')}</p><div class="acoes">${b('aceita', e.ocupado ? 'Aceitando' : 'Aceitar', {pri: 1, off: e.ocupado})}${b('convite-nao', 'Agora não')}</div></section>`);
+        ${avisoPassa(e, esc(q))}<p class="av bad" role="alert"${e.falta ? '' : ' hidden'}>${esc(e.falta || '')}</p><div class="acoes">${b('aceita', e.ocupado ? 'Aceitando' : 'Aceitar', {pri: 1, off: e.ocupado})}${b('convite-nao', 'Agora não')}</div></section>`);
   }
   const aviso = r => EQ.alerta(r) ? '<p class="av warn">Com um sinal desses, fale com um médico antes de começar ou de aumentar a carga. Conte também a quem monta o seu treino.</p>' : '';
   // "Não como" mora nas preferências da dieta da conta: o cardápio do app e o do profissional partem da mesma lista.
@@ -129,12 +137,13 @@
   const naoComo = () => { if (!N.tem('tb_preferencia_dieta')) return ''; const ex = new Set(prefsD().alimentos_excluidos || []); return `<div><p class="rot" id="al-restr">Não como ou não uso</p><div class="chips al-chips" role="group" aria-labelledby="al-restr">${D.RESTRICOES.map(x => `<button type="button" class="chip${ex.has('#' + x.id) ? ' on' : ''}" data-a="al-restr" data-v="${x.id}" aria-pressed="${ex.has('#' + x.id)}">${esc(x.nome)}</button>`).join('')}</div></div>`; };
   const parteF = p => `${EQ.campos(p, ui().f)}${p.id === 'comida' ? naoComo() : ''}${p.id === 'saude' ? `<div id="al-aviso">${aviso(ui().f)}</div>` : ''}`;
   function tFicha(e) {
+    if (e.semFicha) return moldura('Sua ficha', 'Não deu para abrir a ficha', '', `<section class="card" role="alert"><p>O app não conseguiu ver se você já tem uma ficha. Nada foi mudado.</p><div class="acoes">${b('ficha-rele', 'Tentar de novo', {pri: 1})}${b('ficha-depois', 'Preencher depois')}</div></section>`);
     if (!e.partes) return moldura('Sua ficha', 'Só um instante', '', '<p class="nota" role="status">Preparando a ficha.</p>'); const p = e.partes[e.i], n = e.partes.length;
     return moldura(n > 1 ? `Ficha, parte ${e.i + 1} de ${n}` : 'Sua ficha', p.titulo, p.sub, `<section class="card al-ficha">${parteF(p)}<button type="button" class="btn pri in-segue" data-a="al-ficha-segue">Continuar</button></section>`, 'ficha-pula');
   }
   function tFim(e) {
     const q = esc(primeiro(e.nome)), t = e.vistas.includes('treino.prescrever'), f = e.vistas.includes('dieta.prescrever'), oque = t && f ? 'o seu treino e a sua dieta' : f ? 'a sua dieta' : t ? 'o seu treino' : null;
-    return moldura('Tudo certo', oque ? 'Agora é com ' + q : 'Vocês estão conectados', oque ? `${q} já pode montar ${oque}. Quando publicar, aparece em Hoje, e você decide quando aplicar.` : `${q} já vê o que você liberou.`, `<div class="acoes in-fim">${b('hoje', 'Ir para o app', {pri: 1})}${!t && g.IN.semTreino() ? b('achar', 'Achar meu programa') : ''}${b('equipe', 'Ver minha equipe')}</div>`);
+    return moldura('Tudo certo', oque ? 'Agora é com ' + q : 'Vocês estão conectados', oque ? `${q} já pode montar ${oque}. Quando publicar, aparece em Hoje, e você decide quando aplicar.` : `${q} já vê o que você liberou.`, `${cJunto()}<div class="acoes in-fim">${b('hoje', 'Ir para o app', {pri: 1})}${!t && g.IN.semTreino() ? b('achar', 'Achar meu programa') : ''}${b('equipe', 'Ver minha equipe')}</div>`);
   }
 
   // ---------- cartões nas outras telas ----------
@@ -161,13 +170,27 @@
     return xs.length ? `<section class="card" id="al-aj"><h2>Sua equipe</h2><p>${esc(lista(xs.map(p => p.nome)))} ${xs.length === 1 ? 'acompanha' : 'acompanham'} você.</p><p class="nota">Veja o que cada pessoa pode ver, mude ou encerre quando quiser.</p><div class="acoes"><a class="btn" href="#equipe">Abrir minha equipe</a></div></section>` : `<section class="card" id="al-aj"><h2>Tem um convite?</h2><p class="nota">Quem cuida do seu treino ou da sua dieta manda um código. Você escolhe o que a pessoa pode ver.</p>${formCodigo()}</section>`;
   }
 
+  // ---------- duas pessoas na equipe ----------
+  // Oferece, num toque, o que falta para uma ver o que a outra monta. Diz item por item o que liga; nada liga sozinho.
+  const J = 'ps2:equipe:junto:', chaveJ = xs => xs.map(x => x.p.vinculo_id + ':' + x.falta.map(y => y.id)).sort().join();
+  function cJunto() {
+    const u = ui(), xs = EQ.falta(ativos()); if (!xs.length || guardado(J + N.uid) === chaveJ(xs)) return ''; const ns = lista(ativos().map(p => esc(primeiro(p.nome))));
+    return `<section class="card" id="al-junto"><h2>Deixar a equipe trabalhar junto</h2><p>${ns} cuidam de você. Para um ajustar pelo que o outro muda, falta liberar:</p><ul class="al-pontos">${xs.map(x => x.falta.map(y => `<li><b>${esc(primeiro(x.p.nome))}: ${esc(y.nome.toLowerCase())}.</b> <span class="nota">${esc(y.descricao)}</span></li>`).join('')).join('')}</ul><p class="nota">Você desliga quando quiser, na página de cada pessoa.</p>${u.erroJ ? `<p class="av bad" role="alert">${esc(u.erroJ)}</p>` : ''}<div class="acoes">${b('junto', u.ligando ? 'Liberando' : 'Liberar', {pri: 1, off: u.ligando})}${b('junto-nao', 'Agora não')}</div></section>`;
+  }
+  function junta() {
+    const u = ui(), c = conta; if (u.ligando) return; u.ligando = true; u.erroJ = null; const xs = EQ.falta(ativos()); app().render(true);
+    const fim = () => { u.ligando = false; app().render(true); };
+    naFila(() => xs.reduce((q, x) => q.then(() => c === conta && N.rpc('fn_vinculo_permissoes', {p_vinculo: x.p.vinculo_id, p_permissoes: Array.from(new Set(ligadas(x.p).concat(x.falta.map(y => y.id)))), p_termo: TERMO.versao})), Promise.resolve()))
+      .then(() => { if (c !== conta) return; return le().then(() => { fim(); toast('Pronto. Agora um vê o que o outro monta.'); }); }, e => { if (c !== conta) return; u.erroJ = REDE.test(e.message) ? 'Sem conexão: a mudança pode não ter valido. Tente de novo.' : e.message; return le().then(fim); });
+  }
+
   // ---------- minha equipe ----------
   const pinta = alto => { const A = app(); A.render(!!alto); if (alto) { A.main.scrollTop = 0; const h = $('.al h1'); if (h) h.focus({preventScroll: true}); } }, naTela = () => app().E.tab === 'equipe';
   function vai(tela, o) { const E = app().E; Object.assign(ui(), {tela, erro: null, sair: false, conf: null}, o); E.tab = 'equipe'; try { if (location.hash !== '#equipe') location.hash = 'equipe'; } catch (e) { /* segue sem o endereço */ } pinta(true); }
   function naAba(aba) { const A = app(); ui().entrada = null; A.E.tab = aba; try { location.hash = aba; } catch (e) { /* idem */ } A.render(true); A.main.scrollTop = 0; }
   function carrega(forcar) {
     const u = ui(); if (u.lendo || (!forcar && u.tentei && Date.now() - u.tentei < 60000)) return; u.lendo = true; u.tentei = Date.now(); const poeU = (k, f) => pede(f).then(r => { u[k] = r; u.erroL = null; }, e => { u.erroL = e.message; if (u[k] === undefined && !REDE.test(e.message)) u[k] = null; });
-    Promise.all([le(), poeU('presc', 'fn_prescricoes'), poeU('ficha', 'fn_ficha'), poeU('cards', 'fn_cardapios_guardados')]).then(() => { u.lendo = false; if (naTela()) app().render(); });
+    Promise.all([le(), poeU('presc', 'fn_prescricoes'), leFicha().then(r => { u.ficha = r; u.semFicha = false; }, () => { u.semFicha = u.ficha === undefined; }), poeU('cards', 'fn_cardapios_guardados')]).then(() => { u.lendo = false; if (naTela()) app().render(); });
   }
   const topo = (titulo, volta, sub) => `<header class="pt-topo">${volta ? `<button type="button" class="pt-v" data-a="al-${volta}" aria-label="Voltar">${VOLTA}</button>` : ''}<div class="pf-tit"><h1 tabindex="-1">${esc(titulo)}</h1>${sub ? `<p class="nota">${sub}</p>` : ''}</div></header>`;
   const ESTADO = p => p.situacao === 'substituida' ? ['', 'anterior'] : p.resposta === 'aplicada' ? ['good', 'aplicado'] : p.resposta === 'recusada' ? ['', 'não aplicado'] : ['warn', 'novo'];
@@ -176,10 +199,10 @@
   function inicio() {
     const u = ui(), xs = ativos(), fim = conta.profs.filter(p => p.encerrado_em), ps = u.presc || [], n = u.todas ? 100 : 4, partes = EQ.partes(liberadas()), f = u.ficha && u.ficha.respostas;
     return `<div class="col in al">${topo('Minha equipe', null, xs.length ? '' : 'Ninguém acompanha você agora.')}${u.erroL ? `<p class="av" role="status">${esc(u.erroL)} <button type="button" class="lkb" data-a="al-rele">Atualizar</button></p>` : ''}
-      ${xs.length ? `<section class="card"><ul class="pf-l">${xs.map(p => `<li><button type="button" class="pf-al" data-a="al-prof" data-id="${esc(p.vinculo_id)}"><span class="pf-av" aria-hidden="true">${esc(primeiro(p.nome).charAt(0).toUpperCase())}</span><span class="pf-quem"><b>${esc(p.nome)}</b><span class="nota">${papelTxt(p)} · ${quantos(ligadas(p).length, 'item liberado', 'itens liberados')}</span></span>${VAI}</button></li>`).join('')}</ul></section>
+      ${xs.length ? `<section class="card"><ul class="pf-l">${xs.map(p => `<li><button type="button" class="pf-al" data-a="al-prof" data-id="${esc(p.vinculo_id)}"><span class="pf-av" aria-hidden="true">${esc(primeiro(p.nome).charAt(0).toUpperCase())}</span><span class="pf-quem"><b>${esc(p.nome)}</b><span class="nota">${papelTxt(p)} · ${quantos(ligadas(p).length, 'item liberado', 'itens liberados')}</span></span>${VAI}</button></li>`).join('')}</ul></section>${cJunto()}
       <section class="card"><div class="cab"><h2>Recados</h2>${conta.nov.recados ? `<span class="pill warn">${conta.nov.recados} ${conta.nov.recados === 1 ? 'novo' : 'novos'}</span>` : ''}</div><p class="nota">${com('equipe.conversar').length ? 'Conversa com ' + esc(lista(com('equipe.conversar').map(p => primeiro(p.nome)))) + '.' : 'Ninguém lê seus recados ainda: ligue “Conversar na equipe” na página da pessoa.'}</p><div class="acoes">${b('recados', 'Abrir recados')}</div></section>` : ''}
       ${ps.length ? `<section class="card"><h2>Treinos e dietas recebidos</h2><ul class="pf-l">${ps.slice(0, n).map(linhaP).join('')}</ul>${ps.length > n ? `<div class="acoes">${b('todas', 'Ver os ' + ps.length, {sm: 1})}</div>` : ''}</section>` : u.presc === undefined && !u.erroL ? '<p class="nota" role="status">Buscando o que você recebeu.</p>' : ''}
-      ${partes.length || f ? `<section class="card" id="al-fi"><h2>Sua ficha</h2>${f && !EQ.vazia(f) ? `<p class="nota">Preenchida em ${fmtData(PR.diaDe(u.ficha.atualizada_em))}. ${xs.length ? 'Cada pessoa vê só a parte que você liberou.' : 'Ninguém vê agora.'}</p><details class="dica"><summary>Ver o que está nela</summary>${EQ.mostra(f)}</details><div class="acoes">${partes.length ? b('ficha', 'Atualizar') : ''}${b('ficha-apaga', u.conf === 'ficha' ? 'Toque de novo para apagar' : 'Apagar', {perigo: 1})}</div>` : `<p class="nota">Conta o ponto de partida para quem monta: ${lista(partes.map(p => p.nome.toLowerCase()))}.</p><div class="acoes">${b('ficha', 'Preencher', {pri: 1})}</div>`}</section>` : ''}
+      ${partes.length || f ? `<section class="card" id="al-fi"><h2>Sua ficha</h2>${u.ficha === undefined ? u.semFicha ? `<p class="nota" role="alert">Não deu para abrir a ficha agora.</p><div class="acoes">${b('rele', 'Tentar de novo')}</div>` : '<p class="nota" role="status">Buscando a ficha.</p>' : f && !EQ.vazia(f) ? `<p class="nota">Preenchida em ${fmtData(PR.diaDe(u.ficha.atualizada_em))}. ${xs.length ? 'Cada pessoa vê só a parte que você liberou.' : 'Ninguém vê agora.'}</p><details class="dica"><summary>Ver o que está nela</summary>${EQ.mostra(f)}</details><div class="acoes">${partes.length ? b('ficha', 'Atualizar') : ''}${b('ficha-apaga', u.conf === 'ficha' ? 'Toque de novo para apagar' : 'Apagar', {perigo: 1})}</div>` : `<p class="nota">Conta o ponto de partida para quem monta: ${lista(partes.map(p => p.nome.toLowerCase()))}.</p><div class="acoes">${b('ficha', 'Preencher', {pri: 1})}</div>`}</section>` : ''}
       ${u.cards && u.cards.length ? `<section class="card"><h2>Cardápios de antes</h2><p class="nota">Ficam aqui quando você aplica uma dieta nova.</p><div class="lista">${u.cards.map(c => `<div class="item"><span class="g">Até ${fmtData(PR.diaDe(c.guardado_em))}<br><span class="nota">${quantos((c.conteudo.itens || []).length, 'alimento', 'alimentos')}${c.conteudo.metas && c.conteudo.metas.kcal ? ' · meta de ' + num(c.conteudo.metas.kcal, 0) + ' kcal' : ''}</span></span>${b('cardapio', u.conf === c.cardapio_guardado_id ? 'Confirmar' : 'Voltar a usar', {sm: 1, at: `data-id="${esc(c.cardapio_guardado_id)}"`})}</div>`).join('')}</div></section>` : ''}
       <section class="card"><h2>Tem outro convite?</h2>${formCodigo()}</section>
       ${fim.length ? `<p class="nota">Já acompanhou você: ${esc(lista(fim.map(p => p.nome + ', até ' + fmtData(PR.diaDe(p.encerrado_em)))))}. O acesso terminou.</p>` : ''}</div>`;
@@ -193,11 +216,19 @@
       <section class="card" id="al-ac"><h2>O que ${q} olhou</h2>${!ac ? '<p class="nota" role="status">Buscando.</p>' : ac.length ? `<div class="lista">${ac.slice(0, u.maisAc ? 60 : 6).map(a => `<div class="item"><span class="g">${esc(a.permissao.replace(/^Ver (.)/, (_, l) => l.toUpperCase()))}</span><span class="nota">${a.dia === hoje() ? 'hoje' : fmtData(a.dia)}${a.vezes > 1 ? ', ' + a.vezes + ' vezes' : ''}</span></div>`).join('')}</div>${ac.length > 6 && !u.maisAc ? `<div class="acoes">${b('mais-ac', 'Ver mais', {sm: 1})}</div>` : ''}` : '<p class="nota">Nada ainda.</p>'}</section>
       ${u.sair ? `<section class="card"><div class="sair-q" role="alertdialog" aria-labelledby="al-sair-t"><h3 id="al-sair-t">Encerrar com ${esc(p.nome)}?</h3><p>${q} deixa de ver os seus dados na hora. Você fica com o treino, a dieta e os recados que já recebeu. Para voltar, só com outro convite.</p><div class="acoes">${b('fica', 'Continuar', {pri: 1})}${b('encerra', 'Encerrar', {perigo: 1, off: u.ocupado})}</div></div></section>` : `<div class="acoes">${b('sair', 'Encerrar acompanhamento', {sm: 1, perigo: 1})}</div>`}</div>`;
   }
-  // Uma mudança por vez, na ordem dos toques; a última lista é a que vale.
+  // Uma mudança por vez, na ordem dos toques; a última lista é a que vale. f usa N.rpc, e não pede: um pedido de uma conta que já saiu não pode prender a fila.
   let filaP = Promise.resolve();
+  // antes: as chaves como o banco as conhece, para voltar a elas se a mudança não valer.
+  const chaves = () => { const r = {}; conta.profs.forEach(p => { r[p.vinculo_id] = ligadas(p); }); return r; };
+  function naFila(f, antes) { const c = conta; if (!c.voando) { c.certo = antes || chaves(); c.falhou = {}; } c.voando++; c.vez++; const r = filaP.then(() => c === conta ? f() : null).finally(() => { c.voando--; c.vez++; }); filaP = r.catch(() => {}); return r; }
   function mudaPerm(id) {
-    const u = ui(), p = prof(), x = p && p.permissoes.find(y => y.id === id); if (!x) return; x.ligada = !x.ligada; u.erro = null; const c = conta; app().render(true); const el = $(`[data-a="al-perm"][data-p="${id}"]`); if (el) el.focus({preventScroll: true});
-    filaP = filaP.then(() => { if (c !== conta) return; return pede('fn_vinculo_permissoes', {p_vinculo: p.vinculo_id, p_permissoes: ligadas(p), p_termo: TERMO.versao}).then(() => { poe(K + c.uid, c.profs); }, e => le().then(ok => { if (!ok) x.ligada = !x.ligada; u.erro = REDE.test(e.message) ? 'Sem conexão: a mudança não valeu. Tente de novo.' : e.message; if (naTela()) app().render(true); })); }).catch(() => {});
+    const u = ui(), p = prof(), x = p && p.permissoes.find(y => y.id === id); if (!x) return; const c = conta, antes = chaves(); x.ligada = !x.ligada; u.erro = null; app().render(true); const el = $(`[data-a="al-perm"][data-p="${id}"]`); if (el) el.focus({preventScroll: true});
+    const v = p.vinculo_id; let foi; naFila(() => { foi = ligadas(p); return N.rpc('fn_vinculo_permissoes', {p_vinculo: v, p_permissoes: foi, p_termo: TERMO.versao}); }, antes).then(() => { c.certo[v] = foi; delete c.falhou[v]; }, e => { c.falhou[v] = e.message; }).then(() => fechaPerm(c, u));
+  }
+  // Só depois do último toque: grava o que o banco confirmou ou, se algo falhou, volta as chaves ao que vale de verdade.
+  function fechaPerm(c, u) {
+    if (c !== conta || c.voando) return; const m = Object.values(c.falhou)[0]; if (m === undefined) return poe(K + c.uid, c.profs);
+    return le().then(ok => { if (c !== conta || c.voando) return; if (!ok) c.profs.forEach(p => p.permissoes.forEach(x => { x.ligada = (c.certo[p.vinculo_id] || []).includes(x.id); })); u.erro = REDE.test(m) ? 'Sem conexão: a mudança não valeu. Tente de novo.' : m; if (naTela()) app().render(true); });
   }
 
   // ---------- treino ou dieta que chegou ----------
@@ -225,10 +256,13 @@
         <div class="acoes">${b('aplica', u.aplicando ? 'Aplicando' : usada ? 'Aplicar de novo' : f ? 'Aplicar dieta' : 'Aplicar treino', {pri: 1, off: preso || u.aplicando})}${p.situacao === 'publicada' && !p.resposta ? b('recusa', f ? 'Não quero esta' : 'Não quero este') : ''}</div></section>`}</div>`;
   }
   const respondida = (p, r) => { p.resposta = r; conta.nov.pendentes = conta.nov.pendentes.filter(x => x.prescricao_id !== p.prescricao_id); manda('fn_prescricao_responder', {p_id: p.prescricao_id, p_resposta: r}); };
+  // Diz ao aparelho e ao banco qual dieta de profissional está em uso; sem id, o cardápio é do próprio aluno, e o app volta a poder ajustar as calorias.
+  function usaDieta(id, autor) { conta.profs.forEach(x => { x.dieta = !x.encerrado_em && !!id && x.nome === autor && id; }); poe(K + N.uid, conta.profs); manda('fn_dieta_usar', {p_id: id || null}); }
+  const doDia = i => i.dia_semana == null || !N.tem('tb_lugar') ? {} : {dia_semana: +i.dia_semana};      // cardápio que muda ao longo da semana
   function trocaCardapio(itens, metas) {
-    const h = hoje(), velhos = N.linhas('tb_cardapio_item').slice(), kcal = T.meta('kcal', h), pr = T.meta('proteina_g', h);
-    if (velhos.length) { const c = {itens: velhos.map(i => ({tipo_refeicao_id: i.tipo_refeicao_id, alimento_id: i.alimento_id, medida_id: i.medida_id, quantidade: +i.quantidade, ordem: i.ordem})), metas: {kcal: kcal || null, proteina_g: pr || null}}, id = U.uuid(); manda('fn_cardapio_guardar', {p_id: id, p_conteudo: c}); const u = ui(); u.cards = [{cardapio_guardado_id: id, conteudo: c, guardado_em: U.agora()}].concat(u.cards || []).slice(0, 5); }
-    velhos.forEach(i => N.apaga('tb_cardapio_item', i)); itens.forEach(i => N.grava('tb_cardapio_item', Object.assign({cardapio_item_id: U.uuid(), criado_em: U.agora()}, {tipo_refeicao_id: i.tipo_refeicao_id, alimento_id: i.alimento_id, medida_id: i.medida_id, quantidade: i.quantidade, ordem: i.ordem})));
+    const h = hoje(), D = g.DIETA, todos = N.linhas('tb_cardapio_item').slice(), velhos = D.emUso(todos), mt = D.novaMontagem(todos, Date.now()), kcal = T.meta('kcal', h), pr = T.meta('proteina_g', h);
+    if (velhos.length) { const c = {itens: velhos.map(i => ({tipo_refeicao_id: i.tipo_refeicao_id, alimento_id: i.alimento_id, medida_id: i.medida_id, quantidade: +i.quantidade, ordem: i.ordem, ...doDia(i)})), metas: {kcal: kcal || null, proteina_g: pr || null}, de: emUso()}, id = U.uuid(); manda('fn_cardapio_guardar', {p_id: id, p_conteudo: c}); const u = ui(); u.cards = [{cardapio_guardado_id: id, conteudo: c, guardado_em: U.agora()}].concat(u.cards || []).slice(0, 5); }
+    todos.forEach(i => N.apaga('tb_cardapio_item', i)); itens.forEach(i => N.grava('tb_cardapio_item', Object.assign({cardapio_item_id: D.idNa(mt, U.uuid()), criado_em: U.agora()}, {tipo_refeicao_id: i.tipo_refeicao_id, alimento_id: i.alimento_id, medida_id: i.medida_id, quantidade: i.quantidade, ordem: i.ordem}, doDia(i))));
     Object.keys(metas).forEach(k => { if (!(metas[k] > 0)) return; const m = N.de('tb_meta', 'indicador_id', k).find(x => x.vigente_desde === h); N.grava('tb_meta', {meta_id: m ? m.meta_id : U.uuid(), indicador_id: k, valor: metas[k], vigente_desde: h, origem_meta_id: 'usuario', motivo: null, criado_em: m ? m.criado_em : U.agora()}); });
   }
   async function aplica() {
@@ -238,8 +272,8 @@
       let xs = null; if (p.situacao === 'publicada') try { xs = await Promise.race([pede('fn_prescricoes'), new Promise((_, nao) => setTimeout(() => nao(new Error('Sem conexão.')), 6000))]); } catch (e) { if (!REDE.test(e.message)) throw e; }
       if (xs) { u.presc = xs; p = xs.find(x => x.prescricao_id === id) || p; const nova = p.situacao === 'substituida' && xs.find(x => x.tipo === p.tipo && x.situacao === 'publicada' && x.autor_nome === p.autor_nome); if (nova) { u.pid = nova.prescricao_id; u.aplicando = false; pinta(true); return toast('Chegou uma versão mais nova. Confira antes de aplicar.'); } }
       const c = PR.confere(p.tipo, p.conteudo), E = app().E; let guardou;
-      if (p.tipo === 'treino') { guardou = !!PL.usaConteudo(c).anterior; E.virt = {}; E.ui.treinoSel = null; E.ui.ed = null; } else { guardou = !!N.linhas('tb_cardapio_item').length; trocaCardapio(c.itens, c.metas); conta.profs.forEach(x => { x.dieta = !x.encerrado_em && x.nome === p.autor_nome; }); poe(K + N.uid, conta.profs); }
-      if (p.situacao === 'publicada' && p.resposta !== 'aplicada') respondida(p, 'aplicada'); u.feito = {tipo: p.tipo, titulo: p.titulo, guardou}; u.aplicando = false; vai('aplicado');
+      if (p.tipo === 'treino') { guardou = !!PL.usaConteudo(c).anterior; E.virt = {}; E.ui.treinoSel = null; E.ui.ed = null; } else { guardou = !!N.linhas('tb_cardapio_item').length; trocaCardapio(c.itens, c.metas); }
+      if (p.situacao === 'publicada' && p.resposta !== 'aplicada') respondida(p, 'aplicada'); if (p.tipo === 'dieta') usaDieta(p.prescricao_id, p.autor_nome); u.feito = {tipo: p.tipo, titulo: p.titulo, guardou}; u.aplicando = false; vai('aplicado');
     } catch (e) { u.aplicando = false; u.erro = e.message; app().render(true); }
   }
   function tAplicado() {
@@ -267,7 +301,7 @@
   // ---------- a tela ----------
   function tela() {
     const u = ui(), e = u.entrada; if (e) return e.passo === 'convite' ? tConvite(e) : e.passo === 'numeros' ? g.IN.tela() : e.passo === 'ficha' ? tFicha(e) : tFim(e);
-    carrega(); switch (u.tela) { case 'prof': return tProf(); case 'presc': return tPresc(); case 'aplicado': return tAplicado(); case 'recados': return tRecados(); case 'ficha': return ativos().length ? tFichaTudo() : inicio(); default: return inicio(); }
+    carrega(); switch (u.tela) { case 'prof': return tProf(); case 'presc': return tPresc(); case 'aplicado': return tAplicado(); case 'recados': return tRecados(); case 'ficha': return ativos().length && u.ficha !== undefined ? tFichaTudo() : inicio(); default: return inicio(); }
   }
   // Tocar de novo no caminho para cá volta ao começo da área.
   function volta() { const u = ui(); u.f = null; vai('inicio'); }
@@ -284,6 +318,8 @@
       case 'restr': { const p = prefsD(), k = '#' + ds.v, xs = p.alimentos_excluidos || []; N.grava('tb_preferencia_dieta', {usuario_id: N.uid, refeicoes_dia: p.refeicoes_dia, alimentos_excluidos: xs.includes(k) ? xs.filter(x => x !== k) : xs.concat(k), variacao: p.variacao, atualizado_em: U.agora()}); app().render(true); foca(`[data-a="al-restr"][data-v="${ds.v}"]`); return true; }
       case 'ficha-segue': proxima(false); return true;
       case 'ficha-pula': proxima(true); return true;
+      case 'ficha-rele': abreFicha(); return true;
+      case 'ficha-depois': fim(); return true;
       case 'hoje': naAba('hoje'); return true;
       case 'achar': u.entrada = null; return g.IN.acao('in-abre', el);
       case 'equipe': u.entrada = null; volta(); return true;
@@ -291,11 +327,13 @@
       case 'rele': carrega(true); return true;
       case 'todas': u.todas = true; app().render(true); return true;
       case 'prof': vai('prof', {id: ds.id, acessos: undefined, lendoAc: false, maisAc: false}); return true;
+      case 'junto': junta(); return true;
+      case 'junto-nao': poe(J + N.uid, chaveJ(EQ.falta(ativos()))); app().render(true); return true;
       case 'mais-ac': u.maisAc = true; app().render(true); return true;
       case 'perm': mudaPerm(ds.p); return true;
       case 'sair': u.sair = true; app().render(true); foca('[data-a="al-fica"]'); { const x = $('[data-a="al-fica"]'); if (x) x.scrollIntoView({block: 'center'}); } return true;
       case 'fica': u.sair = false; app().render(true); return true;
-      case 'encerra': { const p = prof(); if (!p || u.ocupado) return true; u.ocupado = true; app().render(true); pede('fn_vinculo_encerrar', {p_vinculo: p.vinculo_id}).then(() => { u.ocupado = false; p.encerrado_em = U.agora(); p.permissoes.forEach(x => { x.ligada = false; }); poe(K + conta.uid, conta.profs); toast('Encerrado. ' + primeiro(p.nome) + ' não vê mais seus dados.'); vai('inicio'); carrega(true); }, x => { u.ocupado = false; le().then(() => { if (!prof()) return vai('inicio'); u.erro = null; app().render(true); toast(x.message); }); }); return true; }
+      case 'encerra': { const p = prof(); if (!p || u.ocupado) return true; u.ocupado = true; app().render(true); pede('fn_vinculo_encerrar', {p_vinculo: p.vinculo_id}).then(() => { u.ocupado = false; conta.vez++; p.encerrado_em = U.agora(); p.permissoes.forEach(x => { x.ligada = false; }); poe(K + conta.uid, conta.profs); toast('Encerrado. ' + primeiro(p.nome) + ' não vê mais seus dados.'); vai('inicio'); carrega(true); }, x => { u.ocupado = false; le().then(() => { if (!prof()) return vai('inicio'); u.erro = null; app().render(true); toast(x.message); }); }); return true; }
       case 'presc': abrePresc(ds.id); return true;
       case 'presc-rele': u.erroL = null; app().render(true); buscaPresc(u); return true;
       case 'aplica': aplica(); return true;
@@ -306,7 +344,7 @@
       case 'ficha': u.f = null; vai('ficha'); return true;
       case 'ficha-salva': { const f = EQ.limpa(u.f); manda('fn_ficha_salvar', {p_respostas: Object.keys(f).length ? f : null}); u.ficha = Object.keys(f).length ? {respostas: f, atualizada_em: U.agora()} : null; u.f = null; toast('Ficha salva.'); vai('inicio'); return true; }
       case 'ficha-apaga': if (u.conf !== 'ficha') { u.conf = 'ficha'; app().render(true); foca('[data-a="al-ficha-apaga"]'); return true; } u.conf = null; manda('fn_ficha_salvar', {p_respostas: null}); u.ficha = null; toast('Ficha apagada.'); app().render(true); return true;
-      case 'cardapio': { if (u.conf !== ds.id) { u.conf = ds.id; app().render(true); foca(`[data-a="al-cardapio"][data-id="${ds.id}"]`); return true; } u.conf = null; const c = (u.cards || []).find(x => x.cardapio_guardado_id === ds.id); if (!c) return true; trocaCardapio((c.conteudo.itens || []).filter(i => D.alimento(i.alimento_id)), c.conteudo.metas || {}); u.feito = {tipo: 'dieta', titulo: 'Cardápio de antes', guardou: true}; vai('aplicado'); return true; }
+      case 'cardapio': { if (u.conf !== ds.id) { u.conf = ds.id; app().render(true); foca(`[data-a="al-cardapio"][data-id="${ds.id}"]`); return true; } u.conf = null; const c = (u.cards || []).find(x => x.cardapio_guardado_id === ds.id); if (!c) return true; trocaCardapio((c.conteudo.itens || []).filter(i => D.alimento(i.alimento_id)), c.conteudo.metas || {}); { const de = c.conteudo.de, x = de && (u.presc || []).find(y => y.prescricao_id === de); usaDieta(de, x && x.autor_nome); } u.feito = {tipo: 'dieta', titulo: 'Cardápio de antes', guardou: true}; vai('aplicado'); return true; }
     }
     return false;
   }

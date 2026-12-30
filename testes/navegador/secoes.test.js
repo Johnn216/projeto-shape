@@ -27,7 +27,8 @@ const treinou = (pag, n) => pag.evaluate(n => {
 
 test('Hoje, Plano e Ajustes abrem curtos, com tudo fechado, e nada vaza em 320 px', async () => {
   const {pag, vai, fim} = await abre({w: 320, h: 640});
-  for (const [t, max] of [['hoje', 1500], ['plano', 1700], ['ajustes', 1200]]) {
+  // Hoje: o cartão "Seu dia" troca uma linha fechada por anotar num toque, e a frase e "Arrumar o Hoje" somam 120 px na tela mais estreita. Ajustes: uma linha fechada a mais, a dos lugares de treino
+  for (const [t, max] of [['hoje', 1800], ['plano', 1700], ['ajustes', 1300]]) {
     await vai(t); assert.equal(await pag.locator('details.sec[open]').count(), 0, t);
     const m = await pag.evaluate(() => { const x = document.querySelector('main'); return {alto: x.scrollHeight, lado: x.scrollWidth - x.clientWidth, baixas: Array.from(document.querySelectorAll('.sec > summary')).filter(s => s.getBoundingClientRect().height < 44).length}; });
     assert.ok(m.alto <= max, `${t}: ${m.alto} px`); assert.ok(m.lado <= 0, t); assert.equal(m.baixas, 0, t);
@@ -38,12 +39,13 @@ test('Hoje, Plano e Ajustes abrem curtos, com tudo fechado, e nada vaza em 320 p
 
 test('a seção aberta continua aberta quando a tela se refaz; no Hoje, vale também na próxima visita', async () => {
   const {pag, vai, aberta, toca, redesenha, fim} = await abre();
-  await toca('dia'); await pag.fill('#h-agua_l', '2'); await pag.press('#h-agua_l', 'Tab'); await pag.clock.runFor(400);
-  await pag.waitForFunction(() => /Água 2,0 L/.test(document.querySelector('[data-sec=dia] .sec-v').textContent)); assert.equal(await aberta('dia'), true); await redesenha(); assert.equal(await aberta('dia'), true);
+  // três dias com água anotada: a linha dos últimos 7 dias existe e conta o que faltou
+  await pag.evaluate(() => { const U = window.N.U; [1, 2, 3].forEach(i => window.__app.registra('agua_l', U.addDias(U.hoje(), -i), 2)); window.__app.render(true); });
+  await toca('semana7'); await pag.click('[data-a=rd-agua][data-v="500"]'); assert.equal(await aberta('semana7'), true); await redesenha(); assert.equal(await aberta('semana7'), true);
   await toca('cardio'); await pag.fill('#k-min', '20'); await pag.click('[data-form=cardio] button'); assert.match(await pag.textContent('[data-sec=cardio] .sec-v'), /20 min hoje · 20 de 150/); assert.equal(await aberta('cardio'), true);
   await toca('cardio'); await vai('plano'); await toca('metas'); await pag.fill('#g-passos', '9000'); await pag.click('[data-form=metas] button[type=submit]'); assert.equal(await aberta('metas'), true); assert.equal(await pag.inputValue('#g-passos'), '9000');
   await pag.clock.runFor(1500); await pag.reload(); await pag.waitForSelector('#tabs:not([hidden])'); assert.equal(await aberta('metas'), false);
-  await vai('hoje'); assert.equal(await aberta('dia'), true); assert.equal(await aberta('cardio'), false); await fim();
+  await vai('hoje'); assert.equal(await aberta('semana7'), true); assert.equal(await aberta('cardio'), false); await fim();
 });
 
 test('Plano: semana e treinos primeiro; os exercícios abrem na linha do treino', async () => {
@@ -97,6 +99,31 @@ test('palavra explicada: tocar em Sobra abre a explicação, e o nome comprido d
     await pag.evaluate(n => { const {N, T, __app} = window; N.grava('tb_treino', Object.assign({}, T.treinoDoDia(N.U.hoje()), {nome: n})); __app.render(true); }, nome);
     const r = await pag.evaluate(i => { const h = document.querySelector('.trn-nome'), m = document.querySelector('main'); h.closest('.trn').classList.toggle('indo', i); const g = document.createRange(); g.selectNodeContents(h); return {linhas: g.getClientRects().length, vaza: m.scrollWidth - m.clientWidth}; }, indo);
     assert.deepEqual(r, {linhas: 1, vaza: 0}, nome + (indo ? ' em andamento' : ''));
+  }
+  await fim();
+});
+
+test('a tela que se refaz sozinha não tira o foco do botão de quem usa teclado ou leitor de tela', async () => {
+  const {pag, vai, fim} = await abre(); await vai('plano');
+  const foco = () => pag.evaluate(() => { const a = document.activeElement; return a.closest('[data-sec]') ? a.closest('[data-sec]').dataset.sec + ' ' + a.tagName : a.tagName + ' ' + a.textContent.trim(); });
+  for (const s of ['[data-sec="ciclo"] > summary', 'main .card button:visible >> nth=1']) {
+    await pag.locator(s).focus(); const antes = await foco(); assert.match(antes, /SUMMARY|BUTTON/);
+    await pag.evaluate(() => window.__app.render()); assert.equal(await foco(), antes, s);
+  }
+  // campo de texto é outra história: a tela espera a pessoa sair dele, e ao sair o foco segue para onde ela foi
+  await vai('ajustes'); await pag.click('[data-sec="lugares"] > summary'); await pag.click('[data-lg="novo"][data-v="viagem"]'); await pag.fill('[data-lgc="nome"]', 'Academia do bairro'); await pag.press('[data-lgc="nome"]', 'Tab');
+  const foi = await pag.evaluate(() => document.activeElement.tagName); await pag.waitForTimeout(250); assert.equal(foi, 'BUTTON'); assert.equal(await pag.evaluate(() => document.activeElement.tagName), 'BUTTON');
+  await fim();
+});
+
+test('a tela que se refaz logo depois do toque não desfaz o abrir nem o fechar', async () => {
+  const {pag, vai, fim} = await abre();
+  // o navegador só avisa que a seção abriu um instante depois do toque; aqui a tela se refaz antes do aviso
+  const toca = s => pag.evaluate(s => { document.querySelector(s + ' > summary').click(); window.__app.render(); return document.querySelector(s).open; }, s);
+  for (const [tela, s] of [['ajustes', '[data-sec="aparencia"]'], ['plano', '[data-sec="ciclo"]'], ['treino', '.exr-mais']]) {
+    await vai(tela); await pag.waitForSelector(s, {state: 'attached'});
+    assert.equal(await toca(s), true, tela + ': abriu'); await pag.waitForTimeout(100); assert.equal(await pag.evaluate(s => document.querySelector(s).open, s), true, tela + ': continua aberta');
+    assert.equal(await toca(s), false, tela + ': fechou'); await pag.waitForTimeout(100); assert.equal(await pag.evaluate(s => document.querySelector(s).open, s), false, tela + ': continua fechada');
   }
   await fim();
 });
