@@ -192,13 +192,18 @@ echo "ok     a 020 entra de novo depois de desfeita"
 
 # Registros do dia (021), por cima de tudo: os testes dela e os dos lembretes de antes passam, os goles somam com o que já havia, e o desfazer guarda o total e volta ao mesmo ponto.
 psql "$1" -At -f testes/impressao.sql > "$tmp/antes21"
-agua() { psql "$1" -v ON_ERROR_STOP=1 -At -c "select valor from public.tb_medicao where usuario_id = '00000000-0000-0000-0000-0000000000b1' and indicador_id = 'agua_l' and data_medicao = '2026-12-20'"; }
-gole() { psql "$1" -v ON_ERROR_STOP=1 -q -c "begin; insert into public.tb_agua (usuario_id, data_agua, ml) values ('00000000-0000-0000-0000-0000000000b1', '2026-12-20', $2); select pg_sleep($3); commit" > /dev/null; }
+# agua BANCO [DIA] e gole BANCO ML ESPERA [DIA]
+agua() { psql "$1" -v ON_ERROR_STOP=1 -At -c "select valor from public.tb_medicao where usuario_id = '00000000-0000-0000-0000-0000000000b1' and indicador_id = 'agua_l' and data_medicao = '${2:-2026-12-20}'"; }
+gole() { psql "$1" -v ON_ERROR_STOP=1 -q -c "begin; insert into public.tb_agua (usuario_id, data_agua, ml) values ('00000000-0000-0000-0000-0000000000b1', '${4:-2026-12-20}', $2); select pg_sleep($3); commit" > /dev/null; }
 roda "$1" -c "insert into privado.tb_convite (email) values ('teste.021@exemplo.invalid')" \
   -c "insert into auth.users (id, instance_id, aud, role, email, encrypted_password, created_at, updated_at) values ('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'teste.021@exemplo.invalid', 'x', now(), now())" \
   -c "insert into public.tb_medicao (usuario_id, indicador_id, data_medicao, valor) values ('00000000-0000-0000-0000-0000000000b1', 'agua_l', '2026-12-20', 1.3)"
 epoca=$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")
+# O app de antes está gravando a água de outro dia no instante em que a 021 entra: a cópia espera essa gravação terminar.
+psql "$1" -v ON_ERROR_STOP=1 -q -c "begin; insert into public.tb_medicao (usuario_id, indicador_id, data_medicao, valor) values ('00000000-0000-0000-0000-0000000000b1', 'agua_l', '2026-12-21', 1.2); select pg_sleep(3); commit" > /dev/null & meio=$!
+sleep 1
 roda "$1" -1 -f migracoes/021_registros_do_dia.sql
+wait $meio; gole "$1" 500 0 2026-12-21; n=0; [ "$(agua "$1" 2026-12-21)" = "1.70" ] || n=1; diz $n "água gravada no instante em que a 021 entra não se perde"
 [ "$(psql "$1" -At -c "select epoca from privado.tb_mudanca_estado")" != "$epoca" ] || exit 1; diz 0 "com a 012, a 021 manda cada aparelho baixar as listas de novo"
 saida=$(psql "$1" -q -f testes/testes_registros_do_dia.sql -f testes/testes_avisos.sql 2>&1 || true)
 echo "$saida" | grep -E "RESULTADO|^ok|^FALHA|ERROR" || true

@@ -27,7 +27,7 @@ test('a frase aceita outro dia, só para trás e só data que existe', () => {
 test('a frase não confunde outra bebida, hora de deitar, fração nem minutos de outra coisa', () => {
   const casos = {'2 copos de cerveja': [], 'cerveja 500 ml': [], 'suco 300 ml, 2 copos': ['agua 400'], 'café 200 ml e 1 copo de água': ['agua 200'], 'tomei 1,5 litro de refrigerante': [], 'garrafas de vinho': [],
     'dormi às 23h': [], 'dormi bem, 2 copos': ['agua 400'], 'dormi 20h': [], 'dormi 8h 10 copos': ['agua 2000', 'sono 8'], 'dormi 7h e 30 min de bike': ['bike 30', 'sono 7'], 'dormi 7h e 30 min': ['sono 7.5'],
-    'bebi 1/2 copo': ['agua 100'], '3/4 litro': ['agua 750'], '1/2 garrafa de água': ['agua 250']};
+    'bebi 0,4 ml': [], '0,3 ml e 2 copos': ['agua 400'], 'bebi 1/2 copo': ['agua 100'], '3/4 litro': ['agua 750'], '1/2 garrafa de água': ['agua 250']};
   for (const [f, e] of Object.entries(casos)) { const r = le(f); assert.deepEqual(curto(r), e, f); assert.equal(r.dia, H, f); }
 });
 test('a frase com dois dias, ou com data que não existe, não anota nada e diz por quê', () => {
