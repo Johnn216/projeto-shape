@@ -142,3 +142,38 @@ test('esqueci a senha, quando o e-mail não pode ser enviado, manda pedir uma se
   assert.deepEqual(erros, [], 'erros no console');
   await ctx.close();
 });
+
+// 31/12/2026: uma pessoa clicou dezenas de vezes em Entrar e Criar conta. Nada mostrava a espera, e o segundo erro saía igual ao primeiro.
+const entrada = pag => pag.evaluate(() => ({msg: document.querySelector('#l-msg').textContent, presos: [...document.querySelectorAll('form[data-form="login"] .acoes button')].map(b => b.disabled)}));
+const tentativas = async pag => (await falso(pag)).chamadas.filter(c => c.tipo === 'signIn' || c.tipo === 'signUp').map(c => c.tipo);
+async function naEntrada(cfg, email) {
+  const t = await abre(Object.assign({logado: false, espera: 400}, cfg), 'hoje');
+  await t.pag.waitForSelector('form[data-form="login"]'); await t.pag.fill('#l-email', email || 'dona@exemplo.invalid'); await t.pag.fill('#l-senha', 'senha-errada');
+  return t;
+}
+
+test('entrar mostra que está esperando, faz um pedido só e devolve os botões com o erro', async () => {
+  const {ctx, pag, erros} = await naEntrada();
+  for (let vez = 1; vez <= 2; vez++) {      // na segunda vez o erro anterior precisa sair da tela durante a espera
+    await pag.press('#l-senha', 'Enter');
+    assert.deepEqual(await entrada(pag), {msg: 'Entrando…', presos: [true, true, true]}, 'espera, vez ' + vez);
+    await pag.press('#l-senha', 'Enter');
+    await pag.waitForFunction(() => /incorretos/.test(document.querySelector('#l-msg').textContent));
+    assert.deepEqual((await entrada(pag)).presos, [false, false, false], 'botões de volta, vez ' + vez);
+    assert.equal((await tentativas(pag)).length, vez, 'Enter repetido na espera não manda outro pedido');
+  }
+  assert.ok(await pag.evaluate(() => { const m = document.querySelector('#l-msg'); return getComputedStyle(m).color !== getComputedStyle(document.querySelector('form[data-form="login"] .nota:not(#l-msg)')).color; }), 'o erro não tem a cor de uma nota comum');
+  assert.deepEqual(erros, [], 'erros no console');
+  await ctx.close();
+});
+
+test('criar conta com e-mail que já é usado manda entrar ou pedir a senha', async () => {
+  const {ctx, pag, erros} = await naEntrada({calado: true});
+  await pag.click('[data-a="criar-conta"]');
+  assert.deepEqual(await entrada(pag), {msg: 'Criando a conta…', presos: [true, true, true]});
+  await pag.waitForFunction(() => /Se você já tem conta, use Entrar com a sua senha/.test(document.querySelector('#l-msg').textContent));
+  assert.deepEqual(await tentativas(pag), ['signUp', 'signIn']);
+  assert.deepEqual((await entrada(pag)).presos, [false, false, false]);
+  assert.deepEqual(erros, [], 'erros no console');
+  await ctx.close();
+});

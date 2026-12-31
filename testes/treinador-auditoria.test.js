@@ -152,7 +152,7 @@ test('L2: cargas diferentes nas duas sessões: o texto cita só a última', () =
   const {te} = nova('supino-reto-com-barra'); sessao(g, dias(-14), te, n(3, [60, 6, 0])); sessao(g, dias(-7), te, n(3, [55, 6, 0])); const p = T.proxima(te, H); assert.match(p.texto, /a última com 55 kg/); assert.doesNotMatch(p.texto, /repetições com 55 kg/);
 });
 test('L3: fora do emagrecimento, nenhum alerta fala em cutting ou déficit', () => {
-  for (const meta of [78, 70]) { pesando({peso_kg: 70, peso_meta_kg: meta}, 0); const te = T.prescricao(T.treinos()[0].treino_id); te.slice(0, 5).forEach(x => { [-35, -28].forEach(d => sessao(g, dias(d), x, n(3, [60, 10, 1]))); sessao(g, dias(-3), x, n(12, [40, 10, 1])); });
+  for (const meta of [78, 70]) { pesando({peso_kg: 70, peso_meta_kg: meta}, 0); const te = T.prescricao(T.treinos()[0].treino_id); te.slice(0, 5).forEach(x => { [-35, -28].forEach(d => sessao(g, dias(d), x, n(3, [60, 10, 1]))); sessao(g, U.addDias(SEG, -3), x, n(12, [40, 10, 1])); });      // sempre na semana passada: é dela que os alertas falam
     const xs = T.alertas(H); assert.ok(xs.length); xs.forEach(a => assert.doesNotMatch(a.titulo + ' ' + a.texto, /cutting|déficit/i, a.regra)); }
 });
 test('L4: só com o peso do corpo, o aviso diz como resolver o bíceps', () => {

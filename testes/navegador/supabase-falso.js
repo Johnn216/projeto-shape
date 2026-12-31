@@ -9,6 +9,7 @@
   }, cfg);
   const ok = d => Promise.resolve({data: d === undefined ? null : d, error: null});
   const erro = (m, code) => Promise.resolve({data: null, error: {message: m, code: code || 'P0001', details: null, hint: null}});   // mesmo formato da API real
+  const demora = () => new Promise(r => setTimeout(r, F.espera || 0));      // espera: ms até a resposta de entrar e de criar conta
   function tabela(t) {
     const resp = () => ({data: t === 'tb_perfil' ? [{usuario_id: F.uid, nome_exibicao: null, altura_cm: 177, data_nascimento: '1995-05-05', sexo_biologico_id: null, criado_em: '2026-12-28T00:00:00Z', atualizado_em: '2026-12-28T00:00:00Z'}] : [], error: null});
     const q = new Proxy(function () {}, {get: (_, k) => k === 'then' ? (a, b) => Promise.resolve(resp()).then(a, b) : () => q});
@@ -34,7 +35,8 @@
         getSession: async () => ({data: {session: sessao()}, error: null}),
         onAuthStateChange: () => ({data: {subscription: {unsubscribe() {}}}}),
         signUp: async ({email, password}) => {
-          F.chamadas.push({tipo: 'signUp', principal, email, password});
+          F.chamadas.push({tipo: 'signUp', principal, email, password}); await demora();
+          if (F.calado && F.contas.indexOf(email) >= 0) return {data: {user: {id: 'x', email, identities: []}, session: null}, error: null};      // como o servidor de verdade: não diz que o e-mail já tem conta
           if (F.falhaCadastro) return {data: {user: null, session: null}, error: {message: F.falhaCadastro, status: 429}};
           if (F.convites.indexOf(email) < 0) return {data: {user: null, session: null}, error: {message: 'Database error saving new user', status: 500}};
           F.contas.push(email); F.senhas[email] = password;
@@ -42,7 +44,7 @@
         },
         signOut: async () => { F.chamadas.push({tipo: 'signOut', principal}); return {error: null}; },
         updateUser: async dados => { F.chamadas.push({tipo: 'updateUser', principal, dados}); return {data: {user: {}}, error: null}; },
-        signInWithPassword: async () => ({data: {session: null}, error: {message: 'Invalid login credentials', status: 400}}),
+        signInWithPassword: async () => { F.chamadas.push({tipo: 'signIn', principal}); await demora(); return {data: {session: null}, error: {message: 'Invalid login credentials', status: 400}}; },
         resetPasswordForEmail: async email => { F.chamadas.push({tipo: 'reset', email}); return F.erroReset ? {data: null, error: {message: F.erroReset, status: 400}} : {data: {}, error: null}; }
       },
       from: tabela, rpc
