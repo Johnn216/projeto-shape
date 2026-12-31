@@ -17,14 +17,14 @@ body.so-atende #tabs a.so-atende-aba,body.so-atende #tabs a.so-lado{display:flex
 
 /* ---------- lista ---------- */
 .pf-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.pf-cab h1{font:900 46px/.9 var(--display);text-transform:uppercase;letter-spacing:-.005em}
+.pf-cab h1{font:700 30px/1.1 var(--body);letter-spacing:-.015em}
 .pf-tit{min-width:0;display:flex;flex-direction:column;gap:3px}
 .pf h1:focus{outline:none}
 .pf-secoes{display:flex;flex-direction:column;gap:14px}
 .pf-l{list-style:none;margin:0;padding:0}
 .pf-l li+li{border-top:1px solid var(--line)}
 .pf-al{width:100%;min-height:64px;padding:10px 0;display:flex;align-items:center;gap:12px;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.pf-av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--ink);font:800 18px/1 var(--display);letter-spacing:.02em}
+.pf-av{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);color:var(--ink);font:600 18px/1 var(--display);letter-spacing:.02em}
 .pf-quem{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;overflow-wrap:anywhere}
 .pf-mot{font-size:14px;color:var(--warn);font-weight:600}
 .pf-mot.forte{color:var(--bad)}
@@ -39,7 +39,7 @@ body.so-atende #tabs a.so-atende-aba,body.so-atende #tabs a.so-lado{display:flex
 .pf-ve .btn{flex:none}
 
 /* ---------- convite ---------- */
-.pf-cod{font:900 min(44px,11.5vw)/1 var(--display);letter-spacing:.06em;font-variant-numeric:tabular-nums;user-select:all;white-space:nowrap}
+.pf-cod{font:600 min(44px,calc(11.5vw/var(--z,1)))/1 var(--display);letter-spacing:.06em;font-variant-numeric:tabular-nums;user-select:all;white-space:nowrap}
 .pf-pede{margin:6px 0;padding-left:20px}
 .pf .campo small.nota{font-size:13px}
 

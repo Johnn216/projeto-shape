@@ -85,7 +85,7 @@ test('mapa do corpo em 360 px: cor, texto e lista dizem a mesma coisa, por toque
 });
 
 test('mapa: toque ao lado do músculo vale, o que falta e Ver exercícios levam ao lugar certo, e Descanso conta os dias', async () => {
-  const {ctx, pag, erros} = await abre(360, 740, {modo: 'escuro', cor: 'anilha'}); await semeia(pag); await vai(pag);
+  const {ctx, pag, erros} = await abre(360, 740, {modo: 'escuro', cor: 'verde'}); await semeia(pag); await vai(pag);
   await toca(pag, '.ev-mapa', 392 + 72, 232); assert.match(await txt(pag, '.ev-det .ev-sel'), /^Ombros: /, 'fora do desenho, a poucos milímetros da parte de trás do ombro');
   const falta = pag.locator('[data-a="ev-falta"]').first(), m = await falta.getAttribute('data-v'); await falta.click(); assert.equal(await pag.locator('.ev-m.on').first().getAttribute('data-m'), m);
   await pag.click('.ev-det [data-x=explora]'); await pag.waitForSelector('.ex-pg .ex-l'); assert.equal(await pag.inputValue('#ex-m-pg'), m);

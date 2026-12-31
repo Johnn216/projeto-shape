@@ -35,6 +35,7 @@ const FUNDO = '#131518', TRACO = '#F5B91A';
       await pag.waitForFunction(a => window.__app.E.tab === a, aba);
       // a foto mostra o app de quem tem conta: sem o aviso de modo demonstração, sem avisos passageiros e sem convite de instalar
       await pag.evaluate(() => { document.querySelectorAll('#toast, .faixa, #pwa-convite').forEach(e => e.remove()); const n = document.querySelector('#nuvem'); n.className = 'nuvem ok'; n.textContent = 'Salvo'; document.querySelector('#app').scrollTop = 0; });
+      await pag.mouse.move(0, 0);      // o ponteiro parado sobre um link deixaria o nome sublinhado
       await pag.screenshot({path: path.join(SITE, 'telas', nome + '.png')});
     };
     const cel = await abre({width: 360, height: 780}, 3);

@@ -2,11 +2,11 @@
 #pt-saida{display:flex;flex-direction:column;gap:10px;min-width:0;padding:12px;border-radius:var(--radius);background:var(--surface2)}
 .pt-monta{display:flex;flex-direction:column;gap:8px;min-width:0}
 .pt-aviso{color:var(--warn)}
-.pt-lado b{font:800 22px/1.1 var(--display);letter-spacing:.01em}
+.pt-lado b{font:600 22px/1.1 var(--display);letter-spacing:.01em}
 .pt-barra{display:flex;align-items:center;gap:2px;height:84px;min-width:0}
 .pt-barra span{flex:0 1 44px;min-width:10px;height:9px;border-radius:3px 0 0 3px;background:var(--muted)}
 .pt-barra em{flex:0 0 14px;height:14px;border-radius:0 3px 3px 0;background:var(--muted)}
-.pt-disco{flex:0 1 34px;min-width:0;height:var(--t);display:flex;align-items:center;justify-content:center;border-radius:5px;border:1px solid rgb(0 0 0/.25);background:#4A4F57;color:#FFFFFF;font:800 14px/1 var(--display);font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.pt-disco{flex:0 1 34px;min-width:0;height:var(--t);display:flex;align-items:center;justify-content:center;border-radius:5px;border:1px solid rgb(0 0 0/.25);background:#4A4F57;color:#FFFFFF;font:600 14px/1 var(--display);font-style:normal;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
 .pt-disco.v{background:#B3202C}.pt-disco.a{background:#1F55B5}.pt-disco.m{background:#F0BD27;color:#1A1300}.pt-disco.d{background:#17693F}.pt-disco.b{background:#F4F5F6;color:#14171A}
 .pt-aq{display:grid;gap:0;margin:0;padding:0;list-style:none}
 .pt-aq li{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line);min-width:0}
@@ -14,7 +14,7 @@
 .pt-aq b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .pt-aq span{color:var(--muted);font-size:14px;text-align:right}
 .pt-jogo{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
-.pt-jogo button{min-height:46px;padding:0 4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--muted);font:800 20px/1 var(--display);font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
+.pt-jogo button{min-height:46px;padding:0 4px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--muted);font:600 20px/1 var(--display);font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}
 .pt-jogo button[aria-pressed=true]{color:var(--ink);background:var(--accent-soft);border-color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent-ink)}
 .pt-mais,.pt-linha{display:flex;align-items:flex-end;gap:8px;min-width:0}
 .pt-mais .campo,.pt-linha .campo{flex:1 1 0}

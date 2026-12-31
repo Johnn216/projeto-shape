@@ -214,7 +214,7 @@
     const txt = bebeu >= alvo ? 'Meta de ' + txtL(alvo) + ' L batida' : 'Meta ' + txtL(alvo) + ' L' + (!r ? '' : r.ok ? ' · no ritmo' : ' · ' + txtMl(Math.max(50, Math.round(r.falta * 20) * 50)) + ' atrás do ritmo');
     return `<div class="rd-l rd-agua">${topo('Água', txt)}<div class="val">${campo('agua_l', dia, h, 'decimal', tem ? bebeu : null, 'Água, em litros')}<span class="un">L</span></div>
       <div class="rd-b">${cs.map(ml => btn('agua', '+' + txtMl(ml).replace(/ (.+)/, '<span>&nbsp;$1</span>'), {v: ml, rot: 'Mais ' + txtMl(ml) + ' de água'})).join('')}${btn('copos', '⋯', {rot: 'Mudar os meus copos', exp: !!u.rdCopos})}</div>
-      <div class="barra ${bebeu >= alvo ? 'good' : ''}"><i style="width:${Math.min(100, bebeu / alvo * 100).toFixed(0)}%"></i></div>
+      <div class="barra ${bebeu >= alvo ? 'good' : 'agua'}"><i style="width:${Math.min(100, bebeu / alvo * 100).toFixed(0)}%"></i></div>
       ${u.rdCopos ? `<form class="rd-f" data-form="rd-copos">${[0, 1, 2].map(i => `<label class="campo" for="rd-c${i}"><span>${['Copo', 'Garrafa', 'Outro'][i]}, ml</span><input id="rd-c${i}" data-rd="c${i}" type="number" inputmode="numeric" min="${LIM_COPO[0]}" max="${LIM_COPO[1]}" value="${u.rdCopos['c' + i] != null ? esc(u.rdCopos['c' + i]) : lugares()[i] || ''}"></label>`).join('')}<button class="btn pri" type="submit">Salvar copos</button></form>` : ''}</div>`;
   }
   function linhaSono(dia, h, tudo) {
@@ -258,13 +258,14 @@
 
   // ---------- anotar sem abrir o app ----------
   // Endereços: #anotar, #anotar=frase, #dia (só mostra o cartão), #agua, #agua=500, #deitar e #acordei. Água e sono gravam na hora, porque a pessoa mesma montou o atalho; a frase espera o toque em Anotar.
-  let pend = null; const base = () => location.origin + location.pathname;
+  let pend = null, tExec = null; const base = () => location.origin + location.pathname;
   function link(hash) {
     const m = /^#?(anotar|dia|agua|deitar|acordei)(?:=(.*))?$/.exec(hash || ''); if (!m) return false; let txt = ''; try { txt = decodeURIComponent((m[2] || '').replace(/\+/g, ' ')).slice(0, 200); } catch (e) { /* endereço torto: abre sem a frase */ }
     pend = {tipo: m[1], txt, em: Date.now()}; try { history.replaceState(null, '', location.pathname + location.search + '#hoje'); } catch (e) { /* segue */ } setTimeout(executa, 0); return true;
   }
   function executa() {
-    if (!pend || !A() || !N.logado || !T.perfil()) return; const p = pend, a = A(); if (Date.now() - p.em > 6e5) { pend = null; return; } if (p.tipo !== 'anotar' && p.tipo !== 'dia' && p.tipo !== 'agua' && semConta() && Date.now() - p.em < 6000) return void setTimeout(executa, 1000);
+    if (!pend) return; if (Date.now() - pend.em > 6e5) { pend = null; return; } if (!A() || !N.logado || !T.perfil()) { clearTimeout(tExec); tExec = setTimeout(executa, 500); return; }      // app abrindo: nem sempre vem um aviso do núcleo depois
+    const p = pend, a = A(); if (p.tipo !== 'anotar' && p.tipo !== 'dia' && p.tipo !== 'agua' && semConta() && Date.now() - p.em < 6000) return void setTimeout(executa, 1000);
     pend = null; const u = ui(); u.rdDia = null; if (a.E.tab !== 'hoje') a.ir('hoje'); u.rdPediu = true;      // quem tirou "Seu dia" do Hoje e veio por um atalho vê o cartão no alto
     if (p.tipo === 'agua') { const ml = Math.round(toNum(p.txt) || copos()[0]); if (ml < LIM_COPO[0] || ml > LIM_COPO[1]) return a.toast('O atalho de água vai de ' + LIM_COPO[0] + ' a ' + LIM_COPO[1] + ' ml.'); if (!bebe(hoje(), ml)) return; a.render(true); a.toast('+' + txtMl(ml) + '. Hoje: ' + txtL((valor('agua_l', hoje()) || 0) + naFila(hoje()) / 1000) + ' L.'); }
     else if (p.tipo === 'deitar') { deita(); a.render(true); a.toast('Boa noite. Ao acordar, toque em Acordei.'); }
@@ -345,5 +346,5 @@
   if (d) d.addEventListener('visibilitychange', () => { if (d.visibilityState === 'visible') recolhe(); });
   if (g.navigator && g.navigator.serviceWorker) g.navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && ev.data.tipo === 'registros') recolhe(); });
 
-  g.RD = {cartao, secao, ajustes, acao, digita, numero, enviar, link, executa, recolhe, dono, le, rotulo, juntaHoras, ritmo, sono, forcaSono, sonoForca, temHoras, copos, hhmm, txtH};
+  g.RD = {cartao, secao, ajustes, acao, digita, numero, enviar, link, esperando: () => !!pend, executa, recolhe, dono, le, rotulo, juntaHoras, ritmo, sono, forcaSono, sonoForca, temHoras, copos, hhmm, txtH};
 })(typeof window !== 'undefined' ? window : globalThis);

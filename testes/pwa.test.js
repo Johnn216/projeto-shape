@@ -47,6 +47,24 @@ test('manifesto: telas do aviso de instalação existem, têm o tamanho declarad
   for (const f in porForma) assert.equal(porForma[f].size, 1, 'telas ' + f + ' com proporções diferentes');
 });
 
+test('manifesto: gira com o aparelho, e recebe arquivo pelo Compartilhar e pelo Abrir com', () => {
+  assert.equal(manifesto.orientation, undefined, 'fixar a posição trava o tablet em pé');
+  const s = manifesto.share_target; assert.deepEqual([s.action, s.method, s.enctype, s.params.files[0].name], ['./receber', 'POST', 'multipart/form-data', 'arquivo']);
+  assert.ok(s.params.files[0].accept.includes('text/csv')); assert.equal(manifesto.file_handlers[0].action, './'); assert.ok(manifesto.file_handlers[0].accept['text/csv'].includes('.csv'));
+});
+
+test('iPhone e iPad: abre em tela cheia, com imagem de abertura do tamanho exato de cada tela', () => {
+  const html = ler('index.html'); assert.match(html, /<meta name="apple-mobile-web-app-capable" content="yes">/, 'sem ela o iPhone ignora as imagens de abertura'); assert.match(html, /<meta name="apple-mobile-web-app-title" content="Shape">/);
+  const l = Array.from(html.matchAll(/<link rel="apple-touch-startup-image" media="\(device-width: (\d+)px\) and \(device-height: (\d+)px\) and \(-webkit-device-pixel-ratio: (\d)\) and \(orientation: (portrait|landscape)\)" href="([^"]+)">/g)); assert.ok(l.length >= 25);
+  for (const [, w, h, r, o, f] of l) { const t = png(f), em = [w * r, h * r]; assert.deepEqual([t.l, t.a], o === 'portrait' ? em : em.reverse(), f); }
+  for (const t of ['375x667', '390x844', '393x852', '402x874', '430x932', '440x956', '820x1180', '1024x1366']) assert.ok(l.some(x => x[1] + 'x' + x[2] === t), 'sem imagem para ' + t);
+});
+
+test('o que mudou: poucas linhas curtas, da mais nova para a mais antiga', () => {
+  const w = {}; vm.runInNewContext(ler('js/novidades.js'), {window: w}); assert.ok(w.NOVIDADES.length);
+  w.NOVIDADES.forEach((n, i) => { assert.match(n.em, /^20\d{10}$/); assert.ok(!i || n.em < w.NOVIDADES[i - 1].em, 'a mais nova vem primeiro'); assert.ok(n.itens.length && n.itens.length <= 5); n.itens.forEach(t => assert.ok(t.length <= 110, t)); });
+});
+
 // ---------- o que precisa estar guardado para abrir sem internet ----------
 test('casca offline cobre as fontes e tudo que os CSS puxam; nada do app vem de outro site', () => {
   const html = ler('index.html');
@@ -65,13 +83,13 @@ test('casca offline cobre as fontes e tudo que os CSS puxam; nada do app vem de 
 function montaSW(host, rede, mais, jaTinha) {      // mais: o que somar ao self do service worker; jaTinha: cópias que já estavam no aparelho, {nome: {arquivo: resposta}}
   const base = 'https://' + host + '/', ouv = {}, armazens = new Map(), feito = {pulou: false, assumiu: false, pedidos: []}, janelas = [];
   const chave = r => { const u = new URL(typeof r === 'string' ? r : r.url, base); return u.origin + u.pathname; };
-  const busca = async r => { feito.pedidos.push(r); const resp = await rede(chave(r).slice(base.length - 1)); return Object.assign({ok: true, type: 'basic', redirected: false, clone() { return this; }}, resp); };
+  const busca = async r => { feito.pedidos.push(r); const resp = await rede(chave(r).slice(base.length - 1)); return Object.assign({ok: true, type: 'basic', redirected: false, clone() { return this; }, text: async () => String(resp.body)}, resp); };
   const cache = nome => { if (!armazens.has(nome)) armazens.set(nome, new Map()); const m = armazens.get(nome);
     return {match: async r => m.get(chave(r)), put: async (r, resp) => { m.set(chave(r), resp); },
       addAll: async reqs => { const rs = await Promise.all(reqs.map(busca)); if (rs.some(x => !x.ok)) throw new Error('um arquivo falhou'); reqs.forEach((q, i) => m.set(chave(q), rs[i])); }}; };
   for (const n in jaTinha || {}) armazens.set(n, new Map(Object.keys(jaTinha[n]).map(a => [base + a, jaTinha[n][a]])));
   const self = {location: new URL(base), addEventListener: (t, f) => { ouv[t] = f; }, skipWaiting: async () => { feito.pulou = true; }, clients: {claim: async () => { feito.assumiu = true; }, matchAll: async () => janelas.slice()}}; Object.assign(self, mais); if (mais) Object.assign(self.clients, mais.clientes);
-  vm.runInNewContext(ler('sw.js'), {self, URL, Response, Request: class { constructor(u, o) { this.url = new URL(u, base).href; Object.assign(this, o); } }, fetch: busca,
+  vm.runInNewContext(ler('sw.js'), {self, setTimeout: f => setTimeout(f, 0), URL, Response, Request: class { constructor(u, o) { this.url = new URL(u, base).href; Object.assign(this, o); } }, fetch: busca,
     caches: {open: async n => cache(n), keys: async () => Array.from(armazens.keys()), delete: async n => armazens.delete(n)}});
   const evento = async (tipo, extra) => { let p; await ouv[tipo](Object.assign({waitUntil: x => { p = x; }}, extra)); await p; };
   const pede = async (caminho, extra, ids) => { let resp; ouv.fetch({...ids, request: Object.assign({url: new URL(caminho, base).href, method: 'GET', mode: 'no-cors'}, extra), respondWith: p => { resp = p; }}); return resp; };
@@ -83,7 +101,7 @@ test('service worker: instala a casca inteira sem usar cópia velha do navegador
   const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c));
   sw.armazens.set('shape-antiga', new Map()); sw.armazens.set('fotos-da-pessoa', new Map());
   await sw.evento('install');
-  assert.equal(sw.feito.pedidos.length, casca.length); assert.ok(sw.feito.pedidos.every(r => r.cache === 'reload'));
+  const dela = sw.feito.pedidos.filter(r => typeof r !== 'string'); assert.equal(dela.length, casca.length); assert.ok(dela.every(r => r.cache === 'no-cache'), 'pergunta ao servidor por todo arquivo; o que não mudou não baixa de novo');
   assert.equal(sw.armazens.get(sw.versao).size, casca.length); assert.ok(sw.feito.pulou);
   await sw.evento('activate');
   assert.deepEqual(Array.from(sw.armazens.keys()).sort(), ['fotos-da-pessoa', sw.versao].sort()); assert.ok(sw.feito.assumiu);
@@ -140,6 +158,32 @@ test('service worker: sem troca em curso, em prévia, com cópia mais nova ou em
 test('service worker: se um arquivo da casca falha, a versão nova não instala (a anterior continua valendo)', async () => {
   const sw = montaSW('projeto-shape.netlify.app', async c => c === '/js/app.js' ? {ok: false} : corpo(c));
   await assert.rejects(sw.evento('install')); assert.equal(sw.feito.pulou, false);
+});
+
+test('service worker: um tropeço da rede no meio da descida não joga a versão nova fora', async () => {
+  let caiu = 0; const sw = montaSW('projeto-shape.netlify.app', async c => { if (c === '/js/app.js' && caiu++ < 2) throw new Error('rede'); return corpo(c); });
+  await sw.evento('install'); assert.ok(sw.feito.pulou); assert.equal(sw.armazens.get(sw.versao).size, casca.length);
+});
+
+test('service worker: se outra versão foi publicada durante a descida, esta não assume com arquivos das duas', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => c === '/sw.js' ? {body: "const VERSAO = 'shape-209901010000'; const CASCA = [];"} : corpo(c), null, copiaVelha());
+  await assert.rejects(sw.evento('install')); assert.equal(sw.feito.pulou, false); assert.deepEqual(Array.from(sw.armazens.keys()), [VELHA], 'a cópia pela metade não fica no aparelho');
+  const pagina = montaSW('projeto-shape.netlify.app', async c => c === '/sw.js' ? {body: '<html>entre na rede do hotel'} : corpo(c)); await pagina.evento('install'); assert.ok(pagina.feito.pulou, 'resposta que não é o sw.js não conta');
+  assert.equal(ler('sw.js').split("const VERSAO = '").length, 2, 'a VERSAO aparece uma vez só: quem publica troca por ela e não pode acertar outra linha');
+  const igual = montaSW('projeto-shape.netlify.app', async c => c === '/sw.js' ? {body: ler('sw.js')} : corpo(c)); await igual.evento('install'); assert.ok(igual.feito.pulou);
+  const semResposta = montaSW('projeto-shape.netlify.app', async c => { if (c === '/sw.js') throw new Error('rede'); return corpo(c); }); await semResposta.evento('install'); assert.ok(semResposta.feito.pulou, 'sem resposta, vale o que já desceu');
+});
+
+test('service worker: com o app fechado, o lembrete que chega e a conferência periódica procuram versão nova', async () => {
+  let buscas = 0; const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c), {registration: {showNotification: async () => {}, update: async () => { buscas++; throw new Error('sem rede'); }}});
+  await sw.evento('push', {data: {json: () => ({tipo: 'treino_do_dia', titulo: 'x'})}}); assert.equal(buscas, 1); await sw.evento('periodicsync', {tag: 'versao'}); assert.equal(buscas, 2, 'e a falha não derruba nada');
+});
+
+test('service worker: arquivo ou texto vindo do menu Compartilhar abre o app no lugar certo', async () => {
+  const sw = montaSW('projeto-shape.netlify.app', async c => corpo(c)), manda = async campos => { let r; const f = new FormData(); for (const k in campos) f.append(k, campos[k]); sw.ouv.fetch({request: {url: sw.base + 'receber', method: 'POST', formData: async () => f}, respondWith: p => { r = p; }}); return (await r).headers.get('location'); };
+  assert.equal(await manda({arquivo: new File(['Date,Weight'], 'treinos é.csv', {type: 'text/csv'})}), sw.base + '#recebido');
+  const guardado = Array.from(sw.armazens.get('recebidos').values())[0]; assert.equal(await guardado.text(), 'Date,Weight'); assert.equal(decodeURIComponent(guardado.headers.get('X-Nome')), 'treinos é.csv');
+  assert.equal(await manda({texto: 'peso 82,5'}), sw.base + '#anotar=peso%2082%2C5'); assert.equal(await manda({}), sw.base);
 });
 
 test('service worker no site publicado: responde da cópia guardada, sem rede, inclusive navegação e atalhos', async () => {

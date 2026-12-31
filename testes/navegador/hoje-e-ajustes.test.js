@@ -43,7 +43,7 @@ for (const fonte of [null, 'DejaVu Sans']) test('Ajustes em 360 px: o nome de ca
   const {pag, fim} = await abre(360); if (fonte) await pag.addStyleTag({content: '*{font-family:"' + fonte + '",sans-serif!important}'});
   await pag.evaluate(() => { location.hash = 'ajustes'; }); await pag.waitForSelector('.aj-modo');
   const r = await pag.evaluate(() => Array.from(document.querySelectorAll('.aj-modo')).map(m => { const b = m.querySelector('b'), g = document.createRange(); g.selectNodeContents(b); const x = g.getBoundingClientRect(), c = m.getBoundingClientRect(); return {t: b.textContent, linhas: g.getClientRects().length, dentro: x.right <= c.right && c.right <= innerWidth}; }));
-  assert.equal(r.length, 9, 'seis estilos prontos e três temas'); r.forEach(x => { assert.equal(x.linhas, 1, x.t); assert.ok(x.dentro, x.t); });
+  assert.equal(r.length, 12, 'nove estilos prontos e três temas'); r.forEach(x => { assert.equal(x.linhas, 1, x.t); assert.ok(x.dentro, x.t); });
   assert.equal(await pag.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 0); await fim();
 });
 

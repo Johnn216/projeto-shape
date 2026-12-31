@@ -4,7 +4,7 @@
   'use strict';
   const d = g.document, N = g.N, T = g.T, U = N.U, {esc, num, kg} = U;
   const FORMATOS = {story: {nome: 'Story', l: 1080, a: 1920, topo: 250, base: 210, linha: 92}, post: {nome: 'Post', l: 1080, a: 1350, topo: 76, base: 70, linha: 76}}, M = 84;
-  const DISPLAY = '"Big Shoulders Display","Arial Narrow",sans-serif', TEXTO = '"Hanken Grotesk",system-ui,sans-serif';
+  const DISPLAY = '"Barlow Semi Condensed","Arial Narrow",sans-serif', TEXTO = '"Barlow",system-ui,sans-serif';
   const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 
   // ---------- o que vai na imagem ----------

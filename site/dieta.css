@@ -21,9 +21,11 @@
 .dt-tit{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .dt-tit h2{overflow-wrap:anywhere}
 .dt-tit .nota{font-variant-numeric:tabular-nums}
-.dt-anel{width:22px;height:22px;border-radius:50%;border:5px solid var(--line);flex:none}
-.dt-ref.vez .dt-anel{border-color:var(--accent)}
-.dt-ref.feito .dt-anel{border-color:var(--good);background:var(--good);box-shadow:inset 0 0 0 2px var(--surface)}
+/* a luz da refeição: apagada falta, contorno é a da vez, cheia com ✓ está anotada */
+.dt-anel{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--apagado);flex:none}
+.dt-ref.vez .dt-anel{background:none;box-shadow:inset 0 0 0 3px var(--accent-ink)}
+.dt-ref.feito .dt-anel{background:var(--feito);box-shadow:none}
+.dt-ref.feito .dt-anel::after{content:"";width:18px;height:18px;background:var(--on-feito);-webkit-mask:var(--ic-certo) center/contain no-repeat;mask:var(--ic-certo) center/contain no-repeat}
 
 /* linha de alimento: quantidade grande em tipo condensado, como as séries do treino */
 .dt-lista{display:flex;flex-direction:column}
@@ -31,11 +33,11 @@
 .dt-it:first-child{border-top:0;padding-top:2px}
 .dt-l1{display:flex;align-items:center;gap:10px;min-width:0}
 .dt-l1 .g{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;overflow-wrap:anywhere;line-height:1.25}
-.dt-n{font:900 30px/1 var(--display);font-variant-numeric:tabular-nums;min-width:1.6em;text-align:center;flex:none}
+.dt-n{font:600 30px/1 var(--display);font-variant-numeric:tabular-nums;min-width:1.6em;text-align:center;flex:none}
 .dt-un{font-size:14px;color:var(--muted);font-weight:400}
 .dt-tr{min-height:44px;padding:0 4px 0 10px;border:0;background:transparent;color:var(--accent-ink);font-weight:700;font-size:14px;cursor:pointer;flex:none}
 .dt-qt{display:flex;align-items:center;gap:8px;min-width:0}
-.dt-b{width:44px;height:44px;border-radius:50%;border:0;background:var(--controle);color:var(--ink);font:800 26px/1 var(--display);cursor:pointer;flex:none;padding:0;touch-action:manipulation}
+.dt-b{width:44px;height:44px;border-radius:50%;border:0;background:var(--controle);color:var(--ink);font:600 26px/1 var(--display);cursor:pointer;flex:none;padding:0;touch-action:manipulation}
 .dt-b:active{background:var(--accent-soft,var(--line))}
 .dt-med{flex:1;min-width:0;height:44px;padding:0 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--surface2);color:var(--ink);font-size:16px}
 
@@ -79,11 +81,11 @@ details.dt-manual form{display:flex;flex-direction:column;gap:10px;margin-top:10
 .lc-sec{gap:0}
 .lc-sec h3{margin-bottom:6px}
 .lc-i{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 0;border:0;border-top:1px solid var(--line);background:transparent;color:var(--ink);text-align:left;font-size:16px;cursor:pointer}
-.lc-i i{width:24px;height:24px;border-radius:50%;border:4px solid var(--line);flex:none}
+.lc-i i{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;box-shadow:inset 0 0 0 2px var(--muted);flex:none}
 .lc-i .g{flex:1;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere;line-height:1.25}
 .lc-i small,.lc-p small{color:var(--muted);font-size:13px}
 .lc-q{font-weight:700;text-align:right;max-width:48%;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.lc-i.on i{border-color:var(--good);background:var(--good);box-shadow:inset 0 0 0 2px var(--surface)}
+.lc-i.on i{background:var(--feito);box-shadow:none}.lc-i.on i::after{content:"";width:18px;height:18px;background:var(--on-feito);-webkit-mask:var(--ic-certo) center/contain no-repeat;mask:var(--ic-certo) center/contain no-repeat}
 .lc-i.on b,.lc-i.on .lc-q{color:var(--muted);text-decoration:line-through;font-weight:400}
 .lc-p{padding:10px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:2px;font-size:16px;line-height:1.3}
 .lc-l{display:flex;justify-content:space-between;gap:12px;min-width:0}
