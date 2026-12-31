@@ -54,7 +54,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .lk{font-size:14px;font-weight:600;color:var(--accent-ink)}
 a.lk[href^="#"]{display:inline-flex;align-items:center;min-height:44px}.cab a.lk[href^="#"]{margin:-10px 0}
 :where(main a:not([class])){color:var(--accent-ink)}
-.nota{font-size:14px;color:var(--muted)}
+.nota{font-size:14px;color:var(--muted)}.nota.erro{color:var(--bad)}
 .recado .eyebrow{color:var(--accent-ink)}.recado p.txt{white-space:pre-wrap}
 .pill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--controle);color:var(--muted);white-space:nowrap}
 .pill.good{color:var(--good);background:var(--good-soft)}.pill.warn{color:var(--warn);background:var(--warn-soft)}.pill.bad{color:var(--bad);background:var(--bad-soft)}

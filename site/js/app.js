@@ -59,7 +59,7 @@
     return `<section class="hero t-push"><div class="in"><p class="eyebrow">Seu treinador de bolso</p><h1 class="titulo" >Shape</h1><p class="foco">Treino, dieta e peso em um lugar, com a carga de cada exercício calculada pelo seu histórico.</p><svg class="simbolo" viewBox="0 0 100 100" aria-hidden="true"><use href="#marca-g"/></svg></div></section>
     <div class="col">${rec ? `<form class="card" data-form="nova-senha"><h2>Nova senha</h2><label class="campo" for="l-nova"><span>Senha nova</span><input id="l-nova" type="password" autocomplete="new-password" minlength="6" required></label><button class="btn pri" type="submit">Salvar senha</button></form>`
       : `<form class="card" data-form="login"><h2>Entrar</h2>${window.AL.avisoLogin()}${window.DS.avisoLogin()}<label class="campo" for="l-email"><span>E-mail</span><input id="l-email" type="email" autocomplete="email" required></label><label class="campo" for="l-senha"><span>Senha</span><input id="l-senha" type="password" autocomplete="current-password" minlength="6" required></label>
-      <p class="nota" id="l-msg" role="alert">${esc(E.ui.msgLogin || '')}</p><div class="acoes"><button class="btn pri" type="submit">Entrar</button><button type="button" class="btn" data-a="criar-conta">Criar conta</button><button type="button" class="btn sm" data-a="esqueci">Esqueci a senha</button></div>
+      <p class="nota${E.ui.espera ? '' : ' erro'}" id="l-msg" role="alert">${esc(E.ui.espera || E.ui.msgLogin || '')}</p><div class="acoes"><button class="btn pri" type="submit"${E.ui.espera ? ' disabled' : ''}>Entrar</button><button type="button" class="btn" data-a="criar-conta"${E.ui.espera ? ' disabled' : ''}>Criar conta</button><button type="button" class="btn sm" data-a="esqueci"${E.ui.espera ? ' disabled' : ''}>Esqueci a senha</button></div>
       <p class="nota">A primeira conta criada vira a dona do app. Depois disso, só entra quem for convidado.</p>${window.TU.linhaLogin()}</form>`}</div>`;
   }
   // Primeiro acesso: o caminho até o primeiro treino mora em js/inicio.js (IN).
@@ -312,7 +312,16 @@
   // ---------- ações ----------
   // Resposta que demora: só mexe na tela se a conta que pediu ainda está aberta (E.ui é novo a cada troca de conta).
   const seFicou = (deu, erro) => { const u = E.ui; return [deu, erro || (e => toast(e.message))].map(f => x => { if (E.ui === u) f(x); }); };
-  async function comErro(fn, onde) { try { await fn(); } catch (e) { E.ui.msgLogin = e.message; const m = $('#l-msg'); if (m) m.textContent = e.message; else toast(e.message); } }
+  async function comErro(fn) { try { await fn(); } catch (e) { E.ui.msgLogin = e.message; const m = $('#l-msg'); if (m) m.textContent = e.message; else toast(e.message); } }
+  // Tela de entrada: um pedido por vez, com a espera escrita na tela. Sem isto o clique parecia não fazer nada, e a pessoa clicava de novo.
+  async function entrando(espera, fn) {
+    const u = E.ui, foco = document.activeElement; if (u.espera) return;
+    const pinta = () => { const m = $('#l-msg'); if (!m) return; m.textContent = u.espera || u.msgLogin || ''; m.classList.toggle('erro', !u.espera); m.closest('form').querySelectorAll('.acoes button').forEach(b => { b.disabled = !!u.espera; }); };
+    u.espera = espera; u.msgLogin = ''; pinta();
+    try { await fn(); } catch (e) { u.msgLogin = e.message; }
+    u.espera = null; if (E.ui !== u) return; pinta();      // a conta abriu: E.ui já é outro
+    if (foco && foco.isConnected && document.activeElement === document.body) foco.focus();
+  }
   function acao(nome, b) {
     if (nome.indexOf('ed-') === 0 && window.ED.acao(nome, b)) return;
     if (nome.indexOf('in-') === 0 && window.IN.acao(nome, b)) return;
@@ -343,9 +352,9 @@
       case 'backup': { const o = {app: 'projeto-shape', exportado_em: U.agora(), tabelas: {}}; N.ORDEM.forEach(t => { o.tabelas[t] = N.linhas(t); });
         try { const u = URL.createObjectURL(new Blob([JSON.stringify(o)], {type: 'application/json'})), a = document.createElement('a'); a.href = u; a.download = 'projeto-shape-' + hoje() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast('Cópia dos seus dados gerada.'); } catch (e) { toast('Este aparelho não deixou baixar o arquivo.'); } return; }
       case 'copiar': { const txt = T.relatorio(14), falhou = () => { E.ui.rel = txt; render(true); const t = $('#r-txt'); if (t) { t.focus(); t.select(); } }; try { navigator.clipboard.writeText(txt).then(() => toast('Relatório copiado.'), falhou); } catch (e) { falhou(); } return; }
-      case 'criar-conta': { const em = $('#l-email').value.trim(), se = $('#l-senha').value; if (!em || se.length < 6) return toast('Preencha e-mail e uma senha de 6 ou mais caracteres.'); return void comErro(() => N.criarConta(em, se)); }
+      case 'criar-conta': { const em = $('#l-email').value.trim(), se = $('#l-senha').value; if (!em || se.length < 6) return toast('Preencha e-mail e uma senha de 6 ou mais caracteres.'); return void entrando('Criando a conta…', () => N.criarConta(em, se)); }
       case 'importar-local': { const n = N.importarLocal(); if (n) { E.tab = 'hoje'; render(true); main.scrollTop = 0; toast('Dados deste aparelho levados para a sua conta.'); } return; }
-      case 'esqueci': { const em = $('#l-email').value.trim(); if (!em) return toast('Digite seu e-mail primeiro.'); return void comErro(async () => { await N.recuperar(em); toast('Se este e-mail puder receber, o link foi enviado. Se não chegar, peça uma senha nova ao dono do app.'); }); }
+      case 'esqueci': { const em = $('#l-email').value.trim(); if (!em) return toast('Digite seu e-mail primeiro.'); return void entrando('Enviando…', async () => { await N.recuperar(em); toast('Se este e-mail puder receber, o link foi enviado. Se não chegar, peça uma senha nova ao dono do app.'); }); }
       case 'sair': return void pedeSaida();
       case 'sair-sim': return void sai();
       case 'sair-nao': E.ui.saindo = false; return render(true);
@@ -408,7 +417,7 @@
     if (f === 'convidar') { const em = ($('#cv-email').value || '').trim().toLowerCase(), se = ($('#cv-senha') || {}).value || ''; if (!em || E.ui.cvOcupado) return; if (se.length < 6) return toast('Digite uma senha provisória de 6 ou mais caracteres, ou toque em Só liberar o e-mail.'); E.ui.cvOcupado = true; return void N.criarContaPara(em, se).then(...seFicou(() => { E.ui.cvOcupado = false; E.ui.cvNova = {email: em, senha: se}; toast('Conta criada para ' + em + '.'); E.ui.conv = null; render(true); }, e => { E.ui.cvOcupado = false; toast(e.message); })); }
     if (f === 'cv-senha') { const em = ev.target.dataset.email, se = ($('#cv-nova') || {}).value || ''; if (se.length < 6) return toast('A senha precisa de 6 ou mais caracteres.'); return void N.rpc('fn_redefinir_senha', {p_email: em, p_senha: se}).then(...seFicou(() => { E.ui.cvSenha = null; E.ui.cvNova = {email: em, senha: se}; toast('Senha nova salva para ' + em + '.'); render(true); })); }
     if (f === 'trocar-senha') { const se = ($('#ct-senha') || {}).value || ''; if (se.length < 6) return toast('A senha precisa de 6 ou mais caracteres.'); return void N.novaSenha(se).then(...seFicou(() => { toast('Senha alterada.'); render(true); })); }
-    if (f === 'login') return void comErro(() => N.entrar($('#l-email').value.trim(), $('#l-senha').value));
+    if (f === 'login') return void entrando('Entrando…', () => N.entrar($('#l-email').value.trim(), $('#l-senha').value));
     if (f === 'nova-senha') return void comErro(async () => { await N.novaSenha($('#l-nova').value); E.ui.recuperando = false; toast('Senha alterada.'); render(true); });
     if (f === 'inicio') return void window.IN.enviar(ev);
     if (f === 'cardio' || (f && f.indexOf('sm-') === 0)) return void window.SM.enviar(ev);

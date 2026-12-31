@@ -916,7 +916,8 @@
   function avisaAntiga() { try { const s = sessaoGuardada(), c = new g.BroadcastChannel(kLogin()); c.postMessage({event: s ? 'SIGNED_IN' : 'SIGNED_OUT', session: s || null}); c.close(); } catch (e) { /* navegador sem canal */ } }
   let cliente = null;
   function define(s) { sess = s || null; const novo = sess ? sess.user.id : null; if (novo !== uid) { guardaTudo(); vez++; diferenca = insistiu = null; clearTimeout(tC); tC = null; clearTimeout(tB); descida = null; ultima = 0; uid = novo; if (cliente) cliente.morre(); cliente = uid ? clienteDa(uid) : null; sb = cliente && cliente.sb; if (uid) carregaLocal(); else { C = {}; P = {}; memo = {}; } estado.baixou = false; estado.erro = null; estado.rejeitados = conta(); } }
-  const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
+  const ENTRADA_ERRADA = 'E-mail ou senha incorretos.';
+  const msgAuth = e => { const m = (e && e.message) || ''; if (/invalid login/i.test(m)) return ENTRADA_ERRADA; if (/cadastro fechado|database error saving new user/i.test(m)) return 'Cadastro fechado. Peça um convite ao dono do app.'; if (/already registered|already been registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if (/password/i.test(m) && /6|short|weak/i.test(m)) return 'A senha precisa de pelo menos 6 caracteres.'; if (/not confirmed/i.test(m)) return 'Confirme o e-mail pelo link que você recebeu e entre de novo.'; if (/not authorized/i.test(m)) return 'Este app não envia e-mail para a sua conta. Peça uma senha nova ao dono do app.'; if (/rate limit/i.test(m)) return 'Muitas tentativas. Espere um pouco e tente de novo.'; if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.'; if (ehRede(e)) return 'Sem conexão. Tente de novo.'; return m || 'Não foi possível concluir.'; };
   // Só vale a última tentativa: a resposta de uma entrada anterior, ou de antes de outra aba entrar, não abre conta nenhuma.
   let tentativa = 0;
   async function entraCom(pede) {
@@ -925,7 +926,11 @@
     abre(data.session); emite('auth'); return true;
   }
   async function entrar(email, senha) { await entraCom(a => a.signInWithPassword({email, password: senha})); }
-  async function criarConta(email, senha) { if (!(await entraCom(a => a.signUp({email, password: senha})))) await entrar(email, senha); }
+  // O servidor aceita o cadastro de um e-mail que já tem conta sem avisar: quem conta é a entrada recusada logo depois.
+  async function criarConta(email, senha) {
+    if (await entraCom(a => a.signUp({email, password: senha}))) return;
+    try { await entrar(email, senha); } catch (e) { throw e.message === ENTRADA_ERRADA ? new Error('Não deu para criar a conta. Se você já tem conta, use Entrar com a sua senha ou Esqueci a senha.') : e; }
+  }
   async function recuperar(email) { const {error} = await avulso().auth.resetPasswordForEmail(email, {redirectTo: location.origin + location.pathname}); if (error) throw new Error(msgAuth(error)); }
   // Pedido feito com a conta aberta: se ela mudou na espera, a resposta não é de quem está na tela.
   async function comConta(pede) {
